@@ -252,6 +252,45 @@ reset role;
 select test.check('project: leader dapat notifikasi campaign baru',
   exists (select 1 from public.notifications where user_id = test.uid('Dewi') and link like '/target-mingguan/%'));
 
+-- ================= Kalender konten =================
+select test.login('Cindy');
+set role authenticated;
+insert into public.content_items(title, platform, format, pic_id) values ('Reels tips speaking', 'instagram', 'reels_video', test.uid('Sulton'));
+select test.check('konten: anggota Sosmed bisa membuat konten',
+  (select count(*) = 1 from public.content_items where title = 'Reels tips speaking'));
+update public.content_items set script_status = 'naskah_acc' where title = 'Reels tips speaking';
+select test.check('konten: published tanpa link ditolak',
+  test.fails($$update public.content_items set content_status = 'published' where title = 'Reels tips speaking'$$));
+select test.check('konten: published dengan link diterima',
+  not test.fails($$update public.content_items set content_status = 'published', post_url = 'https://instagram.com/p/abc' where title = 'Reels tips speaking'$$));
+reset role;
+select test.check('konten: Naskah ACC membuat to-do untuk PIC Eksekutor',
+  exists (select 1 from public.todos t join public.content_items c on c.id = t.content_item_id
+          where c.title = 'Reels tips speaking' and t.user_id = test.uid('Sulton') and t.output_type = 'Video'));
+select test.check('konten: to-do dari ACC tidak dobel',
+  (select count(*) = 1 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Reels tips speaking'));
+select test.login('Mario');
+set role authenticated;
+with u as (delete from public.content_items where title = 'Reels tips speaking' returning 1)
+select test.check('konten: member Sosmed tidak bisa menghapus', (select count(*) = 0 from u));
+reset role;
+select test.login('Reni');
+set role authenticated;
+select test.check('konten: tim Marketing tidak melihat kalender',
+  (select count(*) = 0 from public.content_items));
+select test.check('konten: tim Marketing tidak bisa membuat konten',
+  test.fails($$insert into public.content_items(title) values ('x')$$));
+reset role;
+select test.login('Bayu');
+set role authenticated;
+select test.check('konten: Bayu melihat kalender', (select count(*) >= 1 from public.content_items));
+reset role;
+select test.login('Dewi');
+set role authenticated;
+with u as (delete from public.content_items where title = 'Reels tips speaking' returning 1)
+select test.check('konten: Dewi bisa menghapus', (select count(*) = 1 from u));
+reset role;
+
 -- ================= Hasil =================
 \o
 select case when ok then 'LULUS' else 'GAGAL' end as hasil, name as uji from test.results order by n;

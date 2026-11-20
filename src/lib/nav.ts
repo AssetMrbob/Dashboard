@@ -37,7 +37,7 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
     groups.push({
       label: "Konten",
       items: [
-        { href: "/kalender", label: "Kalender Konten", icon: "calendar", phase: 4 },
+        { href: "/kalender", label: "Kalender Konten", icon: "calendar" },
         { href: "/performa", label: "Performa Konten", icon: "chart", phase: 5 },
       ],
     });

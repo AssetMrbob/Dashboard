@@ -340,12 +340,15 @@ Spesifikasi disetujui Bayu; semua pertanyaan terbuka sudah dijawab.
 
 **Tampilan (20 Nov 2026):** dominan putih + biru laut (#0b6bcb); hijau/kuning/merah hanya untuk status. Mode gelap berlatar hitam. Huruf Plus Jakarta Sans.
 
-### Phase 4 — Kalender konten
+### Phase 4 — Kalender konten ✅ KODE SELESAI (20 Nov 2026, tunggu migrasi 74 konten Notion)
 **Isi:** kalender per platform (IG, TikTok, IG Story, YouTube), struktur kolom baru (bagian 6), template Instagram/TikTok/YouTube/Instastory/Photo Post, migrasi 74 konten Oktober 2026, **Naskah ACC → otomatis membuat to-do** untuk PIC Eksekutor, link postingan wajib saat Published. Akses: tim Sosmed + Bayu; Dewi mengelola.
 
 **Selesai ketika:** tim Sosmed berhenti memakai kalender Notion.
 
-**Bergantung pada:** Phase 2 (to-do) dan Phase 3 (editor blok). Kolom `todos.content_item_id` sudah disiapkan; tambahkan foreign key di migrasi Phase 4.
+**Bergantung pada:** Phase 2 (to-do) dan Phase 3 (editor blok).
+
+**Yang dibangun:** migrasi `0009_kalender_konten.sql`: tabel `content_items` dengan kolom bagian 6 (platform, format, PIC Eksekutor, pillar, status naskah/produksi/thumbnail/konten, jumlah revisi, ide baru, publish, link, talent, referensi, aset, thumbnail, isi halaman), constraint link wajib saat Published, FK `todos.content_item_id`, RLS (Sosmed + Bayu baca/tulis, hapus hanya Dewi & Bayu), trigger **Naskah ACC → to-do produksi** untuk PIC (jenis output Grafis/Video/Story sesuai format, deadline = tanggal publish, notifikasi ke PIC), fungsi `sosmed_people()` untuk pilihan PIC. Halaman `/kalender`: tab per platform, tampilan kalender bulanan (di HP jadi daftar agenda) dan tabel, chip berwarna per tahap, daftar "Belum dijadwalkan". Konten baru dari template Instagram / TikTok / YouTube / Instastory / Photo Post. Halaman konten ala Notion dengan semua properti + editor blok bersama; memilih Published tanpa link memunculkan isian link wajib. 67 uji RLS lulus.
+**Sisa:** migrasi 74 konten Oktober 2026 dari Notion (butuh export). Daftar Pillar saat ini diketik bebas dengan saran dari yang sudah dipakai; rapikan setelah migrasi.
 
 ### Phase 5 — Performa konten
 **Isi:** integrasi Instagram Graph API (tarik per postingan memakai link postingan; tarik **story harian** karena hilang setelah 24 jam; jumlah komentar), input manual TikTok, tabel `content_metrics` dengan kolom `sumber` (API/manual), deteksi otomatis konten viral (IG >30K, TikTok >100K views), kalkulasi ER, follower growth.
