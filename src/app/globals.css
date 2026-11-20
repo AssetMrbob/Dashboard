@@ -39,15 +39,15 @@
   --sidebar: #ffffff;
 }
 .dark {
-  --bg: #0b1424;
-  --surface: #0f1a2e;
-  --sunken: #0c1628;
-  --border: #1e2c45;
-  --text: #edf2f9;
-  --muted: #94a3b8;
-  --sidebar: #0c1628;
+  --bg: #000000;
+  --surface: #0c0e12;
+  --sunken: #121519;
+  --border: #22262e;
+  --text: #f1f3f6;
+  --muted: #9198a3;
+  --sidebar: #000000;
   --color-kobalt: #4da3ff;
-  --color-kobalt-soft: #10294a;
+  --color-kobalt-soft: #0d2440;
   --color-kunyit: #f4c04d;
   --color-kunyit-soft: #3a2d0e;
   --color-hijau: #3ccf8e;
@@ -81,10 +81,16 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
 /* Komponen dasar */
 @utility card { @apply rounded-2xl border border-line bg-surface; }
 @utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 h-9 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none; }
-@utility btn-primary { @apply btn bg-kobalt text-white hover:brightness-110 dark:text-[#0b1424]; }
+@utility btn-primary { @apply btn bg-kobalt text-white hover:brightness-110 dark:text-black; }
 @utility btn-ghost { @apply btn font-medium text-muted hover:text-main hover:bg-black/5 dark:hover:bg-white/5; }
 @utility btn-outline { @apply btn font-medium border border-line bg-surface hover:bg-sunken; }
 @utility input { @apply w-full h-9 rounded-xl border border-line bg-surface px-3 text-sm outline-none placeholder:text-[var(--muted)]/70 focus:border-kobalt focus:ring-2 focus:ring-kobalt/15; }
 @utility textarea { @apply input h-auto py-2 leading-relaxed; }
 @utility label { @apply block text-xs font-semibold text-muted mb-1.5; }
 @utility chip { @apply inline-flex items-center gap-1 rounded-md px-1.5 h-5 text-[11px] font-semibold whitespace-nowrap bg-sunken text-muted border border-line; }
+
+/* Editor blok: menyatu dengan halaman */
+.block-editor .bn-editor { background: transparent; font-family: var(--font-sans); padding-inline: 46px 8px; }
+@media (min-width: 768px) { .block-editor { margin-left: -46px; } }
+.block-editor .bn-container { --bn-colors-editor-background: transparent; --bn-font-family: var(--font-sans); --bn-border-radius: 10px; }
+.block-editor .bn-container[data-color-scheme="dark"] { --bn-colors-menu-background: #0c0e12; --bn-colors-tooltip-background: #121519; }

@@ -5,7 +5,7 @@ import { todayWib, workdaysBetween } from "@/lib/date";
 
 type DailyRow = { user_id: string; day: string; todos_total: number; todos_done: number; outputs_done: number; outputs_approved: number; ideas: number };
 type ReportRow = Pick<DailyReport, "user_id" | "date" | "on_time" | "submitted_at" | "notes" | "problems" | "todo_summary">;
-export type Activity = { at: string; user_id: string; kind: "todo" | "laporan" | "acc"; title: string; meta: string };
+export type Activity = { at: string; user_id: string; kind: "todo" | "laporan" | "acc" | "project"; title: string; meta: string };
 
 export type DayPoint = { day: string; done: number; total: number; reports: number; onTime: number; expected: number };
 export type MemberStat = {

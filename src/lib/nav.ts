@@ -29,7 +29,7 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
     label: "Target",
     items: [
       { href: "/target-kpi", label: "Target KPI", icon: "target" },
-      { href: "/target-mingguan", label: "Target Mingguan", icon: "flag", phase: 3 },
+      { href: "/target-mingguan", label: "Target Mingguan", icon: "flag" },
     ],
   });
 

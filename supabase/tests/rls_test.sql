@@ -214,6 +214,44 @@ select test.check('statistik: leader tidak mendapat angka tim lain',
   (select count(*) = 0 from public.dash_daily(public.today_wib() - 30, public.today_wib()) where user_id = test.uid('Reni')));
 reset role;
 
+-- ================= Target Mingguan (projects) =================
+select test.login('Cindy');
+set role authenticated;
+insert into public.projects(user_id, title, kind) values (auth.uid(), 'Campaign Desember', 'campaign');
+insert into public.projects(user_id, title) values (auth.uid(), 'Rapikan aset Drive');
+select test.check('project: campaign baru menunggu ACC',
+  (select approval = 'menunggu' from public.projects where title = 'Campaign Desember'));
+select test.check('project: jenis lainnya tidak perlu ACC',
+  (select approval = 'tidak_perlu' from public.projects where title = 'Rapikan aset Drive'));
+select test.check('project: member tidak bisa ACC sendiri',
+  test.fails($$update public.projects set approval = 'disetujui' where title = 'Campaign Desember'$$));
+with u as (update public.projects set progress = 100 where title = 'Rapikan aset Drive' returning status, completed_at)
+select test.check('project: progress 100 → selesai + waktu selesai', (select status = 'selesai' and completed_at is not null from u));
+with u as (update public.projects set status = 'berjalan' where title = 'Rapikan aset Drive' returning progress, completed_at)
+select test.check('project: dibuka lagi → progress < 100, waktu selesai kosong', (select progress < 100 and completed_at is null from u));
+select test.check('project: member tidak bisa membuat project untuk orang lain',
+  test.fails(format($$insert into public.projects(user_id, title) values (%L, 'x')$$, test.uid('Mario'))));
+reset role;
+select test.login('Mario');
+set role authenticated;
+select test.check('project: member tidak melihat project orang lain',
+  (select count(*) = 0 from public.projects where user_id = test.uid('Cindy')));
+with u as (update public.projects set title = 'hack' where user_id = test.uid('Cindy') returning 1)
+select test.check('project: member tidak bisa mengubah project orang lain', (select count(*) = 0 from u));
+reset role;
+select test.login('Ilham');
+set role authenticated;
+select test.check('project: leader tim lain tidak melihat project Sosmed',
+  (select count(*) = 0 from public.projects where user_id = test.uid('Cindy')));
+reset role;
+select test.login('Dewi');
+set role authenticated;
+with u as (update public.projects set approval = 'disetujui' where title = 'Campaign Desember' returning approval, approved_by)
+select test.check('project: leader menyetujui campaign anggota', (select approval = 'disetujui' and approved_by = auth.uid() from u));
+reset role;
+select test.check('project: leader dapat notifikasi campaign baru',
+  exists (select 1 from public.notifications where user_id = test.uid('Dewi') and link like '/target-mingguan/%'));
+
 -- ================= Hasil =================
 \o
 select case when ok then 'LULUS' else 'GAGAL' end as hasil, name as uji from test.results order by n;

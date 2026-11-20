@@ -328,12 +328,17 @@ Spesifikasi disetujui Bayu; semua pertanyaan terbuka sudah dijawab.
 - Seed target KPI: `supabase/seed/kpi_indicators.sql` (87 indikator, total bobot tiap orang 100), dijalankan setelah akun dibuat.
 - Dashboard Saya (member) dan Dashboard Tim versi awal (leader & Bayu): status laporan hari ini, to-do, dan disiplin laporan periode.
 
-### Phase 3 — Target Mingguan
+### Phase 3 — Target Mingguan ✅ KODE SELESAI (20 Nov 2026, tunggu migrasi Notion)
 **Isi:** board Not started / In progress / Done, progress manual, halaman editor blok ala Notion (`/`), countdown deadline, jenis project (Campaign / lainnya), member boleh membuat project sendiri, tidak reset otomatis. Migrasi project non-KPI dari Notion.
 
 **Selesai ketika:** project non-KPI sudah pindah dari Notion.
 
 **Catatan:** komponen editor blok di sini dipakai ulang di Phase 4. Bangun sebagai komponen bersama.
+
+**Yang dibangun:** migrasi `0007_target_mingguan.sql` (tabel `projects`, RLS, audit, notifikasi). Board 3 kolom dengan seret-lepas (di HP: tombol pindah status), filter anggota dan jenis, kartu dengan hitung mundur deadline, progress, target/realisasi, status ACC. Halaman project ala Notion: ikon, judul, properti (status, progress, jenis, deadline, target/realisasi, pemilik, persetujuan) dan editor blok `src/components/block-editor.tsx` (BlockNote, ketik `/`, menu berbahasa Indonesia, gambar dikompres ≤ 2 MB, simpan otomatis). Jenis: Campaign, Ide (keduanya perlu ACC leader; Bayu untuk project leader), Iklan, Lainnya. Status ⇔ progress ⇔ waktu selesai dijaga trigger (dipakai KPI kedisiplinan project di Phase 6). 57 uji RLS lulus.
+**Sisa:** migrasi project non-KPI dari Notion (butuh export Notion atau koneksi Notion). Kolom `projects.source = 'notion'` disiapkan untuk menandai hasil migrasi.
+
+**Tampilan (20 Nov 2026):** dominan putih + biru laut (#0b6bcb); hijau/kuning/merah hanya untuk status. Mode gelap berlatar hitam. Huruf Plus Jakarta Sans.
 
 ### Phase 4 — Kalender konten
 **Isi:** kalender per platform (IG, TikTok, IG Story, YouTube), struktur kolom baru (bagian 6), template Instagram/TikTok/YouTube/Instastory/Photo Post, migrasi 74 konten Oktober 2026, **Naskah ACC → otomatis membuat to-do** untuk PIC Eksekutor, link postingan wajib saat Published. Akses: tim Sosmed + Bayu; Dewi mengelola.

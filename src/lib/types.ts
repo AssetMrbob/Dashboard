@@ -71,3 +71,43 @@ export interface Notification {
   id: string; kind: string; title: string; body: string; link: string | null;
   read_at: string | null; created_at: string;
 }
+
+export type ProjectStatus = "belum_mulai" | "berjalan" | "selesai";
+export type ProjectKind = "campaign" | "ide" | "iklan" | "lainnya";
+
+export interface Project {
+  id: string;
+  user_id: string;
+  team_id: string | null;
+  title: string;
+  status: ProjectStatus;
+  progress: number;
+  kind: ProjectKind;
+  deadline: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  target_value: number | null;
+  actual_value: number | null;
+  target_unit: string;
+  approval: ApprovalStatus;
+  approved_by: string | null;
+  approved_at: string | null;
+  icon: string;
+  content: unknown[];
+  source: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export const STATUS_LABEL: Record<ProjectStatus, string> = {
+  belum_mulai: "Belum mulai",
+  berjalan: "Berjalan",
+  selesai: "Selesai",
+};
+export const KIND_LABEL: Record<ProjectKind, string> = {
+  campaign: "Campaign",
+  ide: "Ide",
+  iklan: "Iklan",
+  lainnya: "Lainnya",
+};

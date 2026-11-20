@@ -72,7 +72,7 @@ function ActivityFeed({ items, names }: { items: Activity[]; names: Map<string, 
             </div>
             <div className="min-w-0 flex-1 text-[13px] leading-snug">
               <span className="font-bold">{who?.nickname ?? "Seseorang"}</span>{" "}
-              <span className="text-muted">{a.kind === "laporan" ? "mengirim laporan" : a.kind === "acc" ? (a.meta === "disetujui" ? "mendapat ACC untuk" : "ditolak untuk") : "menyelesaikan"}</span>{" "}
+              <span className="text-muted">{a.kind === "laporan" ? "mengirim laporan" : a.kind === "project" ? "menuntaskan project" : a.kind === "acc" ? (a.meta === "disetujui" ? "mendapat ACC untuk" : "ditolak untuk") : "menyelesaikan"}</span>{" "}
               {a.kind !== "laporan" && <span className="font-medium">{a.title}</span>}
               <div className="text-[11px] text-muted mt-0.5">
                 {formatDate(new Date(a.at).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }), { weekday: "short", day: "numeric", month: "short" })}, {formatTime(a.at)}

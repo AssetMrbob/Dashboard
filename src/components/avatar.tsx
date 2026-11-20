@@ -23,7 +23,7 @@ export function Avatar({ name, url, size = 28, dim = false, className }: {
   return (
     <div
       aria-hidden
-      className={clsx("rounded-full grid place-items-center font-bold shrink-0 select-none", className)}
+      className={clsx("rounded-full grid place-items-center font-bold shrink-0 select-none dark:!bg-kobalt-soft dark:!text-kobalt", dim && "dark:!bg-transparent dark:!text-[var(--muted)]", className)}
       style={{ ...style, fontSize: Math.max(10, size * 0.4), background: dim ? "transparent" : bg, color: dim ? "var(--muted)" : fg, boxShadow: dim ? "inset 0 0 0 1.5px var(--border)" : undefined }}
     >
       {name.slice(0, 1).toUpperCase()}
