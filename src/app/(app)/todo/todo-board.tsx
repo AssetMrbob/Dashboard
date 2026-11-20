@@ -1,12 +1,16 @@
 "use client";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, Plus, Trash2, Sparkles, Check, X, CornerDownLeft } from "lucide-react";
+import {
+  ChevronLeft, ChevronRight, Plus, Trash2, Sparkles, Check, X, Clock, Tag, Type, Layers, Gauge, CalendarDays,
+  BadgeCheck, ArrowRightCircle, Maximize2, CalendarRange,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { OutputType, Profile, Todo } from "@/lib/types";
+import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { addDays, diffDays, formatDate, formatLongDate } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
+import { ProjectBoard } from "@/components/project-board";
 
 type Props = {
   me: Profile;
@@ -18,23 +22,37 @@ type Props = {
   outputTypes: OutputType[];
   categories: string[];
   pending: Todo[];
+  projects: Project[];
 };
 
-export function TodoBoard({ me, target, members, date, today, initial, outputTypes, categories, pending: initialPending }: Props) {
+// Sel "hantu": terlihat seperti teks biasa, jadi kotak input saat disorot/fokus (gaya tabel Notion).
+const cell = "w-full h-9 px-2 bg-transparent rounded-md border border-transparent outline-none text-sm hover:bg-sunken focus:bg-surface focus:border-kobalt/60 disabled:hover:bg-transparent";
+
+// Warna tag kategori tetap per nama.
+const TAGS = ["bg-kobalt-soft text-kobalt", "bg-sosmed-soft text-sosmed", "bg-marketing-soft text-marketing", "bg-sunken text-main border border-line"];
+const tagColor = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAGS[h % TAGS.length]; };
+
+const sortTodos = (a: Todo, b: Todo) =>
+  Number(a.done) - Number(b.done) ||
+  (a.start_time ?? "99").localeCompare(b.start_time ?? "99") ||
+  a.sort_order - b.sort_order;
+
+export function TodoBoard({ me, target, members, date, today, initial, outputTypes, categories, pending: initialPending, projects }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [todos, setTodos] = useState(initial);
   const [pending, setPending] = useState(initialPending);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
+  const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [, startTransition] = useTransition();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const newRef = useRef<HTMLInputElement>(null);
 
   const isOwn = target.id === me.id;
   const canEdit = isOwn || me.role !== "member";
+  const tomorrow = addDays(today, 1);
   const doneCount = todos.filter((t) => t.done).length;
-  const sorted = [...todos].sort((a, b) => Number(a.done) - Number(b.done) || a.sort_order - b.sort_order);
+  const sorted = [...todos].sort(sortTodos);
 
   function go(params: { u?: string; d?: string }) {
     const q = new URLSearchParams();
@@ -45,16 +63,14 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
     startTransition(() => router.push(`/todo${q.size ? `?${q}` : ""}`));
   }
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
+  async function add(title: string) {
     const t = title.trim();
     if (!t) return;
-    setTitle("");
-    const { data, error } = await supabase.from("todos")
-      .insert({ user_id: target.id, title: t, date }).select().single<Todo>();
+    setDraft("");
+    const { data, error } = await supabase.from("todos").insert({ user_id: target.id, title: t, date }).select().single<Todo>();
     if (error) return setError("Gagal menambah to-do. Coba lagi.");
     setTodos((xs) => [...xs, data]);
-    inputRef.current?.focus();
+    newRef.current?.focus();
   }
 
   async function patch(id: string, changes: Partial<Todo>) {
@@ -79,42 +95,27 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
   async function decide(t: Todo, approval: "disetujui" | "ditolak") {
     setPending((xs) => xs.filter((x) => x.id !== t.id));
     const { error } = await supabase.from("todos").update({ approval }).eq("id", t.id);
-    if (error) {
-      setPending((xs) => [t, ...xs]);
-      setError(error.message);
-    }
+    if (error) { setPending((xs) => [t, ...xs]); setError(error.message); }
     if (t.user_id === target.id) setTodos((xs) => xs.map((x) => (x.id === t.id ? { ...x, approval } : x)));
   }
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.nickname ?? "";
+  const tab = date === today ? "today" : date === tomorrow ? "tomorrow" : "other";
+  const tabCls = (on: boolean) => clsx("inline-flex items-center gap-2 h-9 px-3 rounded-xl text-sm cursor-pointer", on ? "bg-sunken font-bold" : "text-muted hover:text-main hover:bg-sunken/60");
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">To-do{!isOwn && <span className="text-muted font-normal"> · {target.nickname}</span>}</h1>
-          <p className="text-sm text-muted mt-0.5">{formatLongDate(date)}</p>
-        </div>
-        <div className="flex items-center gap-1">
-          <button className="btn-outline h-8 px-2" onClick={() => go({ d: addDays(date, -1) })} aria-label="Hari sebelumnya"><ChevronLeft className="size-4" /></button>
-          <button className={clsx("btn-outline h-8 px-3 text-[13px]", date === today && "font-semibold")} onClick={() => go({ d: today })}>Hari ini</button>
-          <button className="btn-outline h-8 px-2" onClick={() => go({ d: addDays(date, 1) })} aria-label="Hari berikutnya"><ChevronRight className="size-4" /></button>
-        </div>
+      <div className="mb-5">
+        <h1 className="text-[26px] font-extrabold tracking-tight">{isOwn ? "To-do saya" : `To-do ${target.nickname}`}</h1>
+        <p className="text-sm text-muted mt-0.5">{formatLongDate(date)}</p>
       </div>
 
-      {/* Pilih anggota (leader & Bayu) */}
       {members.length > 1 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1 mb-5 -mx-1 px-1">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 mb-4 -mx-1 px-1">
           {members.map((m) => (
-            <button
-              key={m.id}
-              onClick={() => go({ u: m.id })}
-              className={clsx(
-                "flex items-center gap-1.5 h-8 pl-1 pr-3 rounded-full border text-[13px] whitespace-nowrap cursor-pointer",
-                m.id === target.id ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-line bg-surface text-muted hover:text-main",
-              )}
-            >
+            <button key={m.id} onClick={() => go({ u: m.id })}
+              className={clsx("flex items-center gap-1.5 h-8 pl-1 pr-3 rounded-full border text-[13px] whitespace-nowrap cursor-pointer",
+                m.id === target.id ? "border-kobalt bg-kobalt-soft text-kobalt font-semibold" : "border-line bg-surface text-muted hover:text-main")}>
               <Avatar name={m.nickname} url={m.avatar_url} size={22} />
               {m.id === me.id ? "Saya" : m.nickname}
             </button>
@@ -122,25 +123,15 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
         </div>
       )}
 
-      {error && (
-        <div className="mb-4 text-sm text-red-600 flex items-center justify-between">
-          {error}
-          <button className="btn-ghost h-7 px-2" onClick={() => setError("")}><X className="size-3.5" /></button>
-        </div>
-      )}
-
-      {/* Menunggu persetujuan */}
       {pending.length > 0 && (
         <section className="card mb-5">
-          <div className="px-4 pt-3 pb-2 text-[13px] font-medium flex items-center gap-2">
-            Menunggu persetujuan <span className="chip">{pending.length}</span>
-          </div>
+          <div className="px-4 pt-3 pb-2 text-[13px] font-bold flex items-center gap-2">Menunggu persetujuan <span className="chip">{pending.length}</span></div>
           <ul className="divide-y divide-[var(--border)]">
             {pending.map((t) => (
               <li key={t.id} className="flex items-center gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="text-[13px] truncate">{t.title}</div>
-                  <div className="text-xs text-muted">{nameOf(t.user_id)} · {t.output_type} · {formatDate(t.date)}</div>
+                  <div className="text-xs text-muted">{nameOf(t.user_id)}, {t.output_type}, {formatDate(t.date)}</div>
                 </div>
                 <button className="btn-outline h-8 px-2.5 text-[13px]" onClick={() => decide(t, "ditolak")}>Tolak</button>
                 <button className="btn-primary h-8 px-2.5 text-[13px]" onClick={() => decide(t, "disetujui")}><Check className="size-3.5" />Setujui</button>
@@ -150,168 +141,201 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
         </section>
       )}
 
-      {/* Progress hari ini */}
-      <div className="flex items-center gap-3 mb-3">
-        <div className="flex-1 h-1.5 rounded-full bg-black/[.06] dark:bg-white/10 overflow-hidden">
-          <div className="h-full bg-emerald-500 transition-all" style={{ width: `${todos.length ? (doneCount / todos.length) * 100 : 0}%` }} />
+      {/* Tab tampilan + tombol Baru */}
+      <div className="flex flex-wrap items-center gap-2 mb-1">
+        <div className="flex items-center gap-1">
+          <button onClick={() => go({ d: today })} className={tabCls(tab === "today")}>
+            <BadgeCheck className={clsx("size-[18px]", tab === "today" && "text-kobalt")} />Hari ini
+          </button>
+          <button onClick={() => go({ d: tomorrow })} className={tabCls(tab === "tomorrow")}>
+            <ArrowRightCircle className={clsx("size-[18px]", tab === "tomorrow" && "text-kobalt")} />Besok
+          </button>
+          <label className={clsx(tabCls(tab === "other"), "relative")}>
+            <CalendarRange className={clsx("size-[18px]", tab === "other" && "text-kobalt")} />
+            {tab === "other" ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "Tanggal lain"}
+            <input type="date" value={date} onChange={(e) => e.target.value && go({ d: e.target.value })} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Pilih tanggal" />
+          </label>
         </div>
-        <span className="text-xs text-muted tabular-nums">{doneCount}/{todos.length} selesai</span>
+        <div className="ml-auto flex items-center gap-1">
+          <button className="btn-ghost h-9 px-2" onClick={() => go({ d: addDays(date, -1) })} aria-label="Hari sebelumnya"><ChevronLeft className="size-4" /></button>
+          <button className="btn-ghost h-9 px-2" onClick={() => go({ d: addDays(date, 1) })} aria-label="Hari berikutnya"><ChevronRight className="size-4" /></button>
+          {canEdit && <button className="btn-primary h-9 ml-1" onClick={() => newRef.current?.focus()}><Plus className="size-4" />Baru</button>}
+        </div>
       </div>
 
-      <div className="card overflow-hidden">
-        {canEdit && (
-          <form onSubmit={add} className="flex items-center gap-2 px-4 h-12 border-b border-line">
-            <Plus className="size-4 text-muted shrink-0" />
-            <input
-              ref={inputRef}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Tambah to-do, tekan Enter"
-              className="flex-1 bg-transparent outline-none text-sm placeholder:text-zinc-400"
-            />
-            {title && <CornerDownLeft className="size-3.5 text-muted" />}
-          </form>
-        )}
+      {error && (
+        <div className="my-2 text-sm text-merah flex items-center justify-between">
+          {error}<button className="btn-ghost h-7 px-2" onClick={() => setError("")}><X className="size-3.5" /></button>
+        </div>
+      )}
 
-        {sorted.length === 0 && <div className="text-sm text-muted text-center py-12">Belum ada to-do untuk hari ini.</div>}
-
-        <ul className="divide-y divide-[var(--border)]">
-          {sorted.map((t) => (
-            <TodoRow
-              key={t.id}
-              t={t}
-              today={today}
-              open={openId === t.id}
-              canEdit={canEdit}
-              onToggleOpen={() => setOpenId(openId === t.id ? null : t.id)}
-              onPatch={(c) => patch(t.id, c)}
-              onRemove={() => remove(t.id)}
-              outputTypes={outputTypes}
-              categories={categories}
-            />
-          ))}
-        </ul>
+      {/* Tabel to-do */}
+      <div className="overflow-x-auto -mx-1 px-1">
+        <table className="w-full text-sm min-w-[760px] border-collapse">
+          <thead>
+            <tr className="border-b border-line text-muted text-[13px]">
+              <th className="w-10 py-2 pl-2 text-left"><span className="sr-only">Selesai</span><Check className="size-4" strokeWidth={2.5} /></th>
+              <th className="w-28 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Clock className="size-4" />Jam</span></th>
+              <th className="w-40 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Tag className="size-4" />Kategori</span></th>
+              <th className="py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Type className="size-4" />Tugas</span></th>
+              <th className="w-40 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Layers className="size-4" />Jenis output</span></th>
+              <th className="w-32 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Gauge className="size-4" />Progress</span></th>
+              <th className="w-36 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><CalendarDays className="size-4" />Deadline</span></th>
+              <th className="w-10" />
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((t) => (
+              <Row key={t.id} t={t} today={today} canEdit={canEdit} open={openId === t.id}
+                onToggleOpen={() => setOpenId(openId === t.id ? null : t.id)}
+                onPatch={(c) => patch(t.id, c)} onRemove={() => remove(t.id)}
+                outputTypes={outputTypes} categories={categories} />
+            ))}
+            {canEdit && (
+              <tr className="border-b border-line">
+                <td className="pl-2.5"><Plus className="size-4 text-muted" /></td>
+                <td colSpan={7} className="py-1">
+                  <form onSubmit={(e) => { e.preventDefault(); void add(draft); }}>
+                    <input ref={newRef} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="To-do baru"
+                      placeholder={sorted.length ? "Baris baru: ketik tugas lalu tekan Enter" : "Ketik tugas pertama lalu tekan Enter"}
+                      className={clsx(cell, "placeholder:text-[var(--muted)]")} />
+                  </form>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
-      <p className="text-xs text-muted mt-3">To-do yang belum selesai otomatis pindah ke hari berikutnya. Hanya yang dicentang dihitung ke KPI.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-3 text-xs text-muted">
+        <span className="tabular-nums">{doneCount} dari {todos.length} selesai</span>
+        <span>Yang belum selesai otomatis pindah ke hari berikutnya. Hanya yang dicentang dihitung ke KPI.</span>
+      </div>
+
+      {/* Project (Target Mingguan) */}
+      <section className="mt-12">
+        <h2 className="text-xl font-extrabold tracking-tight mb-3">Project</h2>
+        <ProjectBoard initial={projects} today={today} owner={target} canEdit={canEdit} compact />
+      </section>
     </div>
   );
 }
 
-function TodoRow({
-  t, today, open, canEdit, onToggleOpen, onPatch, onRemove, outputTypes, categories,
-}: {
-  t: Todo; today: string; open: boolean; canEdit: boolean;
-  onToggleOpen: () => void; onPatch: (c: Partial<Todo>) => void; onRemove: () => void;
-  outputTypes: OutputType[]; categories: string[];
+function Row({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputTypes, categories }: {
+  t: Todo; today: string; canEdit: boolean; open: boolean; onToggleOpen: () => void;
+  onPatch: (c: Partial<Todo>) => void; onRemove: () => void; outputTypes: OutputType[]; categories: string[];
 }) {
-  const [draft, setDraft] = useState(t.title);
+  const [title, setTitle] = useState(t.title);
+  const [cat, setCat] = useState(t.category ?? "");
+  const [editingCat, setEditingCat] = useState(false);
   const [notes, setNotes] = useState(t.notes);
   const [progress, setProgress] = useState(t.progress);
   const [seen, setSeen] = useState(t.progress);
   if (t.progress !== seen) { setSeen(t.progress); setProgress(t.progress); }
+
+  const d = t.deadline ? diffDays(today, t.deadline) : null;
+  const deadlineTone = t.done || d === null ? "" : d < 0 ? "text-merah font-semibold" : d <= 1 ? "text-[#9a6a00] dark:text-kunyit font-semibold" : "";
   const commitProgress = () => progress !== t.progress && onPatch({ progress });
 
   return (
-    <li className={clsx(open && "bg-black/[.015] dark:bg-white/[.02]")}>
-      <div className="flex items-start gap-3 px-4 py-3">
-        <button
-          disabled={!canEdit}
-          onClick={() => onPatch({ done: !t.done })}
-          aria-label={t.done ? "Tandai belum selesai" : "Tandai selesai"}
-          className={clsx(
-            "mt-0.5 size-[18px] shrink-0 rounded-md border grid place-items-center transition-colors cursor-pointer",
-            t.done ? "bg-emerald-500 border-emerald-500 text-white" : "border-zinc-300 dark:border-zinc-600 hover:border-zinc-500",
+    <Fragment>
+      <tr className={clsx("group border-b border-line hover:bg-sunken/50", open && "bg-sunken/50")}>
+        <td className="pl-2 py-1">
+          <button disabled={!canEdit} onClick={() => onPatch({ done: !t.done })} aria-label={t.done ? "Tandai belum selesai" : "Tandai selesai"}
+            className={clsx("size-[18px] rounded-[5px] border grid place-items-center transition-colors cursor-pointer disabled:cursor-default",
+              t.done ? "bg-kobalt border-kobalt text-white dark:text-black" : "border-[var(--muted)]/50 hover:border-kobalt")}>
+            {t.done && <Check className="size-3" strokeWidth={3.5} />}
+          </button>
+        </td>
+        <td className="px-0.5">
+          <input type="time" disabled={!canEdit} value={t.start_time?.slice(0, 5) ?? ""} aria-label="Jam"
+            onChange={(e) => onPatch({ start_time: e.target.value || null })}
+            data-empty={!t.start_time} className={clsx(cell, "cell-pick tabular-nums")} />
+        </td>
+        <td className="px-0.5">
+          {editingCat || !cat ? (
+            <>
+              <input list={`cat-${t.id}`} disabled={!canEdit} value={cat} placeholder={canEdit ? "Pilih" : ""} aria-label="Kategori" autoFocus={editingCat}
+                onChange={(e) => setCat(e.target.value)}
+                onBlur={() => { setEditingCat(false); if ((cat.trim() || null) !== t.category) onPatch({ category: cat.trim() || null }); }}
+                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                className={clsx(cell, "placeholder:text-[var(--muted)]/50")} />
+              <datalist id={`cat-${t.id}`}>{categories.map((c) => <option key={c} value={c} />)}</datalist>
+            </>
+          ) : (
+            <button disabled={!canEdit} onClick={() => setEditingCat(true)} className="h-9 px-2 w-full text-left rounded-md hover:bg-sunken cursor-pointer disabled:cursor-default">
+              <span className={clsx("inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold max-w-full truncate", tagColor(cat))}>{cat}</span>
+            </button>
           )}
-        >
-          {t.done && <Check className="size-3" strokeWidth={3} />}
-        </button>
-        <button onClick={onToggleOpen} className="flex-1 min-w-0 text-left cursor-pointer">
-          <div className={clsx("text-sm leading-snug", t.done && "text-muted line-through decoration-zinc-300 dark:decoration-zinc-600")}>{t.title}</div>
-          <Chips t={t} today={today} />
-        </button>
-      </div>
-
-      {open && (
-        <div className="px-4 pb-4 pl-11 grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="label">Judul</label>
-            <input className="input" value={draft} disabled={!canEdit}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={() => draft.trim() && draft !== t.title && onPatch({ title: draft.trim() })} />
+        </td>
+        <td className="px-0.5">
+          <div className="flex items-center gap-1.5">
+            <input disabled={!canEdit} value={title} aria-label="Tugas"
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => (title.trim() && title !== t.title ? onPatch({ title: title.trim() }) : setTitle(t.title))}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              className={clsx(cell, "font-medium min-w-0", t.done && "text-muted line-through decoration-[var(--muted)]/50")} />
+            <span className="flex items-center gap-1 shrink-0">
+              {t.is_idea && <span className="chip" title="Ide baru / Trend"><Sparkles className="size-3" /></span>}
+              {t.carried_from && <span className="chip" title="Dipindah otomatis dari hari sebelumnya">dari {formatDate(t.carried_from)}</span>}
+              {t.approval === "menunggu" && t.done && <span className="chip !bg-kunyit-soft !text-[#8a5c00] dark:!text-kunyit !border-transparent">Menunggu ACC</span>}
+              {t.approval === "disetujui" && <span className="chip !bg-hijau-soft !text-hijau !border-transparent">ACC</span>}
+              {t.approval === "ditolak" && <span className="chip !bg-merah-soft !text-merah !border-transparent">Ditolak</span>}
+            </span>
           </div>
-          <div className="sm:col-span-2">
-            <label className="label">Progress · {progress}%</label>
-            <input type="range" min={0} max={100} step={10} value={progress} disabled={!canEdit}
-              onChange={(e) => setProgress(Number(e.target.value))}
-              onPointerUp={commitProgress} onKeyUp={commitProgress} onBlur={commitProgress}
-              className="w-full accent-zinc-900 dark:accent-white" />
-          </div>
-          <div>
-            <label className="label">Jenis output (dipakai KPI)</label>
-            <select className="input" value={t.output_type ?? ""} disabled={!canEdit}
-              onChange={(e) => onPatch({ output_type: e.target.value || null })}>
-              <option value="">— Bukan output KPI —</option>
-              {outputTypes.map((o) => <option key={o.id} value={o.name}>{o.name}{o.needs_approval ? " · perlu ACC" : ""}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label">Kategori</label>
-            <input className="input" list={`cat-${t.id}`} defaultValue={t.category ?? ""} disabled={!canEdit}
-              placeholder="mis. Request"
-              onBlur={(e) => (e.target.value.trim() || null) !== t.category && onPatch({ category: e.target.value.trim() || null })} />
-            <datalist id={`cat-${t.id}`}>{categories.map((c) => <option key={c} value={c} />)}</datalist>
-          </div>
-          <div>
-            <label className="label">Deadline</label>
-            <input type="date" className="input" value={t.deadline ?? ""} disabled={!canEdit}
-              onChange={(e) => onPatch({ deadline: e.target.value || null })} />
-          </div>
-          <div className="flex items-end">
-            <label className="flex items-center gap-2 h-9 text-sm cursor-pointer select-none">
-              <input type="checkbox" checked={t.is_idea} disabled={!canEdit}
-                onChange={(e) => onPatch({ is_idea: e.target.checked })}
-                className="size-4 accent-zinc-900 dark:accent-white" />
-              Ide baru / Trend
-            </label>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="label">Catatan</label>
-            <textarea className="textarea" rows={2} value={notes} disabled={!canEdit}
-              onChange={(e) => setNotes(e.target.value)}
-              onBlur={() => notes !== t.notes && onPatch({ notes })} />
-          </div>
-          {canEdit && (
-            <div className="sm:col-span-2 flex justify-between items-center">
-              <span className="text-xs text-muted">{t.done_at ? `Selesai ${new Date(t.done_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" })}` : ""}</span>
-              <button className="btn-ghost h-8 px-2 text-red-600 hover:text-red-700" onClick={onRemove}><Trash2 className="size-4" />Hapus</button>
+        </td>
+        <td className="px-0.5">
+          <select disabled={!canEdit} value={t.output_type ?? ""} aria-label="Jenis output"
+            onChange={(e) => onPatch({ output_type: e.target.value || null })}
+            className={clsx(cell, "appearance-none cursor-pointer", !t.output_type && "text-transparent hover:text-[var(--muted)] focus:text-main")}>
+            <option value="">Bukan output</option>
+            {outputTypes.map((o) => <option key={o.id} value={o.name}>{o.name}{o.needs_approval ? " (perlu ACC)" : ""}</option>)}
+          </select>
+        </td>
+        <td className="px-2">
+          <div className="group/p relative flex items-center gap-2 h-9">
+            <div className="flex-1 h-1.5 rounded-full bg-sunken overflow-hidden">
+              <div className={clsx("h-full rounded-full", t.done ? "bg-hijau" : "bg-kobalt")} style={{ width: `${progress}%` }} />
             </div>
-          )}
-        </div>
+            <span className="text-xs tabular-nums w-8 text-right text-muted">{progress}%</span>
+            {canEdit && (
+              <input type="range" min={0} max={100} step={10} value={progress} aria-label="Progress"
+                onChange={(e) => setProgress(Number(e.target.value))} onPointerUp={commitProgress} onKeyUp={commitProgress}
+                className="progress-range absolute inset-y-0 left-0 right-10 opacity-0 group-hover/p:opacity-100 focus:opacity-100 cursor-pointer" />
+            )}
+          </div>
+        </td>
+        <td className="px-0.5">
+          <input type="date" disabled={!canEdit} value={t.deadline ?? ""} aria-label="Deadline"
+            onChange={(e) => onPatch({ deadline: e.target.value || null })}
+            data-empty={!t.deadline} className={clsx(cell, "cell-pick", deadlineTone)} />
+        </td>
+        <td className="pr-1 text-right">
+          <button onClick={onToggleOpen} className="btn-ghost h-8 px-2 opacity-40 group-hover:opacity-100 focus:opacity-100" aria-label="Buka detail" title="Buka detail">
+            <Maximize2 className="size-3.5" />
+          </button>
+        </td>
+      </tr>
+      {open && (
+        <tr className="border-b border-line bg-sunken/50">
+          <td />
+          <td colSpan={7} className="px-2 pb-4 pt-1">
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
+              <textarea className="textarea" rows={2} value={notes} disabled={!canEdit} placeholder="Catatan untuk to-do ini"
+                onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== t.notes && onPatch({ notes })} />
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-2 h-9 px-3 rounded-xl border border-line bg-surface text-sm cursor-pointer select-none">
+                  <input type="checkbox" checked={t.is_idea} disabled={!canEdit} onChange={(e) => onPatch({ is_idea: e.target.checked })} className="size-4 accent-[var(--color-kobalt)]" />
+                  Ide baru / Trend
+                </label>
+                {canEdit && <button className="btn-ghost h-9 px-3 hover:text-merah" onClick={onRemove}><Trash2 className="size-4" />Hapus</button>}
+              </div>
+            </div>
+            {t.done_at && (
+              <p className="text-xs text-muted mt-2">Selesai {new Date(t.done_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" })}</p>
+            )}
+          </td>
+        </tr>
       )}
-    </li>
+    </Fragment>
   );
-}
-
-function Chips({ t, today }: { t: Todo; today: string }) {
-  const chips: React.ReactNode[] = [];
-  if (t.output_type) chips.push(<span key="o" className="chip !bg-accent-soft !text-accent">{t.output_type}</span>);
-  if (t.category) chips.push(<span key="c" className="chip">{t.category}</span>);
-  if (t.is_idea) chips.push(<span key="i" className="chip"><Sparkles className="size-3" />Ide</span>);
-  if (!t.done && t.progress > 0) chips.push(<span key="p" className="chip tabular-nums">{t.progress}%</span>);
-  if (t.deadline) {
-    const d = diffDays(today, t.deadline);
-    const late = !t.done && d < 0;
-    const soon = !t.done && d >= 0 && d <= 1;
-    chips.push(
-      <span key="d" className={clsx("chip", late && "!bg-red-50 !text-red-700 dark:!bg-red-950/50 dark:!text-red-300", soon && "!bg-amber-50 !text-amber-800 dark:!bg-amber-950/50 dark:!text-amber-300")}>
-        {t.done ? `Deadline ${formatDate(t.deadline)}` : d < 0 ? `Lewat ${-d} hari` : d === 0 ? "Deadline hari ini" : d === 1 ? "Deadline besok" : `Deadline ${formatDate(t.deadline)}`}
-      </span>,
-    );
-  }
-  if (t.carried_from) chips.push(<span key="cf" className="chip">dari {formatDate(t.carried_from)}</span>);
-  if (t.approval === "menunggu" && t.done) chips.push(<span key="a" className="chip !bg-amber-50 !text-amber-800 dark:!bg-amber-950/50 dark:!text-amber-300">Menunggu ACC</span>);
-  if (t.approval === "disetujui") chips.push(<span key="a" className="chip !bg-emerald-50 !text-emerald-700 dark:!bg-emerald-950/50 dark:!text-emerald-300">ACC</span>);
-  if (t.approval === "ditolak") chips.push(<span key="a" className="chip !bg-red-50 !text-red-700 dark:!bg-red-950/50 dark:!text-red-300">Ditolak</span>);
-  if (!chips.length) return null;
-  return <div className="flex flex-wrap gap-1 mt-1.5">{chips}</div>;
 }

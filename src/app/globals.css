@@ -94,3 +94,17 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
 @media (min-width: 768px) { .block-editor { margin-left: -46px; } }
 .block-editor .bn-container { --bn-colors-editor-background: transparent; --bn-font-family: var(--font-sans); --bn-border-radius: 10px; }
 .block-editor .bn-container[data-color-scheme="dark"] { --bn-colors-menu-background: #0c0e12; --bn-colors-tooltip-background: #121519; }
+.block-editor .bn-inline-content::before { font-style: normal !important; }
+/* Slider progress tipis: hanya jempolnya yang terlihat di atas bar */
+.progress-range { -webkit-appearance: none; appearance: none; background: transparent; height: 16px; }
+.progress-range::-webkit-slider-runnable-track { background: transparent; height: 6px; }
+.progress-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4px; border-radius: 999px; background: var(--surface); border: 2px solid var(--color-kobalt); }
+.progress-range::-moz-range-track { background: transparent; }
+.progress-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 999px; background: var(--surface); border: 2px solid var(--color-kobalt); }
+
+/* Sel tanggal/jam di tabel: kosong = benar-benar kosong (seperti Notion), ikon kalender muncul saat disorot */
+.dark input, .dark select { color-scheme: dark; }
+.cell-pick::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
+.cell-pick:hover::-webkit-calendar-picker-indicator, .cell-pick:focus::-webkit-calendar-picker-indicator { opacity: .55; }
+.cell-pick[data-empty="true"]:not(:focus):not(:hover) { color: transparent; }
+.cell-pick[data-empty="true"]:not(:focus):not(:hover)::-webkit-datetime-edit { color: transparent; }

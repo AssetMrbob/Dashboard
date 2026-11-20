@@ -34,6 +34,7 @@ export interface Todo {
   approval: ApprovalStatus;
   approved_by: string | null;
   carried_from: string | null;
+  start_time: string | null;
   sort_order: number;
 }
 
@@ -95,6 +96,7 @@ export interface Project {
   icon: string;
   content: unknown[];
   source: string;
+  archived: boolean;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -111,3 +113,4 @@ export const KIND_LABEL: Record<ProjectKind, string> = {
   iklan: "Iklan",
   lainnya: "Lainnya",
 };
+export const PROJECT_FIELDS = "id,user_id,team_id,title,status,progress,kind,deadline,completed_at,target_value,actual_value,target_unit,approval,icon,archived,sort_order,updated_at";

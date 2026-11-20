@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { getMe, isLeaderOrAdmin } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import { todayWib } from "@/lib/date";
-import type { OutputType, Todo } from "@/lib/types";
+import type { OutputType, Project, Todo } from "@/lib/types";
+import { PROJECT_FIELDS } from "@/lib/types";
 import { TodoBoard } from "./todo-board";
 
 export default async function TodoPage({ searchParams }: { searchParams: Promise<{ u?: string; d?: string }> }) {
@@ -20,9 +21,9 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
   // To-do belum selesai dari hari sebelumnya pindah ke hari ini.
   if (userId === profile.id) await supabase.rpc("carry_over_todos", { p_user: profile.id });
 
-  const [{ data: todos }, { data: outputTypes }, { data: cats }, { data: pending }] = await Promise.all([
+  const [{ data: todos }, { data: outputTypes }, { data: cats }, { data: pending }, { data: projects }] = await Promise.all([
     supabase.from("todos").select("*").eq("user_id", userId).eq("date", date)
-      .order("done").order("sort_order").returns<Todo[]>(),
+      .order("done").order("start_time", { nullsFirst: false }).order("sort_order").returns<Todo[]>(),
     supabase.from("output_types").select("*").eq("team_id", target.team_id ?? "").order("sort_order").returns<OutputType[]>(),
     supabase.from("todos").select("category").eq("user_id", userId).not("category", "is", null)
       .order("created_at", { ascending: false }).limit(200),
@@ -30,6 +31,7 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
       ? supabase.from("todos").select("*").eq("approval", "menunggu").eq("done", true)
           .neq("user_id", profile.id).order("done_at").returns<Todo[]>()
       : Promise.resolve({ data: [] as Todo[] }),
+    supabase.from("projects").select(PROJECT_FIELDS).eq("user_id", userId).order("sort_order").returns<Project[]>(),
   ]);
 
   const categories = [...new Set(["Request", ...(cats ?? []).map((c) => c.category as string)])].slice(0, 20);
@@ -46,6 +48,7 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
       outputTypes={outputTypes ?? []}
       categories={categories}
       pending={pending ?? []}
+      projects={projects ?? []}
     />
   );
 }
