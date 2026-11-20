@@ -1,0 +1,73 @@
+export type Role = "member" | "leader" | "super_admin";
+export type ApprovalStatus = "tidak_perlu" | "menunggu" | "disetujui" | "ditolak";
+export type KpiSource = "otomatis" | "semi_otomatis" | "manual" | "dikosongkan";
+
+export interface Team { id: string; slug: string; name: string; leader_id: string | null }
+
+export interface Profile {
+  id: string;
+  full_name: string;
+  nickname: string;
+  email: string;
+  job_title: string;
+  role: Role;
+  team_id: string | null;
+  fills_daily: boolean;
+  active: boolean;
+  avatar_url: string | null;
+}
+
+export interface Todo {
+  id: string;
+  user_id: string;
+  team_id: string | null;
+  date: string;
+  title: string;
+  notes: string;
+  progress: number;
+  done: boolean;
+  done_at: string | null;
+  deadline: string | null;
+  output_type: string | null;
+  category: string | null;
+  is_idea: boolean;
+  approval: ApprovalStatus;
+  approved_by: string | null;
+  carried_from: string | null;
+  sort_order: number;
+}
+
+export interface OutputType { id: string; team_id: string; name: string; needs_approval: boolean; sort_order: number }
+
+export interface Period { id: string; start_date: string; end_date: string; status: "akan_datang" | "berjalan" | "arsip" }
+
+export interface KpiIndicator {
+  id: string;
+  user_id: string;
+  period_id: string;
+  sort_order: number;
+  name: string;
+  weight: number;
+  target: number;
+  unit: string;
+  direction: "max" | "min";
+  source: KpiSource;
+  rule: string;
+}
+
+export interface DailyReport {
+  id: string;
+  user_id: string;
+  date: string;
+  submitted_at: string;
+  on_time: boolean;
+  notes: string;
+  problems: string;
+  todo_summary: { title: string; done: boolean; progress: number; output_type: string | null }[];
+  extras: Record<string, unknown>;
+}
+
+export interface Notification {
+  id: string; kind: string; title: string; body: string; link: string | null;
+  read_at: string | null; created_at: string;
+}

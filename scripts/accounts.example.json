@@ -1,0 +1,12 @@
+[
+  { "nickname": "Bayu",   "full_name": "Bayu",                 "email": "bayu@ganti.com",   "job_title": "SPV Creative Marketing",    "role": "super_admin", "team": null,        "fills_daily": false },
+  { "nickname": "Dewi",   "full_name": "Dewi",                 "email": "dewi@ganti.com",   "job_title": "Leader Sosmed",             "role": "leader",      "team": "sosmed" },
+  { "nickname": "Mario",  "full_name": "Mario",                "email": "mario@ganti.com",  "job_title": "Social Media Officer",      "role": "member",      "team": "sosmed" },
+  { "nickname": "Cindy",  "full_name": "Cindy",                "email": "cindy@ganti.com",  "job_title": "Content Creator",           "role": "member",      "team": "sosmed" },
+  { "nickname": "Sulton", "full_name": "Sulton",               "email": "sulton@ganti.com", "job_title": "Video Editor",              "role": "member",      "team": "sosmed" },
+  { "nickname": "Zakki",  "full_name": "Zakki",                "email": "zakki@ganti.com",  "job_title": "Desain Grafis",             "role": "member",      "team": "sosmed" },
+  { "nickname": "Ilham",  "full_name": "Ilham",                "email": "ilham@ganti.com",  "job_title": "Leader Marketing",          "role": "leader",      "team": "marketing" },
+  { "nickname": "Reni",   "full_name": "Desnita Dwireni",      "email": "reni@ganti.com",   "job_title": "Content Creator Marketing", "role": "member",      "team": "marketing" },
+  { "nickname": "Amar",   "full_name": "Amar",                 "email": "amar@ganti.com",   "job_title": "Video Editor",              "role": "member",      "team": "marketing" },
+  { "nickname": "Alin",   "full_name": "Linda",                "email": "alin@ganti.com",   "job_title": "Desain Grafis",             "role": "member",      "team": "marketing" }
+]
