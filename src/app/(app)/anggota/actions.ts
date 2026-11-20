@@ -1,16 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { getMe } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
 import type { Role } from "@/lib/types";
 
-type Result = { ok: boolean; message: string };
+// Semua aksi memanggil fungsi database admin_* dengan sesi pengguna.
+// Fungsi tersebut sendiri menolak siapa pun selain super admin (lihat 0004_admin_akun.sql).
 
-async function requireAdmin() {
-  const { profile } = await getMe();
-  if (profile.role !== "super_admin") throw new Error("Hanya Bayu yang bisa mengelola akun");
-  return profile;
-}
+type Result = { ok: boolean; message: string };
 
 function randomPassword() {
   const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -18,92 +14,58 @@ function randomPassword() {
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
-export async function saveMember(_: Result, form: FormData): Promise<Result> {
-  try {
-    await requireAdmin();
-    const admin = createAdminClient();
-    const id = String(form.get("id") || "");
-    const role = String(form.get("role")) as Role;
-    const teamId = String(form.get("team_id") || "") || null;
-    const fields = {
-      full_name: String(form.get("full_name")).trim(),
-      nickname: String(form.get("nickname")).trim(),
-      email: String(form.get("email")).trim().toLowerCase(),
-      job_title: String(form.get("job_title")).trim(),
-      role,
-      team_id: role === "super_admin" ? null : teamId,
-      fills_daily: form.get("fills_daily") === "on",
-    };
-    if (!fields.full_name || !fields.nickname || !fields.email) return { ok: false, message: "Nama, panggilan, dan email wajib diisi." };
-    if (role !== "super_admin" && !teamId) return { ok: false, message: "Pilih tim." };
+const clean = (m: string) => m.replace(/^.*?:\s*/, "") || m;
 
-    if (id) {
-      const { error: e1 } = await admin.auth.admin.updateUserById(id, { email: fields.email, email_confirm: true });
-      if (e1) return { ok: false, message: `Gagal mengubah email: ${e1.message}` };
-      const { error } = await admin.from("profiles").update(fields).eq("id", id);
-      if (error) return { ok: false, message: `Gagal menyimpan: ${error.message}` };
-    } else {
-      const password = String(form.get("password") || "") || randomPassword();
-      const { data, error: e1 } = await admin.auth.admin.createUser({ email: fields.email, password, email_confirm: true });
-      if (e1 || !data.user) return { ok: false, message: `Gagal membuat akun: ${e1?.message}` };
-      const { error } = await admin.from("profiles").insert({ id: data.user.id, ...fields });
-      if (error) {
-        await admin.auth.admin.deleteUser(data.user.id);
-        return { ok: false, message: `Gagal menyimpan profil: ${error.message}` };
-      }
-      await syncLeader(admin, data.user.id, role, fields.team_id);
-      revalidatePath("/anggota");
-      return { ok: true, message: `Akun dibuat. Password awal: ${password}` };
-    }
-    await syncLeader(admin, id, role, fields.team_id);
+export async function saveMember(_: Result, form: FormData): Promise<Result> {
+  const { supabase, profile } = await getMe();
+  if (profile.role !== "super_admin") return { ok: false, message: "Hanya Bayu yang bisa mengelola akun." };
+  const id = String(form.get("id") || "");
+  const role = String(form.get("role")) as Role;
+  const teamId = String(form.get("team_id") || "") || null;
+  const args = {
+    p_email: String(form.get("email")).trim().toLowerCase(),
+    p_full_name: String(form.get("full_name")).trim(),
+    p_nickname: String(form.get("nickname")).trim(),
+    p_job_title: String(form.get("job_title")).trim(),
+    p_role: role,
+    p_team_id: role === "super_admin" ? null : teamId,
+    p_fills_daily: form.get("fills_daily") === "on",
+  };
+  if (!args.p_full_name || !args.p_nickname || !args.p_email) return { ok: false, message: "Nama, panggilan, dan email wajib diisi." };
+  if (role !== "super_admin" && !teamId) return { ok: false, message: "Pilih tim." };
+
+  if (id) {
+    const { error } = await supabase.rpc("admin_update_user", { p_id: id, ...args });
+    if (error) return { ok: false, message: clean(error.message) };
     revalidatePath("/anggota");
     return { ok: true, message: "Tersimpan." };
-  } catch (e) {
-    return { ok: false, message: (e as Error).message };
   }
-}
-
-async function syncLeader(admin: ReturnType<typeof createAdminClient>, id: string, role: Role, teamId: string | null) {
-  await admin.from("teams").update({ leader_id: null }).eq("leader_id", id);
-  if (role === "leader" && teamId) await admin.from("teams").update({ leader_id: id }).eq("id", teamId);
+  const password = String(form.get("password") || "") || randomPassword();
+  const { error } = await supabase.rpc("admin_create_user", { ...args, p_password: password });
+  if (error) return { ok: false, message: error.message.includes("unique") ? "Nama panggilan atau email sudah dipakai." : clean(error.message) };
+  revalidatePath("/anggota");
+  return { ok: true, message: `Akun ${args.p_nickname} dibuat. Password awal: ${password}` };
 }
 
 export async function resetPassword(id: string): Promise<Result> {
-  try {
-    await requireAdmin();
-    const password = randomPassword();
-    const { error } = await createAdminClient().auth.admin.updateUserById(id, { password });
-    if (error) return { ok: false, message: error.message };
-    return { ok: true, message: password };
-  } catch (e) {
-    return { ok: false, message: (e as Error).message };
-  }
+  const { supabase } = await getMe();
+  const password = randomPassword();
+  const { error } = await supabase.rpc("admin_set_password", { p_id: id, p_password: password });
+  return error ? { ok: false, message: clean(error.message) } : { ok: true, message: password };
 }
 
 export async function setActive(id: string, active: boolean): Promise<Result> {
-  try {
-    const me = await requireAdmin();
-    if (id === me.id) return { ok: false, message: "Tidak bisa menonaktifkan akun sendiri." };
-    const admin = createAdminClient();
-    await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
-    const { error } = await admin.from("profiles").update({ active }).eq("id", id);
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/anggota");
-    return { ok: true, message: active ? "Akun diaktifkan." : "Akun dinonaktifkan." };
-  } catch (e) {
-    return { ok: false, message: (e as Error).message };
-  }
+  const { supabase } = await getMe();
+  const { error } = await supabase.rpc("admin_set_active", { p_id: id, p_active: active });
+  if (error) return { ok: false, message: clean(error.message) };
+  revalidatePath("/anggota");
+  return { ok: true, message: active ? "Akun diaktifkan." : "Akun dinonaktifkan." };
 }
 
 export async function deleteMember(id: string): Promise<Result> {
-  try {
-    const me = await requireAdmin();
-    if (id === me.id) return { ok: false, message: "Tidak bisa menghapus akun sendiri." };
-    const { error } = await createAdminClient().auth.admin.deleteUser(id);
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/anggota");
-    return { ok: true, message: "Akun dihapus." };
-  } catch (e) {
-    return { ok: false, message: (e as Error).message };
-  }
+  const { supabase } = await getMe();
+  const { error } = await supabase.rpc("admin_delete_user", { p_id: id });
+  if (error) return { ok: false, message: clean(error.message) };
+  revalidatePath("/anggota");
+  return { ok: true, message: "Akun dihapus." };
 }

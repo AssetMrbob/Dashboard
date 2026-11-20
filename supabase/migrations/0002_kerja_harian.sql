@@ -318,6 +318,7 @@ begin
   return n;
 end $$;
 revoke execute on function public.carry_over_todos(uuid) from public;
+do $$ begin if exists (select 1 from pg_roles where rolname='anon') then revoke execute on function public.carry_over_todos(uuid) from anon; end if; end $$;
 grant execute on function public.carry_over_todos(uuid) to authenticated;
 
 -- ---------- Laporan harian ----------
@@ -411,7 +412,7 @@ begin
   get diagnostics n = row_count;
   return n;
 end $$;
-revoke execute on function public.send_report_reminders() from public, authenticated;
+revoke execute on function public.send_report_reminders() from public, anon, authenticated;
 
 -- Notifikasi ke leader saat ada to-do menunggu persetujuan.
 create or replace function public.notify_approval() returns trigger
@@ -431,6 +432,12 @@ begin
 end $$;
 create trigger todos_notify_approval after insert or update on public.todos
   for each row execute function public.notify_approval();
+
+-- Fungsi internal: tidak boleh dipanggil lewat API.
+revoke execute on function public.refresh_period_status() from public, anon, authenticated;
+revoke execute on function public.ensure_periods() from public, anon, authenticated;
+revoke execute on function public.copy_kpi_indicators(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.set_my_avatar(text) from anon;
 
 -- ---------- Seed periode (bagian 4 blueprint) ----------
 insert into public.periods (start_date, end_date) values

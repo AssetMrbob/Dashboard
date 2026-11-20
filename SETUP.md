@@ -5,27 +5,23 @@ Ikuti berurutan. Perkiraan waktu ±45 menit. Semua langkah dilakukan Bayu.
 ## 1. Supabase
 1. Buat project di <https://supabase.com> (region Singapore). Simpan password database.
 2. **SQL Editor** → jalankan isi file berikut **berurutan**:
-   `supabase/migrations/0001_fondasi.sql`, `0002_kerja_harian.sql`, `0003_jadwal_otomatis.sql`.
+   `supabase/migrations/0001_fondasi.sql` sampai `0005_pengerasan.sql`.
    (Atau dengan CLI: `npx supabase link --project-ref <ref>` lalu `npx supabase db push`.)
 3. **Authentication → Sign In / Providers → Email**: matikan *Allow new users to sign up* dan *Confirm email*.
    Akun hanya dibuat oleh Bayu.
-4. **Project Settings → API**: catat `Project URL`, `anon` key, dan `service_role` key.
+4. **Project Settings → API**: catat `Project URL` dan `anon` key. Service role key **tidak** dipasang di aplikasi; kelola akun memakai fungsi database `admin_*` (hanya bisa dipanggil Bayu).
 5. Cek **Integrations → Cron**: harus ada `harian-0001-wib` dan `pengingat-laporan-1600-wib`.
 
 ## 2. Akun (10 orang)
-1. Salin `scripts/accounts.example.json` → `scripts/accounts.json`, ganti email asli tiap orang.
-   (File ini di-*ignore* git, jangan di-commit.)
-2. Jalankan:
-   ```bash
-   npm install
-   NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run create-accounts
-   ```
-   Password acak tampil **sekali** di terminal → sampaikan langsung ke tiap orang.
+1. Akun pertama (Bayu) dibuat dari SQL Editor:
+   `select public.admin_create_user('email', 'password', 'Nama Lengkap', 'Bayu', 'SPV Creative Marketing', 'super_admin', null, false);`
+2. Akun lain: login sebagai Bayu → **Anggota → Tambah akun** (password awal tampil sekali), atau
+   dengan skrip `npm run create-accounts` (butuh service role key di terminal lokal saja).
 3. SQL Editor → jalankan `supabase/seed/kpi_indicators.sql` (target KPI 10 orang, semua periode).
 
 ## 3. Vercel + domain
 1. Import repo ini di Vercel. Environment variables:
-   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 2. Deploy. Tambahkan domain di Vercel → Domains, arahkan DNS sesuai petunjuk Vercel.
 3. Supabase → Authentication → URL Configuration: isi *Site URL* dengan domain tersebut.
 

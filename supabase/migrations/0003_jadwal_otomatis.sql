@@ -12,7 +12,7 @@ begin
   perform public.ensure_periods();
   perform public.carry_over_todos(null);
 end $$;
-revoke execute on function public.daily_maintenance() from public, authenticated;
+revoke execute on function public.daily_maintenance() from public, anon, authenticated;
 
 do $$
 begin
