@@ -2,8 +2,7 @@ import clsx from "clsx";
 
 // Warna avatar tetap per orang (dari nama), supaya mudah dikenali sekilas.
 const HUES = [
-  ["#e0e7ff", "#3346c9"], ["#fde7d8", "#b4531a"], ["#dcf3e8", "#13774d"], ["#f6e1f5", "#9a2f93"],
-  ["#fff1c9", "#8a5c00"], ["#dff1fb", "#1e6f98"], ["#ffe1e4", "#b3273a"], ["#e9e4ff", "#5b3fd1"],
+  ["#e8f2fd", "#0b6bcb"], ["#e0f2fe", "#0369a1"], ["#e7eef8", "#1e4f8c"], ["#eef4fb", "#2563a8"],
 ];
 
 export function avatarColor(name: string) {

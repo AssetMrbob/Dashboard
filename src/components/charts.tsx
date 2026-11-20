@@ -58,7 +58,7 @@ export function TrendChart({ points, today }: { points: DayPoint[]; today: strin
                   <div className={clsx("relative w-full max-w-7 rounded-t-md", future ? "border border-dashed border-line" : "bg-kobalt-soft")}
                     style={{ height: future ? 6 : `${(p.total / max) * 100}%` }}>
                     {!future && (
-                      <div className={clsx("absolute inset-x-0 bottom-0 rounded-t-md", isToday ? "bg-kunyit" : "bg-kobalt")}
+                      <div className={clsx("absolute inset-x-0 bottom-0 rounded-t-md", isToday ? "bg-kobalt/55" : "bg-kobalt")}
                         style={{ height: p.total ? `${(p.done / p.total) * 100}%` : 0 }} />
                     )}
                   </div>

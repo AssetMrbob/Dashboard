@@ -5,25 +5,24 @@
 /* =====================================================================
    Token desain — Creative Dashboard
    Huruf: Plus Jakarta Sans (dirancang di Jakarta, cocok untuk tim lokal).
-   Warna: kertas dingin + tinta biru gelap, satu warna utama "kobalt",
-   "kunyit" khusus untuk waktu & tenggat (16.30), warna tim untuk Sosmed
-   dan Marketing. Selebihnya netral supaya data yang menonjol.
+   Warna: dominan putih + biru laut. Hijau / kuning / merah hanya untuk
+   status (aman, peringatan, bahaya). Warna tim tetap keluarga biru.
    ===================================================================== */
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-kobalt: #2747d6;
-  --color-kobalt-soft: #e9edff;
+  --color-kobalt: #0b6bcb;
+  --color-kobalt-soft: #e8f2fd;
   --color-kunyit: #e9a516;
   --color-kunyit-soft: #fff4d9;
   --color-hijau: #17915f;
   --color-hijau-soft: #e2f5ec;
   --color-merah: #d14343;
   --color-merah-soft: #fdeaea;
-  --color-sosmed: #7a5af8;
-  --color-sosmed-soft: #efebff;
-  --color-marketing: #e8711c;
-  --color-marketing-soft: #fff0e4;
+  --color-sosmed: #0284c7;
+  --color-sosmed-soft: #e0f2fe;
+  --color-marketing: #1e4f8c;
+  --color-marketing-soft: #e7eef8;
 
   /* nama lama tetap dipakai beberapa komponen */
   --color-accent: var(--color-kobalt);
@@ -31,34 +30,34 @@
 }
 
 :root {
-  --bg: #f3f5f9;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --sunken: #f7f8fb;
-  --border: #e4e7ef;
-  --text: #141a2e;
-  --muted: #69708a;
+  --sunken: #f5f8fc;
+  --border: #e5eaf1;
+  --text: #0f1b2d;
+  --muted: #64748b;
   --sidebar: #ffffff;
 }
 .dark {
-  --bg: #0e1220;
-  --surface: #161b2c;
-  --sunken: #121726;
-  --border: #252c42;
-  --text: #eef1f8;
-  --muted: #9aa2bc;
-  --sidebar: #121726;
-  --color-kobalt: #7c93ff;
-  --color-kobalt-soft: #1d2650;
+  --bg: #0b1424;
+  --surface: #0f1a2e;
+  --sunken: #0c1628;
+  --border: #1e2c45;
+  --text: #edf2f9;
+  --muted: #94a3b8;
+  --sidebar: #0c1628;
+  --color-kobalt: #4da3ff;
+  --color-kobalt-soft: #10294a;
   --color-kunyit: #f4c04d;
   --color-kunyit-soft: #3a2d0e;
   --color-hijau: #3ccf8e;
   --color-hijau-soft: #12342a;
   --color-merah: #ff7a7a;
   --color-merah-soft: #3d1c22;
-  --color-sosmed: #a993ff;
-  --color-sosmed-soft: #2a2350;
-  --color-marketing: #ffa25c;
-  --color-marketing-soft: #3c2616;
+  --color-sosmed: #38bdf8;
+  --color-sosmed-soft: #0c2d44;
+  --color-marketing: #93b8ec;
+  --color-marketing-soft: #1a2c48;
 }
 
 @utility bg-app { background-color: var(--bg); }
@@ -82,7 +81,7 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
 /* Komponen dasar */
 @utility card { @apply rounded-2xl border border-line bg-surface; }
 @utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 h-9 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none; }
-@utility btn-primary { @apply btn bg-kobalt text-white hover:brightness-110 dark:text-[#0e1220]; }
+@utility btn-primary { @apply btn bg-kobalt text-white hover:brightness-110 dark:text-[#0b1424]; }
 @utility btn-ghost { @apply btn font-medium text-muted hover:text-main hover:bg-black/5 dark:hover:bg-white/5; }
 @utility btn-outline { @apply btn font-medium border border-line bg-surface hover:bg-sunken; }
 @utility input { @apply w-full h-9 rounded-xl border border-line bg-surface px-3 text-sm outline-none placeholder:text-[var(--muted)]/70 focus:border-kobalt focus:ring-2 focus:ring-kobalt/15; }
