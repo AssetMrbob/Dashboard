@@ -300,7 +300,8 @@ Spesifikasi disetujui Bayu; semua pertanyaan terbuka sudah dijawab.
 
 **Selesai ketika:** 10 akun bisa login dan hanya melihat area masing-masing.
 
-**Status:** kode di `AssetMrbob/Dashboard` (migrasi `0001_fondasi.sql`). Uji RLS gabungan Phase 1+2 lulus (43 uji, `npm run test:rls`; juga dicek di Supabase lokal penuh). **[VERIFIKASI]** jalankan `SETUP.md` di produksi (Supabase, 10 akun, Vercel + domain, backup, cek bagian 5).
+**Status:** kode di `AssetMrbob/Dashboard` (migrasi `0001_fondasi.sql`). Uji RLS gabungan Phase 1+2 lulus (43 uji, `npm run test:rls`; juga dicek di Supabase lokal penuh). **Produksi (20 Nov 2026):** live di https://creative-dashboard-plum-seven.vercel.app (Vercel tim `creative-mrbob`, region sin1). Supabase project `creative-dashboard` (ref `swujoziqhsiwckbytxso`, Singapore): migrasi 0001–0005, 10 akun email asli, seed target KPI, pg_cron aktif. Akun dikelola lewat fungsi database `admin_*` (tanpa service role key di aplikasi). Login 3 role sudah dicek di produksi.
+**Sisa:** matikan *Allow new users to sign up* di Supabase Auth; pasang backup mingguan (secrets GitHub, `SETUP.md` bagian 4); domain sendiri menyusul.
 
 **Batasan yang diketahui:** backup hanya data dan akun; file gambar tetap di Supabase. Perhatikan limit Supabase free tier (ukuran DB dan storage) untuk jangka panjang.
 
