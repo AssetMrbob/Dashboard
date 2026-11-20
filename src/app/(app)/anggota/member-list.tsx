@@ -3,7 +3,7 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import clsx from "clsx";
 import { Plus, X, KeyRound, Power, Trash2, Pencil } from "lucide-react";
 import type { Profile, Team } from "@/lib/types";
-import { Avatar } from "@/components/sidebar";
+import { Avatar } from "@/components/avatar";
 import { saveMember, resetPassword, setActive, deleteMember } from "./actions";
 
 const ROLE = { super_admin: "Super admin", leader: "Leader", member: "Member" } as const;

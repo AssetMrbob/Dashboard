@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Sparkles, Check, X, CornerDown
 import { createClient } from "@/lib/supabase/client";
 import type { OutputType, Profile, Todo } from "@/lib/types";
 import { addDays, diffDays, formatDate, formatLongDate } from "@/lib/date";
-import { Avatar } from "@/components/sidebar";
+import { Avatar } from "@/components/avatar";
 
 type Props = {
   me: Profile;

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { uploadImage } from "@/lib/upload";
 import type { Profile } from "@/lib/types";
-import { Avatar } from "@/components/sidebar";
+import { Avatar } from "@/components/avatar";
 import { ThemeSelect } from "@/components/theme-toggle";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

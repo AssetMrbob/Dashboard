@@ -7,6 +7,9 @@ import clsx from "clsx";
 import type { NavGroup } from "@/lib/nav";
 import { NavIcon } from "@/components/icon";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Avatar } from "@/components/avatar";
+
+export { Avatar };
 
 type Props = {
   groups: NavGroup[];
@@ -14,31 +17,47 @@ type Props = {
   topRight: React.ReactNode;
 };
 
+function Brand() {
+  return (
+    <Link href="/" className="flex items-center gap-2.5">
+      <span className="size-8 rounded-[10px] bg-kobalt text-white dark:text-[#0e1220] grid place-items-center font-extrabold text-[15px] tracking-tight">C</span>
+      <span className="leading-tight">
+        <span className="block font-bold tracking-tight text-[15px]">Creative</span>
+        <span className="block text-[11px] text-muted font-medium">Mr. Bob Kampung Inggris</span>
+      </span>
+    </Link>
+  );
+}
+
 function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
   const path = usePathname();
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-5">
+    <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
       {groups.map((g) => (
         <div key={g.label}>
-          <div className="px-2 mb-1 text-[11px] font-medium uppercase tracking-wider text-muted/80">{g.label}</div>
+          <div className="px-3 mb-1.5 text-xs font-semibold text-muted">{g.label}</div>
           <ul className="space-y-0.5">
             {g.items.map((it) => {
               const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
+              const soon = Boolean(it.phase);
               return (
                 <li key={it.href}>
                   <Link
                     href={it.href}
                     onClick={onNavigate}
                     className={clsx(
-                      "flex items-center gap-2.5 rounded-lg px-2 h-8 text-[13px] transition-colors",
+                      "relative flex items-center gap-3 rounded-xl px-3 h-9 text-[13.5px] transition-colors",
                       active
-                        ? "bg-black/[.05] text-main font-medium dark:bg-white/[.07]"
-                        : "text-muted hover:text-main hover:bg-black/[.03] dark:hover:bg-white/[.04]",
+                        ? "bg-kobalt-soft text-kobalt font-semibold"
+                        : soon
+                          ? "text-muted/70 hover:text-muted hover:bg-sunken"
+                          : "text-main/80 font-medium hover:text-main hover:bg-sunken",
                     )}
                   >
-                    <NavIcon name={it.icon} className="size-4 shrink-0" />
+                    {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-kobalt" />}
+                    <NavIcon name={it.icon} className="size-[18px] shrink-0" />
                     <span className="truncate">{it.label}</span>
-                    {it.phase && <span className="ml-auto text-[10px] text-muted/70">P{it.phase}</span>}
+                    {soon && <span className="ml-auto text-[10px] font-semibold rounded-md px-1.5 py-0.5 bg-sunken text-muted">Segera</span>}
                   </Link>
                 </li>
               );
@@ -52,28 +71,16 @@ function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () =
 
 function UserBlock({ user }: Pick<Props, "user">) {
   return (
-    <div className="border-t border-line p-3 flex items-center gap-2.5">
-      <Avatar name={user.name} url={user.avatar} />
+    <div className="m-3 p-2.5 rounded-2xl bg-sunken border border-line flex items-center gap-2.5">
+      <Avatar name={user.name} url={user.avatar} size={34} />
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium truncate">{user.name}</div>
+        <div className="text-[13px] font-bold truncate">{user.name}</div>
         <div className="text-[11px] text-muted truncate">{user.subtitle}</div>
       </div>
       <ThemeToggle />
       <form action="/auth/logout" method="post">
         <button className="btn-ghost h-8 px-2" title="Keluar" aria-label="Keluar"><LogOut className="size-4" /></button>
       </form>
-    </div>
-  );
-}
-
-export function Avatar({ name, url, size = 28 }: { name: string; url: string | null; size?: number }) {
-  if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" width={size} height={size} className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />;
-  }
-  return (
-    <div className="rounded-full bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 grid place-items-center text-[11px] font-semibold shrink-0" style={{ width: size, height: size }}>
-      {name.slice(0, 1).toUpperCase()}
     </div>
   );
 }
@@ -86,24 +93,24 @@ export function AppShell({ groups, user, topRight, children }: Props & { childre
   return (
     <div className="min-h-dvh bg-app">
       {/* Desktop */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-line bg-surface">
-        <div className="h-14 flex items-center px-5 font-semibold tracking-tight">Creative<span className="text-muted font-normal ml-1">Dashboard</span></div>
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-sidebar">
+        <div className="h-16 flex items-center px-5"><Brand /></div>
         <NavList groups={groups} />
         <UserBlock user={user} />
       </aside>
 
       {/* Mobile */}
-      <header className="lg:hidden sticky top-0 z-30 h-14 flex items-center gap-2 px-3 border-b border-line bg-surface/90 backdrop-blur">
+      <header className="lg:hidden sticky top-0 z-30 h-14 flex items-center gap-2 px-3 border-b border-line bg-sidebar/90 backdrop-blur">
         <button className="btn-ghost h-9 px-2" onClick={() => setOpen(true)} aria-label="Buka menu"><Menu className="size-5" /></button>
-        <div className="font-semibold tracking-tight">Creative</div>
+        <Brand />
         <div className="ml-auto">{topRight}</div>
       </header>
       {open && (
         <div className="lg:hidden fixed inset-0 z-40">
-          <div className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] flex flex-col bg-surface border-r border-line">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] flex flex-col bg-sidebar border-r border-line">
             <div className="h-14 flex items-center justify-between px-4">
-              <span className="font-semibold">Creative<span className="text-muted font-normal ml-1">Dashboard</span></span>
+              <Brand />
               <button className="btn-ghost h-9 px-2" onClick={() => setOpen(false)} aria-label="Tutup menu"><X className="size-5" /></button>
             </div>
             <NavList groups={groups} onNavigate={() => setOpen(false)} />
@@ -112,9 +119,9 @@ export function AppShell({ groups, user, topRight, children }: Props & { childre
         </div>
       )}
 
-      <div className="lg:pl-60">
-        <div className="hidden lg:flex h-14 items-center justify-end px-8">{topRight}</div>
-        <main className="px-4 sm:px-6 lg:px-8 pb-16 pt-4 lg:pt-0 max-w-5xl mx-auto">{children}</main>
+      <div className="lg:pl-64">
+        <div className="hidden lg:flex h-16 items-center justify-end px-8">{topRight}</div>
+        <main className="px-4 sm:px-6 lg:px-10 pb-16 pt-5 lg:pt-0 max-w-6xl mx-auto">{children}</main>
       </div>
     </div>
   );

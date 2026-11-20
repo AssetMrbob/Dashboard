@@ -1,152 +1,305 @@
 import Link from "next/link";
 import clsx from "clsx";
+import { Check, Circle, Plus, Send, Sparkles } from "lucide-react";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
-import { formatDate, formatLongDate, formatTime, todayWib, workdaysBetween } from "@/lib/date";
-import type { DailyReport, Period, Profile, Todo } from "@/lib/types";
+import { formatDate, formatLongDate, formatTime } from "@/lib/date";
+import { loadDashboard, disciplineTone, disciplineLabel, type MemberStat, type Activity } from "@/lib/dashboard";
+import type { KpiIndicator, Profile, Todo } from "@/lib/types";
+import { Avatar, Pill, TeamPill } from "@/components/avatar";
+import { Ring, Sparkline, TrendChart, DisciplineGrid } from "@/components/charts";
+import { DayStrip } from "@/components/day-strip";
 import { TeamTable } from "./team-table";
 
-function Stat({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "good" | "warn" | "bad" }) {
+function greet() {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "numeric", hour12: false }).format(new Date()));
+  return h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 18 ? "Selamat sore" : "Selamat malam";
+}
+
+function Panel({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <div className="card p-4">
-      <div className="text-xs text-muted">{label}</div>
-      <div className={clsx("text-2xl font-semibold tracking-tight mt-1 tabular-nums",
-        tone === "good" && "text-emerald-600 dark:text-emerald-400",
-        tone === "warn" && "text-amber-600 dark:text-amber-400",
-        tone === "bad" && "text-red-600 dark:text-red-400")}>{value}</div>
-      {hint && <div className="text-xs text-muted mt-1">{hint}</div>}
+    <section className={clsx("card p-5 min-w-0", className)}>
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <h2 className="text-[15px] font-bold tracking-tight">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Tile({ label, value, sub, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="card p-4 flex items-end justify-between gap-3 min-w-0">
+      <div className="min-w-0">
+        <div className="text-[13px] text-muted font-medium">{label}</div>
+        <div className="text-[26px] sm:text-[28px] leading-none font-extrabold tracking-tight mt-2 tabular-nums">{value}</div>
+        {sub && <div className="text-xs text-muted mt-2">{sub}</div>}
+      </div>
+      {children && <div className="hidden sm:block shrink-0">{children}</div>}
     </div>
+  );
+}
+
+function PeriodBadge({ start, end, elapsed, total }: { start: string; end: string; elapsed: number; total: number }) {
+  return (
+    <div className="card px-4 py-2.5 min-w-56">
+      <div className="flex items-baseline justify-between gap-4 text-xs">
+        <span className="font-semibold">Periode {formatDate(start)} – {formatDate(end)}</span>
+        <span className="text-muted tabular-nums">hari {elapsed}/{total}</span>
+      </div>
+      <div className="mt-2 h-1.5 rounded-full bg-sunken overflow-hidden">
+        <div className="h-full rounded-full bg-kobalt" style={{ width: `${total ? (elapsed / total) * 100 : 0}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function ActivityFeed({ items, names }: { items: Activity[]; names: Map<string, { nickname: string; avatar: string | null }> }) {
+  if (!items.length) return <p className="text-sm text-muted py-6 text-center">Belum ada aktivitas. To-do yang dicentang dan laporan yang dikirim akan muncul di sini.</p>;
+  return (
+    <ol className="space-y-3.5">
+      {items.map((a, i) => {
+        const who = names.get(a.user_id);
+        return (
+          <li key={i} className="flex gap-3">
+            <div className="relative">
+              <Avatar name={who?.nickname ?? "?"} url={who?.avatar ?? null} size={28} />
+              <span className={clsx("absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full grid place-items-center ring-2 ring-[var(--surface)]",
+                a.kind === "laporan" ? "bg-hijau" : a.kind === "acc" ? (a.meta === "disetujui" ? "bg-kobalt" : "bg-merah") : "bg-kobalt")}>
+                {a.kind === "laporan" ? <Send className="size-2 text-white" strokeWidth={3} /> : <Check className="size-2 text-white" strokeWidth={4} />}
+              </span>
+            </div>
+            <div className="min-w-0 flex-1 text-[13px] leading-snug">
+              <span className="font-bold">{who?.nickname ?? "Seseorang"}</span>{" "}
+              <span className="text-muted">{a.kind === "laporan" ? "mengirim laporan" : a.kind === "acc" ? (a.meta === "disetujui" ? "mendapat ACC untuk" : "ditolak untuk") : "menyelesaikan"}</span>{" "}
+              {a.kind !== "laporan" && <span className="font-medium">{a.title}</span>}
+              <div className="text-[11px] text-muted mt-0.5">
+                {formatDate(new Date(a.at).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }), { weekday: "short", day: "numeric", month: "short" })}, {formatTime(a.at)}
+                {a.kind === "laporan" && <>, {a.meta}</>}
+                {a.kind === "todo" && a.meta && <>, {a.meta}</>}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 export default async function DashboardPage() {
   const { supabase, profile, teams } = await getMe();
-  const today = todayWib();
-  const { data: period } = await supabase.from("periods").select("*").eq("status", "berjalan").maybeSingle<Period>();
-  const workdays = period ? workdaysBetween(period.start_date, period.end_date) : [];
-  const elapsed = workdays.filter((d) => d <= today);
-  const periodHint = period ? `Periode ${formatDate(period.start_date)} – ${formatDate(period.end_date)} · hari kerja ${elapsed.length}/${workdays.length}` : "";
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "numeric", hour12: false }).format(new Date()));
-  const greet = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 18 ? "Selamat sore" : "Selamat malam";
-
-  if (profile.role === "member") return <MyDashboard {...{ supabase, profile, today, period, elapsed, periodHint, greet }} />;
+  if (profile.role === "member") return <MyDashboard supabase={supabase} profile={profile} teams={teams} />;
 
   // ---------- Dashboard Tim (leader & Bayu) ----------
   const members = await visibleMembers(supabase);
-  const ids = members.map((m) => m.id);
-  const [{ data: todosToday }, { data: reportsToday }, { data: periodReports }, { count: donePeriod }, { count: pendingCount }] = await Promise.all([
-    supabase.from("todos").select("user_id, done").in("user_id", ids).eq("date", today),
-    supabase.from("daily_reports").select("*").in("user_id", ids).eq("date", today).returns<DailyReport[]>(),
-    period
-      ? supabase.from("daily_reports").select("user_id, on_time").in("user_id", ids).gte("date", period.start_date).lte("date", today)
-      : Promise.resolve({ data: [] as { user_id: string; on_time: boolean }[] }),
-    period
-      ? supabase.from("todos").select("id", { count: "exact", head: true }).in("user_id", ids).eq("done", true).gte("date", period.start_date).lte("date", period.end_date)
-      : Promise.resolve({ count: 0 }),
-    supabase.from("todos").select("id", { count: "exact", head: true }).eq("approval", "menunggu").eq("done", true).neq("user_id", profile.id),
-  ]);
+  const d = await loadDashboard(supabase, members, teams);
+  const { stats, today } = d;
+  const sent = stats.filter((s) => s.todayReport);
+  const doneToday = stats.reduce((s, x) => s + x.todayDone, 0);
+  const totalToday = stats.reduce((s, x) => s + x.todayTotal, 0);
+  const donePeriod = stats.reduce((s, x) => s + x.periodDone, 0);
+  const teamDiscipline = stats.length ? Math.round(stats.reduce((s, x) => s + x.discipline, 0) / stats.length) : 0;
+  const ideas = stats.reduce((s, x) => s + x.ideas, 0);
+  const names = new Map(stats.map((s) => [s.id, { nickname: s.nickname, avatar: s.avatar }]));
+  const teamSpark = d.elapsed.slice(-10).map((day) => d.trend.find((t) => t.day === day)?.done ?? 0);
+  const isAdmin = profile.role === "super_admin";
 
-  const rows = members.map((m) => {
-    const t = (todosToday ?? []).filter((x) => x.user_id === m.id);
-    return {
-      id: m.id, nickname: m.nickname, avatar: m.avatar_url, job: m.job_title,
-      team: teams.find((x) => x.id === m.team_id)?.name ?? "",
-      todoDone: t.filter((x) => x.done).length, todoTotal: t.length,
-      report: (reportsToday ?? []).find((r) => r.user_id === m.id) ?? null,
-      periodReports: (periodReports ?? []).filter((r) => r.user_id === m.id).length,
-    };
-  });
-  const sent = rows.filter((r) => r.report).length;
-  const doneToday = (todosToday ?? []).filter((t) => t.done).length;
+  const teamSummaries = isAdmin
+    ? teams.map((t) => {
+        const s = stats.filter((x) => x.teamSlug === t.slug);
+        return {
+          team: t, count: s.length, sent: s.filter((x) => x.todayReport).length,
+          done: s.reduce((a, x) => a + x.periodDone, 0),
+          discipline: s.length ? Math.round(s.reduce((a, x) => a + x.discipline, 0) / s.length) : 0,
+        };
+      })
+    : [];
 
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight">{greet}, {profile.nickname}</h1>
-        <p className="text-sm text-muted mt-0.5">{formatLongDate(today)}{periodHint && ` · ${periodHint}`}</p>
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <Stat label="Laporan hari ini" value={`${sent}/${rows.length}`} tone={sent === rows.length ? "good" : undefined} />
-        <Stat label="To-do selesai hari ini" value={`${doneToday}/${(todosToday ?? []).length}`} />
-        <Stat label="To-do selesai periode ini" value={donePeriod ?? 0} />
-        <Stat label="Menunggu persetujuan" value={pendingCount ?? 0} tone={pendingCount ? "warn" : undefined}
-          hint={pendingCount ? <Link href="/todo" className="underline">Tinjau</Link> : undefined} />
-      </div>
-      <TeamTable rows={rows} workdaysElapsed={elapsed.length} showTeam={profile.role === "super_admin"} today={today} />
-      <p className="text-xs text-muted mt-3">Skor KPI tim, grafik tren, dan konten published muncul setelah Phase 4–6.</p>
-    </div>
-  );
-}
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted font-medium">{greet()}, {profile.nickname}</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight mt-0.5">{isAdmin ? "Dashboard Creative" : `Dashboard Tim ${teams.find((t) => t.id === profile.team_id)?.name ?? ""}`}</h1>
+          <p className="text-sm text-muted mt-1">{formatLongDate(today)}</p>
+        </div>
+        {d.period && <PeriodBadge start={d.period.start_date} end={d.period.end_date} elapsed={d.elapsed.length} total={d.workdays.length} />}
+      </header>
 
-async function MyDashboard({ supabase, profile, today, period, elapsed, periodHint, greet }: {
-  supabase: Awaited<ReturnType<typeof getMe>>["supabase"]; profile: Profile; today: string; period: Period | null;
-  elapsed: string[]; periodHint: string; greet: string;
-}) {
-  await supabase.rpc("carry_over_todos", { p_user: profile.id });
-  const [{ data: todos }, { data: report }, { data: periodReports }, { count: donePeriod }] = await Promise.all([
-    supabase.from("todos").select("*").eq("user_id", profile.id).eq("date", today).order("done").order("sort_order").returns<Todo[]>(),
-    supabase.from("daily_reports").select("*").eq("user_id", profile.id).eq("date", today).maybeSingle<DailyReport>(),
-    period ? supabase.from("daily_reports").select("date, on_time").eq("user_id", profile.id).gte("date", period.start_date)
-      : Promise.resolve({ data: [] as { date: string; on_time: boolean }[] }),
-    period ? supabase.from("todos").select("id", { count: "exact", head: true }).eq("user_id", profile.id).eq("done", true)
-        .gte("date", period.start_date).lte("date", period.end_date)
-      : Promise.resolve({ count: 0 }),
-  ]);
-  const list = todos ?? [];
-  const done = list.filter((t) => t.done).length;
-  const reportedDays = new Set((periodReports ?? []).map((r) => r.date));
-
-  return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight">{greet}, {profile.nickname}</h1>
-        <p className="text-sm text-muted mt-0.5">{formatLongDate(today)}</p>
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <Stat label="To-do hari ini" value={`${done}/${list.length}`} tone={list.length && done === list.length ? "good" : undefined} />
-        <Stat label="Laporan hari ini" value={report ? formatTime(report.submitted_at) : "Belum"}
-          tone={report ? (report.on_time ? "good" : "bad") : undefined}
-          hint={report ? (report.on_time ? "Tepat waktu" : "Terlambat") : <Link href="/laporan" className="underline">Kirim sebelum 16.30</Link>} />
-        <Stat label="Laporan periode ini" value={`${reportedDays.size}/${elapsed.length}`} hint="hari kerja berjalan" />
-        <Stat label="To-do selesai periode ini" value={donePeriod ?? 0} />
-      </div>
-
-      {/* Kalender disiplin laporan periode berjalan */}
-      {period && (
-        <div className="card p-4 mb-6">
-          <div className="text-xs text-muted mb-3">{periodHint}</div>
-          <div className="flex flex-wrap gap-1.5">
-            {elapsed.map((d) => {
-              const r = (periodReports ?? []).find((x) => x.date === d);
-              return (
-                <div key={d} title={`${formatDate(d, { weekday: "short", day: "numeric", month: "short" })}: ${r ? (r.on_time ? "tepat waktu" : "terlambat") : d === today ? "belum" : "tidak lapor"}`}
-                  className={clsx("size-6 rounded-md grid place-items-center text-[10px] tabular-nums",
-                    r ? (r.on_time ? "bg-emerald-500 text-white" : "bg-amber-400 text-white") : d === today ? "border border-dashed border-zinc-300 dark:border-zinc-600 text-muted" : "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300")}>
-                  {Number(d.slice(8))}
-                </div>
-              );
-            })}
+      {/* Hari ini: siapa sudah lapor + garis waktu ke 16.30 */}
+      <section className="card p-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-center">
+        <div className="flex items-center gap-5 min-w-0">
+          <div className="relative">
+            <Ring value={sent.length} total={stats.length} size={84} tone={sent.length === stats.length ? "hijau" : "kobalt"} />
+            <div className="absolute inset-0 grid place-items-center text-lg font-extrabold tabular-nums">{sent.length}/{stats.length}</div>
           </div>
+          <div className="min-w-0">
+            <div className="text-[15px] font-bold">Laporan hari ini</div>
+            <div className="text-sm text-muted mb-2.5">{sent.length === stats.length ? "Semua sudah lapor." : `${stats.length - sent.length} orang belum lapor.`}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {stats.map((s) => (
+                <span key={s.id} title={`${s.nickname}: ${s.todayReport ? `lapor ${formatTime(s.todayReport.submitted_at)}` : "belum lapor"}`}>
+                  <Avatar name={s.nickname} url={s.avatar} size={28} dim={!s.todayReport} />
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+        <DayStrip done={sent.length === stats.length && stats.length > 0} />
+      </section>
+
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <Tile label="To-do selesai hari ini" value={<>{doneToday}<span className="text-muted text-lg font-bold">/{totalToday}</span></>}
+          sub={totalToday ? `${Math.round((doneToday / totalToday) * 100)}% tuntas` : "Belum ada to-do"}>
+          <Ring value={doneToday} total={totalToday} size={44} />
+        </Tile>
+        <Tile label="To-do selesai periode ini" value={donePeriod} sub="10 hari kerja terakhir">
+          <Sparkline values={teamSpark} />
+        </Tile>
+        <Tile label="Disiplin laporan" value={`${teamDiscipline}%`} sub="rata-rata tepat waktu">
+          <Pill tone={disciplineTone(teamDiscipline)}>{disciplineLabel(teamDiscipline)}</Pill>
+        </Tile>
+        <Tile label="Menunggu ACC" value={d.pending} sub={d.pending ? <Link href="/todo" className="text-kobalt font-semibold">Tinjau sekarang</Link> : `${ideas} ide baru periode ini`}>
+          {d.pending ? <Pill tone="warn">Perlu dicek</Pill> : <Sparkles className="size-5 text-muted" />}
+        </Tile>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <Panel title="Ritme kerja periode ini" className="xl:col-span-2">
+          <TrendChart points={d.trend} today={today} />
+        </Panel>
+        <Panel title="Aktivitas terbaru">
+          <ActivityFeed items={d.activity} names={names} />
+        </Panel>
+      </div>
+
+      {isAdmin && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {teamSummaries.map((t) => (
+            <div key={t.team.id} className="card p-4 flex items-center gap-4">
+              <TeamPill slug={t.team.slug} name={t.team.name} />
+              <div className="flex-1 grid grid-cols-3 gap-3 text-center">
+                <div><div className="text-lg font-extrabold tabular-nums">{t.sent}/{t.count}</div><div className="text-[11px] text-muted">lapor hari ini</div></div>
+                <div><div className="text-lg font-extrabold tabular-nums">{t.done}</div><div className="text-[11px] text-muted">to-do periode</div></div>
+                <div><div className="text-lg font-extrabold tabular-nums">{t.discipline}%</div><div className="text-[11px] text-muted">disiplin</div></div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
-      <div className="card">
-        <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <div className="text-[13px] font-medium">To-do hari ini</div>
-          <Link href="/todo" className="text-xs text-muted hover:text-main">Buka To-do →</Link>
-        </div>
-        {list.length === 0 ? <p className="px-5 pb-5 text-sm text-muted">Belum ada to-do. <Link href="/todo" className="underline">Tambah</Link>.</p> : (
-          <ul className="px-5 pb-4 space-y-1.5">
-            {list.slice(0, 8).map((t) => (
-              <li key={t.id} className={clsx("text-sm flex gap-2", t.done && "text-muted line-through")}>
-                <span className={clsx("mt-1.5 size-1.5 rounded-full shrink-0", t.done ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-600")} />{t.title}
-              </li>
-            ))}
-            {list.length > 8 && <li className="text-xs text-muted">+{list.length - 8} lainnya</li>}
-          </ul>
-        )}
-      </div>
+      <Panel title="Kinerja anggota" action={<span className="text-xs text-muted">Klik baris untuk membaca laporan</span>}>
+        <TeamTable rows={stats} elapsed={d.elapsed.length} showTeam={isAdmin} />
+      </Panel>
+
+      <Panel title="Kalender laporan" action={<span className="text-xs text-muted">{d.workdays.length} hari kerja</span>}>
+        <DisciplineGrid stats={stats} workdays={d.workdays} today={today} />
+      </Panel>
+
+      <p className="text-xs text-muted">Skor KPI, status Exceeding / On Track, dan konten published masuk ke dashboard ini di Phase 4–6.</p>
     </div>
   );
 }
 
+// ---------- Dashboard Saya (member) ----------
+async function MyDashboard({ supabase, profile, teams }: {
+  supabase: Awaited<ReturnType<typeof getMe>>["supabase"]; profile: Profile; teams: Awaited<ReturnType<typeof getMe>>["teams"];
+}) {
+  await supabase.rpc("carry_over_todos", { p_user: profile.id });
+  const d = await loadDashboard(supabase, [profile], teams);
+  const me: MemberStat = d.stats[0];
+  const [{ data: todos }, { data: kpi }] = await Promise.all([
+    supabase.from("todos").select("*").eq("user_id", profile.id).eq("date", d.today).order("done").order("sort_order").returns<Todo[]>(),
+    d.period
+      ? supabase.from("kpi_indicators").select("*").eq("user_id", profile.id).eq("period_id", d.period.id).order("weight", { ascending: false }).returns<KpiIndicator[]>()
+      : Promise.resolve({ data: [] as KpiIndicator[] }),
+  ]);
+  const list = todos ?? [];
+  const names = new Map([[profile.id, { nickname: profile.nickname, avatar: profile.avatar_url }]]);
+  const report = me.todayReport;
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted font-medium">{formatLongDate(d.today)}</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight mt-0.5">{greet()}, {profile.nickname}</h1>
+        </div>
+        {d.period && <PeriodBadge start={d.period.start_date} end={d.period.end_date} elapsed={d.elapsed.length} total={d.workdays.length} />}
+      </header>
+
+      <section className="card p-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className={clsx("size-14 rounded-2xl grid place-items-center shrink-0", report ? "bg-hijau-soft text-hijau" : "bg-kobalt-soft text-kobalt")}>
+            {report ? <Check className="size-7" strokeWidth={2.5} /> : <Send className="size-6" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-bold">{report ? `Laporan terkirim ${formatTime(report.submitted_at)}` : "Laporan hari ini belum dikirim"}</div>
+            <div className="text-sm text-muted">{report ? (report.on_time ? "Tepat waktu. Terima kasih!" : "Terkirim setelah 16.30.") : `${me.todayDone} dari ${me.todayTotal} to-do selesai. Kirim sebelum 16.30.`}</div>
+          </div>
+          {!report && <Link href="/laporan" className="btn-primary shrink-0"><Send className="size-4" />Kirim</Link>}
+        </div>
+        <DayStrip done={Boolean(report)} />
+      </section>
+
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <Tile label="To-do hari ini" value={<>{me.todayDone}<span className="text-muted text-lg font-bold">/{me.todayTotal}</span></>}
+          sub={me.todayTotal ? `${Math.round((me.todayDone / me.todayTotal) * 100)}% tuntas` : "Belum ada to-do"}>
+          <Ring value={me.todayDone} total={me.todayTotal} size={44} />
+        </Tile>
+        <Tile label="To-do selesai periode ini" value={me.periodDone} sub="10 hari kerja terakhir"><Sparkline values={me.spark} /></Tile>
+        <Tile label="Disiplin laporan" value={`${me.discipline}%`} sub={`${me.onTime} dari ${me.expected} hari tepat waktu`}>
+          <Pill tone={disciplineTone(me.discipline)}>{disciplineLabel(me.discipline)}</Pill>
+        </Tile>
+        <Tile label="Output selesai" value={me.outputs} sub={`${me.approved} di-ACC, ${me.ideas} ide baru`}><Sparkles className="size-5 text-muted" /></Tile>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <Panel title="To-do hari ini" action={<Link href="/todo" className="btn-outline h-8 text-[13px]"><Plus className="size-3.5" />Tambah</Link>}>
+          {list.length === 0 ? (
+            <p className="text-sm text-muted py-6 text-center">Belum ada to-do. Mulai hari dengan menulis 3 hal yang mau diselesaikan.</p>
+          ) : (
+            <ul className="space-y-2.5">
+              {list.slice(0, 8).map((t) => (
+                <li key={t.id} className="flex items-start gap-2.5 text-sm">
+                  {t.done ? <span className="mt-0.5 size-[18px] rounded-md bg-hijau text-white grid place-items-center shrink-0"><Check className="size-3" strokeWidth={3} /></span>
+                    : <Circle className="mt-0.5 size-[18px] text-muted/50 shrink-0" />}
+                  <span className={clsx("flex-1", t.done && "text-muted line-through")}>{t.title}</span>
+                  {!t.done && t.progress > 0 && <span className="text-xs text-muted tabular-nums">{t.progress}%</span>}
+                </li>
+              ))}
+              {list.length > 8 && <li className="text-xs text-muted pl-7">dan {list.length - 8} lainnya</li>}
+            </ul>
+          )}
+        </Panel>
+        <Panel title="Ritme kerja saya" className="xl:col-span-2">
+          <TrendChart points={d.trend} today={d.today} />
+        </Panel>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <Panel title="Target KPI periode ini" className="xl:col-span-2" action={<Link href="/target-kpi" className="text-xs font-semibold text-kobalt">Lihat semua</Link>}>
+          <ul className="divide-y divide-[var(--border)]">
+            {(kpi ?? []).slice(0, 6).map((k) => (
+              <li key={k.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <span className="flex-1 min-w-0 truncate">{k.name}</span>
+                <span className="text-xs text-muted tabular-nums whitespace-nowrap">bobot {Number(k.weight)}</span>
+                <span className="font-bold tabular-nums whitespace-nowrap w-20 text-right">{new Intl.NumberFormat("id-ID").format(Number(k.target))}{k.unit === "%" ? "%" : ""}</span>
+              </li>
+            ))}
+            {!kpi?.length && <li className="text-sm text-muted py-4">Target belum diatur. Hubungi leader.</li>}
+          </ul>
+          <p className="text-xs text-muted mt-3">Realisasi dan skor tiap indikator dihitung otomatis mulai Phase 6.</p>
+        </Panel>
+        <Panel title="Aktivitas saya">
+          <ActivityFeed items={d.activity.slice(0, 6)} names={names} />
+        </Panel>
+      </div>
+
+      <Panel title="Kalender laporan saya">
+        <DisciplineGrid stats={[me]} workdays={d.workdays} today={d.today} />
+      </Panel>
+    </div>
+  );
+}

@@ -200,6 +200,20 @@ select test.check('notifikasi: hanya melihat milik sendiri',
   (select bool_and(user_id = auth.uid()) is not false from public.notifications));
 reset role;
 
+-- ================= Statistik dashboard =================
+select test.login('Mario');
+set role authenticated;
+select test.check('statistik: member hanya mendapat angkanya sendiri',
+  (select coalesce(bool_and(user_id = auth.uid()), true) from public.dash_daily(public.today_wib() - 30, public.today_wib())));
+select test.check('statistik: aktivitas member hanya miliknya',
+  (select coalesce(bool_and(user_id = auth.uid()), true) from public.dash_activity(50)));
+reset role;
+select test.login('Dewi');
+set role authenticated;
+select test.check('statistik: leader tidak mendapat angka tim lain',
+  (select count(*) = 0 from public.dash_daily(public.today_wib() - 30, public.today_wib()) where user_id = test.uid('Reni')));
+reset role;
+
 -- ================= Hasil =================
 \o
 select case when ok then 'LULUS' else 'GAGAL' end as hasil, name as uji from test.results order by n;
