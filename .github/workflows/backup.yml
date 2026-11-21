@@ -1,9 +1,32 @@
-# Backup mingguan database (data + akun) → Google Drive.
-# Minggu 23.00 WIB = Minggu 16.00 UTC. Backup lebih dari 12 minggu dihapus.
-# Secrets yang dibutuhkan (GitHub → Settings → Secrets → Actions):
-#   SUPABASE_DB_URL        connection string (Session pooler) dari Supabase → Connect
-#   GDRIVE_SA_JSON         isi JSON service account Google yang diberi akses ke folder Drive
-#   GDRIVE_FOLDER_ID       ID folder Drive tujuan
+# Backup mingguan → Google Drive.
+#
+# Jadwal: Minggu 23.00 WIB (= Minggu 16.00 UTC). Bisa juga dijalankan manual:
+#   GitHub → Actions → Backup mingguan → Run workflow.
+#
+# Isi backup:
+#   1. Database (data + akun, schema public & auth) → backup-YYYY-MM-DD.dump.gpg
+#      Dump dicek dulu (pg_restore --list + tabel penting ada), lalu DIENKRIPSI
+#      (GPG, AES256, passphrase = secret BACKUP_PASSPHRASE) sebelum di-upload.
+#   2. File gambar Storage (bucket `uploads` dan `konten`) → folder Drive "storage/<bucket>/".
+#      Langkah ini DILEWATI dengan peringatan kalau secret S3 belum diisi.
+#      Gambar tidak dienkripsi per file (supaya mudah dipulihkan); karena itu folder
+#      Drive tujuan WAJIB privat (hanya Bayu + service account).
+#   Backup database lebih dari 12 minggu (84 hari) dihapus otomatis.
+#
+# Secrets (GitHub → Settings → Secrets and variables → Actions). Penjelasan lengkap: SETUP.md.
+#   Wajib : SUPABASE_DB_URL, GDRIVE_FOLDER_ID, BACKUP_PASSPHRASE,
+#           dan salah satu dari GDRIVE_SA_JSON / GDRIVE_RCLONE_TOKEN
+#   Opsional (backup gambar): SUPABASE_S3_ENDPOINT, SUPABASE_S3_ACCESS_KEY_ID,
+#           SUPABASE_S3_SECRET_ACCESS_KEY
+#
+# Kalau gagal: workflow membuat GitHub Issue "Backup gagal <tanggal>" (Bayu dapat notifikasi
+# email dari GitHub bila "Watch" repo aktif).
+#
+# Catatan jadwal mati: GitHub mematikan jadwal otomatis bila repo PUBLIK tidak ada aktivitas
+# 60 hari. Repo ini privat, dan Dependabot membuat aktivitas tiap minggu. Tetap cek sebulan
+# sekali saat latihan restore (SETUP.md bagian 7d): Actions → Backup mingguan harus punya run
+# hari Minggu terakhir. Kalau ada tulisan "This scheduled workflow is disabled", klik
+# "Enable workflow".
 name: Backup mingguan
 
 on:
@@ -11,33 +34,172 @@ on:
     - cron: "0 16 * * 0"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
 jobs:
   backup:
+    name: Backup
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: write # hanya untuk membuat Issue saat backup gagal
+    env:
+      RETENSI: 84d
+      # Konfigurasi rclone lewat environment (tanpa file config).
+      # Remote "gdrive" = Google Drive tujuan.
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive
+      RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+      # Remote "supa" = Supabase Storage lewat endpoint S3-compatible.
+      RCLONE_CONFIG_SUPA_TYPE: s3
+      RCLONE_CONFIG_SUPA_PROVIDER: Other
+      RCLONE_CONFIG_SUPA_REGION: ap-southeast-1
+      RCLONE_CONFIG_SUPA_FORCE_PATH_STYLE: "true"
+      RCLONE_CONFIG_SUPA_ENDPOINT: ${{ secrets.SUPABASE_S3_ENDPOINT }}
+      RCLONE_CONFIG_SUPA_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_SUPA_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
     steps:
+      - name: Cek secret wajib
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          FOLDER: ${{ secrets.GDRIVE_FOLDER_ID }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+          SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+          RC_TOKEN: ${{ secrets.GDRIVE_RCLONE_TOKEN }}
+        run: |
+          kurang=""
+          [ -n "$DB_URL" ] || kurang="$kurang SUPABASE_DB_URL"
+          [ -n "$FOLDER" ] || kurang="$kurang GDRIVE_FOLDER_ID"
+          [ -n "$PASS" ]   || kurang="$kurang BACKUP_PASSPHRASE"
+          [ -n "$SA_JSON$RC_TOKEN" ] || kurang="$kurang GDRIVE_SA_JSON(atau GDRIVE_RCLONE_TOKEN)"
+          if [ -n "$kurang" ]; then
+            echo "::error::Secret belum diisi:$kurang. Lihat SETUP.md bagian Backup."
+            exit 1
+          fi
+          if [ "${#PASS}" -lt 16 ]; then
+            echo "::error::BACKUP_PASSPHRASE terlalu pendek (minimal 16 karakter)."
+            exit 1
+          fi
+
       - name: Pasang pg_dump 17 & rclone
         run: |
+          set -euo pipefail
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 rclone
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 rclone gnupg
+          rclone version | head -1
 
-      - name: Dump database
+      - name: Dump database, verifikasi, enkripsi
+        id: dump
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
+          set -euo pipefail
+          umask 077
+          PGBIN=/usr/lib/postgresql/17/bin
+          WORK="$RUNNER_TEMP/backup"
+          mkdir -p "$WORK"
           STAMP=$(TZ=Asia/Jakarta date +%Y-%m-%d)
-          /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" --no-owner --no-privileges \
-            --schema=public --schema=auth -Fc -f "backup-$STAMP.dump"
-          ls -lh backup-*.dump
+          DUMP="$WORK/backup-$STAMP.dump"
+          PASSFILE="$WORK/passphrase.txt"
+          # File mentah (belum terenkripsi) & passphrase selalu dihapus saat step selesai/gagal.
+          trap 'rm -f "$DUMP" "$PASSFILE" "$WORK/daftar-isi.txt"' EXIT
 
-      - name: Upload ke Google Drive & hapus > 12 minggu
+          "$PGBIN/pg_dump" "$DB_URL" --no-owner --no-privileges \
+            --schema=public --schema=auth -Fc -f "$DUMP"
+
+          # Verifikasi: file dump harus bisa dibaca dan berisi data tabel penting.
+          "$PGBIN/pg_restore" --list "$DUMP" > "$WORK/daftar-isi.txt"
+          for t in profiles todos daily_reports; do
+            if ! grep -Eq "TABLE DATA public ${t}( |$)" "$WORK/daftar-isi.txt"; then
+              echo "::error::Dump tidak berisi data tabel public.${t}. Backup dibatalkan."
+              exit 1
+            fi
+          done
+          echo "Verifikasi dump OK ($(grep -c 'TABLE DATA' "$WORK/daftar-isi.txt") tabel berisi data)."
+
+          printf '%s' "$BACKUP_PASSPHRASE" > "$PASSFILE"
+          gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+            --passphrase-file "$PASSFILE" --output "$DUMP.gpg" "$DUMP"
+          ls -lh "$DUMP.gpg"
+          echo "file=$DUMP.gpg" >> "$GITHUB_OUTPUT"
+
+      - name: Upload database ke Google Drive & hapus > 12 minggu
         env:
           SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
-          FOLDER: ${{ secrets.GDRIVE_FOLDER_ID }}
+          RC_TOKEN: ${{ secrets.GDRIVE_RCLONE_TOKEN }}
+          FILE: ${{ steps.dump.outputs.file }}
         run: |
-          echo "$SA_JSON" > sa.json
-          RC="--drive-service-account-file sa.json --drive-root-folder-id $FOLDER"
-          rclone copy backup-*.dump ":drive:" $RC
-          rclone delete ":drive:" $RC --min-age 84d --include "backup-*.dump"
-          rm sa.json
+          set -euo pipefail
+          umask 077
+          SA="$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$SA"' EXIT
+          if [ -n "$RC_TOKEN" ]; then
+            export RCLONE_CONFIG_GDRIVE_TOKEN="$RC_TOKEN"
+          else
+            printf '%s' "$SA_JSON" > "$SA"
+            export RCLONE_CONFIG_GDRIVE_SERVICE_ACCOUNT_FILE="$SA"
+          fi
+          rclone copy "$FILE" gdrive:
+          # Hapus backup database lama (termasuk .dump lama yang belum terenkripsi).
+          rclone delete gdrive: --min-age "$RETENSI" \
+            --include "/backup-*.dump.gpg" --include "/backup-*.dump"
+          rclone lsl gdrive: --include "/backup-*" | sort -k2,3 | tail -5
+
+      - name: Backup file gambar Storage (uploads & konten)
+        env:
+          SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+          RC_TOKEN: ${{ secrets.GDRIVE_RCLONE_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "$RCLONE_CONFIG_SUPA_ENDPOINT" ] || [ -z "$RCLONE_CONFIG_SUPA_ACCESS_KEY_ID" ] \
+             || [ -z "$RCLONE_CONFIG_SUPA_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::Secret S3 Supabase belum diisi: backup gambar DILEWATI. Database tetap ter-backup. Lihat SETUP.md bagian Backup."
+            exit 0
+          fi
+          SA="$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$SA"' EXIT
+          if [ -n "$RC_TOKEN" ]; then
+            export RCLONE_CONFIG_GDRIVE_TOKEN="$RC_TOKEN"
+          else
+            printf '%s' "$SA_JSON" > "$SA"
+            export RCLONE_CONFIG_GDRIVE_SERVICE_ACCOUNT_FILE="$SA"
+          fi
+          for b in uploads konten; do
+            if ! rclone lsf "supa:$b" --max-depth 1 >/dev/null 2>&1; then
+              echo "::warning::Bucket '$b' tidak ditemukan/tidak bisa dibaca, dilewati."
+              continue
+            fi
+            # "copy" (bukan "sync"): gambar yang terhapus di Supabase TIDAK ikut terhapus di Drive.
+            rclone copy "supa:$b" "gdrive:storage/$b" --transfers 4 --stats-one-line
+            echo "Bucket $b: $(rclone size "gdrive:storage/$b" | tr '\n' ' ')"
+          done
+
+      - name: Buat Issue bila backup gagal
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TGL=$(TZ=Asia/Jakarta date +%Y-%m-%d)
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Backup gagal $TGL" \
+            --body "Backup mingguan gagal pada $TGL.
+
+          Log: $RUN_URL
+
+          Yang perlu dicek (SETUP.md bagian Backup):
+          1. Semua secret wajib sudah diisi dan belum kedaluwarsa (password database, key Google).
+          2. Folder Google Drive masih di-share ke service account.
+          3. Jalankan ulang: Actions → Backup mingguan → Run workflow.
+
+          Tutup Issue ini setelah backup berikutnya berhasil."
