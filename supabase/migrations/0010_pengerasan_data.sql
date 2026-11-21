@@ -634,9 +634,11 @@ begin
     ('content_items',  'content_items_content_size', 'octet_length(content::text) <= 2000000'),
     ('content_items',  'content_items_post_url_format',
        'post_url is null or (length(post_url) <= 1000 and post_url ~* ''^https?://[^[:space:]]+$'')'),
-    -- thumbnail: URL http(s) ATAU path bucket privat `konten` (<uid>/<nama>)
+    -- thumbnail: URL http(s) (data lama bucket `uploads`), ATAU referensi
+    -- bucket privat `storage://konten/<uid>/<nama>` (format aplikasi sekarang),
+    -- ATAU path polos `<uid>/<nama>` (kompatibel). Tanpa `..`/spasi.
     ('content_items',  'content_items_thumbnail_format',
-       'thumbnail_url is null or (length(thumbnail_url) <= 1000 and (thumbnail_url ~* ''^https?://[^[:space:]]+$'' or thumbnail_url ~* ''^[0-9a-f-]{36}/[^[:space:]]+$''))'),
+       'thumbnail_url is null or (length(thumbnail_url) <= 1000 and position(''..'' in thumbnail_url) = 0 and (thumbnail_url ~* ''^https?://[^[:space:]]+$'' or thumbnail_url ~* ''^storage://konten/[0-9a-f-]{36}/[^[:space:]]+$'' or thumbnail_url ~* ''^[0-9a-f-]{36}/[^[:space:]]+$''))'),
     ('profiles',       'profiles_full_name_len',     'length(trim(full_name)) between 1 and 120'),
     ('profiles',       'profiles_nickname_len',      'length(trim(nickname)) between 1 and 40'),
     ('profiles',       'profiles_job_title_len',     'length(job_title) <= 120'),
@@ -873,9 +875,10 @@ end $$;
 --   * Gambar konten (thumbnail kalender, gambar di editor blok kalender &
 --     project) → bucket PRIVAT `konten`, path `<auth.uid()>/<uuid>.<ext>`.
 --     Maks 2 MB; image/jpeg, image/png, image/webp, image/gif.
---     Tampilkan lewat createSignedUrl(path, detik). Simpan PATH (bukan URL
---     publik) di database, mis. content_items.thumbnail_url = '<uid>/<uuid>.webp'
---     (CHECK menerima URL http(s) atau path `<uuid>/...`).
+--     Tampilkan lewat createSignedUrl(path, detik). Simpan REFERENSI (bukan
+--     URL publik/signed) di database, mis. content_items.thumbnail_url =
+--     'storage://konten/<uid>/<uuid>.webp' (CHECK juga menerima URL http(s)
+--     dan path polos `<uuid>/...`).
 --     Upload: hanya ke folder sendiri & harus punya profil aktif.
 --     Baca: pemilik; atau yang boleh melihat data pemilik (leader timnya,
 --     Bayu); atau anggota Sosmed aktif / Bayu bila pemilik anggota Sosmed

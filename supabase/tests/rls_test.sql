@@ -820,6 +820,23 @@ select test.check('validasi: judul to-do > 300 karakter ditolak',
 select test.check('validasi: thumbnail boleh URL https atau path bucket konten, selain itu ditolak',
   not test.fails(format($$update public.content_items set thumbnail_url = %L where title = 'Self ACC'$$, test.uid('Cindy')::text || '/abc.webp'))
   and test.fails($$update public.content_items set thumbnail_url = 'javascript:alert(1)' where title = 'Self ACC'$$));
+select test.check('validasi: thumbnail referensi storage://konten/<uid>/<uuid>.<ext> (format uploadKonten) diterima',
+  not test.fails(format($$update public.content_items set thumbnail_url = %L where title = 'Self ACC'$$,
+    'storage://konten/' || test.uid('Cindy')::text || '/' || gen_random_uuid()::text || '.webp')));
+select test.check('validasi: thumbnail storage:// bucket lain / tanpa uid / path traversal ditolak',
+  test.fails(format($$update public.content_items set thumbnail_url = %L where title = 'Self ACC'$$,
+    'storage://uploads/' || test.uid('Cindy')::text || '/a.webp'))
+  and test.fails($$update public.content_items set thumbnail_url = 'storage://konten/bukan-uuid/a.webp' where title = 'Self ACC'$$)
+  and test.fails(format($$update public.content_items set thumbnail_url = %L where title = 'Self ACC'$$,
+    'storage://konten/' || test.uid('Cindy')::text || '/../x.webp'))
+  and test.fails($$update public.content_items set thumbnail_url = 'storage://konten/' where title = 'Self ACC'$$));
+select test.login('Cindy');
+set role authenticated;
+with u as (update public.content_items set thumbnail_url = 'storage://konten/' || auth.uid()::text || '/' || gen_random_uuid()::text || '.webp'
+           where title = 'Self ACC' returning 1)
+select test.check('validasi: update thumbnail storage:// oleh anggota Sosmed berhasil (1 baris)', (select count(*) = 1 from u));
+reset role;
+select test.logout();
 
 -- ================= updated_at (deteksi bentrok edit) =================
 create table test.ts as
@@ -975,6 +992,10 @@ with u as (delete from storage.objects where bucket_id = 'konten' and name = aut
 select test.check('storage: pemilik bisa menghapus gambarnya', (select count(*) = 1 from u));
 
 -- ================= Foto profil =================
+select test.check('avatar: format uploadAvatar backend (uploads/<uid>/avatar-<uuid>.<ext>) diterima',
+  not test.fails(format($$select public.set_my_avatar(%L)$$,
+    'https://abc.supabase.co/storage/v1/object/public/uploads/' || test.uid('Cindy')::text
+      || '/avatar-' || gen_random_uuid()::text || '.webp')));
 select test.check('avatar: URL storage uploads folder sendiri diterima',
   not test.fails(format($$select public.set_my_avatar(%L)$$,
     'https://abc.supabase.co/storage/v1/object/public/uploads/' || test.uid('Cindy')::text || '/avatar/1.webp')));

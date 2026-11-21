@@ -271,7 +271,7 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
       </div>
 
       <div className="mt-5 min-h-[50vh]">
-        <BlockEditor initial={initial.content ?? []} userId={me.id} folder={`konten-${c.id}`} editable={!conflict}
+        <BlockEditor initial={initial.content ?? []} userId={me.id} editable={!conflict}
           onChange={(b) => { pending.current = b; if (conflict) return; setSaving("saving"); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(flush, 900); }} />
       </div>
 

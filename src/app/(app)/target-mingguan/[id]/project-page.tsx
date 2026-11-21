@@ -216,7 +216,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
 
       {/* Isi halaman */}
       <div className="mt-5 min-h-[50vh]">
-        <BlockEditor initial={initial.content ?? []} onChange={onContent} editable={canEdit && !conflict} userId={me.id} folder={`project-${p.id}`} />
+        <BlockEditor initial={initial.content ?? []} onChange={onContent} editable={canEdit && !conflict} userId={me.id} />
       </div>
     </div>
   );

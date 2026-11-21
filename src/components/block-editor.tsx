@@ -17,9 +17,8 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   initial: unknown[];
   onChange?: (blocks: unknown[]) => void;
   editable?: boolean;
+  /** Pemilik folder upload: bucket `konten` path `<user_id>/<uuid>.<ext>`. */
   userId: string;
-  /** Tidak dipakai lagi (path bucket `konten` kini `<user_id>/<uuid>.<ext>`); dibiarkan agar pemanggil tidak berubah. */
-  folder?: string;
 }) {
   const { resolvedTheme } = useTheme();
   const editor = useCreateBlockNote({
