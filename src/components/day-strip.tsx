@@ -36,7 +36,7 @@ export function DayStrip({ done }: { done: boolean }) {
       <div className="relative h-5 mt-1 text-[11px] text-muted tabular-nums">
         <span className="absolute left-0">08.00</span>
         <span className="absolute -translate-x-1/2" style={{ left: pct(12 * 60) }}>12.00</span>
-        <span className="absolute -translate-x-full font-semibold text-[#9a6a00] dark:text-kunyit" style={{ left: pct(REPORT_REMINDER_MIN) }}>16.00</span>
+        <span className="absolute -translate-x-full font-semibold text-kunyit-text" style={{ left: pct(REPORT_REMINDER_MIN) }}>16.00</span>
         <span className="absolute font-semibold text-merah pl-1" style={{ left: pct(REPORT_DEADLINE_MIN) }}>16.30</span>
       </div>
     </div>

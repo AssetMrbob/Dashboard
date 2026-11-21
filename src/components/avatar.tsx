@@ -51,7 +51,7 @@ export function Pill({ tone = "neutral", children, dot = true }: { tone?: Tone; 
       "inline-flex items-center gap-1.5 h-6 px-2 rounded-full text-xs font-semibold whitespace-nowrap tabular-nums",
       tone === "neutral" && "bg-sunken text-muted",
       tone === "good" && "bg-hijau-soft text-hijau",
-      tone === "warn" && "bg-kunyit-soft text-[#9a6a00] dark:text-kunyit",
+      tone === "warn" && "bg-kunyit-soft text-kunyit-text",
       tone === "bad" && "bg-merah-soft text-merah",
       tone === "info" && "bg-kobalt-soft text-kobalt",
     )}>

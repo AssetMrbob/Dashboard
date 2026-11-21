@@ -39,8 +39,15 @@ export function TrendChart({ points, today }: { points: DayPoint[]; today: strin
   const max = Math.max(4, ...points.map((p) => p.total));
   const H = 220;
   const ticks = [0, Math.round(max / 2), max];
+  const past = points.filter((p) => p.day <= today);
+  const sum = (k: "done" | "total" | "reports" | "expected") => past.reduce((s, p) => s + p[k], 0);
   return (
     <div>
+      <p className="sr-only">
+        Ringkasan {past.length} hari kerja berjalan: {sum("done")} dari {sum("total")} to-do selesai, {sum("reports")} dari {sum("expected")} laporan masuk.
+        {past.length > 0 && ` Hari terakhir (${formatDate(past[past.length - 1].day, { weekday: "long", day: "numeric", month: "long" })}): ${past[past.length - 1].done} dari ${past[past.length - 1].total} to-do selesai, ${past[past.length - 1].reports} dari ${past[past.length - 1].expected} laporan.`}
+      </p>
+      <div aria-hidden>
       <div className="flex gap-3">
         <div className="flex flex-col justify-between text-[11px] text-muted tabular-nums text-right w-6 shrink-0" style={{ height: H }}>
           {[...ticks].reverse().map((t) => <span key={t}>{t}</span>)}
@@ -87,6 +94,7 @@ export function TrendChart({ points, today }: { points: DayPoint[]; today: strin
           })}
         </div>
       </div>
+      </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-kobalt" />To-do selesai</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-kobalt-soft border border-line" />Total to-do</span>
@@ -96,13 +104,17 @@ export function TrendChart({ points, today }: { points: DayPoint[]; today: strin
   );
 }
 
-const CELL: Record<MemberStat["days"][string], string> = {
-  tepat: "bg-hijau",
-  telat: "bg-kunyit",
-  kosong: "bg-merah/70",
+type DayState = MemberStat["days"][string];
+// Warna + simbol teks, supaya status terbaca tanpa membedakan warna.
+const CELL: Record<DayState, string> = {
+  tepat: "bg-hijau text-white dark:text-black",
+  telat: "bg-kunyit text-black",
+  kosong: "bg-merah text-white dark:text-black",
   "hari-ini": "border-2 border-dashed border-kobalt",
   nanti: "bg-sunken border border-line",
 };
+const SYMBOL: Record<DayState, string> = { tepat: "✓", telat: "!", kosong: "–", "hari-ini": "", nanti: "" };
+const STATE_LABEL: Record<DayState, string> = { tepat: "tepat waktu", telat: "lewat 16.30", kosong: "tidak lapor", "hari-ini": "hari ini", nanti: "belum berjalan" };
 
 /** Kalender disiplin laporan: baris = orang, kolom = hari kerja periode. */
 export function DisciplineGrid({ stats, workdays, today }: { stats: MemberStat[]; workdays: string[]; today: string }) {
@@ -118,28 +130,33 @@ export function DisciplineGrid({ stats, workdays, today }: { stats: MemberStat[]
           </tr>
         </thead>
         <tbody>
-          {stats.map((s) => (
-            <tr key={s.id}>
-              <td className="pr-3">
-                <div className="flex items-center gap-2 whitespace-nowrap">
-                  <Avatar name={s.nickname} url={s.avatar} size={22} />
-                  <span className="text-[13px] font-semibold">{s.nickname}</span>
-                </div>
-              </td>
-              {workdays.map((d) => (
-                <td key={d} title={`${s.nickname}, ${formatDate(d, { weekday: "long", day: "numeric", month: "short" })}`}>
-                  <div className={clsx("size-5 rounded-[5px]", CELL[s.days[d]])} />
-                </td>
-              ))}
-            </tr>
-          ))}
+          {stats.map((s) => {
+            const vals = workdays.map((d) => s.days[d]);
+            const n = (k: DayState) => vals.filter((v) => v === k).length;
+            return (
+              <tr key={s.id}>
+                <th scope="row" className="pr-3 text-left font-normal">
+                  <div className="flex items-center gap-2 whitespace-nowrap">
+                    <Avatar name={s.nickname} url={s.avatar} size={22} />
+                    <span className="text-[13px] font-semibold">{s.nickname}</span>
+                    <span className="sr-only">: {n("tepat")} hari tepat waktu, {n("telat")} hari lewat 16.30, {n("kosong")} hari tidak lapor.</span>
+                  </div>
+                </th>
+                {workdays.map((d) => (
+                  <td key={d} title={`${s.nickname}, ${formatDate(d, { weekday: "long", day: "numeric", month: "short" })}: ${STATE_LABEL[s.days[d]]}`} aria-hidden>
+                    <div className={clsx("size-5 rounded-[5px] grid place-items-center text-[11px] font-extrabold leading-none", CELL[s.days[d]])}>{SYMBOL[s.days[d]]}</div>
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-muted">
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-hijau" />Tepat waktu</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-kunyit" />Lewat 16.30</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-merah/70" />Tidak lapor</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border-2 border-dashed border-kobalt" />Hari ini</span>
+        <span className="inline-flex items-center gap-1.5"><span className={clsx("size-4 rounded grid place-items-center text-[10px] font-extrabold", CELL.tepat)} aria-hidden>✓</span>Tepat waktu</span>
+        <span className="inline-flex items-center gap-1.5"><span className={clsx("size-4 rounded grid place-items-center text-[10px] font-extrabold", CELL.telat)} aria-hidden>!</span>Lewat 16.30</span>
+        <span className="inline-flex items-center gap-1.5"><span className={clsx("size-4 rounded grid place-items-center text-[10px] font-extrabold", CELL.kosong)} aria-hidden>–</span>Tidak lapor</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-4 rounded border-2 border-dashed border-kobalt" aria-hidden />Hari ini</span>
       </div>
     </div>
   );

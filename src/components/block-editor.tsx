@@ -1,5 +1,4 @@
 "use client";
-import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 import { useMemo } from "react";
 import { useTheme } from "next-themes";

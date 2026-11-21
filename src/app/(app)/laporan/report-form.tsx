@@ -1,11 +1,15 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import clsx from "clsx";
-import { Check, Circle, Clock, Send, Pencil } from "lucide-react";
+import { Check, Circle, Clock, Send, Pencil, RotateCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { DailyReport, Profile, Todo } from "@/lib/types";
-import { formatDate, formatLongDate, formatTime, isWeekend, nowWib, REPORT_DEADLINE_MIN } from "@/lib/date";
+import { formatDate, formatLongDate, formatTime, isWeekend, nowWib, todayWib, REPORT_DEADLINE_MIN } from "@/lib/date";
+import { pesanError } from "@/lib/errors";
+import { PageHeader } from "@/components/page-header";
+import { StatusMessage } from "@/components/status-message";
 
 type Summary = DailyReport["todo_summary"];
 
@@ -37,6 +41,7 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
   me: Profile; today: string; todos: Todo[]; todayReport: DailyReport | null; history: DailyReport[]; showDesignRef: boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
+  const router = useRouter();
   const [report, setReport] = useState(todayReport);
   const [editing, setEditing] = useState(!todayReport);
   const [notes, setNotes] = useState(todayReport?.notes ?? "");
@@ -44,6 +49,8 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
   const [designRef, setDesignRef] = useState(Boolean(todayReport?.extras?.referensi_desain));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [stale, setStale] = useState(false); // tab dibuka sejak kemarin
   const mins = useClock();
 
   const summary: Summary = todos.map((t) => ({ title: t.title, done: t.done, progress: t.progress, output_type: t.output_type }));
@@ -51,20 +58,45 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
   const left = mins === null ? null : REPORT_DEADLINE_MIN - mins;
 
   async function submit() {
-    setSaving(true);
+    if (saving) return;
     setError("");
+    setInfo("");
+    // Tanggal dihitung saat tombol ditekan, bukan saat halaman dibuka (tab bisa terbuka melewati 00.00).
+    const now = todayWib();
+    if (now !== today) {
+      setStale(true);
+      setError("Tanggal sudah berganti sejak halaman ini dibuka. Muat ulang untuk melihat to-do hari ini, lalu kirim lagi.");
+      return;
+    }
+    setSaving(true);
     // Buka tab lebih dulu (sinkron dengan klik) agar tidak diblokir browser HP.
     const win = window.open("", "_blank");
-    const payload = { notes, problems, todo_summary: summary, extras };
+    // Tanggal, jam kirim, status tepat waktu, dan snapshot to-do diisi server.
+    const payload = { notes, problems, extras };
     const res = report
       ? await supabase.from("daily_reports").update(payload).eq("id", report.id).select().single<DailyReport>()
       : await supabase.from("daily_reports").insert({ user_id: me.id, ...payload }).select().single<DailyReport>();
-    setSaving(false);
-    if (res.error) {
+    if (res.error || !res.data) {
       win?.close();
-      setError("Laporan gagal disimpan. Periksa koneksi lalu coba lagi.");
+      if (!report && res.error?.code === "23505") {
+        // Sudah ada laporan hari ini (mis. dikirim dari HP): tampilkan yang ada.
+        const { data: existing } = await supabase.from("daily_reports").select("*").eq("user_id", me.id).eq("date", now).maybeSingle<DailyReport>();
+        setSaving(false);
+        if (existing) {
+          setReport(existing);
+          setNotes(existing.notes);
+          setProblems(existing.problems);
+          setDesignRef(Boolean(existing.extras?.referensi_desain));
+          setEditing(false);
+          setInfo("Laporan hari ini sudah terkirim. Pilih \"Ubah laporan\" bila ingin memperbaruinya.");
+          return;
+        }
+      }
+      setSaving(false);
+      setError(`Laporan gagal disimpan. ${pesanError(res.error)}`);
       return;
     }
+    setSaving(false);
     setReport(res.data);
     setEditing(false);
     const url = `https://wa.me/?text=${encodeURIComponent(buildWhatsAppText(me.nickname, today, summary, notes, problems, extras))}`;
@@ -81,26 +113,23 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Laporan Harian</h1>
-          <p className="text-sm text-muted mt-0.5">{formatLongDate(today)}</p>
-        </div>
-        {!report && left !== null && !isWeekend(today) && (
-          <div className={clsx("flex items-center gap-1.5 text-[13px] tabular-nums", left < 0 ? "text-red-600" : left <= 30 ? "text-amber-600" : "text-muted")}>
-            <Clock className="size-4" />
+      <PageHeader title="Laporan Harian" subtitle={formatLongDate(today)}
+        action={!report && left !== null && !isWeekend(today) && (
+          <div className={clsx("flex items-center gap-1.5 text-[13px] tabular-nums", left < 0 ? "text-merah font-semibold" : left <= 30 ? "text-kunyit-text font-semibold" : "text-muted")}>
+            <Clock className="size-4" aria-hidden />
             {left < 0 ? `Lewat batas 16.30 (${-left} menit)` : left < 60 ? `${left} menit lagi sampai 16.30` : `Batas 16.30 · ${Math.floor(left / 60)} jam ${left % 60} menit lagi`}
           </div>
-        )}
-      </div>
+        )} />
+
+      <StatusMessage message={info} tone="info" onClose={() => setInfo("")} className="mb-4" />
 
       {report && !editing ? (
         <div className="card p-5">
           <div className="flex items-start gap-3">
-            <div className="size-9 rounded-full bg-emerald-500/10 text-emerald-600 grid place-items-center shrink-0"><Check className="size-5" /></div>
+            <div className="size-9 rounded-full bg-hijau-soft text-hijau grid place-items-center shrink-0"><Check className="size-5" aria-hidden /></div>
             <div className="flex-1">
               <div className="font-medium">Laporan terkirim pukul {formatTime(report.submitted_at)}</div>
-              <div className={clsx("text-sm", report.on_time ? "text-muted" : "text-red-600")}>{report.on_time ? "Tepat waktu" : "Terlambat (lewat 16.30)"}</div>
+              <div className={clsx("text-sm", report.on_time ? "text-muted" : "text-merah")}>{report.on_time ? "Tepat waktu" : "Terlambat (lewat 16.30)"}</div>
             </div>
           </div>
           <div className="flex flex-wrap gap-2 mt-5">
@@ -121,7 +150,9 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
               <ul className="px-5 pb-4 space-y-2">
                 {todos.map((t) => (
                   <li key={t.id} className="flex items-start gap-2.5 text-sm">
-                    {t.done ? <Check className="size-4 mt-0.5 text-emerald-500 shrink-0" strokeWidth={2.5} /> : <Circle className="size-4 mt-0.5 text-zinc-300 dark:text-zinc-600 shrink-0" />}
+                    {t.done
+                      ? <Check className="size-4 mt-0.5 text-kobalt shrink-0" strokeWidth={2.5} aria-label="Selesai" />
+                      : <Circle className="size-4 mt-0.5 text-muted shrink-0" aria-label="Belum selesai" />}
                     <span className={clsx("flex-1", !t.done && "text-muted")}>{t.title}</span>
                     {!t.done && t.progress > 0 && <span className="text-xs text-muted tabular-nums">{t.progress}%</span>}
                   </li>
@@ -141,16 +172,17 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
               <textarea id="problems" className="textarea" rows={2} value={problems} onChange={(e) => setProblems(e.target.value)} placeholder="Kendala yang perlu dibantu (kosongkan jika tidak ada)" />
             </div>
             {showDesignRef && (
-              <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
-                <input type="checkbox" className="size-4 accent-zinc-900 dark:accent-white" checked={designRef} onChange={(e) => setDesignRef(e.target.checked)} />
+              <label className="flex items-center gap-2 text-sm cursor-pointer select-none min-h-11 md:min-h-0">
+                <input type="checkbox" className="size-5 md:size-4 accent-[var(--color-kobalt)]" checked={designRef} onChange={(e) => setDesignRef(e.target.checked)} />
                 Referensi desain hari ini sudah dikirim ke leader
               </label>
             )}
           </section>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          <StatusMessage message={error} onClose={() => setError("")} />
+          {stale && <button className="btn-outline" onClick={() => router.refresh()}><RotateCw className="size-4" />Muat ulang</button>}
           <div className="flex flex-wrap items-center gap-3">
-            <button className="btn-primary h-11 px-5 text-[15px]" onClick={submit} disabled={saving}>
+            <button className="btn-primary h-11 px-5 text-[15px]" onClick={submit} disabled={saving || stale}>
               <Send className="size-4" />{saving ? "Menyimpan…" : report ? "Simpan & buka WhatsApp" : "Kirim laporan"}
             </button>
             {report && <button className="btn-ghost" onClick={() => setEditing(false)}>Batal</button>}
@@ -170,7 +202,7 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
                   <span className="w-28 shrink-0">{formatDate(r.date, { weekday: "short", day: "numeric", month: "short" })}</span>
                   <span className="text-muted flex-1 tabular-nums">{d}/{r.todo_summary.length} to-do</span>
                   <span className="text-xs text-muted tabular-nums">{formatTime(r.submitted_at)}</span>
-                  <span className={clsx("chip", !r.on_time && "!bg-red-50 !text-red-700 dark:!bg-red-950/50 dark:!text-red-300")}>{r.on_time ? "Tepat waktu" : "Terlambat"}</span>
+                  <span className={clsx("chip", !r.on_time && "!bg-merah-soft !text-merah !border-transparent")}>{r.on_time ? "Tepat waktu" : "Terlambat"}</span>
                 </li>
               );
             })}

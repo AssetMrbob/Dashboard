@@ -9,7 +9,11 @@ import type { KpiIndicator, Profile, Todo } from "@/lib/types";
 import { Avatar, Pill, TeamPill } from "@/components/avatar";
 import { Ring, Sparkline, TrendChart, DisciplineGrid } from "@/components/charts";
 import { DayStrip } from "@/components/day-strip";
+import { PageHeader } from "@/components/page-header";
+import { cekError } from "@/lib/query-error";
 import { TeamTable } from "./team-table";
+
+export const metadata = { title: "Dashboard" };
 
 function greet() {
   const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "numeric", hour12: false }).format(new Date()));
@@ -118,14 +122,10 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted font-medium">{greet()}, {profile.nickname}</p>
-          <h1 className="text-[26px] font-extrabold tracking-tight mt-0.5">{isAdmin ? "Dashboard Creative" : `Dashboard Tim ${teams.find((t) => t.id === profile.team_id)?.name ?? ""}`}</h1>
-          <p className="text-sm text-muted mt-1">{formatLongDate(today)}</p>
-        </div>
-        {d.period && <PeriodBadge start={d.period.start_date} end={d.period.end_date} elapsed={d.elapsed.length} total={d.workdays.length} />}
-      </header>
+      <PageHeader eyebrow={`${greet()}, ${profile.nickname}`}
+        title={isAdmin ? "Dashboard Creative" : `Dashboard Tim ${teams.find((t) => t.id === profile.team_id)?.name ?? ""}`}
+        subtitle={formatLongDate(today)}
+        action={d.period && <PeriodBadge start={d.period.start_date} end={d.period.end_date} elapsed={d.elapsed.length} total={d.workdays.length} />} />
 
       {/* Hari ini: siapa sudah lapor + garis waktu ke 16.30 */}
       <section className="card p-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-center">
@@ -141,6 +141,7 @@ export default async function DashboardPage() {
               {stats.map((s) => (
                 <span key={s.id} title={`${s.nickname}: ${s.todayReport ? `lapor ${formatTime(s.todayReport.submitted_at)}` : "belum lapor"}`}>
                   <Avatar name={s.nickname} url={s.avatar} size={28} dim={!s.todayReport} />
+                  <span className="sr-only">{s.nickname}: {s.todayReport ? `lapor ${formatTime(s.todayReport.submitted_at)}` : "belum lapor"}</span>
                 </span>
               ))}
             </div>
@@ -189,7 +190,7 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <Panel title="Kinerja anggota" action={<span className="text-xs text-muted">Klik baris untuk membaca laporan</span>}>
+      <Panel title="Kinerja anggota" action={<span className="text-xs text-muted">Buka baris untuk membaca laporan</span>}>
         <TeamTable rows={stats} elapsed={d.elapsed.length} showTeam={isAdmin} />
       </Panel>
 
@@ -197,7 +198,7 @@ export default async function DashboardPage() {
         <DisciplineGrid stats={stats} workdays={d.workdays} today={today} />
       </Panel>
 
-      <p className="text-xs text-muted">Skor KPI, status Exceeding / On Track, dan konten published masuk ke dashboard ini di Phase 4–6.</p>
+      <p className="text-xs text-muted">Skor KPI, status Exceeding / On Track, dan konten published menyusul di dashboard ini pada tahap berikutnya.</p>
     </div>
   );
 }
@@ -206,28 +207,27 @@ export default async function DashboardPage() {
 async function MyDashboard({ supabase, profile, teams }: {
   supabase: Awaited<ReturnType<typeof getMe>>["supabase"]; profile: Profile; teams: Awaited<ReturnType<typeof getMe>>["teams"];
 }) {
-  await supabase.rpc("carry_over_todos", { p_user: profile.id });
+  const carry = await supabase.rpc("carry_over_todos", { p_user: profile.id });
+  cekError(carry.error, "pemindahan to-do kemarin");
   const d = await loadDashboard(supabase, [profile], teams);
   const me: MemberStat = d.stats[0];
-  const [{ data: todos }, { data: kpi }] = await Promise.all([
+  const [todosRes, kpiRes] = await Promise.all([
     supabase.from("todos").select("*").eq("user_id", profile.id).eq("date", d.today).order("done").order("sort_order").returns<Todo[]>(),
     d.period
       ? supabase.from("kpi_indicators").select("*").eq("user_id", profile.id).eq("period_id", d.period.id).order("weight", { ascending: false }).returns<KpiIndicator[]>()
-      : Promise.resolve({ data: [] as KpiIndicator[] }),
+      : Promise.resolve({ data: [] as KpiIndicator[], error: null }),
   ]);
+  cekError(todosRes.error, "to-do hari ini");
+  cekError(kpiRes.error, "target KPI");
+  const todos = todosRes.data, kpi = kpiRes.data;
   const list = todos ?? [];
   const names = new Map([[profile.id, { nickname: profile.nickname, avatar: profile.avatar_url }]]);
   const report = me.todayReport;
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted font-medium">{formatLongDate(d.today)}</p>
-          <h1 className="text-[26px] font-extrabold tracking-tight mt-0.5">{greet()}, {profile.nickname}</h1>
-        </div>
-        {d.period && <PeriodBadge start={d.period.start_date} end={d.period.end_date} elapsed={d.elapsed.length} total={d.workdays.length} />}
-      </header>
+      <PageHeader eyebrow={formatLongDate(d.today)} title={`${greet()}, ${profile.nickname}`}
+        action={d.period && <PeriodBadge start={d.period.start_date} end={d.period.end_date} elapsed={d.elapsed.length} total={d.workdays.length} />} />
 
       <section className="card p-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center">
         <div className="flex flex-wrap items-center gap-4">
@@ -264,7 +264,7 @@ async function MyDashboard({ supabase, profile, teams }: {
               {list.slice(0, 8).map((t) => (
                 <li key={t.id} className="flex items-start gap-2.5 text-sm">
                   {t.done ? <span className="mt-0.5 size-[18px] rounded-md bg-hijau text-white grid place-items-center shrink-0"><Check className="size-3" strokeWidth={3} /></span>
-                    : <Circle className="mt-0.5 size-[18px] text-muted/50 shrink-0" />}
+                    : <Circle className="mt-0.5 size-[18px] text-muted shrink-0" aria-hidden />}
                   <span className={clsx("flex-1", t.done && "text-muted line-through")}>{t.title}</span>
                   {!t.done && t.progress > 0 && <span className="text-xs text-muted tabular-nums">{t.progress}%</span>}
                 </li>
@@ -290,7 +290,7 @@ async function MyDashboard({ supabase, profile, teams }: {
             ))}
             {!kpi?.length && <li className="text-sm text-muted py-4">Target belum diatur. Hubungi leader.</li>}
           </ul>
-          <p className="text-xs text-muted mt-3">Realisasi dan skor tiap indikator dihitung otomatis mulai Phase 6.</p>
+          <p className="text-xs text-muted mt-3">Realisasi dan skor tiap indikator dihitung otomatis di tahap berikutnya (segera hadir).</p>
         </Panel>
         <Panel title="Aktivitas saya">
           <ActivityFeed items={d.activity.slice(0, 6)} names={names} />

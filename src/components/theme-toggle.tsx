@@ -30,7 +30,7 @@ export function ThemeSelect() {
         <button
           key={t}
           onClick={() => setTheme(t)}
-          className={`h-8 px-3 rounded-md text-[13px] cursor-pointer ${mounted && theme === t ? "bg-black/[.06] dark:bg-white/10 font-medium" : "text-muted"}`}
+          className={`h-8 px-3 rounded-md text-[13px] cursor-pointer tap ${mounted && theme === t ? "bg-black/[.06] dark:bg-white/10 font-medium" : "text-muted"}`}
         >
           {LABEL[t]}
         </button>
