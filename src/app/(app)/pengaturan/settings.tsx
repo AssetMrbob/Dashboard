@@ -50,10 +50,17 @@ export function Settings({ me, teamName, role }: { me: Profile; teamName: string
     if (pwSaving) return;
     setPwSaving(true);
     setPwMsg("");
-    const { error } = await createClient().auth.updateUser({ password: pw.a });
+    const supabase = createClient();
+    const { error } = await supabase.auth.updateUser({ password: pw.a });
+    if (error) {
+      setPwSaving(false);
+      return setPwMsg(`Gagal: ${pesanError(error)}`);
+    }
+    // Keluarkan sesi di perangkat lain; sesi di perangkat ini tetap.
+    const { error: outErr } = await supabase.auth.signOut({ scope: "others" });
     setPwSaving(false);
-    setPwMsg(error ? `Gagal: ${pesanError(error)}` : "Password diganti.");
-    if (!error) setPw({ a: "", b: "" });
+    setPw({ a: "", b: "" });
+    setPwMsg(outErr ? `Password diganti, tetapi sesi di perangkat lain belum keluar. ${pesanError(outErr, "signout.others")}` : "Password diganti. Perangkat lain sudah dikeluarkan.");
   }
 
   return (
