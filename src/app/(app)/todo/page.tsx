@@ -4,9 +4,12 @@ import { visibleMembers } from "@/lib/members";
 import { todayWib } from "@/lib/date";
 import type { OutputType, Project, Todo } from "@/lib/types";
 import { PROJECT_FIELDS } from "@/lib/types";
+import { cekError } from "@/lib/query-error";
 import { TodoBoard } from "./todo-board";
 
-export default async function TodoPage({ searchParams }: { searchParams: Promise<{ u?: string; d?: string }> }) {
+export const metadata = { title: "To-do" };
+
+export default async function TodoPage({ searchParams }: { searchParams: Promise<{ u?: string; d?: string; approval?: string }> }) {
   const { supabase, profile } = await getMe();
   const sp = await searchParams;
   const today = todayWib();
@@ -19,9 +22,12 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
   const date = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
 
   // To-do belum selesai dari hari sebelumnya pindah ke hari ini.
-  if (userId === profile.id) await supabase.rpc("carry_over_todos", { p_user: profile.id });
+  if (userId === profile.id) {
+    const { error } = await supabase.rpc("carry_over_todos", { p_user: profile.id });
+    cekError(error, "pemindahan to-do kemarin");
+  }
 
-  const [{ data: todos }, { data: outputTypes }, { data: cats }, { data: pending }, { data: projects }] = await Promise.all([
+  const [todosRes, outputRes, catsRes, pendingRes, projectsRes] = await Promise.all([
     supabase.from("todos").select("*").eq("user_id", userId).eq("date", date)
       .order("done").order("start_time", { nullsFirst: false }).order("sort_order").returns<Todo[]>(),
     supabase.from("output_types").select("*").eq("team_id", target.team_id ?? "").order("sort_order").returns<OutputType[]>(),
@@ -30,9 +36,16 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
     canSwitch
       ? supabase.from("todos").select("*").eq("approval", "menunggu").eq("done", true)
           .neq("user_id", profile.id).order("done_at").returns<Todo[]>()
-      : Promise.resolve({ data: [] as Todo[] }),
+      : Promise.resolve({ data: [] as Todo[], error: null }),
     supabase.from("projects").select(PROJECT_FIELDS).eq("user_id", userId).order("sort_order").returns<Project[]>(),
   ]);
+
+  cekError(todosRes.error, "to-do");
+  cekError(outputRes.error, "jenis output");
+  cekError(catsRes.error, "kategori");
+  cekError(pendingRes.error, "to-do menunggu ACC");
+  cekError(projectsRes.error, "project");
+  const todos = todosRes.data, outputTypes = outputRes.data, cats = catsRes.data, pending = pendingRes.data, projects = projectsRes.data;
 
   const categories = [...new Set(["Request", ...(cats ?? []).map((c) => c.category as string)])].slice(0, 20);
 
@@ -49,6 +62,7 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
       categories={categories}
       pending={pending ?? []}
       projects={projects ?? []}
+      focusApproval={sp.approval === "1" && canSwitch}
     />
   );
 }

@@ -6,6 +6,9 @@ import { Plus, Trash2, Copy, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { KpiIndicator, KpiSource, Period, Profile, Team } from "@/lib/types";
 import { formatDate } from "@/lib/date";
+import { pesanError } from "@/lib/errors";
+import { PageHeader } from "@/components/page-header";
+import { StatusMessage } from "@/components/status-message";
 
 const SOURCE_LABEL: Record<KpiSource, string> = {
   otomatis: "Otomatis",
@@ -15,6 +18,9 @@ const SOURCE_LABEL: Record<KpiSource, string> = {
 };
 
 type Row = Omit<KpiIndicator, "id" | "user_id" | "period_id"> & { id?: string; _key: string };
+/** Satu item p_items untuk RPC save_kpi_indicators (kunci = nama kolom kpi_indicators). */
+type KpiItem = Omit<KpiIndicator, "id"> & { id?: string };
+type SaveKpiArgs = { p_period_id: string; p_user_id: string; p_items: KpiItem[] };
 
 const periodLabel = (p: Period) =>
   `${formatDate(p.start_date)} – ${formatDate(p.end_date, { day: "numeric", month: "short", year: "numeric" })}${p.status === "berjalan" ? " · berjalan" : p.status === "arsip" ? " · arsip" : ""}`;
@@ -27,11 +33,14 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
 }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [isPending, startTransition] = useTransition();
   const [rows, setRows] = useState<Row[]>(initial.map((k) => ({ ...k, _key: k.id })));
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
+  // Setelah simpan + refresh: ambil baris dari server (baris baru kini punya id).
+  const [seen, setSeen] = useState(initial);
+  if (initial !== seen) { setSeen(initial); if (!editing) setRows(initial.map((k) => ({ ...k, _key: k.id }))); }
 
   const total = rows.reduce((s, r) => s + Number(r.weight || 0), 0);
   const nav = (u: string, p: string) => startTransition(() => router.push(`/target-kpi?u=${u}&p=${p}`));
@@ -41,37 +50,35 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
   }
 
   async function save() {
-    if (!period) return;
-    setSaving(true);
+    if (!period || saving) return;
     setMsg("");
-    const keep = rows.filter((r) => r.id).map((r) => r.id!);
-    const removed = initial.filter((k) => !keep.includes(k.id)).map((k) => k.id);
-    const payload = rows.map((r, i) => ({
+    // Kunci item = nama kolom tabel kpi_indicators; baris lama membawa `id`, baris baru tanpa `id`.
+    const items: KpiItem[] = rows.map((r, i) => ({
       ...(r.id ? { id: r.id } : {}),
       user_id: user.id, period_id: period.id, sort_order: i + 1,
       name: r.name.trim(), weight: Number(r.weight) || 0, target: Number(r.target) || 0,
       unit: r.unit, direction: r.direction, source: r.source, rule: r.rule,
     }));
-    if (payload.some((p) => !p.name)) { setSaving(false); return setMsg("Nama indikator tidak boleh kosong."); }
-    if (removed.length) {
-      const { error } = await supabase.from("kpi_indicators").delete().in("id", removed);
-      if (error) { setSaving(false); return setMsg("Gagal menghapus indikator."); }
-    }
-    const withId = payload.filter((p) => "id" in p);
-    const fresh = payload.filter((p) => !("id" in p));
-    const r1 = withId.length ? await supabase.from("kpi_indicators").upsert(withId) : { error: null };
-    const r2 = fresh.length ? await supabase.from("kpi_indicators").insert(fresh) : { error: null };
+    if (items.some((p) => !p.name)) return setMsg("Nama indikator tidak boleh kosong.");
+    const names = items.map((p) => p.name.toLowerCase());
+    if (new Set(names).size !== names.length) return setMsg("Ada nama indikator yang dobel.");
+    setSaving(true);
+    // Satu panggilan atomik: hapus yang tidak ada di daftar, upsert sisanya (semua atau tidak sama sekali).
+    const args: SaveKpiArgs = { p_period_id: period.id, p_user_id: user.id, p_items: items };
+    const { error } = await supabase.rpc("save_kpi_indicators", args);
     setSaving(false);
-    if (r1.error || r2.error) return setMsg("Gagal menyimpan. Pastikan nama indikator tidak dobel.");
+    if (error) return setMsg(`Target belum tersimpan. ${pesanError(error)}`);
     setEditing(false);
-    router.refresh();
+    startTransition(() => router.refresh());
   }
 
   async function copyPrev() {
     if (!period) return;
     const prev = periods.find((p) => p.end_date < period.start_date);
-    if (!prev) return;
-    const { data } = await supabase.from("kpi_indicators").select("*").eq("user_id", user.id).eq("period_id", prev.id).order("sort_order");
+    if (!prev) return setMsg("Tidak ada periode sebelumnya.");
+    setMsg("");
+    const { data, error } = await supabase.from("kpi_indicators").select("*").eq("user_id", user.id).eq("period_id", prev.id).order("sort_order");
+    if (error) return setMsg(`Gagal mengambil target periode sebelumnya. ${pesanError(error)}`);
     if (!data?.length) return setMsg("Periode sebelumnya juga belum punya target.");
     setRows(data.map((k: KpiIndicator) => ({ ...k, id: undefined, _key: crypto.randomUUID() })));
     setEditing(true);
@@ -82,14 +89,10 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Target KPI</h1>
-          <p className="text-sm text-muted mt-0.5">Indikator, bobot, dan target per orang per periode.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <PageHeader title="Target KPI" subtitle="Indikator, bobot, dan target per orang per periode." action={
+        <>
           {members.length > 1 && (
-            <select className="input w-auto" value={user.id} onChange={(e) => nav(e.target.value, period?.id ?? "")}>
+            <select className="input w-auto" value={user.id} aria-label="Anggota" onChange={(e) => nav(e.target.value, period?.id ?? "")}>
               {noTeam.map((m) => <option key={m.id} value={m.id}>{m.nickname}{m.id === me.id ? " (saya)" : ""}</option>)}
               {grouped.map((g) => (
                 <optgroup key={g.team.id} label={g.team.name}>
@@ -98,13 +101,13 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
               ))}
             </select>
           )}
-          <select className="input w-auto" value={period?.id ?? ""} onChange={(e) => nav(user.id, e.target.value)}>
+          <select className="input w-auto" value={period?.id ?? ""} aria-label="Periode" onChange={(e) => nav(user.id, e.target.value)}>
             {periods.map((p) => <option key={p.id} value={p.id}>{periodLabel(p)}</option>)}
           </select>
-        </div>
-      </div>
+        </>
+      } />
 
-      <div className="card overflow-hidden">
+      <div className={clsx("card overflow-hidden transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line">
           <div className="min-w-0">
             <div className="font-medium truncate">{user.nickname} <span className="text-muted font-normal">· {user.job_title}</span></div>
@@ -139,8 +142,8 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
                     <td className="py-3 pr-3">
                       {editing ? (
                         <div className="space-y-1.5">
-                          <input className="input" value={r.name} onChange={(e) => update(r._key, { name: e.target.value })} placeholder="Nama indikator" />
-                          <input className="input h-8 text-xs" value={r.rule} onChange={(e) => update(r._key, { rule: e.target.value })} placeholder="Aturan hitung / sumber data" />
+                          <input className="input" value={r.name} onChange={(e) => update(r._key, { name: e.target.value })} placeholder="Nama indikator" aria-label={`Nama indikator ${i + 1}`} />
+                          <input className="input md:h-8 text-xs" value={r.rule} onChange={(e) => update(r._key, { rule: e.target.value })} placeholder="Aturan hitung / sumber data" aria-label={`Aturan hitung indikator ${i + 1}`} />
                         </div>
                       ) : (
                         <>
@@ -150,13 +153,13 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
                       )}
                     </td>
                     <td className="py-3 px-3 text-right tabular-nums">
-                      {editing ? <input type="number" min={0} max={100} className="input text-right w-20" value={r.weight} onChange={(e) => update(r._key, { weight: Number(e.target.value) })} /> : fmt(r.weight)}
+                      {editing ? <input type="number" min={0} max={100} className="input text-right w-20" value={r.weight} aria-label={`Bobot indikator ${i + 1}`} onChange={(e) => update(r._key, { weight: Number(e.target.value) })} /> : fmt(r.weight)}
                     </td>
                     <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">
                       {editing ? (
                         <div className="flex gap-1 justify-end">
-                          <input type="number" className="input text-right w-24" value={r.target} onChange={(e) => update(r._key, { target: Number(e.target.value) })} />
-                          <select className="input w-16 px-1.5" value={r.unit} onChange={(e) => update(r._key, { unit: e.target.value })}>
+                          <input type="number" className="input text-right w-24" value={r.target} aria-label={`Target indikator ${i + 1}`} onChange={(e) => update(r._key, { target: Number(e.target.value) })} />
+                          <select className="input w-16 px-1.5" value={r.unit} aria-label={`Satuan indikator ${i + 1}`} onChange={(e) => update(r._key, { unit: e.target.value })}>
                             <option value="angka">#</option><option value="%">%</option>
                           </select>
                         </div>
@@ -167,10 +170,10 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
                     <td className="py-3 px-3">
                       {editing ? (
                         <div className="space-y-1.5">
-                          <select className="input" value={r.source} onChange={(e) => update(r._key, { source: e.target.value as KpiSource })}>
+                          <select className="input" value={r.source} aria-label={`Sumber indikator ${i + 1}`} onChange={(e) => update(r._key, { source: e.target.value as KpiSource })}>
                             {Object.entries(SOURCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                           </select>
-                          <select className="input h-8 text-xs" value={r.direction} onChange={(e) => update(r._key, { direction: e.target.value as "max" | "min" })}>
+                          <select className="input md:h-8 text-xs" value={r.direction} aria-label={`Arah indikator ${i + 1}`} onChange={(e) => update(r._key, { direction: e.target.value as "max" | "min" })}>
                             <option value="max">Max (makin tinggi makin baik)</option>
                             <option value="min">Min (makin rendah makin baik)</option>
                           </select>
@@ -181,7 +184,7 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
                     </td>
                     {editing && (
                       <td className="py-3 pr-3">
-                        <button className="btn-ghost h-9 px-2" aria-label="Hapus" onClick={() => setRows((rs) => rs.filter((x) => x._key !== r._key))}><Trash2 className="size-4" /></button>
+                        <button className="btn-ghost h-9 px-2" aria-label={`Hapus indikator ${i + 1}`} onClick={() => setRows((rs) => rs.filter((x) => x._key !== r._key))}><Trash2 className="size-4" /></button>
                       </td>
                     )}
                   </tr>
@@ -197,7 +200,7 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
                       </button>
                     )}
                   </td>
-                  <td className={clsx("py-3 px-3 text-right font-medium tabular-nums", total !== 100 && "text-red-600")}>{fmt(total)}</td>
+                  <td className={clsx("py-3 px-3 text-right font-medium tabular-nums", total !== 100 && "text-merah")}>{fmt(total)}</td>
                   <td colSpan={editing ? 3 : 2} className="py-3 px-3 text-xs text-muted">{total !== 100 ? "Total bobot harus 100" : "Total bobot"}</td>
                 </tr>
               </tfoot>
@@ -207,13 +210,13 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
 
         {editing && (
           <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-line">
-            {msg && <span className="text-sm text-red-600 mr-auto">{msg}</span>}
-            <button className="btn-ghost" onClick={() => { setRows(initial.map((k) => ({ ...k, _key: k.id }))); setEditing(false); setMsg(""); }}>Batal</button>
+            <StatusMessage message={msg} className="mr-auto" />
+            <button className="btn-ghost" disabled={saving} onClick={() => { setRows(initial.map((k) => ({ ...k, _key: k.id }))); setEditing(false); setMsg(""); }}>Batal</button>
             <button className="btn-primary" onClick={save} disabled={saving || total !== 100}>{saving ? "Menyimpan…" : "Simpan"}</button>
           </div>
         )}
       </div>
-      {!editing && msg && <p className="text-sm text-red-600 mt-3">{msg}</p>}
+      {!editing && <StatusMessage message={msg} onClose={() => setMsg("")} className="mt-3" />}
       <p className="text-xs text-muted mt-3">
         Target periode baru disalin otomatis dari periode sebelumnya. {canEdit ? "Sesuaikan bila perlu." : "Hanya leader dan Bayu yang bisa mengubah target."}
       </p>
