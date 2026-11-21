@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import clsx from "clsx";
@@ -11,34 +11,38 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import {
-  CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL,
+  CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, looksLikeLink,
   type ContentItem, type ContentStatus, type Format, type Person, type Platform, type ProductionStatus, type ScriptStatus, type ThumbnailStatus,
 } from "@/lib/content";
 import { Avatar } from "@/components/avatar";
 import { uploadImage } from "@/lib/upload";
+import { pesanError } from "@/lib/errors";
+import { useLeaveGuard, useVersionedSave } from "@/lib/use-autosave";
+import { Prop as BaseProp } from "@/components/prop-row";
+import { Dialog } from "@/components/dialog";
+import { StatusMessage } from "@/components/status-message";
+import { ConflictBanner } from "@/components/conflict-banner";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), {
   ssr: false,
   loading: () => <div className="h-40 rounded-xl bg-sunken animate-pulse" />,
 });
 
-const ghost = "h-8 rounded-lg px-2 bg-transparent border border-transparent text-sm outline-none hover:bg-sunken focus:bg-surface focus:border-kobalt/50 disabled:hover:bg-transparent";
-const pillSel = "appearance-none h-7 px-2.5 rounded-full text-[13px] font-semibold cursor-pointer outline-none disabled:cursor-default";
+// Semua kolom kecuali isi halaman (isi tidak perlu dikirim balik setiap simpan).
+const ITEM_FIELDS = "id,team_id,created_by,title,platform,format,pic_id,pillar,script_status,production_status,thumbnail_status,content_status,revision_count,is_idea,publish_at,post_url,talent,reference,assets,thumbnail_url,template,source,created_at,updated_at";
 
-function Prop({ icon: Icon, label, children }: { icon: React.ElementType; label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[130px_minmax(0,1fr)] sm:grid-cols-[160px_minmax(0,1fr)] items-center gap-2 min-h-9">
-      <div className="flex items-center gap-2 text-[13px] text-muted"><Icon className="size-[15px]" strokeWidth={1.75} />{label}</div>
-      <div className="min-w-0 flex flex-wrap items-center gap-2">{children}</div>
-    </div>
-  );
+const ghost = "h-8 rounded-lg px-2 bg-transparent border border-transparent text-sm outline-none hover:bg-sunken focus:bg-surface focus:border-kobalt/50 disabled:hover:bg-transparent tap";
+const pillSel = "appearance-none h-7 px-2.5 rounded-full text-[13px] font-semibold cursor-pointer outline-none disabled:cursor-default tap";
+
+function Prop(props: React.ComponentProps<typeof BaseProp>) {
+  return <BaseProp className="grid-cols-[130px_minmax(0,1fr)] sm:grid-cols-[160px_minmax(0,1fr)]" {...props} />;
 }
 
-function Select<T extends string>({ value, options, labels, empty, onChange, disabled, tone }: {
-  value: T | null; options: T[]; labels: Record<T, string>; empty?: string; onChange: (v: T | null) => void; disabled?: boolean; tone: (v: T | null) => string;
+function Select<T extends string>({ id, value, options, labels, empty, onChange, disabled, tone }: {
+  id?: string; value: T | null; options: T[]; labels: Record<T, string>; empty?: string; onChange: (v: T | null) => void; disabled?: boolean; tone: (v: T | null) => string;
 }) {
   return (
-    <select value={value ?? ""} disabled={disabled} onChange={(e) => onChange((e.target.value || null) as T | null)} className={clsx(pillSel, tone(value))}>
+    <select id={id} value={value ?? ""} disabled={disabled} onChange={(e) => onChange((e.target.value || null) as T | null)} className={clsx(pillSel, tone(value))}>
       {empty !== undefined && <option value="">{empty}</option>}
       {options.map((o) => <option key={o} value={o}>{labels[o]}</option>)}
     </select>
@@ -47,6 +51,7 @@ function Select<T extends string>({ value, options, labels, empty, onChange, dis
 
 const neutral = "bg-sunken text-muted";
 const blue = "bg-kobalt-soft text-kobalt";
+const warn = "bg-kunyit-soft text-kunyit-text";
 const toWibInput = (iso: string | null) => {
   if (!iso) return "";
   const d = new Date(iso);
@@ -55,56 +60,84 @@ const toWibInput = (iso: string | null) => {
   return `${g("year")}-${g("month")}-${g("day")}T${g("hour") === "24" ? "00" : g("hour")}:${g("minute")}`;
 };
 
+const LINK_SALAH = "Link harus diawali https:// (atau http://), misalnya https://instagram.com/p/…";
+
 export function ContentPage({ me, initial, people, pillars, linkedTodos, canDelete, isNew }: {
   me: Profile; initial: ContentItem; people: Person[]; pillars: string[];
   linkedTodos: { id: string; user_id: string; title: string; done: boolean; date: string }[];
-  today: string; canDelete: boolean; isNew: boolean;
+  canDelete: boolean; isNew: boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [c, setC] = useState(initial);
   const [title, setTitle] = useState(isNew && initial.title === "Tanpa judul" ? "" : initial.title);
-  const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [err, setErr] = useState("");
   const [linkPrompt, setLinkPrompt] = useState(false);
+  const [linkErr, setLinkErr] = useState("");
   const [editDate, setEditDate] = useState(false);
   const [link, setLink] = useState(initial.post_url ?? "");
+  const [deleting, setDeleting] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<unknown[] | null>(null);
+  const titleRef = useRef(title);
+  titleRef.current = title;
+  const cRef = useRef(c);
+  cRef.current = c;
   const who = (id: string | null) => people.find((p) => p.id === id);
 
-  const save = useCallback(async (changes: Partial<ContentItem>) => {
-    setSaving("saving"); setErr("");
-    const { data, error } = await supabase.from("content_items").update(changes).eq("id", c.id).select("*").single<ContentItem>();
-    if (error) {
-      setSaving("error");
-      setErr(error.message.includes("published_needs_link") ? "Isi link postingan dulu sebelum status Published." : "Gagal menyimpan.");
-      return false;
-    }
-    setC((cur) => ({ ...data, content: "content" in changes ? (changes.content as unknown[]) : cur.content }));
-    setSaving("saved");
-    if ("script_status" in changes || "pic_id" in changes) router.refresh();
-    return true;
-  }, [supabase, c.id, router]);
+  const { save, state: saving, setState: setSaving, conflict, error, setError, busy } = useVersionedSave<ContentItem>({
+    supabase, table: "content_items", id: initial.id, version: initial.updated_at, select: ITEM_FIELDS,
+    onSaved: (row, changes) => {
+      setC((cur) => ({ ...cur, ...row }));
+      if ("script_status" in changes || "pic_id" in changes) router.refresh();
+    },
+    errorText: (e) => e.message.includes("published_needs_link") ? "Isi link postingan dulu sebelum status Published." : `Gagal menyimpan. ${pesanError(e)}`,
+  });
 
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    if (pending.current) { const b = pending.current; pending.current = null; void save({ content: b }); }
+    timer.current = null;
+    if (pending.current) {
+      const b = pending.current;
+      pending.current = null;
+      void save({ content: b }).then((ok) => { if (!ok && !pending.current) pending.current = b; });
+    }
   }, [save]);
-  useEffect(() => {
-    const leave = () => flush();
-    window.addEventListener("beforeunload", leave);
-    return () => { window.removeEventListener("beforeunload", leave); flush(); };
-  }, [flush]);
+
+  const titleValue = () => titleRef.current.trim() || "Tanpa judul";
+  const flushAll = useCallback(() => {
+    flush();
+    if (titleValue() !== cRef.current.title) void save({ title: titleValue() });
+  }, [flush, save]);
+
+  const reload = useLeaveGuard(() => Boolean(pending.current) || busy() || titleValue() !== cRef.current.title, flushAll);
 
   function setStatus(v: ContentStatus | null) {
-    if (v === "published" && !c.post_url) { setLinkPrompt(true); return; }
+    if (v === "published" && !c.post_url) { setLinkErr(""); setLinkPrompt(true); return; }
     void save({ content_status: v });
+  }
+
+  /** Simpan kolom link: kosong boleh, isi wajib http(s)://. */
+  function saveLink(field: "post_url" | "reference" | "assets", raw: string, strict: boolean) {
+    const v = raw.trim();
+    const current = (c[field] ?? "") as string;
+    if (v === current) return;
+    if (v && (strict ? !isHttpUrl(v) : looksLikeLink(v) && !isHttpUrl(v))) { setErr(LINK_SALAH); return; }
+    setErr("");
+    void save(field === "post_url" ? { post_url: v || null } : { [field]: v });
   }
 
   async function remove() {
     if (!confirm("Hapus konten ini?")) return;
-    await supabase.from("content_items").delete().eq("id", c.id);
+    setDeleting(true);
+    setErr("");
+    const { data, error } = await supabase.from("content_items").delete().eq("id", c.id).select("id");
+    if (error || !data?.length) {
+      setDeleting(false);
+      setErr(error ? `Gagal menghapus. ${pesanError(error)}` : "Konten tidak terhapus. Hanya Dewi dan Bayu yang bisa menghapus.");
+      return;
+    }
+    pending.current = null;
     router.push(`/kalender?p=${c.platform}`);
   }
 
@@ -114,90 +147,110 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
     catch (x) { setErr((x as Error).message); }
   }
 
+  const locked = conflict;
+
   return (
     <div className="max-w-3xl mx-auto">
       <div className="flex items-center justify-between gap-3 mb-8">
         <Link href={`/kalender?p=${c.platform}`} className="btn-ghost -ml-2 px-2"><ChevronLeft className="size-4" />Kalender {PLATFORM_LABEL[c.platform]}</Link>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted inline-flex items-center gap-1.5">
-            {saving === "saving" && <><Loader2 className="size-3.5 animate-spin" />Menyimpan</>}
-            {saving === "saved" && <><Check className="size-3.5 text-hijau" />Tersimpan</>}
+          <span className="text-xs text-muted inline-flex items-center gap-1.5" role="status" aria-live="polite">
+            {saving === "saving" && <><Loader2 className="size-3.5 animate-spin" aria-hidden />Menyimpan</>}
+            {saving === "saved" && <><Check className="size-3.5 text-hijau" aria-hidden />Tersimpan</>}
           </span>
-          {canDelete && <button className="btn-ghost px-2 hover:text-merah" onClick={remove} aria-label="Hapus konten" title="Hapus konten"><Trash2 className="size-4" /></button>}
+          {canDelete && <button className="btn-ghost px-2 hover:text-merah" onClick={remove} disabled={deleting} aria-label="Hapus konten" title="Hapus konten"><Trash2 className="size-4" /></button>}
         </div>
       </div>
 
-      <textarea value={title} rows={1} autoFocus={isNew} placeholder="Judul konten"
-        onChange={(e) => setTitle(e.target.value.replace(/\n/g, ""))}
-        onBlur={() => (title.trim() || "Tanpa judul") !== c.title && save({ title: title.trim() || "Tanpa judul" })}
-        className="w-full resize-none bg-transparent outline-none text-[34px] leading-tight font-extrabold tracking-tight placeholder:text-[var(--muted)]/50 field-sizing-content" />
+      {conflict && <ConflictBanner onReload={reload} />}
 
-      {err && <p className="mt-2 text-sm text-merah">{err}</p>}
+      <textarea value={title} rows={1} autoFocus={isNew} placeholder="Judul konten" aria-label="Judul konten" readOnly={locked}
+        onChange={(e) => setTitle(e.target.value.replace(/\n/g, ""))}
+        onBlur={() => titleValue() !== c.title && save({ title: titleValue() })}
+        className="w-full resize-none bg-transparent outline-none text-[34px] leading-tight font-extrabold tracking-tight placeholder:text-muted field-sizing-content" />
+
+      <StatusMessage message={err || error} onClose={() => { setErr(""); setError(""); }} className="mt-2" />
 
       <div className="mt-4 pb-4 border-b border-line">
         <Prop icon={LayoutGrid} label="Platform">
-          <Select<Platform> value={c.platform} options={["instagram", "tiktok", "ig_story", "youtube"]} labels={PLATFORM_LABEL} onChange={(v) => v && save({ platform: v })} tone={() => blue} />
+          {(id) => <Select<Platform> id={id} value={c.platform} options={["instagram", "tiktok", "ig_story", "youtube"]} labels={PLATFORM_LABEL} disabled={locked} onChange={(v) => v && save({ platform: v })} tone={() => blue} />}
         </Prop>
         <Prop icon={Shapes} label="Format">
-          <Select<Format> value={c.format} options={["grafis", "carousel", "reels_video", "story"]} labels={FORMAT_LABEL} empty="Pilih format" onChange={(v) => save({ format: v })} tone={(v) => (v ? blue : neutral)} />
+          {(id) => <Select<Format> id={id} value={c.format} options={["grafis", "carousel", "reels_video", "story"]} labels={FORMAT_LABEL} empty="Pilih format" disabled={locked} onChange={(v) => save({ format: v })} tone={(v) => (v ? blue : neutral)} />}
         </Prop>
         <Prop icon={CalendarClock} label="Publish">
-          {c.publish_at || editDate ? (
+          {(id) => c.publish_at || editDate ? (
             <>
-              <input type="datetime-local" autoFocus={editDate && !c.publish_at} className={clsx(ghost, "w-auto")} value={toWibInput(c.publish_at)}
+              <input id={id} type="datetime-local" autoFocus={editDate && !c.publish_at} className={clsx(ghost, "w-auto")} value={toWibInput(c.publish_at)} disabled={locked}
                 onChange={(e) => save({ publish_at: e.target.value ? `${e.target.value}:00+07:00` : null })} />
               <span className="text-xs text-muted">WIB</span>
             </>
           ) : (
-            <button className={clsx(ghost, "text-muted cursor-pointer")} onClick={() => setEditDate(true)}>Atur jadwal</button>
+            <button id={id} className={clsx(ghost, "text-muted cursor-pointer")} disabled={locked} onClick={() => setEditDate(true)}>Atur jadwal</button>
           )}
         </Prop>
         <Prop icon={User} label="PIC Eksekutor">
-          {who(c.pic_id) && <Avatar name={who(c.pic_id)!.nickname} url={who(c.pic_id)!.avatar_url} size={22} />}
-          <select value={c.pic_id ?? ""} onChange={(e) => save({ pic_id: e.target.value || null })} className={clsx(ghost, "appearance-none cursor-pointer font-semibold", !c.pic_id && "text-muted font-normal")}>
-            <option value="">Pilih PIC</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.nickname} ({p.job_title})</option>)}
-          </select>
+          {(id) => (
+            <>
+              {who(c.pic_id) && <Avatar name={who(c.pic_id)!.nickname} url={who(c.pic_id)!.avatar_url} size={22} />}
+              <select id={id} value={c.pic_id ?? ""} disabled={locked} onChange={(e) => save({ pic_id: e.target.value || null })} className={clsx(ghost, "appearance-none cursor-pointer font-semibold", !c.pic_id && "text-muted font-normal")}>
+                <option value="">Pilih PIC</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.nickname} ({p.job_title})</option>)}
+              </select>
+            </>
+          )}
         </Prop>
         <Prop icon={Tag} label="Pillar">
-          <input list="pillars" defaultValue={c.pillar ?? ""} placeholder="Pilih atau ketik tema" className={clsx(ghost, "w-56")}
-            onBlur={(e) => (e.target.value.trim() || null) !== c.pillar && save({ pillar: e.target.value.trim() || null })} />
-          <datalist id="pillars">{pillars.map((p) => <option key={p} value={p} />)}</datalist>
+          {(id) => (
+            <>
+              <input id={id} list={`${id}-list`} defaultValue={c.pillar ?? ""} placeholder="Pilih atau ketik tema" className={clsx(ghost, "w-56")} disabled={locked}
+                onBlur={(e) => (e.target.value.trim() || null) !== c.pillar && save({ pillar: e.target.value.trim() || null })} />
+              <datalist id={`${id}-list`}>{pillars.map((p) => <option key={p} value={p} />)}</datalist>
+            </>
+          )}
         </Prop>
         <Prop icon={FileText} label="Status naskah">
-          <Select<ScriptStatus> value={c.script_status} options={["draft", "revisi", "naskah_acc"]} labels={SCRIPT_LABEL} onChange={(v) => v && save({ script_status: v })}
-            tone={(v) => (v === "naskah_acc" ? "bg-kobalt text-white dark:text-black" : v === "revisi" ? "bg-kunyit-soft text-[#8a5c00] dark:text-kunyit" : neutral)} />
-          {c.script_status !== "naskah_acc" && c.pic_id && <span className="text-xs text-muted">Saat Naskah ACC, to-do produksi otomatis dibuat untuk {who(c.pic_id)?.nickname}.</span>}
-          {c.script_status === "naskah_acc" && !c.pic_id && <span className="text-xs text-[#9a6a00] dark:text-kunyit">Pilih PIC supaya to-do produksi dibuat.</span>}
+          {(id) => (
+            <>
+              <Select<ScriptStatus> id={id} value={c.script_status} options={["draft", "revisi", "naskah_acc"]} labels={SCRIPT_LABEL} disabled={locked} onChange={(v) => v && save({ script_status: v })}
+                tone={(v) => (v === "naskah_acc" ? "bg-kobalt text-white dark:text-black" : v === "revisi" ? warn : neutral)} />
+              {c.script_status !== "naskah_acc" && c.pic_id && <span className="text-xs text-muted">Saat Naskah ACC, to-do produksi otomatis dibuat untuk {who(c.pic_id)?.nickname}.</span>}
+              {c.script_status === "naskah_acc" && !c.pic_id && <span className="text-xs text-kunyit-text">Pilih PIC supaya to-do produksi dibuat.</span>}
+            </>
+          )}
         </Prop>
         <Prop icon={Clapperboard} label="Status produksi">
-          <Select<ProductionStatus> value={c.production_status} options={["take", "editing", "revisi", "retake", "drive"]} labels={PRODUCTION_LABEL} empty="Belum" onChange={(v) => save({ production_status: v })}
-            tone={(v) => (v === "drive" ? "bg-hijau-soft text-hijau" : v === "revisi" || v === "retake" ? "bg-kunyit-soft text-[#8a5c00] dark:text-kunyit" : v ? blue : neutral)} />
+          {(id) => <Select<ProductionStatus> id={id} value={c.production_status} options={["take", "editing", "revisi", "retake", "drive"]} labels={PRODUCTION_LABEL} empty="Belum" disabled={locked} onChange={(v) => save({ production_status: v })}
+            tone={(v) => (v === "drive" ? "bg-hijau-soft text-hijau" : v === "revisi" || v === "retake" ? warn : v ? blue : neutral)} />}
         </Prop>
         <Prop icon={ImageIcon} label="Status thumbnail">
-          <Select<ThumbnailStatus> value={c.thumbnail_status} options={["editing", "ready"]} labels={THUMB_LABEL} empty="Belum" onChange={(v) => save({ thumbnail_status: v })}
-            tone={(v) => (v === "ready" ? "bg-hijau-soft text-hijau" : v ? blue : neutral)} />
+          {(id) => <Select<ThumbnailStatus> id={id} value={c.thumbnail_status} options={["editing", "ready"]} labels={THUMB_LABEL} empty="Belum" disabled={locked} onChange={(v) => save({ thumbnail_status: v })}
+            tone={(v) => (v === "ready" ? "bg-hijau-soft text-hijau" : v ? blue : neutral)} />}
         </Prop>
         <Prop icon={Megaphone} label="Status konten">
-          <Select<ContentStatus> value={c.content_status} options={["konten_acc", "scheduled", "published", "takedown"]} labels={CONTENT_LABEL} empty="Belum" onChange={setStatus}
-            tone={(v) => (v === "published" ? "bg-hijau text-white dark:text-black" : v === "takedown" ? "bg-merah text-white dark:text-black" : v === "scheduled" ? "bg-kobalt text-white dark:text-black" : v ? blue : neutral)} />
+          {(id) => <Select<ContentStatus> id={id} value={c.content_status} options={["konten_acc", "scheduled", "published", "takedown"]} labels={CONTENT_LABEL} empty="Belum" disabled={locked} onChange={setStatus}
+            tone={(v) => (v === "published" ? "bg-hijau text-white dark:text-black" : v === "takedown" ? "bg-merah text-white dark:text-black" : v === "scheduled" ? "bg-kobalt text-white dark:text-black" : v ? blue : neutral)} />}
         </Prop>
         <Prop icon={Link2} label="Link postingan">
-          <input type="url" value={link} placeholder={c.content_status === "published" ? "Wajib diisi" : "https://instagram.com/p/…"} className={clsx(ghost, "flex-1 min-w-48")}
-            onChange={(e) => setLink(e.target.value)} onBlur={() => link.trim() !== (c.post_url ?? "") && save({ post_url: link.trim() || null })} />
-          {c.post_url && <a href={c.post_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-kobalt">Buka</a>}
+          {(id) => (
+            <>
+              <input id={id} type="url" inputMode="url" value={link} placeholder={c.content_status === "published" ? "Wajib diisi" : "https://instagram.com/p/…"} className={clsx(ghost, "flex-1 min-w-48")} disabled={locked}
+                onChange={(e) => setLink(e.target.value)} onBlur={() => saveLink("post_url", link, true)} />
+              {c.post_url && isHttpUrl(c.post_url) && <a href={c.post_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-kobalt tap inline-flex items-center">Buka<span className="sr-only"> link postingan</span></a>}
+            </>
+          )}
         </Prop>
         <Prop icon={Sparkles} label="Ide baru / Trend">
-          <input type="checkbox" checked={c.is_idea} onChange={(e) => save({ is_idea: e.target.checked })} className="size-4 accent-[var(--color-kobalt)]" />
+          {(id) => <input id={id} type="checkbox" checked={c.is_idea} disabled={locked} onChange={(e) => save({ is_idea: e.target.checked })} className="size-4 max-md:size-5 accent-[var(--color-kobalt)]" />}
         </Prop>
         <Prop icon={Users} label="Talent">
-          <input defaultValue={c.talent} placeholder="Kosong" className={clsx(ghost, "flex-1")} onBlur={(e) => e.target.value !== c.talent && save({ talent: e.target.value })} />
+          {(id) => <input id={id} defaultValue={c.talent} placeholder="Kosong" className={clsx(ghost, "flex-1")} disabled={locked} onBlur={(e) => e.target.value !== c.talent && save({ talent: e.target.value })} />}
         </Prop>
         <Prop icon={BookMarked} label="Referensi">
-          <input defaultValue={c.reference} placeholder="Link atau catatan" className={clsx(ghost, "flex-1")} onBlur={(e) => e.target.value !== c.reference && save({ reference: e.target.value })} />
+          {(id) => <input id={id} defaultValue={c.reference} placeholder="Link atau catatan" className={clsx(ghost, "flex-1")} disabled={locked} onBlur={(e) => saveLink("reference", e.target.value, false)} />}
         </Prop>
         <Prop icon={FolderOpen} label="Aset">
-          <input defaultValue={c.assets} placeholder="Link Drive" className={clsx(ghost, "flex-1")} onBlur={(e) => e.target.value !== c.assets && save({ assets: e.target.value })} />
+          {(id) => <input id={id} type="url" inputMode="url" defaultValue={c.assets} placeholder="https://drive.google.com/…" className={clsx(ghost, "flex-1")} disabled={locked} onBlur={(e) => saveLink("assets", e.target.value, true)} />}
         </Prop>
         <Prop icon={ImageIcon} label="Thumbnail">
           {c.thumbnail_url
@@ -218,28 +271,30 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
       </div>
 
       <div className="mt-5 min-h-[50vh]">
-        <BlockEditor initial={initial.content ?? []} userId={me.id} folder={`konten-${c.id}`}
-          onChange={(b) => { pending.current = b; setSaving("saving"); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(flush, 900); }} />
+        <BlockEditor initial={initial.content ?? []} userId={me.id} folder={`konten-${c.id}`} editable={!conflict}
+          onChange={(b) => { pending.current = b; if (conflict) return; setSaving("saving"); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(flush, 900); }} />
       </div>
 
-      {linkPrompt && (
-        <div className="fixed inset-0 z-50 grid place-items-center p-4">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setLinkPrompt(false)} />
-          <form className="relative card w-full max-w-md p-5 space-y-3" onSubmit={async (e) => {
-            e.preventDefault();
-            if (!link.trim()) return;
-            if (await save({ post_url: link.trim(), content_status: "published" })) setLinkPrompt(false);
-          }}>
-            <h2 className="font-bold">Link postingan wajib diisi</h2>
-            <p className="text-sm text-muted">Link dipakai untuk menarik performa konten (views, like, komentar) secara otomatis.</p>
-            <input type="url" required autoFocus className="input" placeholder="https://instagram.com/p/…" value={link} onChange={(e) => setLink(e.target.value)} />
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn-ghost" onClick={() => setLinkPrompt(false)}>Batal</button>
-              <button className="btn-primary">Tandai Published</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Dialog open={linkPrompt} onClose={() => setLinkPrompt(false)} title="Link postingan wajib diisi"
+        description="Link dipakai untuk menarik performa konten (views, like, komentar) secara otomatis.">
+        <form className="px-5 pb-5 pt-3 space-y-3" noValidate onSubmit={async (e) => {
+          e.preventDefault();
+          const v = link.trim();
+          if (!isHttpUrl(v)) { setLinkErr(v ? LINK_SALAH : "Link postingan belum diisi."); return; }
+          setLinkErr("");
+          if (await save({ post_url: v, content_status: "published" })) setLinkPrompt(false);
+          else setLinkErr("Belum tersimpan. Periksa koneksi lalu coba lagi.");
+        }}>
+          <label htmlFor="link-wajib" className="label">Link postingan</label>
+          <input id="link-wajib" type="url" inputMode="url" required data-autofocus className="input" placeholder="https://instagram.com/p/…" value={link}
+            aria-invalid={Boolean(linkErr)} aria-describedby="link-wajib-err" onChange={(e) => setLink(e.target.value)} />
+          <p id="link-wajib-err" role="status" aria-live="polite" className="text-sm text-merah empty:hidden">{linkErr}</p>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-ghost" onClick={() => setLinkPrompt(false)}>Batal</button>
+            <button className="btn-primary" disabled={saving === "saving"}>{saving === "saving" ? "Menyimpan…" : "Tandai Published"}</button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }
