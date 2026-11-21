@@ -53,7 +53,6 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
   const [stale, setStale] = useState(false); // tab dibuka sejak kemarin
   const mins = useClock();
 
-  const summary: Summary = todos.map((t) => ({ title: t.title, done: t.done, progress: t.progress, output_type: t.output_type }));
   const extras = showDesignRef ? { referensi_desain: designRef } : {};
   const left = mins === null ? null : REPORT_DEADLINE_MIN - mins;
 
@@ -99,7 +98,9 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
     setSaving(false);
     setReport(res.data);
     setEditing(false);
-    const url = `https://wa.me/?text=${encodeURIComponent(buildWhatsAppText(me.nickname, today, summary, notes, problems, extras))}`;
+    // Teks WhatsApp memakai snapshot to-do, tanggal, dan isian hasil server (bukan kiriman klien).
+    const saved = res.data;
+    const url = `https://wa.me/?text=${encodeURIComponent(buildWhatsAppText(me.nickname, saved.date, saved.todo_summary ?? [], saved.notes, saved.problems, saved.extras ?? {}))}`;
     if (win) win.location.href = url; else window.location.href = url;
   }
 

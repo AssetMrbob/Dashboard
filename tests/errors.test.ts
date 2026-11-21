@@ -17,6 +17,20 @@ describe("pesanError", () => {
     expect(pesanError({ code: "P0001", message: "Hanya Bayu yang bisa mengelola akun" })).toBe("Hanya Bayu yang bisa mengelola akun");
   });
 
+  it("23514 dari CHECK baru (0009/0010) diberi pesan spesifik", () => {
+    const cek = (c: string) => ({ code: "23514", message: `new row for relation "content_items" violates check constraint "${c}"` });
+    expect(pesanError(cek("content_items_post_url_format"))).toMatch(/http:\/\/ atau https:\/\//);
+    expect(pesanError(cek("published_needs_link"))).toBe("Isi link postingan dulu sebelum status Published.");
+    expect(pesanError(cek("content_items_thumbnail_format"))).toMatch(/thumbnail/);
+    expect(pesanError(cek("todos_title_len"))).toBe("Isian terlalu panjang.");
+    expect(pesanError(cek("tidak_dikenal"))).toBe("Data tidak memenuhi aturan yang berlaku.");
+  });
+
+  it("raise P0001 constraint bisnis baru (PIC Sosmed, to-do tanggal lampau) diteruskan", () => {
+    expect(pesanError({ code: "P0001", message: "PIC Eksekutor harus anggota aktif tim Sosmed" })).toBe("PIC Eksekutor harus anggota aktif tim Sosmed");
+    expect(pesanError({ code: "P0001", message: "To-do tidak bisa dibuat untuk tanggal yang sudah lewat" })).toMatch(/sudah lewat/);
+  });
+
   it("PesanError diteruskan apa adanya", () => {
     expect(pesanError(new PesanError("GIF maksimal 2 MB."))).toBe("GIF maksimal 2 MB.");
   });

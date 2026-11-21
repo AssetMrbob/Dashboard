@@ -28,6 +28,17 @@ const PESAN_KODE: Record<string, string> = {
   "429": "Terlalu banyak permintaan. Coba lagi sebentar lagi.",
 };
 
+/** Pesan khusus per nama CHECK constraint (kode 23514) agar pengguna tahu isian mana yang salah. */
+const PESAN_CHECK: [RegExp, string][] = [
+  [/published_needs_link/, "Isi link postingan dulu sebelum status Published."],
+  [/post_url_format/, "Link postingan harus berupa alamat lengkap yang diawali http:// atau https://."],
+  [/thumbnail_format/, "Gambar thumbnail tidak valid. Unggah ulang gambarnya."],
+  [/avatar_url_format/, "Foto profil tidak valid. Unggah ulang fotonya."],
+  [/_len\b|_size\b/, "Isian terlalu panjang."],
+  [/progress/, "Progres harus antara 0 dan 100."],
+  [/weight/, "Bobot harus antara 0 dan 100."],
+];
+
 type ErrLike = { code?: unknown; message?: unknown; statusCode?: unknown; status?: unknown; name?: unknown };
 
 function teks(v: unknown): string {
@@ -50,6 +61,11 @@ export function pesanError(error: unknown, konteks?: string): string {
 
   // Raise dari fungsi database kita (P0001) berbahasa Indonesia: teruskan.
   if (code === "P0001" && message) return message.replace(/^ERROR:\s*/, "");
+
+  if (code === "23514") {
+    const hit = PESAN_CHECK.find(([re]) => re.test(message));
+    if (hit) return hit[1];
+  }
 
   if (code && PESAN_KODE[code]) return PESAN_KODE[code];
 

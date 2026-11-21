@@ -24,9 +24,11 @@ export default async function TargetKpiPage({ searchParams }: { searchParams: Pr
     : { data: [] as KpiIndicator[], error: null };
   cekError(error, "target KPI");
 
+  // Sama dengan public.can_edit_kpi: Bayu (super_admin) semua orang; leader hanya
+  // anggota ber-role member di timnya (target leader sendiri diatur Bayu).
   const canEdit =
     profile.role === "super_admin" ||
-    (profile.role === "leader" && user.team_id === profile.team_id && user.role !== "super_admin");
+    (profile.role === "leader" && user.role === "member" && !!user.team_id && user.team_id === profile.team_id);
 
   return (
     <KpiTargets

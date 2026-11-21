@@ -18,8 +18,11 @@ const SOURCE_LABEL: Record<KpiSource, string> = {
 };
 
 type Row = Omit<KpiIndicator, "id" | "user_id" | "period_id"> & { id?: string; _key: string };
-/** Satu item p_items untuk RPC save_kpi_indicators (kunci = nama kolom kpi_indicators). */
-type KpiItem = Omit<KpiIndicator, "id"> & { id?: string };
+/**
+ * Satu item p_items untuk RPC save_kpi_indicators. Kunci persis kolom yang boleh diubah;
+ * user_id/period_id dikirim lewat parameter RPC, bukan per item.
+ */
+type KpiItem = Pick<KpiIndicator, "sort_order" | "name" | "weight" | "target" | "unit" | "direction" | "source" | "rule"> & { id?: string };
 type SaveKpiArgs = { p_period_id: string; p_user_id: string; p_items: KpiItem[] };
 
 const periodLabel = (p: Period) =>
@@ -55,7 +58,7 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
     // Kunci item = nama kolom tabel kpi_indicators; baris lama membawa `id`, baris baru tanpa `id`.
     const items: KpiItem[] = rows.map((r, i) => ({
       ...(r.id ? { id: r.id } : {}),
-      user_id: user.id, period_id: period.id, sort_order: i + 1,
+      sort_order: i + 1,
       name: r.name.trim(), weight: Number(r.weight) || 0, target: Number(r.target) || 0,
       unit: r.unit, direction: r.direction, source: r.source, rule: r.rule,
     }));
@@ -218,7 +221,7 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
       </div>
       {!editing && <StatusMessage message={msg} onClose={() => setMsg("")} className="mt-3" />}
       <p className="text-xs text-muted mt-3">
-        Target periode baru disalin otomatis dari periode sebelumnya. {canEdit ? "Sesuaikan bila perlu." : "Hanya leader dan Bayu yang bisa mengubah target."}
+        Target periode baru disalin otomatis dari periode sebelumnya. {canEdit ? "Sesuaikan bila perlu." : me.role === "leader" && user.role !== "member" ? "Target leader diatur oleh Bayu." : "Hanya leader tim dan Bayu yang bisa mengubah target."}
       </p>
     </div>
   );

@@ -4,7 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { pesanError } from "@/lib/errors";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
-type DbError = { message: string; code?: string };
 
 /**
  * Simpan otomatis dengan deteksi bentrok edit.
@@ -19,7 +18,6 @@ export function useVersionedSave<Row extends { updated_at: string }>(opts: {
   version: string;
   select: string;
   onSaved: (row: Row, changes: Partial<Row>) => void;
-  errorText?: (error: DbError) => string;
 }) {
   const optsRef = useRef(opts);
   optsRef.current = opts;
@@ -44,7 +42,7 @@ export function useVersionedSave<Row extends { updated_at: string }>(opts: {
           .eq("id", o.id).eq("updated_at", version.current).select(o.select);
         if (error) {
           setState("error");
-          setError(o.errorText ? o.errorText(error) : `Gagal menyimpan. ${pesanError(error)}`);
+          setError(`Gagal menyimpan. ${pesanError(error)}`);
           return false;
         }
         const row = (data as unknown as Row[] | null)?.[0];

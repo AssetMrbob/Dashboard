@@ -92,7 +92,6 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
       setC((cur) => ({ ...cur, ...row }));
       if ("script_status" in changes || "pic_id" in changes) router.refresh();
     },
-    errorText: (e) => e.message.includes("published_needs_link") ? "Isi link postingan dulu sebelum status Published." : `Gagal menyimpan. ${pesanError(e)}`,
   });
 
   const flush = useCallback(() => {
