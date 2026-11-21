@@ -9,7 +9,7 @@ export function todayWib(now = new Date()): string {
 /** Jam & menit sekarang di WIB. */
 export function nowWib(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false,
+    timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(now);
   const h = Number(parts.find((p) => p.type === "hour")?.value);
   const m = Number(parts.find((p) => p.type === "minute")?.value);

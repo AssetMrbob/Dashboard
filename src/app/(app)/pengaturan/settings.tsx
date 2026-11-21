@@ -2,7 +2,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { uploadImage } from "@/lib/upload";
+import { uploadAvatar } from "@/lib/upload";
+import { pesanError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
 import { ThemeSelect } from "@/components/theme-toggle";
@@ -28,12 +29,15 @@ export function Settings({ me, teamName, role }: { me: Profile; teamName: string
     if (!f) return;
     setAvatarMsg("Mengunggah…");
     try {
-      const url = await uploadImage(f, me.id, "avatar");
-      await createClient().rpc("set_my_avatar", { url });
+      const url = await uploadAvatar(f, me.id);
+      const { error } = await createClient().rpc("set_my_avatar", { url });
+      if (error) throw error;
       setAvatarMsg("Foto diperbarui.");
       router.refresh();
     } catch (err) {
-      setAvatarMsg((err as Error).message);
+      setAvatarMsg(pesanError(err, "avatar"));
+    } finally {
+      e.target.value = "";
     }
   }
 
