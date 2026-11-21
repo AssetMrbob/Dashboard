@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PESAN_UMUM, PesanError, pesanError } from "@/lib/errors";
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("pesanError", () => {
+  it.each([
+    ["23505", "Data yang sama sudah ada. Gunakan nilai lain."],
+    ["22P02", "Format data tidak valid."],
+    ["23514", "Data tidak memenuhi aturan yang berlaku."],
+    ["42501", "Anda tidak punya hak akses untuk aksi ini."],
+  ])("kode %s dipetakan", (code, pesan) => {
+    expect(pesanError({ code, message: "duplicate key value violates unique constraint \"x\"" })).toBe(pesan);
+  });
+
+  it("P0001 (raise dari fungsi kita) diteruskan", () => {
+    expect(pesanError({ code: "P0001", message: "Hanya Bayu yang bisa mengelola akun" })).toBe("Hanya Bayu yang bisa mengelola akun");
+  });
+
+  it("PesanError diteruskan apa adanya", () => {
+    expect(pesanError(new PesanError("GIF maksimal 2 MB."))).toBe("GIF maksimal 2 MB.");
+  });
+
+  it("error Storage dikenali dari pesan/status", () => {
+    expect(pesanError({ message: "new row violates row-level security policy" })).toBe("Anda tidak punya hak akses untuk aksi ini.");
+    expect(pesanError({ message: "The object exceeded the maximum allowed size", statusCode: "413" })).toBe("Ukuran file melebihi 2 MB.");
+    expect(pesanError({ message: "mime type image/svg+xml is not supported" })).toMatch(/Jenis file/);
+    expect(pesanError(new TypeError("Failed to fetch"))).toMatch(/Koneksi gagal/);
+  });
+
+  it("error tak dikenal / Error biasa / string / null → pesan umum (tidak membocorkan detail)", () => {
+    expect(pesanError(new Error("relation \"secret_table\" does not exist"))).toBe(PESAN_UMUM);
+    expect(pesanError({ code: "XX000", message: "internal" })).toBe(PESAN_UMUM);
+    expect(pesanError("boom")).toBe(PESAN_UMUM);
+    expect(pesanError(null)).toBe(PESAN_UMUM);
+    expect(pesanError(undefined)).toBe(PESAN_UMUM);
+  });
+
+  it("mencatat detail asli dengan console.error bila konteks diisi", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const err = { code: "23505", message: "detail asli" };
+    pesanError(err, "uji");
+    expect(spy).toHaveBeenCalledWith("[uji]", err);
+    spy.mockClear();
+    pesanError(err);
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
