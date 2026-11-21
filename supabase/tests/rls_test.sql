@@ -1016,6 +1016,34 @@ reset role;
 select test.check('avatar: tersimpan hanya yang sah',
   (select avatar_url like '%/uploads/' || id::text || '/avatar/1.webp' from public.profiles where id = test.uid('Cindy')));
 
+-- ================= Akun auth tanpa profil (mis. signup lewat API) =================
+-- Signup dimatikan di config, tetapi bila ada user auth tanpa baris profiles,
+-- ia tidak boleh membaca atau menulis apa pun.
+insert into auth.users(id, email) values ('00000000-0000-4000-8000-0000000000aa', 'asing@uji.local');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000aa', false);
+set role authenticated;
+select test.check('tanpa profil: tidak membaca tabel mana pun (profiles, teams, periods, kpi, output_types, todos, laporan, notifikasi, project, konten, audit, storage)',
+  (select count(*) from public.profiles) = 0 and (select count(*) from public.teams) = 0
+  and (select count(*) from public.periods) = 0 and (select count(*) from public.kpi_indicators) = 0
+  and (select count(*) from public.output_types) = 0 and (select count(*) from public.todos) = 0
+  and (select count(*) from public.daily_reports) = 0 and (select count(*) from public.notifications) = 0
+  and (select count(*) from public.projects) = 0 and (select count(*) from public.content_items) = 0
+  and (select count(*) from public.audit_log) = 0 and (select count(*) from storage.objects) = 0);
+select test.check('tanpa profil: tidak bisa membuat to-do, laporan, project, konten',
+  test.fails($$insert into public.todos(user_id, title) values (auth.uid(), 'x')$$)
+  and test.fails($$insert into public.daily_reports(user_id) values (auth.uid())$$)
+  and test.fails($$insert into public.projects(user_id) values (auth.uid())$$)
+  and test.fails($$insert into public.content_items(title) values ('x')$$));
+select test.check('tanpa profil: tidak bisa upload ke konten/uploads',
+  test.fails($$insert into storage.objects(bucket_id, name) values ('konten', '00000000-0000-4000-8000-0000000000aa/a.webp')$$)
+  and test.fails($$insert into storage.objects(bucket_id, name) values ('uploads', '00000000-0000-4000-8000-0000000000aa/a.webp')$$));
+select test.check('tanpa profil: RPC set_my_avatar & save_kpi_indicators ditolak',
+  test.fails($$select public.set_my_avatar(null)$$)
+  and test.fails($$select public.save_kpi_indicators(public.current_period_id(), auth.uid(), '[]')$$));
+reset role;
+select test.logout();
+delete from auth.users where id = '00000000-0000-4000-8000-0000000000aa';
+
 -- ================= Akun nonaktif =================
 select test.login('Bayu');
 set role authenticated;
