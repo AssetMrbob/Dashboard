@@ -2,6 +2,15 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 21 Nov 2026 — Login cepat (mode uji)
+
+Permintaan Owner: login tanpa password untuk memudahkan uji, dan ganti pengguna dengan satu klik.
+Dikerjakan Mas Joko (Backend), Mbak Ayu (Frontend), ditinjau Pak Harjo (Keamanan).
+- Halaman login menampilkan kartu nama per kelompok; klik = masuk. Tombol "Ganti pengguna" di menu samping/HP.
+- Mati total bila env tidak diisi; di Production Vercel butuh `QUICK_LOGIN_ALLOW_PRODUCTION=true`. Banner kuning "MODE UJI" saat menyala.
+- Memakai 10 akun yang sudah ada dan satu password bersama (server saja); skrip `supabase/uji/atur_password_login_cepat.sql` (dijalankan manual) menyamakannya. Email tidak ada di repo (env `QUICK_LOGIN_ACCOUNTS`).
+- Panduan menyalakan, mematikan, dan memulihkan: SETUP.md bagian 11.
+
 ## 21 Nov 2026 — Perbaikan hasil inspeksi
 
 Tindak lanjut dari laporan inspeksi 21 Nov 2026. Koordinator: **Pak Jatmiko** (Lead / koordinator tim).

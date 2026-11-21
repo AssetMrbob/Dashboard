@@ -14,6 +14,7 @@ Daftar isi:
 8. Perlindungan branch `main` di GitHub
 9. Cek akhir
 10. Pengembangan lokal
+11. Login cepat (mode uji)
 
 Istilah singkat:
 - **Produksi** = website yang dipakai tim setiap hari (project Supabase `creative-dashboard`).
@@ -335,3 +336,71 @@ npm run dev                    # buka http://localhost:3000
 npm run test:rls               # butuh Postgres 15+ (initdb) terpasang
 ```
 Atau Supabase lokal penuh: `npx supabase start` (butuh Docker), lalu jalankan bagian 3.
+
+---
+
+## 11. Login cepat (mode uji)
+
+Fitur sementara untuk memudahkan uji: di halaman login muncul kartu nama (Bayu, Dewi, dst.);
+sekali klik langsung masuk **tanpa email dan password**. Di dalam aplikasi ada tombol
+**Ganti pengguna** untuk pindah akun dengan satu klik.
+
+> **Jujur soal risikonya:** fitur ini memakai **database yang sama** dan **10 akun asli**
+> (tidak ada akun contoh). Selama menyala, **siapa pun yang bisa membuka alamat website itu bisa
+> masuk sebagai siapa pun, termasuk Bayu (super admin)**. Pakai hanya selama masih
+> pengembangan, dan matikan sebelum dipakai tim sungguhan.
+
+Agar tidak menyala tanpa sengaja, semua syarat ini harus terpenuhi (kode: `src/lib/quick-login.ts`):
+`ENABLE_QUICK_LOGIN=true`, `QUICK_LOGIN_PASSWORD` minimal 16 karakter, `QUICK_LOGIN_ACCOUNTS`
+berisi JSON yang benar, dan website **bukan** Production Vercel (kecuali
+`QUICK_LOGIN_ALLOW_PRODUCTION=true` dipasang sengaja). Tanpa env, fitur mati total dan tidak
+ada jejaknya di halaman.
+
+### 11a. Menyalakan
+1. Buat password acak minimal 16 karakter (dari password manager). Contoh sebutan: `PASSWORD-CEPAT`.
+2. Supabase → **SQL Editor** → buka isi `supabase/uji/atur_password_login_cepat.sql`, ganti
+   `GANTI_DENGAN_QUICK_LOGIN_PASSWORD` dengan `PASSWORD-CEPAT`, lalu **Run**.
+   Ini mengganti password ke-10 akun menjadi satu password yang sama dan mengeluarkan sesi login yang aktif.
+   **Tanda berhasil:** "Success" dan pesan `10 password diatur`. Bila muncul error merah, baca pesannya
+   (password belum diganti / kurang dari 16 karakter / ada akun yang tidak ditemukan); tidak ada yang berubah.
+   Setelah itu **jangan simpan** file dengan password terisi.
+3. Vercel → project → **Settings → Environment Variables**. Tambahkan variabel berikut dan
+   **centang hanya Preview** (jangan Production):
+   - `ENABLE_QUICK_LOGIN` = `true`
+   - `QUICK_LOGIN_PASSWORD` = `PASSWORD-CEPAT`
+   - `QUICK_LOGIN_ACCOUNTS` = satu baris JSON nickname → email asli, misalnya
+     `{"bayu":"email-bayu","dewi":"email-dewi","mario":"email-mario"}` (isi 10 orang; huruf kecil
+     untuk nickname: bayu, dewi, mario, cindy, sulton, zakki, ilham, reni, amar, alin).
+     Orang yang tidak ada di daftar ini tidak mendapat kartu. Email **tidak** ditulis di repo.
+4. Pastikan **Settings → Deployment Protection → Vercel Authentication** menyala untuk Preview
+   (supaya hanya anggota tim Vercel yang bisa membuka alamat Preview).
+5. **Deployments → ⋯ → Redeploy** (variabel baru hanya berlaku di deploy baru).
+6. **Hanya bila benar-benar perlu di alamat Production:** tambahkan juga
+   `QUICK_LOGIN_ALLOW_PRODUCTION` = `true` (dan centang Production pada variabel di atas).
+   Sadari bahwa ini membuka akses penuh tanpa password untuk siapa pun yang tahu alamatnya.
+
+### 11b. Memakai
+1. Buka alamat Preview → halaman login menampilkan strip kuning **MODE UJI** dan bagian
+   **Login cepat (mode uji)** berisi kartu per kelompok (Super admin, Tim Sosmed, Tim Marketing).
+2. Klik satu kartu → langsung masuk ke dashboard sebagai orang itu.
+3. Mau pindah akun: di menu samping (atau menu HP) klik **Ganti pengguna** → pilih kartu lain
+   (akun yang sedang dipakai ditandai dan tidak bisa diklik).
+4. **Tanda berhasil:** nama di kiri bawah berganti, strip MODE UJI tampil di semua halaman.
+   Form email + password biasa tetap ada di bagian "Masuk dengan email".
+
+### 11c. Mematikan
+1. Vercel → Environment Variables → **hapus `ENABLE_QUICK_LOGIN`** → **Redeploy**.
+2. **Tanda berhasil:** halaman login kembali seperti biasa, tanpa kata "Login cepat" dan tanpa strip kuning.
+3. Password bersama masih berlaku sampai dipulihkan (langkah 11d). Selama masih ada di Vercel
+   dan fitur mati, password itu tetap tidak bisa dipakai lewat tombol, tetapi tetap bisa dipakai
+   mengetik manual. Segera lanjut ke 11d.
+
+### 11d. Memulihkan password tiap orang (mencabut total)
+1. Login sebagai Bayu (email + password `PASSWORD-CEPAT`) → **Anggota** → pilih satu orang →
+   **Reset password** → beri password baru yang kuat ke orang itu. Ulangi untuk ke-10 orang
+   (termasuk Bayu sendiri).
+2. Hapus `QUICK_LOGIN_PASSWORD`, `QUICK_LOGIN_ACCOUNTS`, dan `QUICK_LOGIN_ALLOW_PRODUCTION` dari Vercel. **Redeploy**.
+3. **Tanda berhasil:** `PASSWORD-CEPAT` tidak lagi bisa dipakai login satu akun pun.
+4. Bila Bayu sendiri tidak bisa login: di SQL Editor jalankan
+   `select public.admin_set_password((select id from public.profiles where nickname = 'Bayu'), 'password-baru-yang-kuat');`
+5. Fitur ini bisa dihapus dari kode dengan men-revert commit "Login cepat (mode uji)".
