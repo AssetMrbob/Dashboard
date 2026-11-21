@@ -1,0 +1,36 @@
+# Dependabot: GitHub membuat PR otomatis setiap minggu untuk memperbarui paket.
+# PR ini tetap harus lulus CI dan disetujui sebelum di-merge.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 5
+    groups:
+      # Update kecil (minor & patch) digabung jadi satu PR supaya tidak banjir PR.
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Upgrade Next 16 (major) direncanakan terpisah karena ada perubahan besar.
+      - dependency-name: next
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Jakarta
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"

@@ -300,7 +300,7 @@ Spesifikasi disetujui Bayu; semua pertanyaan terbuka sudah dijawab.
 
 **Selesai ketika:** 10 akun bisa login dan hanya melihat area masing-masing.
 
-**Status:** kode di `AssetMrbob/Dashboard` (migrasi `0001_fondasi.sql`). Uji RLS gabungan Phase 1+2 lulus (43 uji, `npm run test:rls`; juga dicek di Supabase lokal penuh). **Produksi (20 Nov 2026):** live di https://creative-dashboard-plum-seven.vercel.app (Vercel tim `creative-mrbob`, region sin1). Supabase project `creative-dashboard` (ref `swujoziqhsiwckbytxso`, Singapore): migrasi 0001–0005, 10 akun email asli, seed target KPI, pg_cron aktif. Akun dikelola lewat fungsi database `admin_*` (tanpa service role key di aplikasi). Login 3 role sudah dicek di produksi.
+**Status:** kode di `AssetMrbob/Dashboard` (migrasi `0001_fondasi.sql`). Uji RLS gabungan Phase 1+2 lulus (43 uji, `npm run test:rls`; juga dicek di Supabase lokal penuh). **Produksi (20 Nov 2026):** live di https://creative-dashboard-plum-seven.vercel.app (Vercel tim `creative-mrbob`, region sin1). Supabase project `creative-dashboard` (ref `swujoziqhsiwckbytxso`, Singapore): migrasi 0001–0009 (dicek 21 Nov 2026 di tabel riwayat migrasi Supabase; 0010 menunggu persetujuan Bayu), 10 akun email asli, seed target KPI, pg_cron aktif. Akun dikelola lewat fungsi database `admin_*` (tanpa service role key di aplikasi). Login 3 role sudah dicek di produksi.
 **Sisa:** matikan *Allow new users to sign up* di Supabase Auth; pasang backup mingguan (secrets GitHub, `SETUP.md` bagian 4); domain sendiri menyusul.
 
 **Batasan yang diketahui:** backup hanya data dan akun; file gambar tetap di Supabase. Perhatikan limit Supabase free tier (ukuran DB dan storage) untuk jangka panjang.
@@ -335,7 +335,7 @@ Spesifikasi disetujui Bayu; semua pertanyaan terbuka sudah dijawab.
 
 **Catatan:** komponen editor blok di sini dipakai ulang di Phase 4. Bangun sebagai komponen bersama.
 
-**Yang dibangun:** migrasi `0007_target_mingguan.sql` (tabel `projects`, RLS, audit, notifikasi). Board 3 kolom dengan seret-lepas (di HP: tombol pindah status), filter anggota dan jenis, kartu dengan hitung mundur deadline, progress, target/realisasi, status ACC. Halaman project ala Notion: ikon, judul, properti (status, progress, jenis, deadline, target/realisasi, pemilik, persetujuan) dan editor blok `src/components/block-editor.tsx` (BlockNote, ketik `/`, menu berbahasa Indonesia, gambar dikompres ≤ 2 MB, simpan otomatis). Jenis: Campaign, Ide (keduanya perlu ACC leader; Bayu untuk project leader), Iklan, Lainnya. Status ⇔ progress ⇔ waktu selesai dijaga trigger (dipakai KPI kedisiplinan project di Phase 6). 57 uji RLS lulus.
+**Yang dibangun:** migrasi `0007_target_mingguan.sql` (tabel `projects`, RLS, audit, notifikasi). Board 3 kolom dengan seret-lepas (di HP: menu "Pindah ke…"), filter anggota dan jenis, kartu dengan hitung mundur deadline, progress, target/realisasi, status ACC. Halaman project ala Notion: ikon, judul, properti (status, progress, jenis, deadline, target/realisasi, pemilik, persetujuan) dan editor blok `src/components/block-editor.tsx` (BlockNote, ketik `/`, menu berbahasa Indonesia, gambar dikompres ≤ 2 MB, simpan otomatis). Jenis: Campaign, Ide (keduanya perlu ACC leader; Bayu untuk project leader), Iklan, Lainnya. Status ⇔ progress ⇔ waktu selesai dijaga trigger (dipakai KPI kedisiplinan project di Phase 6). 57 uji RLS lulus.
 **Sisa:** migrasi project non-KPI dari Notion (butuh export Notion atau koneksi Notion). Kolom `projects.source = 'notion'` disiapkan untuk menandai hasil migrasi.
 
 **Tampilan (20 Nov 2026):** dominan putih + biru laut (#0b6bcb); hijau/kuning/merah hanya untuk status. Mode gelap berlatar hitam. Huruf Plus Jakarta Sans.
@@ -382,10 +382,11 @@ Spesifikasi disetujui Bayu; semua pertanyaan terbuka sudah dijawab.
 | 1 | Layanan email untuk pengingat 16.00 (Phase 2) | Diputuskan 20 Nov 2026: notifikasi dashboard saja, tanpa email |
 | 2 | Akses Instagram Graph API / Meta app review | Mulai diurus sekarang |
 | 3 | Limit Supabase free tier (DB + storage) vs data jangka panjang | Pantau; siapkan rencana upgrade |
-| 4 | Backup tidak mencakup file gambar | Diketahui; pertimbangkan backup storage |
+| 4 | Backup tidak mencakup file gambar | 21 Nov 2026: workflow backup kini menyalin bucket `uploads` & `konten` ke Drive, aktif setelah secret S3 diisi (SETUP.md bagian 6) |
 | 5 | Akurasi revisi dikosongkan (bobot tetap, kontribusi 0) | Disengaja; aktifkan saat kolom revisi dipakai |
 | 6 | Sonia & Febriansyah tidak aktif | Final, tidak masuk dashboard |
 | 7 | Tab periode 10 hari (talent) | Tidak masuk dashboard |
+| 8 | Belum ada staging (project Supabase kedua): migrasi & uji langsung berisiko ke produksi | Owner membuat `creative-dashboard-staging` sendiri (SETUP.md bagian 5) |
 
 ---
 

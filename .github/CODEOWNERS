@@ -1,0 +1,7 @@
+# CODEOWNERS: GitHub otomatis meminta review dari pemilik di bawah untuk setiap PR.
+#
+# BELUM AKTIF: ganti <isi-username-owner> dengan username GitHub Bayu (tanpa tanda kurung
+# sudut), misal "* @namapengguna", lalu hapus tanda # di depan baris aturan.
+# Username dapat dilihat di github.com → klik foto profil (kanan atas) → nama di bawah foto.
+#
+# * @<isi-username-owner>
