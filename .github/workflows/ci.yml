@@ -1,19 +1,124 @@
+# CI — pemeriksaan otomatis setiap ada perubahan kode.
+#
+# Kapan berjalan:
+#   - setiap Pull Request (PR) dan setiap push ke main
+#   - jadwal malam 02.00 WIB (19.00 UTC): hanya pemindaian keamanan
+#   - manual: Actions → CI → Run workflow
+#
+# Job (nama ini yang dipilih di "Require status checks" pada ruleset branch main):
+#   1. "Cek kode"   : npm ci → typecheck → lint → test → test:rls → build
+#   2. "Keamanan"   : Gitleaks (cari password/kunci bocor di seluruh riwayat git) + npm audit
+#   3. "Semgrep"    : pemindaian pola kode berbahaya (Next.js, TypeScript, secrets)
+#
+# Semua action dikunci ke SHA lengkap (komentar = versinya) supaya tidak bisa diganti diam-diam.
+# Dependabot (.github/dependabot.yml) yang memperbarui SHA ini tiap minggu.
 name: CI
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 19 * * *" # 02.00 WIB setiap hari
+  workflow_dispatch:
+
+# Hak token GitHub seminimal mungkin: hanya baca isi repo.
+permissions:
+  contents: read
+
+# Kalau ada push baru ke branch/PR yang sama, run lama dibatalkan.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  check:
+  cek-kode:
+    name: Cek kode
+    # Jadwal malam hanya untuk pemindaian keamanan; cek kode cukup saat ada perubahan.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - name: Uji RLS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pasang dependensi (npm ci)
+        run: npm ci
+
+      - name: Cek tipe (typecheck)
+        run: npm run typecheck
+
+      - name: Cek gaya kode (lint)
+        run: npm run lint
+
+      - name: Uji unit (test)
+        run: npm test
+
+      - name: Uji RLS (test:rls)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql
           npm run test:rls
-      - name: next build
+
+      - name: Build (next build)
         run: npm run build
         env:
+          # Nilai palsu: build tidak butuh koneksi ke Supabase sungguhan.
           NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
           NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy
+
+  keamanan:
+    name: Keamanan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # sha256 dari gitleaks_8.30.1_checksums.txt (rilis resmi github.com/gitleaks/gitleaks)
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # ambil SELURUH riwayat git supaya Gitleaks memeriksa semua commit
+          persist-credentials: false
+
+      # Memakai binary gitleaks langsung (bukan gitleaks-action) karena gitleaks-action
+      # meminta lisensi berbayar untuk repo milik organisasi.
+      - name: Gitleaks (cari secret bocor di seluruh riwayat)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          ./gitleaks git . --redact --verbose --no-banner --exit-code 1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # Level "critical", BELUM "high": Next 15 masih punya celah level high yang
+      # perbaikannya hanya ada di Next 16 (perubahan besar/breaking). Upgrade ke Next 16
+      # direncanakan terpisah; setelah itu naikkan ke --audit-level=high.
+      # --omit=dev: hanya paket yang ikut ke produksi.
+      - name: npm audit (paket produksi, level critical)
+        run: npm audit --omit=dev --audit-level=critical
+
+  semgrep:
+    name: Semgrep
+    # Berjalan di PR, push ke main, jadwal malam, dan manual.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Semgrep scan
+        run: semgrep scan --config p/nextjs --config p/typescript --config p/secrets --error

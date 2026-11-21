@@ -1,5 +1,4 @@
 "use client";
-import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 import { useMemo } from "react";
 import { useTheme } from "next-themes";
@@ -7,24 +6,27 @@ import { filterSuggestionItems, type PartialBlock } from "@blocknote/core";
 import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { id } from "@/lib/blocknote-id";
-import { uploadImage } from "@/lib/upload";
+import { uploadKonten } from "@/lib/upload";
+import { resolveStorageUrl } from "@/lib/storage-url";
 
 /**
  * Editor blok ala Notion (ketik "/"). Isi disimpan sebagai JSON blok.
  * Dipakai bersama: Target Mingguan (Phase 3) dan Kalender Konten (Phase 4).
  */
-export default function BlockEditor({ initial, onChange, editable = true, userId, folder = "editor" }: {
+export default function BlockEditor({ initial, onChange, editable = true, userId }: {
   initial: unknown[];
   onChange?: (blocks: unknown[]) => void;
   editable?: boolean;
+  /** Pemilik folder upload: bucket `konten` path `<user_id>/<uuid>.<ext>`. */
   userId: string;
-  folder?: string;
 }) {
   const { resolvedTheme } = useTheme();
   const editor = useCreateBlockNote({
     dictionary: id,
     initialContent: initial?.length ? (initial as PartialBlock[]) : undefined,
-    uploadFile: (file: File) => uploadImage(file, userId, folder),
+    // Simpan referensi stabil storage://konten/...; ubah ke signed URL saat ditampilkan.
+    uploadFile: (file: File) => uploadKonten(file, userId),
+    resolveFileUrl: (url: string) => resolveStorageUrl(url).catch(() => ""),
   });
 
   const hidden = useMemo(() => new Set(["Video", "Audio", "File", "Pemisah halaman", "Kode"]), []);

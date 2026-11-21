@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Menu, X, LogOut } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { Menu, X, LogOut, ChevronDown } from "lucide-react";
 import clsx from "clsx";
-import type { NavGroup } from "@/lib/nav";
+import type { NavGroup, NavItem } from "@/lib/nav";
 import { NavIcon } from "@/components/icon";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/avatar";
+import { Dialog } from "@/components/dialog";
 
 export { Avatar };
 
@@ -20,7 +21,7 @@ type Props = {
 function Brand() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="size-8 rounded-[10px] bg-kobalt text-white dark:text-black grid place-items-center font-extrabold text-[15px] tracking-tight">C</span>
+      <span className="size-8 rounded-[10px] bg-kobalt text-white dark:text-black grid place-items-center font-extrabold text-[15px] tracking-tight" aria-hidden>C</span>
       <span className="leading-tight">
         <span className="block font-bold tracking-tight text-[15px]">Creative</span>
         <span className="block text-[11px] text-muted font-medium">Mr. Bob Kampung Inggris</span>
@@ -29,42 +30,62 @@ function Brand() {
   );
 }
 
+const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+
+function NavLink({ it, path, onNavigate }: { it: NavItem; path: string; onNavigate?: () => void }) {
+  const active = isActive(it.href, path);
+  return (
+    <li>
+      <Link
+        href={it.href}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={clsx(
+          "relative flex items-center gap-3 rounded-xl px-3 h-11 lg:h-9 text-[13.5px] transition-colors",
+          active ? "bg-kobalt-soft text-kobalt font-semibold" : "text-main/80 font-medium hover:text-main hover:bg-sunken",
+        )}
+      >
+        {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-kobalt" aria-hidden />}
+        <NavIcon name={it.icon} className="size-[18px] shrink-0" />
+        <span className="truncate">{it.label}</span>
+      </Link>
+    </li>
+  );
+}
+
 function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
   const path = usePathname();
+  const soonId = useId();
+  // Menu yang belum dibangun dikumpulkan di satu grup "Segera hadir" (BLUEPRINT bagian 7 tetap lengkap).
+  const ready = groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.soon) })).filter((g) => g.items.length);
+  const soon = groups.flatMap((g) => g.items.filter((i) => i.soon));
+  const onSoonPage = soon.some((i) => isActive(i.href, path));
+  const [soonOpen, setSoonOpen] = useState(onSoonPage);
+  useEffect(() => { if (onSoonPage) setSoonOpen(true); }, [onSoonPage]);
+
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
-      {groups.map((g) => (
+    <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+      {ready.map((g) => (
         <div key={g.label}>
           <div className="px-3 mb-1.5 text-xs font-semibold text-muted">{g.label}</div>
           <ul className="space-y-0.5">
-            {g.items.map((it) => {
-              const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
-              const soon = Boolean(it.phase);
-              return (
-                <li key={it.href}>
-                  <Link
-                    href={it.href}
-                    onClick={onNavigate}
-                    className={clsx(
-                      "relative flex items-center gap-3 rounded-xl px-3 h-9 text-[13.5px] transition-colors",
-                      active
-                        ? "bg-kobalt-soft text-kobalt font-semibold"
-                        : soon
-                          ? "text-muted/70 hover:text-muted hover:bg-sunken"
-                          : "text-main/80 font-medium hover:text-main hover:bg-sunken",
-                    )}
-                  >
-                    {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-kobalt" />}
-                    <NavIcon name={it.icon} className="size-[18px] shrink-0" />
-                    <span className="truncate">{it.label}</span>
-                    {soon && <span className="ml-auto text-[10px] font-semibold rounded-md px-1.5 py-0.5 bg-sunken text-muted">Segera</span>}
-                  </Link>
-                </li>
-              );
-            })}
+            {g.items.map((it) => <NavLink key={it.href} it={it} path={path} onNavigate={onNavigate} />)}
           </ul>
         </div>
       ))}
+      {soon.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setSoonOpen(!soonOpen)} aria-expanded={soonOpen} aria-controls={soonId}
+            className="w-full flex items-center gap-2 px-3 h-11 lg:h-8 rounded-xl text-xs font-semibold text-muted hover:text-main hover:bg-sunken cursor-pointer">
+            Segera hadir
+            <span className="chip">{soon.length}</span>
+            <ChevronDown className={clsx("size-4 ml-auto transition-transform", soonOpen && "rotate-180")} aria-hidden />
+          </button>
+          <ul id={soonId} hidden={!soonOpen} className="space-y-0.5 mt-1">
+            {soon.map((it) => <NavLink key={it.href} it={it} path={path} onNavigate={onNavigate} />)}
+          </ul>
+        </div>
+      )}
     </nav>
   );
 }
@@ -88,6 +109,7 @@ function UserBlock({ user }: Pick<Props, "user">) {
 export function AppShell({ groups, user, topRight, children }: Props & { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  const menuId = useId();
   useEffect(() => setOpen(false), [path]);
 
   return (
@@ -99,25 +121,22 @@ export function AppShell({ groups, user, topRight, children }: Props & { childre
         <UserBlock user={user} />
       </aside>
 
-      {/* Mobile */}
+      {/* HP & tablet */}
       <header className="lg:hidden sticky top-0 z-30 h-14 flex items-center gap-2 px-3 border-b border-line bg-sidebar/90 backdrop-blur">
-        <button className="btn-ghost h-9 px-2" onClick={() => setOpen(true)} aria-label="Buka menu"><Menu className="size-5" /></button>
+        <button className="btn-ghost h-9 px-2" onClick={() => setOpen(true)} aria-label="Buka menu" aria-expanded={open} aria-controls={menuId}>
+          <Menu className="size-5" />
+        </button>
         <Brand />
         <div className="ml-auto">{topRight}</div>
       </header>
-      {open && (
-        <div className="lg:hidden fixed inset-0 z-40">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] flex flex-col bg-sidebar border-r border-line">
-            <div className="h-14 flex items-center justify-between px-4">
-              <Brand />
-              <button className="btn-ghost h-9 px-2" onClick={() => setOpen(false)} aria-label="Tutup menu"><X className="size-5" /></button>
-            </div>
-            <NavList groups={groups} onNavigate={() => setOpen(false)} />
-            <UserBlock user={user} />
-          </aside>
+      <Dialog id={menuId} open={open} onClose={() => setOpen(false)} title="Menu" hideTitle variant="drawer" className="lg:hidden">
+        <div className="h-14 flex items-center justify-between px-4 shrink-0">
+          <Brand />
+          <button className="btn-ghost h-9 px-2" onClick={() => setOpen(false)} aria-label="Tutup menu"><X className="size-5" /></button>
         </div>
-      )}
+        <NavList groups={groups} onNavigate={() => setOpen(false)} />
+        <UserBlock user={user} />
+      </Dialog>
 
       <div className="lg:pl-64">
         <div className="hidden lg:flex h-16 items-center justify-end px-8">{topRight}</div>

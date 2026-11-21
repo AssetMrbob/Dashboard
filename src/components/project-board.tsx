@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import clsx from "clsx";
@@ -10,6 +10,8 @@ import { KIND_LABEL, STATUS_LABEL, PROJECT_FIELDS } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
 import { diffDays, formatDate } from "@/lib/date";
 import { ApprovalPill } from "@/lib/project-ui";
+import { pesanError } from "@/lib/errors";
+import { StatusMessage } from "@/components/status-message";
 
 const COLUMNS: ProjectStatus[] = ["belum_mulai", "berjalan", "selesai"];
 
@@ -20,28 +22,25 @@ const COL = {
   selesai: { wrap: "bg-hijau-soft/60", card: "bg-hijau-soft", pill: "bg-hijau text-white dark:text-black", dot: "bg-white dark:bg-black", count: "text-hijau", add: "text-hijau" },
 } as const;
 
-
-
 /** Pesan deadline gaya Notion tim. */
 export function DeadlineNote({ p, today }: { p: Pick<Project, "deadline" | "status">; today: string }) {
   if (p.status === "selesai") return <div className="text-[13px] font-bold text-hijau">🎉 Yeayyy selesai!</div>;
   if (!p.deadline) return null;
   const d = diffDays(today, p.deadline);
   if (d < 0) return <div className="text-[13px] font-bold text-merah">‼️ {-d} hari melebihi deadline, waduh 😱</div>;
-  if (d === 0) return <div className="text-[13px] font-bold text-[#9a6a00] dark:text-kunyit">⏰ Deadline hari ini</div>;
-  if (d <= 2) return <div className="text-[13px] font-bold text-[#9a6a00] dark:text-kunyit">⏳ {d} hari lagi</div>;
+  if (d === 0) return <div className="text-[13px] font-bold text-kunyit-text">⏰ Deadline hari ini</div>;
+  if (d <= 2) return <div className="text-[13px] font-bold text-kunyit-text">⏳ {d} hari lagi</div>;
   return <div className="text-[13px] font-semibold text-muted">🗓️ {d} hari lagi</div>;
 }
 
 type View = "tugas" | "arsip" | "tabel";
 
-export function ProjectBoard({ initial, today, owner, members = [], canEdit, compact = false, toolbar }: {
+export function ProjectBoard({ initial, today, owner, members = [], canEdit, toolbar }: {
   initial: Project[];
   today: string;
   owner: Profile;              // pemilik project baru
   members?: Profile[];         // untuk avatar bila menampilkan banyak orang
   canEdit: boolean;
-  compact?: boolean;
   toolbar?: React.ReactNode;   // filter tambahan (halaman Target Mingguan)
 }) {
   const supabase = useMemo(() => createClient(), []);
@@ -51,6 +50,9 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, com
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<ProjectStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const who = (id: string) => members.find((m) => m.id === id);
   const showOwner = members.length > 1;
 
@@ -58,49 +60,65 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, com
   const archived = items.filter((p) => p.archived);
 
   async function create(status: ProjectStatus = "belum_mulai") {
+    if (busy) return;
     setBusy(true);
+    setError("");
     const { data, error } = await supabase.from("projects").insert({ user_id: owner.id, status }).select("id").single();
-    setBusy(false);
-    if (!error && data) router.push(`/target-mingguan/${data.id}?baru=1`);
+    if (error || !data) {
+      setBusy(false);
+      setError(`Project baru gagal dibuat. ${pesanError(error)}`);
+      return;
+    }
+    router.push(`/target-mingguan/${data.id}?baru=1`);
   }
 
   async function update(id: string, changes: Partial<Project>) {
-    const prev = items;
+    const before = itemsRef.current.find((p) => p.id === id);
+    if (!before) return;
+    const revert = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k as keyof Project]])) as Partial<Project>;
+    setError("");
     setItems((xs) => xs.map((p) => (p.id === id ? { ...p, ...changes } : p)));
     const { data, error } = await supabase.from("projects").update(changes).eq("id", id).select(PROJECT_FIELDS).single<Project>();
-    if (error) setItems(prev);
-    else setItems((xs) => xs.map((p) => (p.id === id ? { ...p, ...data } : p)));
+    if (error || !data) {
+      // Kembalikan hanya kolom yang diubah pada kartu ini.
+      setItems((xs) => xs.map((p) => (p.id === id ? { ...p, ...revert } : p)));
+      setError(`"${before.title || "Tanpa judul"}" belum tersimpan. ${pesanError(error)}`);
+      return;
+    }
+    setItems((xs) => xs.map((p) => (p.id === id ? { ...p, ...data } : p)));
   }
 
-  const tabCls = (on: boolean) => clsx("inline-flex items-center gap-2 h-9 px-3 rounded-xl text-sm font-semibold cursor-pointer whitespace-nowrap",
+  const tabCls = (on: boolean) => clsx("inline-flex items-center gap-2 h-9 px-3 rounded-xl text-sm font-semibold cursor-pointer whitespace-nowrap tap",
     on ? "bg-sunken text-main" : "text-muted hover:text-main hover:bg-sunken/60");
 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <div className="flex items-center gap-1 overflow-x-auto">
-          <button className={tabCls(view === "tugas")} onClick={() => setView("tugas")}><LineChart className="size-4" />Tugas</button>
-          <button className={tabCls(view === "arsip")} onClick={() => setView("arsip")}><Archive className="size-4" />Arsip tugas{archived.length > 0 && <span className="text-xs text-muted">{archived.length}</span>}</button>
-          <button className={tabCls(view === "tabel")} onClick={() => setView("tabel")}><Table2 className="size-4" />Tabel</button>
+          <button className={tabCls(view === "tugas")} aria-pressed={view === "tugas"} onClick={() => setView("tugas")}><LineChart className="size-4" aria-hidden />Tugas</button>
+          <button className={tabCls(view === "arsip")} aria-pressed={view === "arsip"} onClick={() => setView("arsip")}><Archive className="size-4" aria-hidden />Arsip tugas{archived.length > 0 && <span className="text-xs text-muted">{archived.length}</span>}</button>
+          <button className={tabCls(view === "tabel")} aria-pressed={view === "tabel"} onClick={() => setView("tabel")}><Table2 className="size-4" aria-hidden />Tabel</button>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {toolbar}
-          {canEdit && <button className="btn-primary h-9" onClick={() => create()} disabled={busy}><Plus className="size-4" />Baru</button>}
+          {canEdit && <button className="btn-primary h-9" onClick={() => create()} disabled={busy}><Plus className="size-4" />{busy ? "Membuat…" : "Baru"}</button>}
         </div>
       </div>
+
+      <StatusMessage message={error} onClose={() => setError("")} className="mb-3" />
 
       {view === "tabel" ? (
         <ProjectTable items={items} today={today} who={who} showOwner={showOwner} canEdit={canEdit} onUpdate={update} />
       ) : (
-        <div className={clsx("grid gap-3 items-start", compact ? "md:grid-cols-3" : "md:grid-cols-3")}>
+        <div className="grid gap-3 items-start md:grid-cols-3">
           {COLUMNS.map((col) => {
             const list = (view === "arsip" ? archived : active).filter((p) => p.status === col);
             const c = COL[col];
             return (
-              <section key={col}
+              <section key={col} aria-label={`${STATUS_LABEL[col]}, ${list.length} project`}
                 onDragOver={(e) => { if (canEdit) { e.preventDefault(); setOver(col); } }}
                 onDragLeave={() => setOver(null)}
-                onDrop={() => { if (dragId) update(dragId, { status: col }); setDragId(null); setOver(null); }}
+                onDrop={() => { if (dragId && itemsRef.current.find((p) => p.id === dragId)?.status !== col) update(dragId, { status: col }); setDragId(null); setOver(null); }}
                 className={clsx("rounded-2xl p-2.5 transition-shadow", c.wrap, over === col && "ring-2 ring-kobalt")}>
                 <header className="flex items-center gap-2 px-1 pt-0.5 pb-2.5">
                   <span className={clsx("inline-flex items-center gap-1.5 h-7 pl-2 pr-2.5 rounded-full text-[13px] font-bold", c.pill)}>
@@ -130,12 +148,15 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, com
                           )}
                         </Link>
                         <div className="px-4 pb-3.5">
-                          <label className="flex items-center gap-2 text-[13px] h-8 cursor-pointer select-none w-fit">
-                            <input type="checkbox" checked={p.archived} disabled={!canEdit}
-                              onChange={(e) => update(p.id, { archived: e.target.checked })}
-                              className="size-4 accent-[var(--color-kobalt)]" />
-                            Arsip
-                          </label>
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="flex items-center gap-2 text-[13px] h-8 cursor-pointer select-none w-fit tap">
+                              <input type="checkbox" checked={p.archived} disabled={!canEdit}
+                                onChange={(e) => update(p.id, { archived: e.target.checked })}
+                                className="size-4 accent-[var(--color-kobalt)]" />
+                              Arsip
+                            </label>
+                            {canEdit && <MoveMenu project={p} onMove={(s) => update(p.id, { status: s })} />}
+                          </div>
                           <div className="flex items-center gap-3 mt-1">
                             <span className="text-[13px] font-semibold tabular-nums w-10">{p.progress}%</span>
                             <div className="flex-1 h-1.5 rounded-full bg-black/[.08] dark:bg-white/[.1] overflow-hidden">
@@ -152,8 +173,8 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, com
                 </ul>
                 {canEdit && view === "tugas" && (
                   <button onClick={() => create(col)} disabled={busy}
-                    className={clsx("mt-2 w-full flex items-center gap-2 h-11 px-4 rounded-xl border border-black/[.06] dark:border-white/[.07] text-sm font-medium hover:bg-black/[.03] dark:hover:bg-white/[.04] cursor-pointer", c.add)}>
-                    <Plus className="size-4" />Halaman baru
+                    className={clsx("mt-2 w-full flex items-center gap-2 h-11 px-4 rounded-xl border border-black/[.06] dark:border-white/[.07] text-sm font-medium hover:bg-black/[.03] dark:hover:bg-white/[.04] cursor-pointer disabled:opacity-50", c.add)}>
+                    <Plus className="size-4" aria-hidden />Halaman baru <span className="sr-only">di {STATUS_LABEL[col]}</span>
                   </button>
                 )}
                 {list.length === 0 && view === "arsip" && <p className="text-xs text-muted text-center py-5">Kosong</p>}
@@ -194,7 +215,8 @@ function ProjectTable({ items, today, who, showOwner, canEdit, onUpdate }: {
                 {showOwner && <td className="py-2 px-2">{o && <span className="inline-flex items-center gap-1.5"><Avatar name={o.nickname} url={o.avatar_url} size={20} />{o.nickname}</span>}</td>}
                 <td className="py-2 px-2">
                   <select value={p.status} disabled={!canEdit} onChange={(e) => onUpdate(p.id, { status: e.target.value as ProjectStatus })}
-                    className={clsx("appearance-none h-7 px-2.5 rounded-full text-xs font-semibold cursor-pointer outline-none", pill[p.status])}>
+                    aria-label={`Status: ${p.title || "Tanpa judul"}`}
+                    className={clsx("appearance-none h-7 px-2.5 rounded-full text-xs font-semibold cursor-pointer outline-none tap", pill[p.status])}>
                     {COLUMNS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                   </select>
                 </td>
@@ -209,7 +231,7 @@ function ProjectTable({ items, today, who, showOwner, canEdit, onUpdate }: {
                   </div>
                 </td>
                 <td className="py-2 px-2 text-center">
-                  <input type="checkbox" checked={p.archived} disabled={!canEdit} onChange={(e) => onUpdate(p.id, { archived: e.target.checked })} className="size-4 accent-[var(--color-kobalt)]" />
+                  <input type="checkbox" checked={p.archived} disabled={!canEdit} onChange={(e) => onUpdate(p.id, { archived: e.target.checked })} aria-label={`Arsip: ${p.title || "Tanpa judul"}`} className="size-4 accent-[var(--color-kobalt)]" />
                 </td>
               </tr>
             );
@@ -218,5 +240,20 @@ function ProjectTable({ items, today, who, showOwner, canEdit, onUpdate }: {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Menu "Pindah ke…": pengganti seret-lepas di HP dan untuk keyboard. */
+function MoveMenu({ project, onMove }: { project: Project; onMove: (s: ProjectStatus) => void }) {
+  const id = useId();
+  return (
+    <>
+      <label htmlFor={id} className="sr-only">Pindah {project.title || "Tanpa judul"} ke</label>
+      <select id={id} value="" onChange={(e) => e.target.value && onMove(e.target.value as ProjectStatus)}
+        className="appearance-none h-8 pl-2.5 pr-2.5 rounded-lg border border-black/[.08] dark:border-white/[.1] bg-transparent text-xs font-semibold text-muted hover:text-main cursor-pointer outline-none focus-visible:border-kobalt tap">
+        <option value="" disabled>Pindah ke…</option>
+        {COLUMNS.filter((s) => s !== project.status).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+      </select>
+    </>
   );
 }

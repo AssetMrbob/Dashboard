@@ -1,5 +1,7 @@
 import { LoginForm } from "./login-form";
 
+export const metadata = { title: "Masuk" };
+
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ nonaktif?: string }> }) {
   const sp = await searchParams;
   return (
@@ -10,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="text-sm text-muted mt-1">Masuk dengan akun dari Bayu</p>
         </div>
         <div className="card p-6">
-          {sp.nonaktif && <p className="mb-4 text-sm text-red-600">Akun Anda nonaktif. Hubungi Bayu.</p>}
+          {sp.nonaktif && <p className="mb-4 text-sm text-merah">Akun Anda nonaktif. Hubungi Bayu.</p>}
           <LoginForm />
         </div>
         <p className="text-xs text-muted text-center mt-6">Lupa password? Minta Bayu untuk reset.</p>

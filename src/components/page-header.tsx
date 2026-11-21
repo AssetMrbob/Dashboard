@@ -1,15 +1,16 @@
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: React.ReactNode; action?: React.ReactNode }) {
+/** Judul halaman bersama: satu gaya untuk semua halaman. */
+export function PageHeader({ title, subtitle, eyebrow, action }: {
+  title: string; subtitle?: React.ReactNode; eyebrow?: React.ReactNode; action?: React.ReactNode;
+}) {
   return (
-    <div className="flex items-end justify-between gap-4 mb-6">
+    <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}
+        {eyebrow && <p className="text-sm text-muted font-medium">{eyebrow}</p>}
+        <h1 className="text-2xl sm:text-[26px] leading-tight font-extrabold tracking-tight">{title}</h1>
+        {subtitle && <div className="text-sm text-muted mt-1">{subtitle}</div>}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
     </div>
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="text-sm text-muted text-center py-10">{children}</div>;
-}

@@ -2,10 +2,12 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { uploadImage } from "@/lib/upload";
+import { uploadAvatar } from "@/lib/upload";
+import { pesanError } from "@/lib/errors";
 import type { Profile } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
 import { ThemeSelect } from "@/components/theme-toggle";
+import { PageHeader } from "@/components/page-header";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -22,18 +24,22 @@ export function Settings({ me, teamName, role }: { me: Profile; teamName: string
   const [avatarMsg, setAvatarMsg] = useState("");
   const [pw, setPw] = useState({ a: "", b: "" });
   const [pwMsg, setPwMsg] = useState("");
+  const [pwSaving, setPwSaving] = useState(false);
 
   async function onAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
     setAvatarMsg("Mengunggah…");
     try {
-      const url = await uploadImage(f, me.id, "avatar");
-      await createClient().rpc("set_my_avatar", { url });
+      const url = await uploadAvatar(f, me.id);
+      const { error } = await createClient().rpc("set_my_avatar", { url });
+      if (error) throw error;
       setAvatarMsg("Foto diperbarui.");
       router.refresh();
     } catch (err) {
-      setAvatarMsg((err as Error).message);
+      setAvatarMsg(pesanError(err, "avatar"));
+    } finally {
+      e.target.value = "";
     }
   }
 
@@ -41,14 +47,25 @@ export function Settings({ me, teamName, role }: { me: Profile; teamName: string
     e.preventDefault();
     if (pw.a.length < 8) return setPwMsg("Minimal 8 karakter.");
     if (pw.a !== pw.b) return setPwMsg("Konfirmasi tidak sama.");
-    const { error } = await createClient().auth.updateUser({ password: pw.a });
-    setPwMsg(error ? `Gagal: ${error.message}` : "Password diganti.");
-    if (!error) setPw({ a: "", b: "" });
+    if (pwSaving) return;
+    setPwSaving(true);
+    setPwMsg("");
+    const supabase = createClient();
+    const { error } = await supabase.auth.updateUser({ password: pw.a });
+    if (error) {
+      setPwSaving(false);
+      return setPwMsg(`Gagal: ${pesanError(error)}`);
+    }
+    // Keluarkan sesi di perangkat lain; sesi di perangkat ini tetap.
+    const { error: outErr } = await supabase.auth.signOut({ scope: "others" });
+    setPwSaving(false);
+    setPw({ a: "", b: "" });
+    setPwMsg(outErr ? `Password diganti, tetapi sesi di perangkat lain belum keluar. ${pesanError(outErr, "signout.others")}` : "Password diganti. Perangkat lain sudah dikeluarkan.");
   }
 
   return (
     <div className="max-w-xl">
-      <h1 className="text-xl font-semibold tracking-tight mb-6">Pengaturan</h1>
+      <PageHeader title="Pengaturan" />
       <div className="space-y-4">
         <Section title="Profil">
           <div className="flex items-center gap-4">
@@ -70,11 +87,17 @@ export function Settings({ me, teamName, role }: { me: Profile; teamName: string
         </Section>
         <Section title="Ganti password">
           <form onSubmit={changePassword} className="space-y-3">
-            <input type="password" className="input" placeholder="Password baru" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} autoComplete="new-password" />
-            <input type="password" className="input" placeholder="Ulangi password baru" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} autoComplete="new-password" />
+            <div>
+              <label className="label" htmlFor="pw-baru">Password baru</label>
+              <input id="pw-baru" type="password" className="input" placeholder="Minimal 8 karakter" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} autoComplete="new-password" />
+            </div>
+            <div>
+              <label className="label" htmlFor="pw-ulang">Ulangi password baru</label>
+              <input id="pw-ulang" type="password" className="input" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} autoComplete="new-password" />
+            </div>
             <div className="flex items-center gap-3">
-              <button className="btn-primary">Simpan</button>
-              {pwMsg && <span className="text-sm text-muted">{pwMsg}</span>}
+              <button className="btn-primary" disabled={pwSaving}>{pwSaving ? "Menyimpan…" : "Simpan"}</button>
+              <span role="status" aria-live="polite" className="text-sm text-muted">{pwMsg}</span>
             </div>
           </form>
         </Section>

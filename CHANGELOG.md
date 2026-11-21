@@ -1,0 +1,48 @@
+# Catatan Perubahan (Changelog)
+
+Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
+
+## 21 Nov 2026 — Perbaikan hasil inspeksi
+
+Tindak lanjut dari laporan inspeksi 21 Nov 2026. Koordinator: **Pak Jatmiko** (Lead / koordinator tim).
+
+### Database — Pak Slamet (Database & keamanan data)
+- Laporan harian tidak bisa dipalsukan (isi to-do dan status tepat waktu dikunci server).
+- `team_id` dikunci: pengguna tidak bisa memindahkan datanya ke tim lain.
+- Cap waktu (waktu kirim, waktu selesai) diisi oleh server, bukan oleh browser.
+- Status ACC otomatis di-reset bila item yang sudah disetujui diedit.
+- PIC divalidasi (harus anggota yang sah untuk tim/konten tersebut).
+- Target KPI milik leader hanya bisa diubah Bayu.
+- Reset password oleh Bayu ikut mengeluarkan semua sesi login akun tersebut.
+- Bucket Storage baru `konten` bersifat **privat** (bucket `uploads` tetap publik untuk avatar).
+- Validasi data di database (panjang teks, rentang angka, format).
+- Index tambahan untuk mempercepat halaman yang sering dibuka.
+- Pendaftaran akun bebas (signup) dimatikan.
+- Semua lewat migrasi baru `0010` (menunggu persetujuan Bayu sebelum dijalankan di produksi).
+
+### Backend — Mas Joko (Backend / server)
+- Header keamanan HTTP di semua halaman.
+- Batas percobaan login (rate limit).
+- Validasi input dengan zod sebelum disimpan.
+- Pesan error yang ramah (tanpa detail teknis bocor ke pengguna).
+- Gambar konten privat dibuka lewat link sementara.
+- ESLint (`npm run lint`) dan uji unit Vitest (`npm test`).
+
+### Frontend — tim Frontend (tampilan)
+- To-do nyaman dipakai di HP.
+- Tampilan loading dan error di setiap halaman.
+- Peringatan bentrok bila dua orang mengedit item yang sama.
+- Board Target Mingguan di HP: menu "Pindah ke…".
+- Pesan jelas saat simpan gagal.
+- Aksesibilitas (label, fokus keyboard) dan kontras warna diperbaiki.
+- Design system: warna, huruf, dan komponen dirapikan agar konsisten.
+
+### DevOps & Dokumentasi — Pakdhe Karjo (DevOps) & Mbak Ningsih (Dokumentasi)
+- CI lengkap: typecheck, lint, test, uji RLS, build; pemindaian keamanan Gitleaks, npm audit,
+  Semgrep; jadwal malam; action dikunci ke SHA; hak token minimal.
+- Dependabot: update paket npm dan GitHub Actions tiap minggu.
+- Backup mingguan: dump database **terenkripsi** (GPG AES256) dan diverifikasi, backup file
+  gambar (`uploads`, `konten`), Issue otomatis bila backup gagal.
+- Dokumen: staging, daftar secret backup, restore & rollback, latihan restore bulanan,
+  perlindungan branch `main`, setelan keamanan Supabase (SETUP.md); README diperbarui;
+  template Pull Request dan CODEOWNERS.

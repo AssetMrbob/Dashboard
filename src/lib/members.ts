@@ -6,6 +6,7 @@ import type { Profile } from "@/lib/types";
 export async function visibleMembers(supabase: SupabaseClient, onlyDaily = true) {
   let q = supabase.from("profiles").select("*").eq("active", true).order("role", { ascending: false }).order("nickname");
   if (onlyDaily) q = q.eq("fills_daily", true);
-  const { data } = await q.returns<Profile[]>();
+  const { data, error } = await q.returns<Profile[]>();
+  if (error) throw new Error(`Gagal memuat anggota: ${error.message}`);
   return data ?? [];
 }

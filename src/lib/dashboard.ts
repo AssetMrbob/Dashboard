@@ -19,7 +19,8 @@ export type MemberStat = {
 
 export async function loadDashboard(supabase: SupabaseClient, members: Profile[], teams: Team[]) {
   const today = todayWib();
-  const { data: period } = await supabase.from("periods").select("*").eq("status", "berjalan").maybeSingle<Period>();
+  const { data: period, error: periodError } = await supabase.from("periods").select("*").eq("status", "berjalan").maybeSingle<Period>();
+  if (periodError) throw new Error(`Gagal memuat periode: ${periodError.message}`);
   const start = period?.start_date ?? today;
   const end = period?.end_date ?? today;
   const workdays = workdaysBetween(start, end);
@@ -27,13 +28,17 @@ export async function loadDashboard(supabase: SupabaseClient, members: Profile[]
   const closed = elapsed.filter((d) => d < today); // hari yang sudah lewat
   const ids = members.map((m) => m.id);
 
-  const [{ data: daily }, { data: reports }, { data: activity }, { count: pending }] = await Promise.all([
+  const [dailyRes, reportsRes, activityRes, pendingRes] = await Promise.all([
     supabase.rpc("dash_daily", { p_start: start, p_end: end }),
     supabase.from("daily_reports").select("user_id, date, on_time, submitted_at, notes, problems, todo_summary")
       .in("user_id", ids).gte("date", start).lte("date", end).returns<ReportRow[]>(),
     supabase.rpc("dash_activity", { p_limit: 8 }),
     supabase.from("todos").select("id", { count: "exact", head: true }).eq("approval", "menunggu").eq("done", true),
   ]);
+  for (const [r, k] of [[dailyRes, "statistik harian"], [reportsRes, "laporan"], [activityRes, "aktivitas"], [pendingRes, "to-do menunggu ACC"]] as const) {
+    if (r.error) throw new Error(`Gagal memuat ${k}: ${r.error.message}`);
+  }
+  const daily = dailyRes.data, reports = reportsRes.data, activity = activityRes.data, pending = pendingRes.count;
   const rows = ((daily ?? []) as DailyRow[]).filter((r) => ids.includes(r.user_id));
   const reps = reports ?? [];
 
