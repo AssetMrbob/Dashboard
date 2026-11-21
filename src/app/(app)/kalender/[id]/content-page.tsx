@@ -15,7 +15,8 @@ import {
   type ContentItem, type ContentStatus, type Format, type Person, type Platform, type ProductionStatus, type ScriptStatus, type ThumbnailStatus,
 } from "@/lib/content";
 import { Avatar } from "@/components/avatar";
-import { uploadImage } from "@/lib/upload";
+import { uploadKonten } from "@/lib/upload";
+import { StorageImage } from "@/components/storage-image";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), {
   ssr: false,
@@ -110,7 +111,7 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
 
   async function onThumb(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]; if (!f) return;
-    try { const url = await uploadImage(f, me.id, `konten-${c.id}`); await save({ thumbnail_url: url }); }
+    try { const url = await uploadKonten(f, me.id); await save({ thumbnail_url: url }); }
     catch (x) { setErr((x as Error).message); }
   }
 
@@ -201,8 +202,7 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
         </Prop>
         <Prop icon={ImageIcon} label="Thumbnail">
           {c.thumbnail_url
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={c.thumbnail_url} alt="Thumbnail" className="h-20 rounded-lg border border-line" />
+            ? <StorageImage src={c.thumbnail_url} alt="Thumbnail" className="h-20 rounded-lg border border-line" />
             : null}
           <label className="btn-ghost h-8 px-2 text-[13px] cursor-pointer">{c.thumbnail_url ? "Ganti" : "Unggah gambar"}<input type="file" accept="image/*" className="hidden" onChange={onThumb} /></label>
         </Prop>
