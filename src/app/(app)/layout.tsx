@@ -35,8 +35,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       topRight={<NotificationBell initial={notifs ?? []} />}
     >
       {reminder && (
-        <Link href="/laporan" className={`mb-5 flex items-center gap-3 rounded-xl px-4 py-3 text-sm border ${reminder === "terlambat" ? "border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200" : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"}`}>
-          <span className="size-2 rounded-full bg-current shrink-0" />
+        <Link href="/laporan" className={`mb-5 flex items-center gap-3 rounded-xl px-4 py-3 text-sm border ${reminder === "terlambat" ? "border-merah/30 bg-merah-soft text-merah" : "border-kunyit/40 bg-kunyit-soft text-kunyit-text"}`}>
+          <span className="size-2 rounded-full bg-current shrink-0" aria-hidden />
           <span className="flex-1">
             {reminder === "terlambat"
               ? "Laporan harian belum dikirim dan sudah lewat 16.30. Kirim sekarang (tercatat terlambat)."

@@ -46,6 +46,16 @@ export const PRODUCTION_LABEL: Record<ProductionStatus, string> = { take: "Take"
 export const THUMB_LABEL: Record<ThumbnailStatus, string> = { editing: "Editing", ready: "Ready" };
 export const CONTENT_LABEL: Record<ContentStatus, string> = { konten_acc: "Konten ACC", scheduled: "Scheduled", published: "Published", takedown: "Takedown" };
 
+/** Link valid: hanya http:// atau https:// (menolak javascript:, data:, dsb.). */
+export function isHttpUrl(s: string) {
+  if (!/^https?:\/\/\S+$/i.test(s)) return false;
+  try { const u = new URL(s); return (u.protocol === "https:" || u.protocol === "http:") && u.hostname.includes("."); }
+  catch { return false; }
+}
+
+/** Isian bebas yang terlihat seperti link (mis. "www…" atau "xxx://…"), untuk kolom "link atau catatan". */
+export const looksLikeLink = (s: string) => /^(www\.|[a-z][a-z0-9+.-]*:\/\/|javascript:|data:|vbscript:)/i.test(s.trim()) || /^[^\s]+\.[a-z]{2,}(\/\S*)?$/i.test(s.trim());
+
 /** Tahap konten saat ini, untuk warna chip di kalender. */
 export function stage(c: Pick<ContentItem, "script_status" | "content_status" | "production_status">) {
   if (c.content_status === "takedown") return { label: "Takedown", cls: "bg-merah-soft text-merah" };
@@ -54,7 +64,7 @@ export function stage(c: Pick<ContentItem, "script_status" | "content_status" | 
   if (c.content_status === "konten_acc") return { label: "Konten ACC", cls: "bg-kobalt-soft text-kobalt" };
   if (c.production_status) return { label: PRODUCTION_LABEL[c.production_status], cls: "bg-kobalt-soft/60 text-kobalt" };
   if (c.script_status === "naskah_acc") return { label: "Naskah ACC", cls: "bg-surface text-kobalt border border-kobalt/40" };
-  if (c.script_status === "revisi") return { label: "Revisi naskah", cls: "bg-kunyit-soft text-[#8a5c00] dark:text-kunyit" };
+  if (c.script_status === "revisi") return { label: "Revisi naskah", cls: "bg-kunyit-soft text-kunyit-text" };
   return { label: "Draft", cls: "bg-sunken text-muted border border-line" };
 }
 

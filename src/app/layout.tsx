@@ -4,7 +4,7 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Creative Dashboard",
+  title: { default: "Creative Dashboard", template: "%s · Creative Dashboard" },
   description: "Dashboard kerja tim Creative Marketing",
 };
 

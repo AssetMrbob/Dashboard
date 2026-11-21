@@ -1,9 +1,12 @@
 import type { Profile, Team } from "@/lib/types";
 
-export type NavItem = { href: string; label: string; icon: string; phase?: number };
+export type NavItem = { href: string; label: string; icon: string; soon?: boolean };
 export type NavGroup = { label: string; items: NavItem[] };
 
-/** Menu sesuai role (BLUEPRINT bagian 7). `phase` = belum dibangun → halaman placeholder. */
+/**
+ * Menu sesuai role (BLUEPRINT bagian 7). `soon` = belum dibangun → halaman "segera hadir".
+ * Sidebar mengumpulkan semua menu `soon` ke satu grup "Segera hadir" yang bisa dilipat.
+ */
 export function buildNav(p: Profile, team: Team | null): NavGroup[] {
   const isAdmin = p.role === "super_admin";
   const isLeader = p.role === "leader";
@@ -38,7 +41,7 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
       label: "Konten",
       items: [
         { href: "/kalender", label: "Kalender Konten", icon: "calendar" },
-        { href: "/performa", label: "Performa Konten", icon: "chart", phase: 5 },
+        { href: "/performa", label: "Performa Konten", icon: "chart", soon: true },
       ],
     });
   }
@@ -47,24 +50,20 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
   if (isAdmin || isLeader) {
     tim.push(
       { href: "/anggota", label: "Anggota", icon: "users" },
-      { href: "/validasi", label: "Validasi KPI", icon: "badge", phase: 6 },
-      { href: "/scorecard", label: "KPI Scorecard", icon: "grid", phase: 6 },
+      { href: "/validasi", label: "Validasi KPI", icon: "badge", soon: true },
+      { href: "/scorecard", label: "KPI Scorecard", icon: "grid", soon: true },
     );
   }
-  tim.push({ href: "/leaderboard", label: "Leaderboard", icon: "trophy", phase: 6 });
+  tim.push({ href: "/leaderboard", label: "Leaderboard", icon: "trophy", soon: true });
   groups.push({ label: "Tim & Kinerja", items: tim });
 
   groups.push({
     label: "Bantuan",
     items: [
-      { href: "/panduan", label: "Panduan KPI", icon: "book", phase: 6 },
+      { href: "/panduan", label: "Panduan KPI", icon: "book", soon: true },
       { href: "/pengaturan", label: "Pengaturan", icon: "settings" },
     ],
   });
   return groups;
 }
 
-export function canAccessPath(path: string, groups: NavGroup[]) {
-  if (path === "/") return true;
-  return groups.some((g) => g.items.some((i) => i.href !== "/" && path.startsWith(i.href)));
-}

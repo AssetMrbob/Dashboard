@@ -38,7 +38,7 @@ export function TeamTable({ rows, elapsed, showTeam }: { rows: MemberStat[]; ela
             <th className="font-semibold py-2.5 pr-3 text-right">Output</th>
             <th className="font-semibold py-2.5 pr-3">10 hari</th>
             <th className="font-semibold py-2.5 pr-3">Disiplin laporan</th>
-            <th className="w-10" />
+            <th className="w-12"><span className="sr-only">Laporan</span></th>
           </tr>
         </thead>
         <tbody>
@@ -58,7 +58,7 @@ export function TeamTable({ rows, elapsed, showTeam }: { rows: MemberStat[]; ela
                 <td className="py-3 pr-3">
                   <div className="flex items-center gap-2">
                     {r.todayReport
-                      ? <Pill tone={r.todayReport.on_time ? "good" : "warn"}>{formatTime(r.todayReport.submitted_at)}</Pill>
+                      ? <Pill tone={r.todayReport.on_time ? "good" : "warn"}>{formatTime(r.todayReport.submitted_at)}<span className="sr-only">{r.todayReport.on_time ? ", tepat waktu" : ", terlambat"}</span></Pill>
                       : <Pill>Belum lapor</Pill>}
                     <span className="text-xs text-muted tabular-nums">{r.todayDone}/{r.todayTotal}</span>
                   </div>
@@ -82,10 +82,17 @@ export function TeamTable({ rows, elapsed, showTeam }: { rows: MemberStat[]; ela
                     <span className="text-xs text-muted tabular-nums">{r.reported}/{elapsed}</span>
                   </div>
                 </td>
-                <td className="py-3 pr-5 text-muted"><ChevronDown className={clsx("size-4 transition-transform", open === r.id && "rotate-180")} /></td>
+                <td className="py-1 pr-3 text-muted">
+                  {/* Tombol untuk keyboard & pembaca layar; klik baris tetap berfungsi untuk mouse. */}
+                  <button type="button" className="btn-ghost h-9 px-2" aria-expanded={open === r.id} aria-controls={`laporan-${r.id}`}
+                    aria-label={`${open === r.id ? "Tutup" : "Buka"} laporan ${r.nickname}`}
+                    onClick={(e) => { e.stopPropagation(); setOpen(open === r.id ? null : r.id); }}>
+                    <ChevronDown className={clsx("size-4 transition-transform", open === r.id && "rotate-180")} aria-hidden />
+                  </button>
+                </td>
               </tr>
               {open === r.id && (
-                <tr className="border-b border-line bg-sunken/60">
+                <tr id={`laporan-${r.id}`} className="border-b border-line bg-sunken/60">
                   <td colSpan={cols} className="px-5 py-4">
                     {r.todayReport ? (
                       <div className="grid sm:grid-cols-3 gap-5 text-sm">
@@ -94,7 +101,7 @@ export function TeamTable({ rows, elapsed, showTeam }: { rows: MemberStat[]; ela
                           <ul className="space-y-1.5">
                             {r.todayReport.todo_summary.map((t, i) => (
                               <li key={i} className={clsx("flex gap-2", !t.done && "text-muted")}>
-                                {t.done ? <Check className="size-4 text-hijau shrink-0 mt-0.5" strokeWidth={3} /> : <Circle className="size-4 shrink-0 mt-0.5 opacity-40" />}{t.title}
+                                {t.done ? <Check className="size-4 text-hijau shrink-0 mt-0.5" strokeWidth={3} aria-label="Selesai" /> : <Circle className="size-4 shrink-0 mt-0.5 opacity-40" aria-label="Belum selesai" />}{t.title}
                               </li>
                             ))}
                             {!r.todayReport.todo_summary.length && <li className="text-muted">Tidak ada</li>}
