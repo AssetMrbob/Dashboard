@@ -4,12 +4,17 @@ import { todayWib } from "@/lib/date";
 import type { DailyReport, Todo } from "@/lib/types";
 import { cekError } from "@/lib/query-error";
 import { ReportForm } from "./report-form";
+import { RekapLaporanAdmin } from "./rekap-admin";
 
 export const metadata = { title: "Laporan Harian" };
 
 export default async function LaporanPage() {
   const { supabase, profile, team } = await getMe();
-  if (!profile.fills_daily) redirect("/");
+  // Super admin: rekap hanya-lihat semua anggota. Peran lain yang tidak wajib lapor: kembali ke dashboard.
+  if (!profile.fills_daily) {
+    if (profile.role === "super_admin") return <RekapLaporanAdmin supabase={supabase} />;
+    redirect("/");
+  }
   const today = todayWib();
   const carry = await supabase.rpc("carry_over_todos", { p_user: profile.id });
   cekError(carry.error, "pemindahan to-do kemarin");

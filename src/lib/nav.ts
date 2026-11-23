@@ -23,6 +23,7 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
   if (p.fills_daily || isAdmin) {
     const kerja: NavItem[] = [{ href: "/todo", label: "To-do", icon: "check" }];
     if (p.fills_daily) kerja.push({ href: "/laporan", label: "Laporan Harian", icon: "send" });
+    else kerja.push({ href: "/laporan", label: "Laporan Tim", icon: "send" });
     groups.push({ label: "Kerja Harian", items: kerja });
   }
 
