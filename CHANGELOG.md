@@ -2,6 +2,14 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 23 Nov 2026 — Perbaikan pembaruan paket (Dependabot)
+
+Dikerjakan DevOps (pipeline & deploy), diuji QA.
+- Main sempat tidak bisa menginstal paket: `@mantine/core` 9 ikut ter-merge tanpa `@mantine/hooks` 9, dan Mantine 9 gagal build di Next 15 (butuh React 19.2 penuh). Mantine dikembalikan ke versi 8.
+- `lucide-react` 0.460 → 1.74 (lolos typecheck, lint, 106 tes, build).
+- TypeScript 7 ditolak: merusak build dan lint di Next 15. Tetap di 5.x.
+- Dependabot kini mengabaikan major `@mantine/*` dan `typescript` sampai Next dinaikkan.
+
 ## 21 Nov 2026 — Login cepat (mode uji)
 
 Permintaan Owner: login tanpa password untuk memudahkan uji, dan ganti pengguna dengan satu klik.

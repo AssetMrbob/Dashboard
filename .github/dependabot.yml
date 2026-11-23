@@ -19,6 +19,13 @@ updates:
       # Upgrade Next 16 (major) direncanakan terpisah karena ada perubahan besar.
       - dependency-name: next
         update-types: ["version-update:semver-major"]
+      # Mantine 9 butuh React 19.2 penuh; Next 15 belum menyediakannya (build gagal).
+      # Buka lagi setelah Next dinaikkan.
+      - dependency-name: "@mantine/*"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 7 belum didukung Next 15 / eslint-config-next (build dan lint gagal).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "deps"
 
