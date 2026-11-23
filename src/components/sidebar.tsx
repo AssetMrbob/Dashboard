@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { Menu, X, LogOut, ChevronDown } from "lucide-react";
+import { Menu, X, LogOut, ChevronDown, GraduationCap } from "lucide-react";
 import clsx from "clsx";
 import type { NavGroup, NavItem } from "@/lib/nav";
 import { NavIcon } from "@/components/icon";
@@ -27,7 +27,7 @@ type Props = {
 function Brand() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="size-8 rounded-[10px] bg-kobalt text-white dark:text-black grid place-items-center font-extrabold text-[15px] tracking-tight" aria-hidden>C</span>
+      <span className="size-8 rounded-[10px] bg-kobalt text-white dark:text-black grid place-items-center" aria-hidden><GraduationCap className="size-[18px]" strokeWidth={2} /></span>
       <span className="leading-tight">
         <span className="block font-bold tracking-tight text-[15px]">Creative</span>
         <span className="block text-[11px] text-muted font-medium">Mr. Bob Kampung Inggris</span>
