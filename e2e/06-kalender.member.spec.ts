@@ -26,6 +26,6 @@ test.describe("Halaman Kalender (member)", () => {
 
   test("tidak ada error 500", async ({ page }) => {
     const body = await page.locator("body").textContent();
-    expect(body).not.toMatch(/internal server error|500/i);
+    expect(body).not.toMatch(/internal server error/i);
   });
 });

@@ -12,12 +12,14 @@ test.describe("Halaman Pengaturan (member)", () => {
   });
 
   test("form pengaturan profil tampil", async ({ page }) => {
-    // Ada minimal satu input di halaman pengaturan
-    await expect(page.locator("input, textarea, select").first()).toBeVisible({ timeout: 10000 });
+    // Ada minimal satu input visible (bukan hidden file input)
+    await expect(
+      page.locator("input[type='password'], input[type='text'], input[type='email'], textarea").first()
+    ).toBeVisible({ timeout: 10000 });
   });
 
   test("tidak ada error 500", async ({ page }) => {
     const body = await page.locator("body").textContent();
-    expect(body).not.toMatch(/internal server error|500/i);
+    expect(body).not.toMatch(/internal server error/i);
   });
 });

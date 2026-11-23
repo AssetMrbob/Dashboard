@@ -9,6 +9,6 @@ export async function POST(request: NextRequest) {
     return new NextResponse("Ditolak.", { status: 403 });
   }
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
   return NextResponse.redirect(new URL("/login", request.url), { status: 303 });
 }

@@ -11,19 +11,23 @@ if (!PASSWORD) {
 
 async function loginAs(email: string, password: string, page: import("@playwright/test").Page) {
   await page.goto("/login");
-  await expect(page.locator("h1, [class*='font-bold']").filter({ hasText: /masuk|dashboard|welcome|selamat/i }).first()).toBeVisible({ timeout: 10000 });
+  // Tunggu form login siap
+  await expect(page.locator('input[type="email"]')).toBeVisible({ timeout: 15000 });
 
-  // Jika ada quick login (preview), gunakan form email
+  // Jika ada quick login (preview), form email tersembunyi di <details>
   const details = page.locator("details");
   if (await details.isVisible()) {
     await details.click();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(400);
   }
 
   await page.fill('input[type="email"]', email);
   await page.fill('input[type="password"]', password);
-  await page.click('button[type="submit"]');
-  await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
+  // Tombol di login-form.tsx tidak punya type="submit" eksplisit, cari via teks
+  const submitBtn = page.locator('form button').filter({ hasText: /masuk/i });
+  await expect(submitBtn).toBeVisible({ timeout: 10000 });
+  await submitBtn.click();
+  await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 20000 });
 }
 
 setup("authenticate as member", async ({ page }) => {
