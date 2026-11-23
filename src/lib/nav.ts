@@ -18,14 +18,12 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
     items: [{ href: "/", label: isAdmin || isLeader ? "Dashboard Tim" : "Dashboard Saya", icon: "home" }],
   });
 
-  if (p.fills_daily) {
-    groups.push({
-      label: "Kerja Harian",
-      items: [
-        { href: "/todo", label: "To-do", icon: "check" },
-        { href: "/laporan", label: "Laporan Harian", icon: "send" },
-      ],
-    });
+  // Super admin tidak mengisi laporan (fills_daily=false, supaya tidak masuk hitungan disiplin),
+  // tetapi boleh membuka To-do semua anggota. Laporan Harian tetap hanya untuk yang wajib lapor.
+  if (p.fills_daily || isAdmin) {
+    const kerja: NavItem[] = [{ href: "/todo", label: "To-do", icon: "check" }];
+    if (p.fills_daily) kerja.push({ href: "/laporan", label: "Laporan Harian", icon: "send" });
+    groups.push({ label: "Kerja Harian", items: kerja });
   }
 
   groups.push({
