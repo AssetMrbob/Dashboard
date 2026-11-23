@@ -123,6 +123,7 @@ export function AppShell({ groups, user, topRight, quickLogin, banner, children 
 
   return (
     <div className="min-h-dvh bg-app">
+      <a href="#konten" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-kobalt focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white dark:focus:text-black">Lewati ke konten</a>
       {banner && <div className="sticky top-0 z-40">{banner}</div>}
       {/* Desktop */}
       <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-sidebar" style={banner ? { top: "1.75rem" } : undefined}>
@@ -150,7 +151,7 @@ export function AppShell({ groups, user, topRight, quickLogin, banner, children 
 
       <div className="lg:pl-64">
         <div className="hidden lg:flex h-16 items-center justify-end px-8">{topRight}</div>
-        <main className="px-4 sm:px-6 lg:px-10 pb-16 pt-5 lg:pt-0 max-w-6xl mx-auto">{children}</main>
+        <main id="konten" tabIndex={-1} className="outline-none px-4 sm:px-6 lg:px-10 pb-16 pt-5 lg:pt-0 max-w-6xl mx-auto">{children}</main>
       </div>
     </div>
   );

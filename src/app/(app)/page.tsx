@@ -71,7 +71,7 @@ function ActivityFeed({ items, names }: { items: Activity[]; names: Map<string, 
               <Avatar name={who?.nickname ?? "?"} url={who?.avatar ?? null} size={28} />
               <span className={clsx("absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full grid place-items-center ring-2 ring-[var(--surface)]",
                 a.kind === "laporan" ? "bg-hijau" : a.kind === "acc" ? (a.meta === "disetujui" ? "bg-kobalt" : "bg-merah") : "bg-kobalt")}>
-                {a.kind === "laporan" ? <Send className="size-2 text-white" strokeWidth={3} /> : <Check className="size-2 text-white" strokeWidth={4} />}
+                {a.kind === "laporan" ? <Send className="size-2 text-white dark:text-black" strokeWidth={3} /> : <Check className="size-2 text-white dark:text-black" strokeWidth={4} />}
               </span>
             </div>
             <div className="min-w-0 flex-1 text-[13px] leading-snug">
@@ -263,7 +263,7 @@ async function MyDashboard({ supabase, profile, teams }: {
             <ul className="space-y-2.5">
               {list.slice(0, 8).map((t) => (
                 <li key={t.id} className="flex items-start gap-2.5 text-sm">
-                  {t.done ? <span className="mt-0.5 size-[18px] rounded-md bg-hijau text-white grid place-items-center shrink-0"><Check className="size-3" strokeWidth={3} /></span>
+                  {t.done ? <span className="mt-0.5 size-[18px] rounded-md bg-hijau text-white dark:text-black grid place-items-center shrink-0"><Check className="size-3" strokeWidth={3} /></span>
                     : <Circle className="mt-0.5 size-[18px] text-muted shrink-0" aria-hidden />}
                   <span className={clsx("flex-1", t.done && "text-muted line-through")}>{t.title}</span>
                   {!t.done && t.progress > 0 && <span className="text-xs text-muted tabular-nums">{t.progress}%</span>}
