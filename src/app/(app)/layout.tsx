@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getMe, roleLabel } from "@/lib/auth";
 import { buildNav } from "@/lib/nav";
+import { quickLoginUsers } from "@/lib/quick-login";
+import { QuickLoginBanner } from "@/components/quick-login-banner";
 import { AppShell } from "@/components/sidebar";
 import { NotificationBell } from "@/components/notification-bell";
 import { isWeekend, nowWib, todayWib, REPORT_DEADLINE_MIN, REPORT_REMINDER_MIN } from "@/lib/date";
@@ -28,8 +30,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const subtitle = [profile.job_title || roleLabel(profile), team?.name].filter(Boolean).join(" · ");
 
+  // LOGIN CEPAT (MODE UJI): diputuskan di server; kalau tidak aktif, tidak ada yang dikirim ke klien.
+  const quickUsers = quickLoginUsers();
+  const quick = quickUsers.length > 0;
+
   return (
     <AppShell
+      quickLogin={quick ? { users: quickUsers, currentNickname: profile.nickname } : undefined}
+      banner={quick ? <QuickLoginBanner /> : undefined}
       groups={groups}
       user={{ name: profile.nickname, subtitle, avatar: profile.avatar_url }}
       topRight={<NotificationBell initial={notifs ?? []} />}

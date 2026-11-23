@@ -9,6 +9,8 @@ import { NavIcon } from "@/components/icon";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/avatar";
 import { Dialog } from "@/components/dialog";
+import { QuickLoginSwitch } from "@/components/quick-login-switch";
+import type { QuickUser } from "@/lib/quick-login-users";
 
 export { Avatar };
 
@@ -16,6 +18,10 @@ type Props = {
   groups: NavGroup[];
   user: { name: string; subtitle: string; avatar: string | null };
   topRight: React.ReactNode;
+  /** Hanya diisi bila LOGIN CEPAT (MODE UJI) aktif; kosong = tidak ada jejak fitur di halaman. */
+  quickLogin?: { users: QuickUser[]; currentNickname: string };
+  /** Banner MODE UJI (juga hanya bila fitur aktif). */
+  banner?: React.ReactNode;
 };
 
 function Brand() {
@@ -90,23 +96,26 @@ function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () =
   );
 }
 
-function UserBlock({ user }: Pick<Props, "user">) {
+function UserBlock({ user, quickLogin }: Pick<Props, "user" | "quickLogin">) {
   return (
-    <div className="m-3 p-2.5 rounded-2xl bg-sunken border border-line flex items-center gap-2.5">
-      <Avatar name={user.name} url={user.avatar} size={34} />
-      <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-bold truncate">{user.name}</div>
-        <div className="text-[11px] text-muted truncate">{user.subtitle}</div>
+    <div className="m-3 space-y-2">
+      {quickLogin && <QuickLoginSwitch users={quickLogin.users} currentNickname={quickLogin.currentNickname} />}
+      <div className="p-2.5 rounded-2xl bg-sunken border border-line flex items-center gap-2.5">
+        <Avatar name={user.name} url={user.avatar} size={34} />
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-bold truncate">{user.name}</div>
+          <div className="text-[11px] text-muted truncate">{user.subtitle}</div>
+        </div>
+        <ThemeToggle />
+        <form action="/auth/logout" method="post">
+          <button className="btn-ghost h-8 px-2" title="Keluar" aria-label="Keluar"><LogOut className="size-4" /></button>
+        </form>
       </div>
-      <ThemeToggle />
-      <form action="/auth/logout" method="post">
-        <button className="btn-ghost h-8 px-2" title="Keluar" aria-label="Keluar"><LogOut className="size-4" /></button>
-      </form>
     </div>
   );
 }
 
-export function AppShell({ groups, user, topRight, children }: Props & { children: React.ReactNode }) {
+export function AppShell({ groups, user, topRight, quickLogin, banner, children }: Props & { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const menuId = useId();
@@ -114,15 +123,16 @@ export function AppShell({ groups, user, topRight, children }: Props & { childre
 
   return (
     <div className="min-h-dvh bg-app">
+      {banner && <div className="sticky top-0 z-40">{banner}</div>}
       {/* Desktop */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-sidebar">
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-sidebar" style={banner ? { top: "1.75rem" } : undefined}>
         <div className="h-16 flex items-center px-5"><Brand /></div>
         <NavList groups={groups} />
-        <UserBlock user={user} />
+        <UserBlock user={user} quickLogin={quickLogin} />
       </aside>
 
       {/* HP & tablet */}
-      <header className="lg:hidden sticky top-0 z-30 h-14 flex items-center gap-2 px-3 border-b border-line bg-sidebar/90 backdrop-blur">
+      <header className="lg:hidden sticky top-0 z-30 h-14 flex items-center gap-2 px-3 border-b border-line bg-sidebar/90 backdrop-blur" style={banner ? { top: "1.75rem" } : undefined}>
         <button className="btn-ghost h-9 px-2" onClick={() => setOpen(true)} aria-label="Buka menu" aria-expanded={open} aria-controls={menuId}>
           <Menu className="size-5" />
         </button>
@@ -135,7 +145,7 @@ export function AppShell({ groups, user, topRight, children }: Props & { childre
           <button className="btn-ghost h-9 px-2" onClick={() => setOpen(false)} aria-label="Tutup menu"><X className="size-5" /></button>
         </div>
         <NavList groups={groups} onNavigate={() => setOpen(false)} />
-        <UserBlock user={user} />
+        <UserBlock user={user} quickLogin={quickLogin} />
       </Dialog>
 
       <div className="lg:pl-64">
