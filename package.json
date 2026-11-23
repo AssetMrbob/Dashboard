@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test:rls": "bash scripts/test-rls.sh",
     "create-accounts": "node scripts/create-accounts.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "dotenv -e .env.test.local -- playwright test",
+    "test:e2e:report": "playwright show-report e2e-report"
   },
   "dependencies": {
     "@blocknote/core": "^0.57.0",
@@ -33,10 +35,12 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv-cli": "^11.1.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.29",
     "supabase": "^3.2.0",
