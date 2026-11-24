@@ -1090,6 +1090,78 @@ select test.check('akun: menjadikan akun nonaktif leader saat tim sudah punya le
                     test.uid('Baru'), (select id from public.teams where slug = 'sosmed'))));
 reset role;
 
+
+-- ================= Phase 6: realisasi KPI (0011) =================
+create function test.ind(nick text) returns uuid
+language sql security definer as $$
+  select id from public.kpi_indicators where user_id = test.uid(nick) order by sort_order limit 1 $$;
+grant execute on function test.ind(text) to authenticated;
+
+select test.login('Mario');
+set role authenticated;
+select test.check('realisasi: anggota mengajukan realisasi sendiri',
+  not test.fails(format($$insert into public.kpi_realisasi(indicator_id, nilai, status) values (%L, 10, 'diajukan')$$, test.ind('Mario'))));
+select test.check('realisasi: user_id & team_id terisi otomatis dari indikator',
+  (select user_id = auth.uid() and team_id is not null from public.kpi_realisasi where indicator_id = test.ind('Mario')));
+select test.check('realisasi: anggota tidak bisa mengisi indikator orang lain',
+  test.fails(format($$insert into public.kpi_realisasi(indicator_id, nilai, status) values (%L, 10, 'diajukan')$$, test.ind('Cindy'))));
+select test.check('realisasi: anggota tidak bisa memvalidasi sendiri',
+  test.fails($$update public.kpi_realisasi set status = 'valid' where user_id = auth.uid()$$));
+select test.check('realisasi: nilai negatif ditolak',
+  test.fails($$update public.kpi_realisasi set nilai = -1 where user_id = auth.uid()$$));
+select test.check('realisasi: link bukti non-http ditolak',
+  test.fails($$update public.kpi_realisasi set bukti_url = 'javascript:alert(1)' where user_id = auth.uid()$$));
+reset role;
+select test.logout();
+
+select test.login('Reni');
+set role authenticated;
+select test.check('realisasi: anggota lain tim tidak melihat realisasi Mario',
+  (select count(*) = 0 from public.kpi_realisasi where user_id = test.uid('Mario')));
+reset role;
+select test.logout();
+
+select test.login('Ilham');
+set role authenticated;
+select test.check('realisasi: leader tim lain tidak melihat realisasi Mario',
+  (select count(*) = 0 from public.kpi_realisasi where user_id = test.uid('Mario')));
+with u as (update public.kpi_realisasi set status = 'valid' where user_id = test.uid('Mario') returning 1)
+select test.check('realisasi: leader tim lain tidak bisa memvalidasi Mario', (select count(*) = 0 from u));
+reset role;
+select test.logout();
+
+select test.login('Dewi');
+set role authenticated;
+select test.check('realisasi: leader tim melihat realisasi anggotanya',
+  (select count(*) = 1 from public.kpi_realisasi where user_id = test.uid('Mario')));
+select test.check('realisasi: leader memvalidasi anggotanya',
+  not test.fails(format($$update public.kpi_realisasi set status = 'valid' where user_id = %L$$, test.uid('Mario'))));
+select test.check('realisasi: validasi tercatat (siapa & kapan)',
+  (select divalidasi_oleh = auth.uid() and divalidasi_at is not null and status = 'valid'
+   from public.kpi_realisasi where user_id = test.uid('Mario')));
+select test.check('realisasi: leader tidak bisa memvalidasi realisasinya sendiri',
+  test.fails(format($$insert into public.kpi_realisasi(indicator_id, nilai, status) values (%L, 5, 'valid')$$, test.ind('Dewi'))));
+reset role;
+select test.logout();
+
+select test.login('Mario');
+set role authenticated;
+select test.check('realisasi: anggota tidak bisa mengubah realisasi yang sudah valid',
+  test.fails($$update public.kpi_realisasi set nilai = 999 where user_id = auth.uid()$$));
+with d as (delete from public.kpi_realisasi where user_id = auth.uid() returning 1)
+select test.check('realisasi: realisasi valid tidak bisa dihapus anggota', (select count(*) = 0 from d));
+reset role;
+select test.logout();
+
+select test.login('Bayu');
+set role authenticated;
+select test.check('realisasi: Bayu melihat semua realisasi',
+  (select count(*) >= 1 from public.kpi_realisasi));
+select test.check('realisasi: Bayu bisa menolak realisasi',
+  not test.fails(format($$update public.kpi_realisasi set status = 'ditolak' where user_id = %L$$, test.uid('Mario'))));
+reset role;
+select test.logout();
+
 -- ================= Hasil =================
 \o
 select case when ok then 'LULUS' else 'GAGAL' end as hasil, name as uji from test.results order by n;

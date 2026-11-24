@@ -49,17 +49,19 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
   if (isAdmin || isLeader) {
     tim.push(
       { href: "/anggota", label: "Anggota", icon: "users" },
-      { href: "/validasi", label: "Validasi KPI", icon: "badge", soon: true },
-      { href: "/scorecard", label: "KPI Scorecard", icon: "grid", soon: true },
+      { href: "/validasi", label: "Validasi KPI", icon: "badge" },
     );
   }
-  tim.push({ href: "/leaderboard", label: "Leaderboard", icon: "trophy", soon: true });
+  tim.push(
+    { href: "/scorecard", label: "KPI Scorecard", icon: "grid" },
+    { href: "/leaderboard", label: "Leaderboard", icon: "trophy" },
+  );
   groups.push({ label: "Tim & Kinerja", items: tim });
 
   groups.push({
     label: "Bantuan",
     items: [
-      { href: "/panduan", label: "Panduan KPI", icon: "book", soon: true },
+      { href: "/panduan", label: "Panduan KPI", icon: "book" },
       { href: "/pengaturan", label: "Pengaturan", icon: "settings" },
     ],
   });

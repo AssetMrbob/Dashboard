@@ -2,7 +2,8 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Check, X } from "lucide-react";
+import Link from "next/link";
+import { Check, FileText, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { KpiIndicator, KpiRealisasi, KpiStatus, Period, Profile, Team } from "@/lib/types";
 import { formatDate } from "@/lib/date";
@@ -97,6 +98,7 @@ export function Scorecard({ me, members, teams, user, periods, period, indicator
           <select className="input w-auto" value={period?.id ?? ""} aria-label="Periode" onChange={(e) => nav(user.id, e.target.value)}>
             {periods.map((p) => <option key={p.id} value={p.id}>{periodLabel(p)}</option>)}
           </select>
+          {period && <Link className="btn-outline h-10 px-3 text-sm" href={`/scorecard/rapor?u=${user.id}&p=${period.id}`}><FileText className="size-4" />Rapor</Link>}
         </>
       } />
 

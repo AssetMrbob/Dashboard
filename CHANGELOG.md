@@ -2,6 +2,15 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 24 Nov 2026 (sore, bagian 2) — Validasi, Leaderboard, Panduan, Rapor
+
+- Validasi KPI (/validasi): antrean realisasi yang menunggu, validasi atau tolak dengan alasan; leader tidak memvalidasi miliknya sendiri. Anggota dialihkan ke Scorecard.
+- Leaderboard: peringkat dari realisasi yang sudah valid saja; yang dilihat mengikuti hak akses (anggota hanya dirinya, leader timnya, Bayu semua).
+- Panduan KPI: penjelasan rumus, grade, ketepatan waktu, alur, dan status.
+- Rapor KPI (/scorecard/rapor): halaman cetak dengan tombol Cetak / Simpan PDF (lewat browser), hanya realisasi valid.
+- Menu: Scorecard, Leaderboard, Panduan, Validasi tidak lagi "segera hadir"; Scorecard kini bisa dibuka semua role.
+- Tes: 4 tes peringkat (vitest, total 180) dan 17 tes RLS realisasi KPI oleh Pak Wiryo (total 284 tes RLS, 0 gagal, di database lokal).
+
 ## 24 Nov 2026 (sore) — Realisasi KPI dan Scorecard, perbaikan lint
 
 - Database produksi: migrasi 0011 `kpi_realisasi` (nilai, bukti, status draft/diajukan/valid/ditolak, audit, RLS). Hanya menambah tabel baru; data lama tidak diubah. Penjaga trigger: anggota hanya bisa mengajukan, validasi hanya leader tim atau Bayu, tidak boleh memvalidasi data sendiri (kecuali Bayu).
