@@ -40,7 +40,8 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
       label: "Konten",
       items: [
         { href: "/kalender", label: "Kalender Konten", icon: "calendar" },
-        { href: "/performa", label: "Performa Konten", icon: "chart" },
+        { href: "/performa/instagram", label: "Performa Instagram", icon: "instagram" },
+        { href: "/performa/tiktok", label: "Performa TikTok", icon: "tiktok" },
       ],
     });
   }

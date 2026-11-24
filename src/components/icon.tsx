@@ -1,12 +1,13 @@
 import {
   Home, CheckSquare, Send, Target, Flag, CalendarDays, BarChart3, Users, BadgeCheck,
-  LayoutGrid, Trophy, BookOpen, Settings, type LucideIcon,
+  LayoutGrid, Trophy, BookOpen, Settings, Camera, Video, type LucideIcon,
 } from "lucide-react";
 
 const MAP: Record<string, LucideIcon> = {
   home: Home, check: CheckSquare, send: Send, target: Target, flag: Flag,
   calendar: CalendarDays, chart: BarChart3, users: Users, badge: BadgeCheck,
   grid: LayoutGrid, trophy: Trophy, book: BookOpen, settings: Settings,
+  instagram: Camera, tiktok: Video,
 };
 
 export function NavIcon({ name, className }: { name: string; className?: string }) {

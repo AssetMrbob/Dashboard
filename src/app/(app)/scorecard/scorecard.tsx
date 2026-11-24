@@ -13,11 +13,11 @@ import {
   FileText,
   Gauge,
   Layers,
-  Pencil,
   Sparkles,
-  X,
   XCircle,
   Check,
+  Save,
+  AlertCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { KpiIndicator, KpiRealisasi, KpiStatus, Period, Profile, Team } from "@/lib/types";
@@ -40,12 +40,23 @@ const TAHAP: Record<Tahap, { label: string; badgeCls: string; Icon: typeof Clock
   valid: { label: "Valid", badgeCls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30", Icon: CheckCircle2 },
   ditolak: { label: "Ditolak", badgeCls: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30", Icon: XCircle },
 };
-const SUMBER: Record<string, string> = {
-  otomatis: "Otomatis",
-  semi_otomatis: "Semi-otomatis",
-  manual: "Manual",
-  dikosongkan: "Dikosongkan",
-};
+
+export function getAreaKinerja(name: string): string {
+  const n = name.toLowerCase();
+  if (/follower|er ≥|er >=|er %|winning|takedown|viral|maintenance|impact|views|reach/.test(n)) {
+    return "Performa Akun";
+  }
+  if (/ide|campaign|coaching|feedback|kerja sama|mentoring|kolaborasi|event/.test(n)) {
+    return "Performa Tim";
+  }
+  if (/naskah|video|desain|thumbnail|grafis|carousel|reels|dealdone|produksi/.test(n)) {
+    return "Target Produksi";
+  }
+  if (/daily report|laporan harian|kedisiplinan|penyelesaian project|request|revisi|sop|file/.test(n)) {
+    return "Disiplin & Operasional";
+  }
+  return "Kinerja Utama";
+}
 
 type Draft = { nilai: string; bukti: string; catatan: string };
 type Saring = "semua" | "perlu" | "menunggu" | "valid";
@@ -78,14 +89,15 @@ export function Scorecard({
   const [isPending, startTransition] = useTransition();
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [savingAll, setSavingAll] = useState(false);
   const [saring, setSaring] = useState<Saring>("semua");
-  const [buka, setBuka] = useState<string | null>(null);
   const [alasan, setAlasan] = useState<Record<string, string>>({});
   const byInd = useMemo(() => new Map(realisasi.map((r) => [r.indicator_id, r])), [realisasi]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
 
   const bisaIsi = user.id === me.id || me.role === "super_admin" || (me.role === "leader" && user.team_id === me.team_id);
   const nav = (u: string, p: string) => startTransition(() => router.push(`/scorecard?u=${u}&p=${p}`));
+
   const draftOf = (i: KpiIndicator): Draft => {
     const r = byInd.get(i.id);
     return drafts[i.id] ?? {
@@ -94,29 +106,62 @@ export function Scorecard({
       catatan: r?.catatan ?? "",
     };
   };
-  const setDraft = (id: string, c: Partial<Draft>, base: Draft) =>
-    setDrafts((d) => ({ ...d, [id]: { ...base, ...c } }));
 
-  const rows = indicators.map((i) => {
-    const r = byInd.get(i.id);
-    const ind = {
-      weight: Number(i.weight),
-      target: Number(i.target),
-      direction: i.direction,
-      realisasi: r ? Number(r.nilai) : null,
-    };
-    const tahap: Tahap = r ? r.status : "kosong";
-    return { i, r, tahap, ind, skor: skorIndikator(ind), akhir: skorAkhir(ind) };
-  });
-  const total = skorKpi(rows.map((x) => x.ind));
+  const updateDraft = (id: string, partial: Partial<Draft>, currentBase: Draft) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [id]: { ...currentBase, ...partial },
+    }));
+  };
+
+  // Kalkulasi baris secara live berdasarkan apa yang sedang diketik user di drafts
+  const liveRows = useMemo(() => {
+    return indicators.map((i) => {
+      const r = byInd.get(i.id);
+      const d = drafts[i.id];
+      const valStr = d !== undefined ? d.nilai : r ? String(r.nilai) : "";
+      const parsedVal = valStr.trim() === "" ? null : Number(valStr.replace(",", "."));
+      const isNum = parsedVal !== null && Number.isFinite(parsedVal) && parsedVal >= 0;
+
+      const ind = {
+        weight: Number(i.weight),
+        target: Number(i.target),
+        direction: i.direction,
+        realisasi: isNum ? parsedVal : null,
+      };
+      const tahap: Tahap = r ? r.status : "kosong";
+      const skor = skorIndikator(ind);
+      const akhir = skorAkhir(ind);
+      const isDirty = d !== undefined && (
+        d.nilai !== (r ? String(r.nilai) : "") ||
+        d.catatan !== (r?.catatan ?? "") ||
+        d.bukti !== (r?.bukti_url ?? "")
+      );
+
+      return {
+        i,
+        r,
+        tahap,
+        ind,
+        skor,
+        akhir,
+        valStr,
+        isDirty,
+        area: getAreaKinerja(i.name),
+      };
+    });
+  }, [indicators, byInd, drafts]);
+
+  const total = skorKpi(liveRows.map((x) => x.ind));
   const g = grade(total);
   const hitung = {
-    semua: rows.length,
-    perlu: rows.filter((x) => x.tahap === "kosong" || x.tahap === "draft" || x.tahap === "ditolak").length,
-    menunggu: rows.filter((x) => x.tahap === "diajukan").length,
-    valid: rows.filter((x) => x.tahap === "valid").length,
+    semua: liveRows.length,
+    perlu: liveRows.filter((x) => x.tahap === "kosong" || x.tahap === "draft" || x.tahap === "ditolak").length,
+    menunggu: liveRows.filter((x) => x.tahap === "diajukan").length,
+    valid: liveRows.filter((x) => x.tahap === "valid").length,
   };
-  const tampil = rows.filter(
+
+  const tampil = liveRows.filter(
     (x) =>
       saring === "semua" ||
       (saring === "perlu"
@@ -125,9 +170,29 @@ export function Scorecard({
         ? x.tahap === "diajukan"
         : x.tahap === "valid")
   );
-  const totalBobot = indicators.reduce((s, i) => s + Number(i.weight), 0);
 
-  async function simpan(i: KpiIndicator) {
+  const dirtyCount = liveRows.filter((x) => x.isDirty).length;
+  const totalBobot = indicators.reduce((s, i) => s + Number(i.weight), 0);
+  const avgSkor = liveRows.filter((x) => x.skor !== null).length > 0
+    ? liveRows.filter((x) => x.skor !== null).reduce((s, x) => s + (x.skor ?? 0), 0) / liveRows.filter((x) => x.skor !== null).length
+    : 0;
+
+  // Mengelompokkan baris berdasarkan Area Kinerja Utama untuk rowspan tabel ala Excel
+  const groupedRows = useMemo(() => {
+    const groups: { area: string; rows: typeof tampil }[] = [];
+    for (const row of tampil) {
+      const lastGroup = groups[groups.length - 1];
+      if (lastGroup && lastGroup.area === row.area) {
+        lastGroup.rows.push(row);
+      } else {
+        groups.push({ area: row.area, rows: [row] });
+      }
+    }
+    return groups;
+  }, [tampil]);
+
+  // Simpan satu baris indikator
+  async function simpanSatu(i: KpiIndicator) {
     const d = draftOf(i);
     const nilai = Number(d.nilai.replace(",", "."));
     if (d.nilai.trim() === "" || !Number.isFinite(nilai) || nilai < 0) {
@@ -153,7 +218,58 @@ export function Scorecard({
       delete n[i.id];
       return n;
     });
-    setBuka(null);
+    startTransition(() => router.refresh());
+  }
+
+  // Simpan semua baris yang diedit sekaligus dalam satu klik
+  async function simpanSemua() {
+    const dirtyItems = liveRows.filter((x) => x.isDirty);
+    if (dirtyItems.length === 0) {
+      // Jika tidak ada draft baru, coba simpan semua baris yang terisi
+      const filled = liveRows.filter((x) => x.valStr.trim() !== "");
+      if (filled.length === 0) return setMsg("Belum ada angka realisasi yang diisi.");
+      setBusy("all");
+      const rowsToSave = filled.map(({ i, r }) => {
+        const d = draftOf(i);
+        return {
+          indicator_id: i.id,
+          nilai: Number(d.nilai.replace(",", ".")),
+          bukti_url: d.bukti.trim() || null,
+          catatan: d.catatan.trim(),
+          status: (r?.status === "valid" ? "valid" : "diajukan") as KpiStatus,
+        };
+      });
+      const { error } = await supabase.from("kpi_realisasi").upsert(rowsToSave, { onConflict: "indicator_id" });
+      setBusy(null);
+      if (error) return setMsg(`Gagal menyimpan capaian: ${pesanError(error)}`);
+      setDrafts({});
+      startTransition(() => router.refresh());
+      return;
+    }
+
+    setMsg("");
+    setSavingAll(true);
+    const rowsToSave = [];
+    for (const item of dirtyItems) {
+      const d = draftOf(item.i);
+      const nilai = Number(d.nilai.replace(",", "."));
+      if (!Number.isFinite(nilai) || nilai < 0) {
+        setSavingAll(false);
+        return setMsg(`Nilai capaian untuk "${item.i.name}" harus berupa angka 0 atau lebih.`);
+      }
+      rowsToSave.push({
+        indicator_id: item.i.id,
+        nilai,
+        bukti_url: d.bukti.trim() || null,
+        catatan: d.catatan.trim(),
+        status: (item.r?.status === "valid" ? "valid" : "diajukan") as KpiStatus,
+      });
+    }
+
+    const { error } = await supabase.from("kpi_realisasi").upsert(rowsToSave, { onConflict: "indicator_id" });
+    setSavingAll(false);
+    if (error) return setMsg(`Gagal menyimpan realisasi: ${pesanError(error)}`);
+    setDrafts({});
     startTransition(() => router.refresh());
   }
 
@@ -182,11 +298,13 @@ export function Scorecard({
     { id: "valid", label: "Valid" },
   ];
 
+  let globalRowNumber = 0;
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="KPI Scorecard"
-        subtitle="Pantau realisasi target, periksa skor capaian, dan ajukan bukti KPI."
+        subtitle="Pantau realisasi target, periksa skor capaian, dan isi langsung capaian kinerja di tabel."
         action={
           <div className="flex flex-wrap items-center gap-2">
             {members.length > 1 && (
@@ -236,14 +354,26 @@ export function Scorecard({
                 <FileText className="size-3.5" /> Rapor
               </Link>
             )}
+
+            {bisaIsi && (
+              <button
+                type="button"
+                className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold h-9 px-4 text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                disabled={savingAll || isPending}
+                onClick={simpanSemua}
+              >
+                <Save className="size-4" />
+                {savingAll ? "Menyimpan..." : "Simpan Capaian"}
+              </button>
+            )}
           </div>
         }
       />
 
-      {/* 1. RINGKASAN SKOR HERO: Skor Besar di Kiri & 3 Metrik Inti di Kanan */}
+      {/* 1. RINGKASAN SKOR HERO: 4 KARTU BESAR & PROPORSIAL */}
       <section aria-label="Ringkasan skor" className="grid gap-4 lg:grid-cols-12 items-stretch">
         {/* Kartu Skor Utama */}
-        <div className="lg:col-span-5 card p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between gap-4">
+        <div className="lg:col-span-5 card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">
@@ -295,9 +425,9 @@ export function Scorecard({
             </div>
             <div className="flex items-baseline gap-1.5 my-2">
               <span className="text-4xl sm:text-5xl font-black text-main tabular-nums leading-none">
-                {rows.filter((x) => x.r).length}
+                {liveRows.filter((x) => x.valStr.trim() !== "").length}
               </span>
-              <span className="text-lg sm:text-xl font-bold text-muted">/ {rows.length}</span>
+              <span className="text-lg sm:text-xl font-bold text-muted">/ {liveRows.length}</span>
             </div>
             <div className="text-[11px] text-muted font-medium">Kosong bernilai 0</div>
           </div>
@@ -311,7 +441,7 @@ export function Scorecard({
               <span className="text-4xl sm:text-5xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums leading-none">
                 {hitung.valid}
               </span>
-              <span className="text-lg sm:text-xl font-bold text-muted">/ {rows.length}</span>
+              <span className="text-lg sm:text-xl font-bold text-muted">/ {liveRows.length}</span>
             </div>
             <div className="text-[11px] text-muted font-medium">
               {hitung.menunggu ? `${hitung.menunggu} antrean validasi` : "Semua divalidasi"}
@@ -324,10 +454,12 @@ export function Scorecard({
               <span>Total Bobot</span>
             </div>
             <div className="flex items-baseline gap-1 my-2">
-              <span className={clsx(
-                "text-4xl sm:text-5xl font-black tabular-nums leading-none",
-                totalBobot === 100 ? "text-main" : "text-amber-500"
-              )}>
+              <span
+                className={clsx(
+                  "text-4xl sm:text-5xl font-black tabular-nums leading-none",
+                  totalBobot === 100 ? "text-main" : "text-amber-500"
+                )}
+              >
                 {fmt(totalBobot, 0)}
               </span>
               <span className="text-2xl sm:text-3xl font-black text-muted">%</span>
@@ -339,19 +471,42 @@ export function Scorecard({
         </div>
       </section>
 
+      {/* Peringatan Perubahan Belum Disimpan */}
+      {dirtyCount > 0 && (
+        <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-between gap-3 text-xs animate-in fade-in">
+          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold">
+            <AlertCircle className="size-4 shrink-0" />
+            <span>Ada {dirtyCount} angka capaian yang belum disimpan ke database.</span>
+          </div>
+          <button
+            type="button"
+            className="btn bg-amber-500 hover:bg-amber-600 text-white font-extrabold h-8 px-3.5 text-xs rounded-xl shadow-xs cursor-pointer shrink-0"
+            onClick={simpanSemua}
+            disabled={savingAll}
+          >
+            {savingAll ? "Menyimpan..." : "Simpan Perubahan Sekarang"}
+          </button>
+        </div>
+      )}
+
       <StatusMessage message={msg} onClose={() => setMsg("")} className="mb-2" />
 
-      {/* 2. DAFTAR INDIKATOR */}
+      {/* 2. TABEL SPREADSHEET KPI SCORECARD */}
       <section
-        aria-label="Indikator"
+        aria-label="Tabel KPI Scorecard"
         className={clsx("transition-opacity space-y-4", isPending && "opacity-60")}
         aria-busy={isPending}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-black text-main">
-            Indikator KPI {user.nickname}
-            <span className="text-muted font-normal text-xs ml-2">· {user.job_title}</span>
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-black text-main">
+              Tabel KPI {user.nickname}
+            </h2>
+            <span className="text-muted text-xs">· {user.job_title}</span>
+            <span className="text-[11px] font-semibold text-kobalt bg-kobalt-soft px-2 py-0.5 rounded-full ml-1">
+              Input Langsung Aktif
+            </span>
+          </div>
 
           {/* Saringan Tab */}
           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-sunken border border-line text-xs font-semibold">
@@ -390,123 +545,157 @@ export function Scorecard({
             Tidak ada indikator pada kategori saringan ini.
           </div>
         ) : (
-          /* Tabel Biasa KPI Scorecard: Nama, Target, Realisasi, Skor, Keterangan (bisa diisi manual), Status, Aksi */
-          <div className="card overflow-hidden rounded-3xl border border-line bg-[var(--surface)] shadow-xs">
+          /* TABEL SPREADSHEET FORMAT SEDERHANA ALA EXCEL */
+          <div className="card overflow-hidden rounded-3xl border-2 border-line bg-[var(--surface)] shadow-md">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
+              <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-line bg-sunken/60 text-xs font-extrabold uppercase tracking-wider text-muted">
-                    <th className="py-3.5 px-4 w-10 text-center">#</th>
-                    <th className="py-3.5 px-4 min-w-[260px]">Indikator</th>
-                    <th className="py-3.5 px-4 w-28">Target</th>
-                    <th className="py-3.5 px-4 w-36">Realisasi</th>
-                    <th className="py-3.5 px-4 w-28">Skor</th>
-                    <th className="py-3.5 px-4 min-w-[240px]">Keterangan</th>
-                    <th className="py-3.5 px-4 w-32">Status</th>
-                    <th className="py-3.5 px-4 w-40">Aksi</th>
+                  <tr className="border-b-2 border-line bg-sunken/80 text-[11px] font-black uppercase tracking-wider text-main divide-x divide-line">
+                    <th className="py-3 px-2 w-10 text-center bg-sunken/90">No</th>
+                    <th className="py-3 px-3 w-40 text-center bg-sunken/90">Area Kinerja Utama</th>
+                    <th className="py-3 px-4 min-w-[240px] text-left">Key Performance Indikator</th>
+                    <th className="py-3 px-2 w-20 text-center">Bobot (%)</th>
+                    {/* Header Target Berwarna Hijau Lembut */}
+                    <th className="py-3 px-2 w-24 text-center bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-x-2 border-emerald-500/40 font-black">
+                      Target
+                    </th>
+                    <th className="py-3 px-2 w-16 text-center">Satuan</th>
+                    {/* Header Realisasi Berwarna Biru Lembut */}
+                    <th className="py-3 px-3 w-32 text-center bg-blue-500/20 text-blue-600 dark:text-blue-400 border-x-2 border-blue-500/40 font-black">
+                      Realisasi
+                    </th>
+                    <th className="py-3 px-2 w-16 text-center">Satuan</th>
+                    <th className="py-3 px-2 w-20 text-center">Durasi</th>
+                    <th className="py-3 px-2 w-14 text-center">Ket.</th>
+                    <th className="py-3 px-2 w-20 text-center">Skor</th>
+                    <th className="py-3 px-2 w-20 text-center">Skor Akhir</th>
+                    <th className="py-3 px-3 min-w-[200px]">Keterangan & Bukti</th>
+                    <th className="py-3 px-3 w-32 text-center">Status / Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/60">
-                  {tampil.map(({ i, r, tahap, skor, akhir }, idx) => {
-                    const d = draftOf(i);
-                    const locked = r?.status === "valid" && !bisaValidasi;
-                    const terbuka = buka === i.id;
-                    const T = TAHAP[tahap];
-                    const u = usulan[i.id];
+                <tbody className="divide-y divide-line">
+                  {groupedRows.map((group) => {
+                    return group.rows.map((row, rowIdxInGroup) => {
+                      globalRowNumber++;
+                      const { i, r, tahap, skor, akhir, isDirty } = row;
+                      const d = draftOf(i);
+                      const locked = r?.status === "valid" && !bisaValidasi;
+                      const T = TAHAP[tahap];
+                      const u = usulan[i.id];
 
-                    return (
-                      <tr
-                        key={i.id}
-                        className={clsx(
-                          "transition-colors align-top",
-                          terbuka ? "bg-sunken/40" : "hover:bg-sunken/20"
-                        )}
-                      >
-                        {/* 1. Nomor urut */}
-                        <td className="py-3.5 px-4 text-center text-xs text-muted font-bold tabular-nums">
-                          {idx + 1}
-                        </td>
-
-                        {/* 2. Indikator (Nama, Bobot, Sumber, Arah, Usulan Otomatis) */}
-                        <td className="py-3.5 px-4">
-                          <div className="space-y-1.5">
-                            <div className="font-extrabold text-sm text-main leading-snug">
-                              {i.name}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                              <span className="font-bold text-kobalt bg-kobalt-soft px-1.5 py-0.5 rounded-md">
-                                Bobot {fmt(Number(i.weight), 1)}%
-                              </span>
-                              <span>·</span>
-                              <span>{SUMBER[i.source] ?? i.source}</span>
-                              <span>·</span>
-                              <span>{i.direction === "min" ? "Makin kecil makin baik" : "Makin besar makin baik"}</span>
-                            </div>
-
-                            {/* Usulan Angka Otomatis */}
-                            {u && (
-                              <div className="flex items-center gap-1.5 text-[11px] text-muted pt-0.5">
-                                <Sparkles className="size-3 text-kobalt shrink-0" />
-                                <span>
-                                  Otomatis: <strong className="text-main">{fmt(u.nilai, 1)}</strong>
-                                </span>
-                                {bisaIsi && !locked && (!r || Number(r.nilai) !== u.nilai) && (
-                                  <button
-                                    type="button"
-                                    className="text-[10px] font-bold text-kobalt hover:underline cursor-pointer"
-                                    onClick={() => {
-                                      setBuka(i.id);
-                                      setDraft(i.id, { nilai: String(u.nilai) }, d);
-                                    }}
-                                  >
-                                    Pakai →
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* 3. Target */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="font-bold text-xs sm:text-sm text-main tabular-nums">
-                            {fmt(Number(i.target), 1)} {i.unit === "%" ? "%" : i.unit}
-                          </div>
-                          {i.direction === "min" && (
-                            <span className="text-[10px] text-muted block font-normal">maksimal</span>
+                      return (
+                        <tr
+                          key={i.id}
+                          className={clsx(
+                            "transition-colors divide-x divide-line",
+                            isDirty ? "bg-amber-500/5" : "hover:bg-sunken/30"
                           )}
-                        </td>
+                        >
+                          {/* 1. No */}
+                          <td className="py-3 px-2 text-center text-muted font-bold tabular-nums">
+                            {globalRowNumber}
+                          </td>
 
-                        {/* 4. Realisasi (bisa diisi manual saat edit) */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          {terbuka ? (
+                          {/* 2. Area Kinerja Utama (Merged RowSpan Ala Excel) */}
+                          {rowIdxInGroup === 0 && (
+                            <td
+                              rowSpan={group.rows.length}
+                              className="py-3 px-3 font-black text-center text-xs align-middle bg-sunken/40 text-main border-r-2 border-line"
+                            >
+                              <div className="py-2 px-1 rounded-xl bg-[var(--surface)] border border-line shadow-2xs">
+                                {group.area}
+                              </div>
+                            </td>
+                          )}
+
+                          {/* 3. Key Performance Indikator */}
+                          <td className="py-3 px-3 text-left">
                             <div className="space-y-1">
-                              <input
-                                className="input h-8 text-xs w-28 bg-[var(--surface)] font-bold text-kobalt"
-                                inputMode="decimal"
-                                placeholder="Nilai angka"
-                                aria-label={`Realisasi ${i.name}`}
-                                value={d.nilai}
-                                onChange={(e) => setDraft(i.id, { nilai: e.target.value }, d)}
-                              />
-                            </div>
-                          ) : (
-                            <div className="font-black text-xs sm:text-sm text-kobalt tabular-nums">
-                              {r ? (
-                                `${fmt(Number(r.nilai), 1)} ${i.unit === "%" ? "%" : i.unit}`
-                              ) : (
-                                <span className="text-muted font-normal">–</span>
+                              <span className="font-bold text-main leading-snug">
+                                {i.name}
+                              </span>
+                              {u && (!r || Number(r.nilai) !== u.nilai) && (
+                                <div className="flex items-center gap-1 text-[10px] text-muted">
+                                  <Sparkles className="size-3 text-kobalt shrink-0" />
+                                  <span>
+                                    Otomatis: <strong className="text-main">{fmt(u.nilai, 1)}</strong>
+                                  </span>
+                                  {bisaIsi && !locked && (
+                                    <button
+                                      type="button"
+                                      className="font-bold text-kobalt hover:underline cursor-pointer ml-1"
+                                      onClick={() => updateDraft(i.id, { nilai: String(u.nilai) }, d)}
+                                    >
+                                      [Pakai]
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
-                          )}
-                        </td>
+                          </td>
 
-                        {/* 5. Skor */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="space-y-1">
-                            <div
+                          {/* 4. Bobot (%) */}
+                          <td className="py-3 px-2 text-center font-bold tabular-nums text-muted">
+                            {fmt(Number(i.weight), 0)}
+                          </td>
+
+                          {/* 5. Target (Kolom Hijau) */}
+                          <td className="py-3 px-2 text-center font-black tabular-nums bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-x-2 border-emerald-500/30 text-sm">
+                            {fmt(Number(i.target), 0)}
+                          </td>
+
+                          {/* 6. Satuan */}
+                          <td className="py-3 px-2 text-center text-muted font-semibold capitalize">
+                            {i.unit === "%" ? "%" : i.unit}
+                          </td>
+
+                          {/* 7. Realisasi (Kolom Biru DENGAN INPUT LANGSUNG) */}
+                          <td className="py-2 px-2 text-center bg-blue-500/10 border-x-2 border-blue-500/30">
+                            {bisaIsi && !locked ? (
+                              <div className="flex flex-col items-center gap-1">
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  className={clsx(
+                                    "input h-8 w-24 text-center font-black tabular-nums transition-all text-xs rounded-lg",
+                                    "bg-blue-500/20 border-blue-500/40 text-blue-600 dark:text-blue-400 focus:bg-[var(--surface)] focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30",
+                                    isDirty && "ring-2 ring-amber-500/60 border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                  )}
+                                  placeholder="Isi..."
+                                  aria-label={`Realisasi ${i.name}`}
+                                  value={d.nilai}
+                                  onChange={(e) => updateDraft(i.id, { nilai: e.target.value }, d)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") simpanSatu(i);
+                                  }}
+                                />
+                              </div>
+                            ) : (
+                              <span className="font-black text-blue-600 dark:text-blue-400 tabular-nums text-xs">
+                                {r ? fmt(Number(r.nilai), 1) : "–"}
+                              </span>
+                            )}
+                          </td>
+
+                          {/* 8. Satuan Realisasi */}
+                          <td className="py-3 px-2 text-center text-muted font-semibold capitalize">
+                            {i.unit === "%" ? "%" : i.unit}
+                          </td>
+
+                          {/* 9. Durasi */}
+                          <td className="py-3 px-2 text-center text-muted font-medium">
+                            Weekly
+                          </td>
+
+                          {/* 10. Keterangan Max/Min */}
+                          <td className="py-3 px-2 text-center font-bold text-muted capitalize">
+                            {i.direction === "min" ? "Min" : "Max"}
+                          </td>
+
+                          {/* 11. Skor Capaian Live */}
+                          <td className="py-3 px-2 text-center font-black tabular-nums">
+                            <span
                               className={clsx(
-                                "font-black text-xs sm:text-sm tabular-nums",
                                 skor === null
                                   ? "text-muted"
                                   : skor >= 90
@@ -516,183 +705,179 @@ export function Scorecard({
                                   : "text-rose-500"
                               )}
                             >
-                              {skor === null ? "–" : `${fmt(skor, 0)}%`}
-                              {akhir !== null && (
-                                <span className="text-[10px] text-muted font-normal ml-1">
-                                  ({fmt(akhir, 1)})
-                                </span>
-                              )}
-                            </div>
-                            <div className="h-1.5 w-16 rounded-full bg-sunken overflow-hidden border border-line/40">
-                              <div
-                                className={clsx(
-                                  "h-full rounded-full transition-all duration-500",
-                                  skor === null
-                                    ? "bg-muted/40"
-                                    : skor >= 90
-                                    ? "bg-emerald-500"
-                                    : skor >= 60
-                                    ? "bg-amber-500"
-                                    : "bg-rose-500"
-                                )}
-                                style={{ width: `${Math.max(0, Math.min(100, skor ?? 0))}%` }}
-                              />
-                            </div>
-                          </div>
-                        </td>
+                              {skor === null ? "–" : fmt(skor, 0)}
+                            </span>
+                          </td>
 
-                        {/* 6. Keterangan (bisa diisi manual catatan & link bukti) */}
-                        <td className="py-3.5 px-4">
-                          {terbuka ? (
-                            <div className="space-y-1.5 min-w-[220px]">
-                              <input
-                                className="input h-8 text-xs bg-[var(--surface)] w-full"
-                                placeholder="Tulis keterangan / catatan manual..."
-                                aria-label={`Catatan ${i.name}`}
-                                value={d.catatan}
-                                onChange={(e) => setDraft(i.id, { catatan: e.target.value }, d)}
-                              />
-                              <input
-                                className="input h-7 text-[11px] bg-[var(--surface)] w-full"
-                                placeholder="Link bukti (https://... opsional)"
-                                aria-label={`Bukti ${i.name}`}
-                                value={d.bukti}
-                                onChange={(e) => setDraft(i.id, { bukti: e.target.value }, d)}
-                              />
-                            </div>
-                          ) : (
-                            <div className="space-y-1 text-xs max-w-xs">
-                              {r?.catatan ? (
-                                <p className="text-main font-medium leading-relaxed">
-                                  {r.catatan}
-                                </p>
+                          {/* 12. Skor Akhir Live (Skor × Bobot / 100) */}
+                          <td className="py-3 px-2 text-center font-black tabular-nums text-main">
+                            {akhir === null ? "–" : fmt(akhir, 2)}
+                          </td>
+
+                          {/* 13. Keterangan & Link Bukti Langsung */}
+                          <td className="py-2 px-3 text-left">
+                            <div className="space-y-1">
+                              {bisaIsi && !locked ? (
+                                <>
+                                  <input
+                                    type="text"
+                                    className="input h-7 text-xs w-full bg-[var(--surface)] border-line/60 rounded-md"
+                                    placeholder="Catatan / keterangan..."
+                                    aria-label={`Catatan ${i.name}`}
+                                    value={d.catatan}
+                                    onChange={(e) => updateDraft(i.id, { catatan: e.target.value }, d)}
+                                  />
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="url"
+                                      className="input h-6 text-[10px] w-full bg-[var(--surface)] border-line/60 rounded-md"
+                                      placeholder="Link bukti https://..."
+                                      aria-label={`Link bukti ${i.name}`}
+                                      value={d.bukti}
+                                      onChange={(e) => updateDraft(i.id, { bukti: e.target.value }, d)}
+                                    />
+                                    {d.bukti && (
+                                      <a
+                                        href={d.bukti}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-kobalt hover:underline p-1"
+                                        title="Buka link"
+                                      >
+                                        <ExternalLink className="size-3" />
+                                      </a>
+                                    )}
+                                  </div>
+                                </>
                               ) : (
-                                <span className="text-muted italic">Belum ada keterangan</span>
-                              )}
-                              {r?.bukti_url && (
-                                <div>
-                                  <a
-                                    className="inline-flex items-center gap-1 text-[11px] text-kobalt hover:underline font-bold"
-                                    href={r.bukti_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                  >
-                                    <ExternalLink className="size-3" /> Bukti tautan
-                                  </a>
+                                <div className="space-y-0.5">
+                                  <div className="text-main font-medium">{r?.catatan || "–"}</div>
+                                  {r?.bukti_url && (
+                                    <a
+                                      href={r.bukti_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-[10px] text-kobalt font-bold hover:underline"
+                                    >
+                                      <ExternalLink className="size-3" /> Bukti
+                                    </a>
+                                  )}
                                 </div>
                               )}
                               {r?.status === "ditolak" && r.catatan_validasi && (
-                                <div className="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-500 font-semibold text-[11px]">
+                                <div className="text-[10px] text-rose-500 font-semibold">
                                   Ditolak: {r.catatan_validasi}
                                 </div>
                               )}
                             </div>
-                          )}
-                        </td>
+                          </td>
 
-                        {/* 7. Status */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span
-                            className={clsx(
-                              "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0",
-                              T.badgeCls
-                            )}
-                          >
-                            <T.Icon className="size-3" aria-hidden />
-                            {T.label}
-                          </span>
-                        </td>
+                          {/* 14. Status / Aksi */}
+                          <td className="py-2 px-2 text-center">
+                            <div className="space-y-1.5 flex flex-col items-center">
+                              <span
+                                className={clsx(
+                                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border shrink-0",
+                                  T.badgeCls
+                                )}
+                              >
+                                <T.Icon className="size-2.5" />
+                                {T.label}
+                              </span>
 
-                        {/* 8. Aksi (Isi/Ubah, Simpan, Batal, Validasi/Tolak) */}
-                        <td className="py-3.5 px-4">
-                          {terbuka ? (
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-8 px-3 text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1"
-                                disabled={busy === i.id}
-                                onClick={() => simpan(i)}
-                              >
-                                <Check className="size-3.5" strokeWidth={3} />
-                                {busy === i.id ? "..." : "Simpan"}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-ghost h-8 px-2 text-xs font-semibold cursor-pointer"
-                                onClick={() => setBuka(null)}
-                              >
-                                <X className="size-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="space-y-1.5">
-                              {bisaIsi && !locked && (
+                              {/* Tombol Simpan Baris Tunggal jika Berubah */}
+                              {isDirty && bisaIsi && (
                                 <button
                                   type="button"
-                                  className="btn-outline h-8 px-2.5 text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                                  onClick={() => setBuka(i.id)}
+                                  className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-6 px-2 text-[10px] rounded-md shadow-2xs cursor-pointer flex items-center gap-1"
+                                  disabled={busy === i.id}
+                                  onClick={() => simpanSatu(i)}
                                 >
-                                  <Pencil className="size-3" />
-                                  {r ? "Ubah" : "Isi"}
+                                  <Check className="size-3 stroke-[3]" />
+                                  {busy === i.id ? "..." : "Simpan"}
                                 </button>
                               )}
 
                               {/* Panel Validasi untuk Leader & Bayu */}
                               {bisaValidasi && r && r.status === "diajukan" && (
-                                <div className="flex flex-col gap-1 pt-1.5 border-t border-line/60">
+                                <div className="flex flex-col gap-1 pt-1 border-t border-line/60 w-full">
                                   <input
-                                    className="input h-7 text-[11px] bg-[var(--surface)] w-36"
-                                    placeholder="Alasan jika tolak..."
-                                    aria-label={`Alasan untuk ${i.name}`}
+                                    className="input h-6 text-[10px] bg-[var(--surface)] w-full"
+                                    placeholder="Alasan tolak..."
+                                    aria-label={`Alasan tolak ${i.name}`}
                                     value={alasan[r.id] ?? ""}
                                     onChange={(e) => setAlasan((a) => ({ ...a, [r.id]: e.target.value }))}
                                   />
-                                  <div className="flex items-center gap-1">
+                                  <div className="flex items-center justify-center gap-1">
                                     <button
                                       type="button"
-                                      className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-7 px-2 text-[11px] rounded-lg shadow-xs cursor-pointer flex items-center gap-1"
+                                      className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-6 px-2 text-[10px] rounded shadow-xs cursor-pointer"
                                       disabled={busy === i.id}
                                       onClick={() => validasi(r, "valid")}
                                     >
-                                      <Check className="size-3" strokeWidth={3} /> Valid
+                                      Valid
                                     </button>
                                     <button
                                       type="button"
-                                      className="btn border border-rose-500/40 text-rose-500 hover:bg-rose-500/10 font-bold h-7 px-2 text-[11px] rounded-lg cursor-pointer flex items-center gap-1"
+                                      className="btn border border-rose-500 text-rose-500 hover:bg-rose-500/10 font-bold h-6 px-2 text-[10px] rounded cursor-pointer"
                                       disabled={busy === i.id}
                                       onClick={() => validasi(r, "ditolak")}
                                     >
-                                      <X className="size-3" strokeWidth={3} /> Tolak
+                                      Tolak
                                     </button>
                                   </div>
                                 </div>
                               )}
                             </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
+                          </td>
+                        </tr>
+                      );
+                    });
                   })}
                 </tbody>
+
+                {/* TFOOT: FOOTER ALA SPREADSHEET DENGAN HIGHLIGHT SKOR KPI */}
                 <tfoot>
-                  <tr className="border-t-2 border-line bg-sunken/40 font-extrabold text-xs">
-                    <td colSpan={2} className="py-3.5 px-4 text-muted uppercase tracking-wider">
-                      Total Capaian Periode Ini
+                  <tr className="border-t-2 border-line bg-sunken font-black text-xs divide-x divide-line">
+                    <td colSpan={3} className="py-3 px-4 text-left font-black uppercase tracking-wider text-muted">
+                      Total Akumulasi & Catatan Penilaian
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-muted tabular-nums">
-                      Bobot {fmt(totalBobot, 0)}%
+                    {/* Total Bobot */}
+                    <td className="py-3 px-2 text-center text-main font-black tabular-nums">
+                      {fmt(totalBobot, 0)}
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-kobalt tabular-nums">
-                      {rows.filter((x) => x.r).length} Terisi
+                    {/* Target */}
+                    <td className="py-3 px-2 text-center text-emerald-500 font-black tabular-nums bg-emerald-500/10 border-x-2 border-emerald-500/30">
+                      –
                     </td>
-                    <td className="py-3.5 px-4 font-black text-sm text-emerald-500 dark:text-emerald-400 tabular-nums">
-                      {fmt(total)} / 100
+                    <td className="py-3 px-2 text-center text-muted">–</td>
+                    {/* Realisasi Terisi */}
+                    <td className="py-3 px-2 text-center text-blue-500 font-black tabular-nums bg-blue-500/10 border-x-2 border-blue-500/30">
+                      {liveRows.filter((x) => x.valStr.trim() !== "").length} Terisi
                     </td>
-                    <td colSpan={3} className="py-3.5 px-4 text-muted">
-                      Grade Capaian:{" "}
-                      <span className="font-black text-main ml-1">
-                        {g ? `Grade ${g}` : "Belum Ada Grade"}
-                      </span>
+                    <td className="py-3 px-2 text-center text-muted">–</td>
+                    <td className="py-3 px-2 text-center text-muted">–</td>
+                    <td className="py-3 px-2 text-center text-muted">–</td>
+                    {/* Rata-rata Skor */}
+                    <td className="py-3 px-2 text-center font-black tabular-nums text-main">
+                      {fmt(avgSkor, 0)}
+                    </td>
+                    {/* SKOR KPI TOTAL (HIGHLIGHT BIRU/CYAN SEPERTI DI EXCEL) */}
+                    <td className="py-2 px-1 text-center bg-cyan-500/20 border-2 border-cyan-500 text-cyan-500 dark:text-cyan-300 font-black text-sm tabular-nums shadow-xs">
+                      {fmt(total, 1)}
+                    </td>
+                    <td colSpan={2} className="py-2 px-3 text-center">
+                      {bisaIsi && (
+                        <button
+                          type="button"
+                          className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold h-8 px-4 text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 w-full"
+                          disabled={savingAll || isPending}
+                          onClick={simpanSemua}
+                        >
+                          <Save className="size-3.5" />
+                          {savingAll ? "Menyimpan..." : "Simpan Semua Capaian"}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 </tfoot>
