@@ -14,8 +14,6 @@ import { Avatar } from "@/components/avatar";
 import { ProjectBoard } from "@/components/project-board";
 import { PageHeader } from "@/components/page-header";
 import { StatusMessage } from "@/components/status-message";
-import { InsightList, KpiStrip } from "@/components/kpi-strip";
-import { todoInsights, todoSummary, todoTiles } from "@/lib/insight";
 import Link from "next/link";
 
 type Props = {
@@ -71,6 +69,7 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
+  const [showNew, setShowNew] = useState(initial.length === 0);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const newRef = useRef<HTMLInputElement>(null);
@@ -87,8 +86,6 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
   const tomorrow = addDays(today, 1);
   const doneCount = todos.filter((t) => t.done).length;
   const sorted = [...todos].sort(sortTodos);
-  const sum = todoSummary(todos, today);
-  const canApprove = me.role !== "member";
 
   // Dari notifikasi `/todo?approval=1`: langsung ke bagian "Menunggu persetujuan".
   useEffect(() => {
@@ -179,7 +176,9 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
 
   function focusNew() {
     const wide = window.matchMedia("(min-width: 768px)").matches;
-    (wide ? newRef : newMobileRef).current?.focus();
+    setShowNew(true);
+    // Baris input baru muncul setelah render; fokus pada giliran berikutnya.
+    setTimeout(() => (wide ? newRef : newMobileRef).current?.focus(), 0);
   }
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.nickname ?? "";
@@ -252,11 +251,6 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
         </div>
       </div>
 
-      <div className="space-y-3 my-4">
-        <KpiStrip tiles={todoTiles(sum, canApprove ? pending.length : undefined)} label={`Ringkasan to-do ${formatDate(date)}`} />
-        <InsightList items={todoInsights(sum, { isOwn, name: target.nickname, isToday: date === today, pendingAcc: canApprove ? pending.length : 0 })} title="Insight hari ini" />
-      </div>
-
       <StatusMessage message={error} onClose={() => setError("")} className="my-2" />
 
       <div className={clsx("transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
@@ -282,9 +276,9 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
             <thead>
               <tr className="border-b border-line text-muted text-[13px]">
                 <th className="w-10 py-2 pl-2 text-left"><span className="sr-only">Selesai</span><Check className="size-4" strokeWidth={2.5} aria-hidden /></th>
+                <th className="py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Type className="size-4" aria-hidden />Tugas</span></th>
                 <th className="w-28 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Clock className="size-4" aria-hidden />Jam</span></th>
                 <th className="w-40 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Tag className="size-4" aria-hidden />Kategori</span></th>
-                <th className="py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Type className="size-4" aria-hidden />Tugas</span></th>
                 <th className="w-40 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Layers className="size-4" aria-hidden />Jenis output</span></th>
                 <th className="w-32 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Gauge className="size-4" aria-hidden />Progress</span></th>
                 <th className="w-36 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><CalendarDays className="size-4" aria-hidden />Deadline</span></th>
@@ -293,13 +287,14 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
             </thead>
             <tbody>
               {sorted.map((t) => <Row key={t.id} {...rowProps(t)} />)}
-              {canEdit && (
+              {canEdit && showNew && (
                 <tr className="border-b border-line">
                   <td className="pl-2.5"><Plus className="size-4 text-muted" aria-hidden /></td>
                   <td colSpan={7} className="py-1">
                     <form onSubmit={(e) => { e.preventDefault(); void add(draft, newRef); }}>
                       <input ref={newRef} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="To-do baru" aria-busy={adding}
-                        placeholder={sorted.length ? "Baris baru: ketik tugas lalu tekan Enter" : "Ketik tugas pertama lalu tekan Enter"}
+                        placeholder="Ketik tugas lalu tekan Enter"
+                        onKeyDown={(e) => { if (e.key === "Escape" && !draft && todos.length > 0) setShowNew(false); }}
                         className={clsx(cell, "placeholder:text-muted", adding && "opacity-60")} />
                     </form>
                   </td>
@@ -308,6 +303,11 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
             </tbody>
           </table>
         </div>
+        {canEdit && (
+          <div className="hidden md:flex justify-center mt-4">
+            <button type="button" onClick={focusNew} className="btn-outline h-10 px-4 text-sm"><Plus className="size-4" aria-hidden />Tambah tugas</button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 mt-3 text-xs text-muted">
           <span className="tabular-nums">{doneCount} dari {todos.length} selesai</span>
           <span>Yang belum selesai otomatis pindah ke hari berikutnya. Hanya yang dicentang dihitung ke KPI.</span>
@@ -320,7 +320,7 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
           <h2 id="judul-project" className="text-xl font-extrabold tracking-tight">Target Mingguan{isOwn ? "" : ` ${target.nickname}`}</h2>
           <Link href={`/target-mingguan?u=${target.id}`} className="text-sm font-semibold text-kobalt hover:underline">Buka halaman lengkap</Link>
         </div>
-        <ProjectBoard initial={projects} today={today} owner={target} canEdit={canEdit} summary="ringkas" />
+        <ProjectBoard initial={projects} today={today} owner={target} canEdit={canEdit} summary="tidak" />
       </section>
     </div>
   );
@@ -374,6 +374,16 @@ function Row({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputT
       <tr className={clsx("group border-b border-line hover:bg-sunken/50", open && "bg-sunken/50")}>
         <td className="pl-1 py-0.5"><DoneBox t={t} canEdit={canEdit} onPatch={onPatch} /></td>
         <td className="px-0.5">
+          <div className="flex items-center gap-1.5">
+            <input disabled={!canEdit} value={title} aria-label="Tugas"
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => (title.trim() && title !== t.title ? onPatch({ title: title.trim() }) : setTitle(t.title))}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              className={clsx(cell, "font-medium min-w-0", t.done && "text-muted line-through decoration-[var(--muted)]/50")} />
+            <span className="flex items-center gap-1 shrink-0"><StatusChips t={t} /></span>
+          </div>
+        </td>
+        <td className="px-0.5">
           <input type="time" disabled={!canEdit} value={t.start_time?.slice(0, 5) ?? ""} aria-label={`Jam: ${t.title}`}
             onChange={(e) => onPatch({ start_time: e.target.value || null })}
             data-empty={!t.start_time} className={clsx(cell, "cell-pick tabular-nums")} />
@@ -393,16 +403,6 @@ function Row({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputT
               <span className={clsx("inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold max-w-full truncate", tagColor(cat))}>{cat}</span>
             </button>
           )}
-        </td>
-        <td className="px-0.5">
-          <div className="flex items-center gap-1.5">
-            <input disabled={!canEdit} value={title} aria-label="Tugas"
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => (title.trim() && title !== t.title ? onPatch({ title: title.trim() }) : setTitle(t.title))}
-              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-              className={clsx(cell, "font-medium min-w-0", t.done && "text-muted line-through decoration-[var(--muted)]/50")} />
-            <span className="flex items-center gap-1 shrink-0"><StatusChips t={t} /></span>
-          </div>
         </td>
         <td className="px-0.5">
           <select disabled={!canEdit} value={t.output_type ?? ""} aria-label={`Jenis output: ${t.title}`}

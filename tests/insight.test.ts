@@ -66,7 +66,7 @@ describe("projectSummary & insight", () => {
       proj({ title: "Telat", deadline: "2026-11-20" }),
       proj({ title: "Mepet", deadline: "2026-11-25" }),
       proj({ title: "Lama", archived: true, deadline: "2026-01-01" }),
-      proj({ title: "Selesai", status: "selesai", progress: 100, deadline: "2026-11-10", completed_at: "2026-11-09T05:00:00Z" }),
+      proj({ title: "Selesai", status: "selesai", progress: 100, deadline: "2026-11-10", completed_at: "2026-11-07T05:00:00Z" }),
     ], TODAY);
     expect(s.active).toBe(3);
     expect(s.telat.map((p) => p.title)).toEqual(["Telat"]);
@@ -74,9 +74,9 @@ describe("projectSummary & insight", () => {
     expect(s.kedisiplinan).toBe(100);
   });
   it("kedisiplinan memakai tanggal WIB, bukan UTC", () => {
-    // 10 Nov 18.30 UTC = 11 Nov 01.30 WIB: lewat deadline 10 Nov.
-    const s = projectSummary([proj({ status: "selesai", deadline: "2026-11-10", completed_at: "2026-11-10T18:30:00Z" })], TODAY);
-    expect(s.kedisiplinan).toBe(0);
+    // 8 Nov 18.30 UTC = 9 Nov 01.30 WIB → H-1 (0,5 = 50%). Kalau salah memakai UTC akan H-2 (100%).
+    const s = projectSummary([proj({ status: "selesai", deadline: "2026-11-10", completed_at: "2026-11-08T18:30:00Z" })], TODAY);
+    expect(s.kedisiplinan).toBe(50);
   });
   it("capaian angka target", () => {
     const s = projectSummary([proj({ target_value: 10, actual_value: 5 }), proj({ target_value: 10, actual_value: null })], TODAY);
@@ -149,5 +149,16 @@ describe("kpiTarget", () => {
     const s = kpiTargetSummary([ind({ source: "manual" }), ind({ target: 0, name: "Tanpa target" })], period, TODAY, workdaysBetween);
     expect(s.manual).toBe(1);
     expect(s.noTarget.map((r) => r.name)).toEqual(["Tanpa target"]);
+  });
+});
+
+describe("kedisiplinan = rata-rata ketepatan waktu (Intime 1, Ontime 0,5, Overtime 0)", () => {
+  it("H-2, H-1, H-0 → (1 + 0,5 + 0) / 3 = 50%", () => {
+    const s = projectSummary([
+      proj({ status: "selesai", deadline: "2026-11-10", completed_at: "2026-11-08T03:00:00Z" }),
+      proj({ status: "selesai", deadline: "2026-11-10", completed_at: "2026-11-09T03:00:00Z" }),
+      proj({ status: "selesai", deadline: "2026-11-10", completed_at: "2026-11-10T03:00:00Z" }),
+    ], TODAY);
+    expect(s.kedisiplinan).toBe(50);
   });
 });

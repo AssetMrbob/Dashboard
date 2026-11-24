@@ -1,5 +1,6 @@
 import type { Project, Todo } from "@/lib/types";
 import { diffDays } from "@/lib/date";
+import { ketepatanWaktu } from "@/lib/skor";
 
 /**
  * Insight & angka ringkas untuk strip KPI di atas halaman.
@@ -125,10 +126,11 @@ export function projectSummary(all: P[], today: string) {
   const mepet = open.filter((p) => p.deadline && diffDays(today, p.deadline) >= 0 && diffDays(today, p.deadline) <= 2);
   const tanpaDeadline = open.filter((p) => !p.deadline);
   const belumMulaiDekat = active.filter((p) => p.status === "belum_mulai" && p.deadline && diffDays(today, p.deadline) >= 0 && diffDays(today, p.deadline) <= 7);
-  // Kedisiplinan: selesai paling lambat di tanggal deadline (sama dengan indikator KPI "Kedisiplinan project").
+  // Kedisiplinan (aturan BLUEPRINT bagian 4): selesai >= 2 hari sebelum deadline = 1, H-1 = 0,5, H-0 atau lewat = 0.
   const berDeadline = selesai.filter((p) => p.deadline && p.completed_at);
-  const tepat = berDeadline.filter((p) => wibDay(p.completed_at!) <= p.deadline!);
-  const kedisiplinan = berDeadline.length ? pct(tepat.length, berDeadline.length) : null;
+  const nilai = berDeadline.map((p) => ketepatanWaktu(p.deadline!, wibDay(p.completed_at!)));
+  const tepat = nilai.filter((n) => n === 1);
+  const kedisiplinan = berDeadline.length ? Math.round((nilai.reduce<number>((a, b) => a + b, 0) / berDeadline.length) * 100) : null;
   const withTarget = active.filter((p) => p.target_value != null && Number(p.target_value) > 0);
   const targetSum = withTarget.reduce((s, p) => s + Number(p.target_value), 0);
   const actualSum = withTarget.reduce((s, p) => s + Number(p.actual_value ?? 0), 0);
@@ -163,7 +165,7 @@ export function projectTiles(s: ReturnType<typeof projectSummary>): Tile[] {
   if (s.kedisiplinan !== null) {
     tiles.push({
       label: "Kedisiplinan project", value: `${s.kedisiplinan}%`, pct: s.kedisiplinan, target: "target KPI: 100%",
-      sub: `${s.tepat} dari ${s.berDeadline} selesai tepat waktu`, tone: toneByPct(s.kedisiplinan), status: STATUS_WORD[toneByPct(s.kedisiplinan)],
+      sub: `${s.tepat} dari ${s.berDeadline} selesai ≥ 2 hari sebelum deadline`, tone: toneByPct(s.kedisiplinan), status: STATUS_WORD[toneByPct(s.kedisiplinan)],
     });
   } else if (s.targetPct !== null) {
     tiles.push({
@@ -185,7 +187,7 @@ export function projectInsights(s: ReturnType<typeof projectSummary>, ownerNote 
   if (s.belumMulaiDekat.length) out.push({ tone: "warn", text: `${s.belumMulaiDekat.length} target belum dimulai padahal deadline ≤ 7 hari.` });
   if (s.tanpaDeadline.length) out.push({ tone: "info", text: `${s.tanpaDeadline.length} target belum punya deadline.` });
   if (s.kedisiplinan !== null) {
-    out.push({ tone: s.kedisiplinan >= 100 ? "good" : s.kedisiplinan >= 80 ? "info" : "warn", text: `Kedisiplinan ${s.kedisiplinan}%: ${s.tepat} dari ${s.berDeadline} target selesai tepat waktu.` });
+    out.push({ tone: s.kedisiplinan >= 100 ? "good" : s.kedisiplinan >= 80 ? "info" : "warn", text: `Kedisiplinan ${s.kedisiplinan}%: ${s.tepat} dari ${s.berDeadline} target selesai ≥ 2 hari sebelum deadline.` });
   }
   if (s.targetPct !== null) out.push({ tone: s.targetPct >= 100 ? "good" : "info", text: `Capaian angka target ${s.targetPct}% (${s.actualSum} dari ${s.targetSum}).` });
   if (!out.length) out.push({ tone: "good", text: `${s.selesai} dari ${s.active} target selesai. Tidak ada yang terlambat.` });

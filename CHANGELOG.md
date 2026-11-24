@@ -2,6 +2,12 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 24 Nov 2026 (siang) — To-do untuk diisi, awal Phase 6
+
+- To-do: tanpa strip dashboard dan insight (halaman ini untuk mengisi). Kolom Tugas kini paling kiri setelah centang. Tombol "Tambah tugas" di bawah tabel; baris input muncul saat ditekan.
+- Phase 6 langkah 1: mesin skor KPI `src/lib/skor.ts` (rumus BLUEPRINT bagian 4, grade, ketepatan waktu) dengan tes, termasuk kasus Reni. Belum terhubung ke database atau halaman.
+- Kedisiplinan project di Target Mingguan kini memakai aturan KPI (H-2 = 1, H-1 = 0,5, H-0 = 0), bukan sekadar "selesai sebelum deadline".
+
 ## 24 Nov 2026 — To-do Bayu, Target Mingguan seragam, strip KPI dan insight (branch, menunggu SETUJU Owner)
 
 Permintaan Owner. Dikerjakan Mbak Ayu (Frontend) dan Mas Joko (logika insight). Belum masuk main.
