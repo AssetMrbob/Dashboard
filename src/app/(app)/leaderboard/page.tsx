@@ -1,5 +1,10 @@
 import clsx from "clsx";
 import Link from "next/link";
+import "@fontsource/poppins/500.css";
+import "@fontsource/poppins/600.css";
+import "@fontsource/poppins/700.css";
+import "@fontsource/poppins/800.css";
+import "@fontsource/poppins/900.css";
 import { Crown, Medal, Trophy, Users, Gauge, BadgeCheck, TrendingUp } from "lucide-react";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
@@ -14,31 +19,31 @@ import { PeriodSelect } from "./period-select";
 export const metadata = { title: "Leaderboard" };
 const fmt = (n: number, d = 1) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);
 
-/** Warna skor mengikuti grade rapor; selalu disertai huruf grade supaya tidak hanya mengandalkan warna. */
-function nada(skor: number): { teks: string; bar: string; grade: string } {
+/** Warna skor mengikuti grade rapor (A/B hijau, C oranye, di bawahnya merah); selalu disertai huruf grade. */
+function nada(skor: number): { warna: string; grade: string } {
   const g = grade(skor);
-  if (g === "A" || g === "B") return { teks: "text-hijau", bar: "bg-hijau", grade: g };
-  if (g === "C") return { teks: "text-kunyit-text", bar: "bg-kunyit", grade: g };
-  if (skor > 0) return { teks: "text-merah", bar: "bg-merah", grade: "–" };
-  return { teks: "text-muted", bar: "bg-sunken", grade: "–" };
+  if (g === "A" || g === "B") return { warna: "var(--lb-ok)", grade: g };
+  if (g === "C") return { warna: "var(--lb-mid)", grade: g };
+  if (skor > 0) return { warna: "var(--lb-bad)", grade: "–" };
+  return { warna: "var(--muted)", grade: "–" };
 }
 
 function Batang({ skor, className }: { skor: number; className?: string }) {
-  const n = nada(skor);
   return (
     <div className={clsx("h-1.5 rounded-full bg-sunken overflow-hidden", className)} role="presentation">
-      <div className={clsx("h-full rounded-full", n.bar)} style={{ width: `${Math.max(0, Math.min(100, skor))}%` }} />
+      <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, skor))}%`, background: nada(skor).warna }} />
     </div>
   );
 }
 
-function Stat({ icon: Icon, label, value, sub }: { icon: typeof Users; label: string; value: string; sub?: string }) {
+function Stat({ icon: Icon, label, value, sub, warna }: { icon: typeof Users; label: string; value: string; sub?: string; warna: string }) {
   return (
     <li className="glass p-4 min-w-0">
+      <div className="lb-stat-bar" style={{ background: warna }} aria-hidden />
       <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-muted">
         <Icon className="size-3.5" aria-hidden />{label}
       </div>
-      <div className="mt-2 text-[28px] leading-none font-extrabold tracking-tight tabular-nums">{value}</div>
+      <div className="mt-2 text-[30px] leading-none font-black tracking-tight tabular-nums">{value}</div>
       {sub && <div className="mt-1.5 text-xs text-muted">{sub}</div>}
     </li>
   );
@@ -46,8 +51,7 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Users; label: st
 
 type Orang = BarisPeringkat & { avatar: string | null; slug: string | null; saya: boolean };
 
-const WARNA = { "text-hijau": "var(--color-hijau)", "text-kunyit-text": "var(--color-kunyit)", "text-merah": "var(--color-merah)", "text-muted": "var(--muted)" } as const;
-const warnaSkor = (skor: number) => WARNA[nada(skor).teks as keyof typeof WARNA];
+const warnaSkor = (skor: number) => nada(skor).warna;
 const inisial = (nama: string) => nama.slice(0, 2).toUpperCase();
 
 /** Foto bila ada; kalau tidak, inisial di atas warna tema (bukan emoji). */
@@ -139,16 +143,16 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     `${formatDate(p.start_date)} – ${formatDate(p.end_date, { day: "numeric", month: "short", year: "numeric" })}${p.status === "berjalan" ? " · berjalan" : p.status === "arsip" ? " · arsip" : ""}`;
 
   return (
-    <div className="ambient">
+    <div className="lb-theme">
       <PageHeader title="Leaderboard" subtitle="Peringkat skor KPI. Hanya realisasi yang sudah valid dihitung." action={
         period && <PeriodSelect value={period.id} options={(periods ?? []).map((p) => ({ id: p.id, label: periodLabel(p) }))} />
       } />
 
       <ul aria-label="Ringkasan" className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <Stat icon={Users} label="Peserta" value={String(semua.length)} sub={profile.role === "member" ? "Hanya kamu" : "Yang terlihat olehmu"} />
-        <Stat icon={Gauge} label="Rata-rata skor" value={fmt(rata)} sub="Dari semua peserta" />
-        <Stat icon={TrendingUp} label="Skor tertinggi" value={fmt(tertinggi)} sub={top[0] ? top[0].nama : "Belum ada"} />
-        <Stat icon={BadgeCheck} label="Indikator valid" value={`${validTotal}/${indikatorTotal}`} sub={indikatorTotal ? `${Math.round((validTotal / indikatorTotal) * 100)}% sudah divalidasi` : "Belum ada target"} />
+        <Stat warna="var(--lb-mid)" icon={Users} label="Peserta" value={String(semua.length)} sub={profile.role === "member" ? "Hanya kamu" : "Yang terlihat olehmu"} />
+        <Stat warna="var(--lb-info)" icon={Gauge} label="Rata-rata skor" value={fmt(rata)} sub="Dari semua peserta" />
+        <Stat warna="var(--lb-ok)" icon={TrendingUp} label="Skor tertinggi" value={fmt(tertinggi)} sub={top[0] ? top[0].nama : "Belum ada"} />
+        <Stat warna="var(--lb-accent)" icon={BadgeCheck} label="Indikator valid" value={`${validTotal}/${indikatorTotal}`} sub={indikatorTotal ? `${Math.round((validTotal / indikatorTotal) * 100)}% sudah divalidasi` : "Belum ada target"} />
       </ul>
 
       {semua.length === 0 ? (
@@ -200,7 +204,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               <li key={t.nama} className="grid grid-cols-[7rem_1fr_3.5rem] sm:grid-cols-[9rem_1fr_4rem] items-center gap-3">
                 <div className="min-w-0"><div className="text-sm font-semibold truncate">{t.nama}</div><div className="text-xs text-muted">{t.jumlah} orang</div></div>
                 <Batang skor={t.rata} className="h-2.5" />
-                <div className={clsx("text-right font-extrabold tabular-nums", nada(t.rata).teks)}>{fmt(t.rata)}</div>
+                <div className="text-right font-black tabular-nums" style={{ color: nada(t.rata).warna }}>{fmt(t.rata)}</div>
               </li>
             ))}
           </ul>

@@ -96,21 +96,13 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
 }
 
 /* Komponen dasar */
-/* Kaca (glass): kartu tembus pandang di atas latar .ambient. Tanpa dukungan blur, jatuh ke warna solid. */
+/* Kaca (glass): kartu tembus pandang di atas latar polos. Tanpa dukungan blur, jatuh ke warna solid. */
 .glass { background: var(--surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); border-radius: 1.25rem; }
 @supports (backdrop-filter: blur(1px)) {
   .glass { background: var(--glass); backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%); }
   .glass.glass-strong { background: var(--glass-strong); }
 }
 .glass.glass-strong { background: var(--glass-strong); }
-/* Latar lembut di belakang kaca; hanya hiasan, tidak membawa informasi. */
-.ambient { position: relative; isolation: isolate; }
-.ambient::before { content: ""; position: absolute; inset: -2rem -1.5rem; z-index: -1; pointer-events: none;
-  -webkit-mask-image: radial-gradient(ellipse 75% 85% at 50% 0%, #000 35%, transparent 100%); mask-image: radial-gradient(ellipse 75% 85% at 50% 0%, #000 35%, transparent 100%);
-  background:
-    radial-gradient(40rem 22rem at 8% -4%, color-mix(in srgb, var(--color-kobalt) 22%, transparent), transparent 70%),
-    radial-gradient(34rem 20rem at 96% 8%, color-mix(in srgb, var(--color-kunyit) 14%, transparent), transparent 70%),
-    radial-gradient(30rem 20rem at 70% 100%, color-mix(in srgb, var(--color-kobalt) 12%, transparent), transparent 70%); }
 @utility card { @apply rounded-2xl border border-line bg-surface; }
 /* Ukuran sentuh: di HP (< md) tombol & isian minimal 44px, di laptop kembali ringkas. */
 @utility tap { @apply max-md:min-h-11 max-md:min-w-11; }
@@ -236,3 +228,12 @@ dialog.app-dialog::backdrop { background: rgb(0 0 0 / .4); }
   .lb-list-bar { display: none; }
   .lb-list-pct { grid-area: pct; min-width: 48px; font-size: 19px; line-height: 1; align-self: center; }
 }
+
+/* ===== Tema warna Leaderboard (uji coba; acuan dashboard QC: merah, hijau, oranye + Poppins) ===== */
+.lb-theme { --lb-accent: #E11D0C; --lb-ok: #15803D; --lb-mid: #C2570C; --lb-bad: #DC2626; --lb-info: #0E7490;
+  font-family: "Poppins", var(--font-sans), ui-sans-serif, system-ui, sans-serif; }
+.dark .lb-theme { --lb-accent: #FF1203; --lb-ok: #4ADE80; --lb-mid: #F59E0B; --lb-bad: #FF5A4D; --lb-info: #13C4E9; }
+.lb-theme .lb-title::before { background: var(--lb-accent); }
+.lb-theme .lb-list-row:hover, .lb-theme .lb-list-row.saya { border-color: color-mix(in srgb, var(--lb-mid) 60%, transparent); }
+.lb-theme .lb-title, .lb-theme .lb-list-name, .lb-theme .podium-name-label, .lb-theme .pillar-rate, .lb-theme .lb-list-pct { font-family: "Poppins", sans-serif; }
+.lb-stat-bar { width: 22px; height: 4px; border-radius: 2px; margin-bottom: 10px; }
