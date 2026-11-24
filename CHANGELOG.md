@@ -2,6 +2,13 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 24 Nov 2026 (sore) — Realisasi KPI dan Scorecard, perbaikan lint
+
+- Database produksi: migrasi 0011 `kpi_realisasi` (nilai, bukti, status draft/diajukan/valid/ditolak, audit, RLS). Hanya menambah tabel baru; data lama tidak diubah. Penjaga trigger: anggota hanya bisa mengajukan, validasi hanya leader tim atau Bayu, tidak boleh memvalidasi data sendiri (kecuali Bayu).
+- Halaman KPI Scorecard (/scorecard): ringkasan skor KPI + grade, isi realisasi + link bukti, validasi oleh leader/Bayu. Memakai mesin skor `skor.ts`. Sumber otomatis/semi-otomatis belum terhubung, semua diisi manual dulu. Belum diuji manual di aplikasi sungguhan.
+- Lint CI diperbaiki: memakai konfigurasi flat bawaan eslint-config-next 16 (crash "circular structure" hilang). Dua aturan React Compiler baru dijadikan peringatan karena kode lama belum dirapikan (18 peringatan, 0 error).
+- Staging dan Preview tidak dipakai; keputusan Owner: langsung ke produksi.
+
 ## 24 Nov 2026 (siang) — To-do untuk diisi, awal Phase 6
 
 - To-do: tanpa strip dashboard dan insight (halaman ini untuk mengisi). Kolom Tugas kini paling kiri setelah centang. Tombol "Tambah tugas" di bawah tabel; baris input muncul saat ditekan.

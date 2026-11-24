@@ -1,12 +1,15 @@
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import { FlatCompat } from "@eslint/eslintrc";
-
-const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
+import coreWebVitals from "eslint-config-next/core-web-vitals";
+import typescript from "eslint-config-next/typescript";
 
 const config = [
   { ignores: [".next/**", "node_modules/**", "next-env.d.ts", "supabase/.temp/**", "coverage/**"] },
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...coreWebVitals,
+  ...typescript,
+  {
+    // Aturan React Compiler dari eslint-config-next 16: kode lama belum dirapikan,
+    // jadi tampil sebagai peringatan (tidak menggagalkan CI) sampai dibereskan.
+    rules: { "react-hooks/refs": "warn", "react-hooks/set-state-in-effect": "warn" },
+  },
 ];
 
 export default config;

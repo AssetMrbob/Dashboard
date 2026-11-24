@@ -114,3 +114,17 @@ export const KIND_LABEL: Record<ProjectKind, string> = {
   lainnya: "Lainnya",
 };
 export const PROJECT_FIELDS = "id,user_id,team_id,title,status,progress,kind,deadline,completed_at,target_value,actual_value,target_unit,approval,icon,archived,sort_order,updated_at";
+
+export type KpiStatus = "draft" | "diajukan" | "valid" | "ditolak";
+
+export interface KpiRealisasi {
+  id: string;
+  indicator_id: string;
+  user_id: string;
+  nilai: number;
+  bukti_url: string | null;
+  catatan: string;
+  status: KpiStatus;
+  catatan_validasi: string;
+  divalidasi_at: string | null;
+}
