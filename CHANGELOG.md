@@ -2,9 +2,18 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
-## Scorecard KPI didesain ulang
-- Layout dipecah jelas: ringkasan skor (kiri) + 3 kartu angka (kanan), saringan status, lalu satu kartu per indikator (nama/status, 3 angka Target/Realisasi/Skor, bar skor, aksi).
-- Gaya kaca + warna merah/hijau/oranye, font Poppins; latar tetap hitam polos.
+## 24 Nov 2026 (sore, bagian 5) — Scorecard Tabel Biasa, Proporsi Kartu Hero, & Phase 5 Performa Konten
+
+- **Scorecard KPI Format Tabel Biasa**: Tampilan indikator diubah kembali dari grid kartu menjadi tabel standar yang rapi dan mudah dibaca:
+  - Kolom lengkap: Nomor (`#`), `Indikator` (Nama, Bobot, Sumber, Arah, Usulan Otomatis), `Target`, `Realisasi` (bisa diisi manual), `Skor` (angka + bar progress), `Keterangan` (catatan manual + link bukti yang bisa diisi), `Status`, dan `Aksi`.
+  - Input Realisasi & Keterangan: Pengguna dapat mengisi nilai capaian, catatan manual, dan link bukti secara langsung dan mengajukannya dalam sekali klik.
+  - Footer tabel menyajikan ringkasan total bobot, jumlah terisi, skor total periode, dan grade akhir.
+- **Kartu Hero Scorecard Proporsional**: Angka pada kartu `Terisi (7/7)`, `Valid (7/7)`, dan `Total Bobot (100%)` diperbesar secara proporsional (`text-4xl sm:text-5xl font-black`) sehingga sejajar dan seimbang dengan kartu Skor KPI utama di sisi kiri.
+- **Phase 5 (Performa Konten) Selesai Dibangun**:
+  - Migrasi `0012_content_metrics.sql`: Tabel `content_metrics` (views, reach, likes, komentar, shares, saves, watch time, 3s hook retention, hitung otomatis ER %, deteksi konten viral) dan `follower_metrics` (pelacak follower harian per platform). RLS dan audit log lengkap.
+  - Halaman `/performa`: Dashboard komprehensif metrik konten sosial media dengan kartu ringkasan (Total Views, Rata-rata ER, Konten Viral, Follower Aktif), filter platform (Semua, Instagram, TikTok, YouTube), tabel capaian per konten, modal input/ubah metrik manual, serta modal pencatatan follower.
+  - Integrasi KPI Otomatis: `src/lib/kpi-otomatis.ts` kini otomatis mengusulkan angka capaian untuk indikator performa konten (konten viral, postingan IG dengan ER ≥ 4%, visual impact save + share ≥ 30, hook retention ≥ 30%, pertumbuhan follower, dan rata-rata views).
+  - Pengujian: 193 unit test lulus (100%), typecheck 100% lulus, dan build Next.js lulus tanpa error.
 
 ## 24 Nov 2026 (sore, bagian 4) — Leaderboard bergaya kaca (contoh untuk dicek Owner)
 

@@ -49,4 +49,52 @@ describe("usulanOtomatis", () => {
     const r = usulanOtomatis(ind("Desain request dealdone"), { ...base, todos: [todo({ output_type: "Desain", approval: "disetujui", done_at: "2026-12-07T18:00:00Z" })] });
     expect(r?.nilai).toBe(0); // 8 Des 01.00 WIB = di luar periode
   });
+
+  it("konten viral: hitung jumlah konten is_viral pada periode", () => {
+    const r = usulanOtomatis(ind("Konten viral (IG >30K, TikTok >100K views)"), {
+      ...base,
+      contentMetrics: [
+        { platform: "instagram", format: "reels_video", pic_id: null, publish_at: "2026-11-15T10:00:00Z", views: 35000, reach: 40000, likes: 2000, comments: 100, shares: 50, saves: 50, watch_time_seconds: 30, retention_rate_3s: 40, engagement_rate: 6.2, is_viral: true },
+        { platform: "tiktok", format: "reels_video", pic_id: null, publish_at: "2026-11-16T10:00:00Z", views: 50000, reach: 50000, likes: 1000, comments: 50, shares: 20, saves: 10, watch_time_seconds: 20, retention_rate_3s: 25, engagement_rate: 2.1, is_viral: false },
+        { platform: "instagram", format: "reels_video", pic_id: null, publish_at: "2026-10-01T10:00:00Z", views: 40000, reach: 40000, likes: 2000, comments: 100, shares: 50, saves: 50, watch_time_seconds: 30, retention_rate_3s: 40, engagement_rate: 6.2, is_viral: true },
+      ],
+    });
+    expect(r?.nilai).toBe(1);
+  });
+
+  it("posting IG dengan ER >= 4%: hitung postingan IG yang lolos ambang ER", () => {
+    const r = usulanOtomatis(ind("Posting IG dengan ER ≥4%"), {
+      ...base,
+      contentMetrics: [
+        { platform: "instagram", format: "grafis", pic_id: null, publish_at: "2026-11-12T10:00:00Z", views: 10000, reach: 12000, likes: 500, comments: 50, shares: 20, saves: 30, watch_time_seconds: 0, retention_rate_3s: 0, engagement_rate: 6.0, is_viral: false },
+        { platform: "instagram", format: "reels_video", pic_id: null, publish_at: "2026-11-14T10:00:00Z", views: 20000, reach: 25000, likes: 400, comments: 20, shares: 10, saves: 10, watch_time_seconds: 15, retention_rate_3s: 20, engagement_rate: 2.2, is_viral: false },
+        { platform: "tiktok", format: "reels_video", pic_id: null, publish_at: "2026-11-15T10:00:00Z", views: 10000, reach: 10000, likes: 800, comments: 100, shares: 50, saves: 50, watch_time_seconds: 15, retention_rate_3s: 20, engagement_rate: 10.0, is_viral: false },
+      ],
+    });
+    expect(r?.nilai).toBe(1);
+  });
+
+  it("visual impact (save + share >= 30): hitung konten dengan save + share minimal 30", () => {
+    const r = usulanOtomatis(ind("Visual impact (save + share ≥30)"), {
+      ...base,
+      contentMetrics: [
+        { platform: "instagram", format: "grafis", pic_id: null, publish_at: "2026-11-12T10:00:00Z", views: 5000, reach: 6000, likes: 100, comments: 10, shares: 15, saves: 20, watch_time_seconds: 0, retention_rate_3s: 0, engagement_rate: 2.9, is_viral: false },
+        { platform: "instagram", format: "grafis", pic_id: null, publish_at: "2026-11-14T10:00:00Z", views: 5000, reach: 6000, likes: 100, comments: 10, shares: 5, saves: 10, watch_time_seconds: 0, retention_rate_3s: 0, engagement_rate: 2.5, is_viral: false },
+      ],
+    });
+    expect(r?.nilai).toBe(1);
+  });
+
+  it("pertumbuhan follower: akumulasi pertumbuhan bersih di periode", () => {
+    const r = usulanOtomatis(ind("Pertumbuhan follower IG"), {
+      ...base,
+      followers: [
+        { platform: "instagram", net_growth: 50, followers_count: 1050, recorded_date: "2026-11-15" },
+        { platform: "instagram", net_growth: 70, followers_count: 1120, recorded_date: "2026-11-20" },
+        { platform: "tiktok", net_growth: 200, followers_count: 5000, recorded_date: "2026-11-20" },
+        { platform: "instagram", net_growth: 100, followers_count: 900, recorded_date: "2026-10-01" },
+      ],
+    });
+    expect(r?.nilai).toBe(120);
+  });
 });

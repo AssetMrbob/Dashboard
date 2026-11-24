@@ -288,39 +288,51 @@ export function Scorecard({
 
         {/* 3 Metrik Inti Pendukung */}
         <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+          <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
             <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
-              <Layers className="size-3.5 text-kobalt" />
+              <Layers className="size-4 text-kobalt" />
               <span>Terisi</span>
             </div>
-            <div className="text-2xl font-black text-main mt-2 tabular-nums">
-              {rows.filter((x) => x.r).length} <span className="text-sm font-semibold text-muted">/ {rows.length}</span>
+            <div className="flex items-baseline gap-1.5 my-2">
+              <span className="text-4xl sm:text-5xl font-black text-main tabular-nums leading-none">
+                {rows.filter((x) => x.r).length}
+              </span>
+              <span className="text-lg sm:text-xl font-bold text-muted">/ {rows.length}</span>
             </div>
-            <div className="text-[11px] text-muted mt-1 font-medium">Kosong bernilai 0</div>
+            <div className="text-[11px] text-muted font-medium">Kosong bernilai 0</div>
           </div>
 
-          <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+          <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
             <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
-              <BadgeCheck className="size-3.5 text-emerald-500" />
+              <BadgeCheck className="size-4 text-emerald-500" />
               <span>Valid</span>
             </div>
-            <div className="text-2xl font-black text-emerald-500 dark:text-emerald-400 mt-2 tabular-nums">
-              {hitung.valid} <span className="text-sm font-semibold text-muted">/ {rows.length}</span>
+            <div className="flex items-baseline gap-1.5 my-2">
+              <span className="text-4xl sm:text-5xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums leading-none">
+                {hitung.valid}
+              </span>
+              <span className="text-lg sm:text-xl font-bold text-muted">/ {rows.length}</span>
             </div>
-            <div className="text-[11px] text-muted mt-1 font-medium">
+            <div className="text-[11px] text-muted font-medium">
               {hitung.menunggu ? `${hitung.menunggu} antrean validasi` : "Semua divalidasi"}
             </div>
           </div>
 
-          <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+          <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
             <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
-              <Gauge className="size-3.5 text-amber-500" />
+              <Gauge className="size-4 text-amber-500" />
               <span>Total Bobot</span>
             </div>
-            <div className="text-2xl font-black text-main mt-2 tabular-nums">
-              {fmt(totalBobot, 0)}%
+            <div className="flex items-baseline gap-1 my-2">
+              <span className={clsx(
+                "text-4xl sm:text-5xl font-black tabular-nums leading-none",
+                totalBobot === 100 ? "text-main" : "text-amber-500"
+              )}>
+                {fmt(totalBobot, 0)}
+              </span>
+              <span className="text-2xl sm:text-3xl font-black text-muted">%</span>
             </div>
-            <div className="text-[11px] text-muted mt-1 font-medium">
+            <div className="text-[11px] text-muted font-medium">
               {totalBobot === 100 ? "Struktur bobot 100% pas" : "Perlu genap 100%"}
             </div>
           </div>
@@ -378,246 +390,314 @@ export function Scorecard({
             Tidak ada indikator pada kategori saringan ini.
           </div>
         ) : (
-          /* Grid 3 - 4 Kartu per Baris agar Tidak Memanjang ke Bawah */
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
-            {tampil.map(({ i, r, tahap, skor }) => {
-              const d = draftOf(i);
-              const locked = r?.status === "valid" && !bisaValidasi;
-              const terbuka = buka === i.id;
-              const T = TAHAP[tahap];
-              const u = usulan[i.id];
+          /* Tabel Biasa KPI Scorecard: Nama, Target, Realisasi, Skor, Keterangan (bisa diisi manual), Status, Aksi */
+          <div className="card overflow-hidden rounded-3xl border border-line bg-[var(--surface)] shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-line bg-sunken/60 text-xs font-extrabold uppercase tracking-wider text-muted">
+                    <th className="py-3.5 px-4 w-10 text-center">#</th>
+                    <th className="py-3.5 px-4 min-w-[260px]">Indikator</th>
+                    <th className="py-3.5 px-4 w-28">Target</th>
+                    <th className="py-3.5 px-4 w-36">Realisasi</th>
+                    <th className="py-3.5 px-4 w-28">Skor</th>
+                    <th className="py-3.5 px-4 min-w-[240px]">Keterangan</th>
+                    <th className="py-3.5 px-4 w-32">Status</th>
+                    <th className="py-3.5 px-4 w-40">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/60">
+                  {tampil.map(({ i, r, tahap, skor, akhir }, idx) => {
+                    const d = draftOf(i);
+                    const locked = r?.status === "valid" && !bisaValidasi;
+                    const terbuka = buka === i.id;
+                    const T = TAHAP[tahap];
+                    const u = usulan[i.id];
 
-              return (
-                <div
-                  key={i.id}
-                  className="card p-5 rounded-3xl border border-line bg-[var(--surface)] hover:border-emerald-500/40 transition-all duration-300 shadow-xs flex flex-col justify-between gap-3.5 relative"
-                >
-                  {/* Bagian Atas: Judul Indikator & Status Badge */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-black text-sm text-main leading-tight line-clamp-2">
-                          {i.name}
-                        </h3>
-                        <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
-                          <span className="font-bold text-kobalt">Bobot {fmt(Number(i.weight), 1)}%</span>
-                          <span>·</span>
-                          <span className="truncate">{SUMBER[i.source] ?? i.source}</span>
-                        </div>
-                      </div>
-
-                      <span
+                    return (
+                      <tr
+                        key={i.id}
                         className={clsx(
-                          "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0",
-                          T.badgeCls
+                          "transition-colors align-top",
+                          terbuka ? "bg-sunken/40" : "hover:bg-sunken/20"
                         )}
                       >
-                        <T.Icon className="size-3" aria-hidden />
-                        {T.label}
-                      </span>
-                    </div>
+                        {/* 1. Nomor urut */}
+                        <td className="py-3.5 px-4 text-center text-xs text-muted font-bold tabular-nums">
+                          {idx + 1}
+                        </td>
 
-                    {/* 3 Metrik Inti: Target, Realisasi, Skor */}
-                    <div className="grid grid-cols-3 gap-1.5 text-center">
-                      <div className="rounded-xl bg-sunken/80 border border-line p-2">
-                        <div className="text-[9px] font-extrabold uppercase tracking-wider text-muted">Target</div>
-                        <div className="text-xs sm:text-sm font-black text-main mt-0.5 tabular-nums truncate">
-                          {fmt(Number(i.target), 1)} {i.unit === "%" ? "%" : i.unit}
-                        </div>
-                      </div>
+                        {/* 2. Indikator (Nama, Bobot, Sumber, Arah, Usulan Otomatis) */}
+                        <td className="py-3.5 px-4">
+                          <div className="space-y-1.5">
+                            <div className="font-extrabold text-sm text-main leading-snug">
+                              {i.name}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                              <span className="font-bold text-kobalt bg-kobalt-soft px-1.5 py-0.5 rounded-md">
+                                Bobot {fmt(Number(i.weight), 1)}%
+                              </span>
+                              <span>·</span>
+                              <span>{SUMBER[i.source] ?? i.source}</span>
+                              <span>·</span>
+                              <span>{i.direction === "min" ? "Makin kecil makin baik" : "Makin besar makin baik"}</span>
+                            </div>
 
-                      <div className="rounded-xl bg-sunken/80 border border-line p-2">
-                        <div className="text-[9px] font-extrabold uppercase tracking-wider text-muted">Realisasi</div>
-                        <div className="text-xs sm:text-sm font-black text-kobalt mt-0.5 tabular-nums truncate">
-                          {r ? fmt(Number(r.nilai), 1) : "–"} {r ? (i.unit === "%" ? "%" : i.unit) : ""}
-                        </div>
-                      </div>
+                            {/* Usulan Angka Otomatis */}
+                            {u && (
+                              <div className="flex items-center gap-1.5 text-[11px] text-muted pt-0.5">
+                                <Sparkles className="size-3 text-kobalt shrink-0" />
+                                <span>
+                                  Otomatis: <strong className="text-main">{fmt(u.nilai, 1)}</strong>
+                                </span>
+                                {bisaIsi && !locked && (!r || Number(r.nilai) !== u.nilai) && (
+                                  <button
+                                    type="button"
+                                    className="text-[10px] font-bold text-kobalt hover:underline cursor-pointer"
+                                    onClick={() => {
+                                      setBuka(i.id);
+                                      setDraft(i.id, { nilai: String(u.nilai) }, d);
+                                    }}
+                                  >
+                                    Pakai →
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </td>
 
-                      <div className="rounded-xl bg-sunken/80 border border-line p-2">
-                        <div className="text-[9px] font-extrabold uppercase tracking-wider text-muted">Skor</div>
-                        <div
-                          className={clsx(
-                            "text-xs sm:text-sm font-black mt-0.5 tabular-nums",
-                            skor === null
-                              ? "text-muted"
-                              : skor >= 90
-                              ? "text-emerald-500 dark:text-emerald-400"
-                              : skor >= 60
-                              ? "text-amber-500"
-                              : "text-rose-500"
+                        {/* 3. Target */}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <div className="font-bold text-xs sm:text-sm text-main tabular-nums">
+                            {fmt(Number(i.target), 1)} {i.unit === "%" ? "%" : i.unit}
+                          </div>
+                          {i.direction === "min" && (
+                            <span className="text-[10px] text-muted block font-normal">maksimal</span>
                           )}
-                        >
-                          {skor === null ? "–" : `${fmt(skor, 0)}%`}
-                        </div>
-                      </div>
-                    </div>
+                        </td>
 
-                    {/* Progress Bar Skor Indikator */}
-                    <div className="h-1.5 rounded-full bg-sunken overflow-hidden border border-line/40">
-                      <div
-                        className={clsx(
-                          "h-full rounded-full transition-all duration-700",
-                          skor === null
-                            ? "bg-muted/40"
-                            : skor >= 90
-                            ? "bg-emerald-500"
-                            : skor >= 60
-                            ? "bg-amber-500"
-                            : "bg-rose-500"
-                        )}
-                        style={{ width: `${Math.max(0, Math.min(100, skor ?? 0))}%` }}
-                      />
-                    </div>
+                        {/* 4. Realisasi (bisa diisi manual saat edit) */}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          {terbuka ? (
+                            <div className="space-y-1">
+                              <input
+                                className="input h-8 text-xs w-28 bg-[var(--surface)] font-bold text-kobalt"
+                                inputMode="decimal"
+                                placeholder="Nilai angka"
+                                aria-label={`Realisasi ${i.name}`}
+                                value={d.nilai}
+                                onChange={(e) => setDraft(i.id, { nilai: e.target.value }, d)}
+                              />
+                            </div>
+                          ) : (
+                            <div className="font-black text-xs sm:text-sm text-kobalt tabular-nums">
+                              {r ? (
+                                `${fmt(Number(r.nilai), 1)} ${i.unit === "%" ? "%" : i.unit}`
+                              ) : (
+                                <span className="text-muted font-normal">–</span>
+                              )}
+                            </div>
+                          )}
+                        </td>
 
-                    {/* Catatan, Link Bukti, & Catatan Penolakan */}
-                    {(r?.catatan || r?.bukti_url || (r?.status === "ditolak" && r.catatan_validasi)) && (
-                      <div className="space-y-1 text-xs pt-0.5">
-                        {r?.catatan && (
-                          <div className="text-muted text-[11px] line-clamp-2">
-                            <strong className="text-main">Catatan:</strong> {r.catatan}
-                          </div>
-                        )}
-                        {r?.bukti_url && (
-                          <div>
-                            <a
-                              className="inline-flex items-center gap-1 text-[11px] text-kobalt hover:underline font-bold"
-                              href={r.bukti_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                        {/* 5. Skor */}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <div className="space-y-1">
+                            <div
+                              className={clsx(
+                                "font-black text-xs sm:text-sm tabular-nums",
+                                skor === null
+                                  ? "text-muted"
+                                  : skor >= 90
+                                  ? "text-emerald-500 dark:text-emerald-400"
+                                  : skor >= 60
+                                  ? "text-amber-500"
+                                  : "text-rose-500"
+                              )}
                             >
-                              <ExternalLink className="size-3" /> Bukti tautan
-                            </a>
+                              {skor === null ? "–" : `${fmt(skor, 0)}%`}
+                              {akhir !== null && (
+                                <span className="text-[10px] text-muted font-normal ml-1">
+                                  ({fmt(akhir, 1)})
+                                </span>
+                              )}
+                            </div>
+                            <div className="h-1.5 w-16 rounded-full bg-sunken overflow-hidden border border-line/40">
+                              <div
+                                className={clsx(
+                                  "h-full rounded-full transition-all duration-500",
+                                  skor === null
+                                    ? "bg-muted/40"
+                                    : skor >= 90
+                                    ? "bg-emerald-500"
+                                    : skor >= 60
+                                    ? "bg-amber-500"
+                                    : "bg-rose-500"
+                                )}
+                                style={{ width: `${Math.max(0, Math.min(100, skor ?? 0))}%` }}
+                              />
+                            </div>
                           </div>
-                        )}
-                        {r?.status === "ditolak" && r.catatan_validasi && (
-                          <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 font-semibold text-[11px]">
-                            Ditolak: {r.catatan_validasi}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                        </td>
 
-                    {/* Usulan Angka Otomatis */}
-                    {u && (
-                      <div className="flex items-center justify-between gap-1.5 rounded-xl p-2 text-[11px] bg-sunken/80 border border-line">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Sparkles className="size-3.5 text-kobalt shrink-0" />
-                          <span className="truncate">
-                            Otomatis: <strong className="text-main">{fmt(u.nilai, 1)}</strong>
+                        {/* 6. Keterangan (bisa diisi manual catatan & link bukti) */}
+                        <td className="py-3.5 px-4">
+                          {terbuka ? (
+                            <div className="space-y-1.5 min-w-[220px]">
+                              <input
+                                className="input h-8 text-xs bg-[var(--surface)] w-full"
+                                placeholder="Tulis keterangan / catatan manual..."
+                                aria-label={`Catatan ${i.name}`}
+                                value={d.catatan}
+                                onChange={(e) => setDraft(i.id, { catatan: e.target.value }, d)}
+                              />
+                              <input
+                                className="input h-7 text-[11px] bg-[var(--surface)] w-full"
+                                placeholder="Link bukti (https://... opsional)"
+                                aria-label={`Bukti ${i.name}`}
+                                value={d.bukti}
+                                onChange={(e) => setDraft(i.id, { bukti: e.target.value }, d)}
+                              />
+                            </div>
+                          ) : (
+                            <div className="space-y-1 text-xs max-w-xs">
+                              {r?.catatan ? (
+                                <p className="text-main font-medium leading-relaxed">
+                                  {r.catatan}
+                                </p>
+                              ) : (
+                                <span className="text-muted italic">Belum ada keterangan</span>
+                              )}
+                              {r?.bukti_url && (
+                                <div>
+                                  <a
+                                    className="inline-flex items-center gap-1 text-[11px] text-kobalt hover:underline font-bold"
+                                    href={r.bukti_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    <ExternalLink className="size-3" /> Bukti tautan
+                                  </a>
+                                </div>
+                              )}
+                              {r?.status === "ditolak" && r.catatan_validasi && (
+                                <div className="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-500 font-semibold text-[11px]">
+                                  Ditolak: {r.catatan_validasi}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* 7. Status */}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span
+                            className={clsx(
+                              "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0",
+                              T.badgeCls
+                            )}
+                          >
+                            <T.Icon className="size-3" aria-hidden />
+                            {T.label}
                           </span>
-                        </div>
-                        {bisaIsi && !locked && (!r || Number(r.nilai) !== u.nilai) && (
-                          <button
-                            type="button"
-                            className="font-bold text-kobalt hover:underline cursor-pointer text-[10px] shrink-0"
-                            onClick={() => {
-                              setBuka(i.id);
-                              setDraft(i.id, { nilai: String(u.nilai) }, d);
-                            }}
-                          >
-                            Pakai →
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                        </td>
 
-                  {/* Bagian Bawah: Tombol Aksi atau Form Input */}
-                  <div className="pt-2 border-t border-line/60 space-y-2">
-                    {/* Aksi Isi / Ubah Realisasi */}
-                    {bisaIsi && !locked && !terbuka && (
-                      <button
-                        type="button"
-                        className="btn-outline w-full h-8 px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                        onClick={() => setBuka(i.id)}
-                      >
-                        <Pencil className="size-3" />
-                        {r ? "Ubah Realisasi" : "Isi Realisasi"}
-                      </button>
-                    )}
+                        {/* 8. Aksi (Isi/Ubah, Simpan, Batal, Validasi/Tolak) */}
+                        <td className="py-3.5 px-4">
+                          {terbuka ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-8 px-3 text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1"
+                                disabled={busy === i.id}
+                                onClick={() => simpan(i)}
+                              >
+                                <Check className="size-3.5" strokeWidth={3} />
+                                {busy === i.id ? "..." : "Simpan"}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-ghost h-8 px-2 text-xs font-semibold cursor-pointer"
+                                onClick={() => setBuka(null)}
+                              >
+                                <X className="size-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {bisaIsi && !locked && (
+                                <button
+                                  type="button"
+                                  className="btn-outline h-8 px-2.5 text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                  onClick={() => setBuka(i.id)}
+                                >
+                                  <Pencil className="size-3" />
+                                  {r ? "Ubah" : "Isi"}
+                                </button>
+                              )}
 
-                    {/* Form Pengisian Realisasi Kompak */}
-                    {bisaIsi && !locked && terbuka && (
-                      <div className="rounded-2xl border border-line p-3 space-y-2 bg-sunken/90 animate-in fade-in duration-200">
-                        <div className="text-[11px] font-extrabold text-main">Isi Realisasi KPI</div>
-                        <input
-                          className="input h-8 text-xs bg-[var(--surface)] w-full"
-                          inputMode="decimal"
-                          placeholder="Nilai capaian (angka)"
-                          aria-label={`Realisasi ${i.name}`}
-                          value={d.nilai}
-                          onChange={(e) => setDraft(i.id, { nilai: e.target.value }, d)}
-                        />
-                        <input
-                          className="input h-8 text-xs bg-[var(--surface)] w-full"
-                          placeholder="Link bukti (https://...)"
-                          aria-label={`Bukti ${i.name}`}
-                          value={d.bukti}
-                          onChange={(e) => setDraft(i.id, { bukti: e.target.value }, d)}
-                        />
-                        <input
-                          className="input h-8 text-xs bg-[var(--surface)] w-full"
-                          placeholder="Catatan (opsional)"
-                          aria-label={`Catatan ${i.name}`}
-                          value={d.catatan}
-                          onChange={(e) => setDraft(i.id, { catatan: e.target.value }, d)}
-                        />
-                        <div className="flex items-center gap-1.5 pt-1">
-                          <button
-                            type="button"
-                            className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-8 px-3 text-xs rounded-xl shadow-xs cursor-pointer flex-1"
-                            disabled={busy === i.id}
-                            onClick={() => simpan(i)}
-                          >
-                            {busy === i.id ? "Menyimpan..." : "Ajukan"}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-ghost h-8 px-2.5 text-xs font-semibold cursor-pointer"
-                            onClick={() => setBuka(null)}
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Panel Validasi untuk Leader & Admin */}
-                    {bisaValidasi && r && r.status === "diajukan" && (
-                      <div className="pt-2 border-t border-line/70 space-y-2">
-                        <input
-                          className="input w-full h-8 text-xs bg-[var(--surface)]"
-                          placeholder="Alasan jika menolak..."
-                          aria-label={`Alasan untuk ${i.name}`}
-                          value={alasan[r.id] ?? ""}
-                          onChange={(e) => setAlasan((a) => ({ ...a, [r.id]: e.target.value }))}
-                        />
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-8 px-3 text-xs rounded-xl shadow-xs cursor-pointer flex-1 flex items-center justify-center gap-1"
-                            disabled={busy === i.id}
-                            onClick={() => validasi(r, "valid")}
-                          >
-                            <Check className="size-3" strokeWidth={3} />
-                            Validasi
-                          </button>
-                          <button
-                            type="button"
-                            className="btn border border-rose-500/40 text-rose-500 hover:bg-rose-500/10 font-bold h-8 px-3 text-xs rounded-xl cursor-pointer flex items-center justify-center gap-1"
-                            disabled={busy === i.id}
-                            onClick={() => validasi(r, "ditolak")}
-                          >
-                            <X className="size-3" strokeWidth={3} />
-                            Tolak
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                              {/* Panel Validasi untuk Leader & Bayu */}
+                              {bisaValidasi && r && r.status === "diajukan" && (
+                                <div className="flex flex-col gap-1 pt-1.5 border-t border-line/60">
+                                  <input
+                                    className="input h-7 text-[11px] bg-[var(--surface)] w-36"
+                                    placeholder="Alasan jika tolak..."
+                                    aria-label={`Alasan untuk ${i.name}`}
+                                    value={alasan[r.id] ?? ""}
+                                    onChange={(e) => setAlasan((a) => ({ ...a, [r.id]: e.target.value }))}
+                                  />
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-7 px-2 text-[11px] rounded-lg shadow-xs cursor-pointer flex items-center gap-1"
+                                      disabled={busy === i.id}
+                                      onClick={() => validasi(r, "valid")}
+                                    >
+                                      <Check className="size-3" strokeWidth={3} /> Valid
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn border border-rose-500/40 text-rose-500 hover:bg-rose-500/10 font-bold h-7 px-2 text-[11px] rounded-lg cursor-pointer flex items-center gap-1"
+                                      disabled={busy === i.id}
+                                      onClick={() => validasi(r, "ditolak")}
+                                    >
+                                      <X className="size-3" strokeWidth={3} /> Tolak
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-line bg-sunken/40 font-extrabold text-xs">
+                    <td colSpan={2} className="py-3.5 px-4 text-muted uppercase tracking-wider">
+                      Total Capaian Periode Ini
+                    </td>
+                    <td className="py-3.5 px-4 font-bold text-muted tabular-nums">
+                      Bobot {fmt(totalBobot, 0)}%
+                    </td>
+                    <td className="py-3.5 px-4 font-bold text-kobalt tabular-nums">
+                      {rows.filter((x) => x.r).length} Terisi
+                    </td>
+                    <td className="py-3.5 px-4 font-black text-sm text-emerald-500 dark:text-emerald-400 tabular-nums">
+                      {fmt(total)} / 100
+                    </td>
+                    <td colSpan={3} className="py-3.5 px-4 text-muted">
+                      Grade Capaian:{" "}
+                      <span className="font-black text-main ml-1">
+                        {g ? `Grade ${g}` : "Belum Ada Grade"}
+                      </span>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
         )}
       </section>

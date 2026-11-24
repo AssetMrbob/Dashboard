@@ -128,3 +128,34 @@ export interface KpiRealisasi {
   catatan_validasi: string;
   divalidasi_at: string | null;
 }
+
+export interface ContentMetrics {
+  id: string;
+  content_item_id: string;
+  team_id: string | null;
+  views: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  saves: number;
+  watch_time_seconds: number;
+  retention_rate_3s: number;
+  engagement_rate: number;
+  is_viral: boolean;
+  sumber: "api" | "manual";
+  fetched_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FollowerMetric {
+  id: string;
+  platform: "instagram" | "tiktok" | "youtube";
+  recorded_date: string;
+  followers_count: number;
+  net_growth: number;
+  sumber: "api" | "manual";
+  catatan: string;
+  created_at: string;
+}

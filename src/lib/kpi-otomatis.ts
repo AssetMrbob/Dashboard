@@ -1,9 +1,9 @@
 import { ketepatanWaktu } from "@/lib/skor";
 
 /**
- * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, dan Laporan Harian.
- * Hanya indikator yang aturannya jelas yang dihitung; sisanya (performa konten, IG, kalender)
- * tidak ada di sini dan tetap diisi manual. Angka ini USULAN: pemilik mengajukan, leader memvalidasi.
+ * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, Laporan Harian,
+ * dan Performa Konten (Views, ER, Viral, Hook Retention, Follower).
+ * Angka ini USULAN: pemilik mengajukan, leader memvalidasi.
  */
 export type Usulan = { nilai: number; info: string };
 
@@ -13,9 +13,39 @@ type TodoMini = {
   output_type: string | null; category: string | null; is_idea: boolean; approval: string;
 };
 type ProjectMini = { status: string; deadline: string | null; completed_at: string | null; archived: boolean };
-type Data = {
+
+export type ContentItemMetric = {
+  platform: string;
+  format: string | null;
+  pic_id: string | null;
+  publish_at: string | null;
+  views: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  saves: number;
+  watch_time_seconds: number;
+  retention_rate_3s: number;
+  engagement_rate: number;
+  is_viral: boolean;
+};
+
+export type FollowerMini = {
+  platform: string;
+  net_growth: number;
+  followers_count: number;
+  recorded_date: string;
+};
+
+export type Data = {
   start: string; end: string; // periode, YYYY-MM-DD
-  todos: TodoMini[]; projects: ProjectMini[]; laporanTanggal: string[]; outputTypes: string[];
+  todos: TodoMini[];
+  projects: ProjectMini[];
+  laporanTanggal: string[];
+  outputTypes: string[];
+  contentMetrics?: ContentItemMetric[];
+  followers?: FollowerMini[];
 };
 
 const wib = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
@@ -26,13 +56,13 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   if (ind.source !== "otomatis" && ind.source !== "semi_otomatis") return null;
   const nama = ind.name.toLowerCase();
 
-  // Laporan harian: jumlah hari kirim laporan di periode.
+  // 1. Laporan harian: jumlah hari kirim laporan di periode.
   if (/daily report|report harian|laporan harian/.test(nama)) {
     const hari = new Set(d.laporanTanggal.filter((t) => dalam(t, d.start, d.end)));
     return { nilai: hari.size, info: `${hari.size} hari kirim laporan di periode ini` };
   }
 
-  // Ketepatan project: rata-rata nilai Intime 1 / Ontime 0,5 / Overtime 0, dalam persen.
+  // 2. Ketepatan project: rata-rata nilai Intime 1 / Ontime 0,5 / Overtime 0, dalam persen.
   if (/kedisiplinan project|penyelesaian project/.test(nama)) {
     const selesai = d.projects.filter((p) => !p.archived && p.status === "selesai" && p.deadline && p.completed_at
       && dalam(wib(p.completed_at), d.start, d.end));
@@ -41,7 +71,7 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     return { nilai: bulat((total / selesai.length) * 100), info: `${selesai.length} project selesai di periode ini` };
   }
 
-  // Request selesai ontime: to-do kategori Request yang jatuh tempo di periode.
+  // 3. Request selesai ontime: to-do kategori Request yang jatuh tempo di periode.
   if (/request selesai ontime/.test(nama)) {
     const req = d.todos.filter((t) => (t.category ?? "").toLowerCase() === "request" && t.deadline && dalam(t.deadline, d.start, d.end));
     if (!req.length) return null;
@@ -49,13 +79,13 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     return { nilai: bulat((ontime / req.length) * 100), info: `${ontime} dari ${req.length} request selesai tepat waktu` };
   }
 
-  // Ide / trend baru: to-do bertanda ide di periode.
+  // 4. Ide / trend baru: to-do bertanda ide di periode.
   if (/^ide\b/.test(nama) && /trend/.test(nama)) {
     const n = d.todos.filter((t) => t.is_idea && dalam(t.date, d.start, d.end)).length;
     return { nilai: n, info: `${n} to-do bertanda ide di periode ini` };
   }
 
-  // "... dealdone" untuk jenis output yang disebut di nama indikator, disetujui leader.
+  // 5. "... dealdone" untuk jenis output yang disebut di nama indikator, disetujui leader.
   if (/dealdone/.test(nama)) {
     const jenis = d.outputTypes
       .filter((o) => nama.includes(o.toLowerCase()))
@@ -65,5 +95,66 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
       && t.approval === "disetujui" && t.done_at && dalam(wib(t.done_at), d.start, d.end)).length;
     return { nilai: n, info: `${n} to-do "${jenis}" selesai dan disetujui leader` };
   }
+
+  // 6. Konten viral: IG >= 30K, TikTok >= 100K (Cindy, Mario, Zakki, Sulton, Bayu, Dewi)
+  if (/konten viral|winning content/.test(nama)) {
+    const cms = (d.contentMetrics ?? []).filter((c) =>
+      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
+    );
+    const viral = cms.filter((c) => c.is_viral);
+    return { nilai: viral.length, info: `${viral.length} dari ${cms.length} konten viral di periode ini` };
+  }
+
+  // 7. Konten dengan ER ≥4% / Posting IG dengan ER ≥4% (Cindy, Mario, Dewi, Zakki)
+  if (/er ≥4%|er >=4%|er ≥ 4%|er >= 4%/.test(nama)) {
+    let cms = (d.contentMetrics ?? []).filter((c) =>
+      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
+    );
+    if (/posting ig|instagram/.test(nama)) {
+      cms = cms.filter((c) => c.platform === "instagram");
+    }
+    const passed = cms.filter((c) => c.engagement_rate >= 4);
+    return { nilai: passed.length, info: `${passed.length} dari ${cms.length} konten memiliki ER ≥ 4%` };
+  }
+
+  // 8. Visual impact (save + share ≥30) (Zakki)
+  if (/visual impact|save \+ share/.test(nama)) {
+    const cms = (d.contentMetrics ?? []).filter((c) =>
+      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
+    );
+    const passed = cms.filter((c) => (c.saves + c.shares) >= 30);
+    return { nilai: passed.length, info: `${passed.length} konten dengan save + share ≥ 30` };
+  }
+
+  // 9. Hook retention 3 detik ≥30% (Cindy)
+  if (/hook retention/.test(nama)) {
+    const cms = (d.contentMetrics ?? []).filter((c) =>
+      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
+    );
+    const passed = cms.filter((c) => c.retention_rate_3s >= 30);
+    return { nilai: passed.length, info: `${passed.length} video dengan hook 3s ≥ 30%` };
+  }
+
+  // 10. Pertumbuhan follower (Dewi, Mario)
+  if (/pertumbuhan follower/.test(nama)) {
+    let fms = (d.followers ?? []).filter((f) => dalam(f.recorded_date, d.start, d.end));
+    if (/ig|instagram/.test(nama)) fms = fms.filter((f) => f.platform === "instagram");
+    else if (/tiktok/.test(nama)) fms = fms.filter((f) => f.platform === "tiktok");
+    const net = fms.reduce((sum, f) => sum + f.net_growth, 0);
+    return { nilai: net, info: `Pertumbuhan bersih +${net} follower di periode ini` };
+  }
+
+  // 11. Avg views (Mario, Cindy)
+  if (/avg views|rata-rata views/.test(nama)) {
+    let cms = (d.contentMetrics ?? []).filter((c) =>
+      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
+    );
+    if (/instagram|ig/.test(nama)) cms = cms.filter((c) => c.platform === "instagram");
+    else if (/tiktok/.test(nama)) cms = cms.filter((c) => c.platform === "tiktok");
+    if (!cms.length) return null;
+    const avg = Math.round(cms.reduce((sum, c) => sum + c.views, 0) / cms.length);
+    return { nilai: avg, info: `Rata-rata ${avg} views dari ${cms.length} konten` };
+  }
+
   return null;
 }

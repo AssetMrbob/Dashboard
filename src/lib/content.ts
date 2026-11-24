@@ -101,3 +101,16 @@ export const TEMPLATES: { key: string; label: string; platform: Platform; format
     blocks: [h("Konsep visual"), p(), h("Teks di desain"), p(), h("Talent & lokasi"), p(), h("Caption"), p(), h("Hashtag"), p()],
   },
 ];
+
+/** Hitung Engagement Rate (%) = (likes + comments + shares + saves) / views * 100 */
+export function calculateER(views: number, likes: number, comments: number, shares: number, saves: number): number {
+  if (!views || views <= 0) return 0;
+  return Number((((likes + comments + shares + saves) / views) * 100).toFixed(2));
+}
+
+/** Cek status konten viral sesuai BLUEPRINT bagian 5: IG >= 30k, TikTok >= 100k views */
+export function isViralContent(platform: Platform, views: number): boolean {
+  if (platform === "instagram" && views >= 30000) return true;
+  if (platform === "tiktok" && views >= 100000) return true;
+  return false;
+}

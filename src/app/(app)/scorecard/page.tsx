@@ -5,7 +5,7 @@ import "@fontsource/poppins/800.css";
 import "@fontsource/poppins/900.css";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
-import type { KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
+import type { ContentMetrics, FollowerMetric, KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
 import { cekError } from "@/lib/query-error";
 import { usulanOtomatis, type Usulan } from "@/lib/kpi-otomatis";
 import { Scorecard } from "./scorecard";
@@ -35,10 +35,10 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
     : { data: [] as KpiRealisasi[], error: null };
   cekError(rErr, "realisasi KPI");
 
-  // Angka usulan otomatis dari To-do, Project, dan Laporan Harian (hanya bila aturannya jelas).
+  // Angka usulan otomatis dari To-do, Project, Laporan Harian, dan Performa Konten.
   const usulan: Record<string, Usulan> = {};
   if (period && (indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis")) {
-    const [t, pr, lp, ot] = await Promise.all([
+    const [t, pr, lp, ot, ci, cm, fm] = await Promise.all([
       supabase.from("todos").select("done,done_at,deadline,date,output_type,category,is_idea,approval")
         .eq("user_id", user.id)
         .or(`and(date.gte.${period.start_date},date.lte.${period.end_date}),and(done_at.gte.${period.start_date}T00:00:00+07:00,done_at.lte.${period.end_date}T23:59:59+07:00)`)
@@ -46,13 +46,47 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
       supabase.from("projects").select("status,deadline,completed_at,archived").eq("user_id", user.id).limit(2000),
       supabase.from("daily_reports").select("date").eq("user_id", user.id).gte("date", period.start_date).lte("date", period.end_date),
       user.team_id ? supabase.from("output_types").select("name").eq("team_id", user.team_id) : Promise.resolve({ data: [], error: null }),
+      supabase.from("content_items").select("id,platform,format,pic_id,publish_at")
+        .gte("publish_at", `${period.start_date}T00:00:00+07:00`)
+        .lte("publish_at", `${period.end_date}T23:59:59+07:00`),
+      supabase.from("content_metrics").select("*"),
+      supabase.from("follower_metrics").select("*").gte("recorded_date", period.start_date).lte("recorded_date", period.end_date),
     ]);
     cekError(t.error, "to-do"); cekError(pr.error, "project"); cekError(lp.error, "laporan"); cekError(ot.error, "jenis output");
+    
+    const cmMap = new Map(((cm.data ?? []) as ContentMetrics[]).map((m) => [m.content_item_id, m]));
+    const contentMetrics = (ci.data ?? []).map((item: { id: string; platform: string; format: string | null; pic_id: string | null; publish_at: string | null }) => {
+      const m = cmMap.get(item.id);
+      return {
+        platform: item.platform,
+        format: item.format,
+        pic_id: item.pic_id,
+        publish_at: item.publish_at,
+        views: Number(m?.views ?? 0),
+        reach: Number(m?.reach ?? 0),
+        likes: Number(m?.likes ?? 0),
+        comments: Number(m?.comments ?? 0),
+        shares: Number(m?.shares ?? 0),
+        saves: Number(m?.saves ?? 0),
+        watch_time_seconds: Number(m?.watch_time_seconds ?? 0),
+        retention_rate_3s: Number(m?.retention_rate_3s ?? 0),
+        engagement_rate: Number(m?.engagement_rate ?? 0),
+        is_viral: Boolean(m?.is_viral ?? false),
+      };
+    });
+
     const data = {
       start: period.start_date, end: period.end_date,
       todos: t.data ?? [], projects: pr.data ?? [],
       laporanTanggal: (lp.data ?? []).map((x: { date: string }) => x.date),
       outputTypes: (ot.data ?? []).map((x: { name: string }) => x.name),
+      contentMetrics,
+      followers: ((fm.data ?? []) as FollowerMetric[]).map((f) => ({
+        platform: f.platform,
+        net_growth: Number(f.net_growth ?? 0),
+        followers_count: Number(f.followers_count ?? 0),
+        recorded_date: f.recorded_date,
+      })),
     };
     for (const i of indicators ?? []) {
       const u = usulanOtomatis(i, data);
