@@ -241,7 +241,7 @@ export function NaskahEditor({
             className="btn-outline h-8 px-2.5 text-xs font-bold inline-flex items-center gap-1"
             title="Salin judul naskah"
           >
-            {copied ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
+            {copied ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
             <span className="hidden sm:inline">{copied ? "Disalin" : "Salin"}</span>
           </button>
 
@@ -328,7 +328,7 @@ export function NaskahEditor({
                   className={clsx(
                     "p-3 rounded-2xl border text-xs space-y-2 transition-all",
                     cm.resolved
-                      ? "bg-sunken/30 border-line/50 opacity-60"
+                      ? "bg-sunken/30 border-[color-mix(in_srgb,var(--border)_50%,transparent)] opacity-60"
                       : "bg-sunken/60 border-line hover:border-kobalt/40"
                   )}
                 >
@@ -346,7 +346,7 @@ export function NaskahEditor({
                           "px-2 py-0.5 rounded text-[10px] font-bold border transition-colors flex items-center gap-1",
                           cm.resolved
                             ? "bg-emerald-500 text-white border-emerald-500"
-                            : "border-line text-muted hover:text-emerald-500"
+                            : "border-line text-muted hover:text-emerald-700 dark:text-emerald-400"
                         )}
                         title="Tandai selesai direvisi"
                       >
@@ -369,7 +369,7 @@ export function NaskahEditor({
                     {cm.text}
                   </p>
 
-                  <div className="text-[10px] text-muted text-right pt-1 border-t border-line/30">
+                  <div className="text-[10px] text-muted text-right pt-1 border-t border-[color-mix(in_srgb,var(--border)_30%,transparent)]">
                     {cm.time}
                   </div>
                 </div>

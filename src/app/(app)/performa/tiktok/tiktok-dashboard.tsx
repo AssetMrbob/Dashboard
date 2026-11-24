@@ -344,17 +344,17 @@ export function TikTokDashboard({
         <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-muted">
             <div className="flex items-center gap-1.5">
-              <Clock className="size-4 text-emerald-500" />
+              <Clock className="size-4 text-emerald-700 dark:text-emerald-400" />
               <span>Hook 3 Detik</span>
             </div>
-            <span className="text-[10px] text-emerald-500 font-bold">Target ≥30%</span>
+            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">Target ≥30%</span>
           </div>
           <div className="flex items-baseline gap-1 my-2">
             <span
               className={clsx(
                 "text-4xl sm:text-5xl font-black tabular-nums leading-none",
                 stats.avgRetention >= 30
-                  ? "text-emerald-500 dark:text-emerald-400"
+                  ? "text-emerald-700 dark:text-emerald-400"
                   : stats.avgRetention >= 20
                   ? "text-amber-500"
                   : "text-main"
@@ -466,7 +466,7 @@ export function TikTokDashboard({
                   <th className="py-3.5 px-4 w-32 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line/60">
+              <tbody className="divide-y divide-[color-mix(in_srgb,var(--border)_60%,transparent)]">
                 {ttItems.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="py-12 text-center text-sm text-muted">
@@ -548,7 +548,7 @@ export function TikTokDashboard({
                             className={clsx(
                               "font-black text-xs sm:text-sm",
                               retention >= 30
-                                ? "text-emerald-500 dark:text-emerald-400"
+                                ? "text-emerald-700 dark:text-emerald-400"
                                 : retention >= 20
                                 ? "text-amber-500"
                                 : "text-muted"

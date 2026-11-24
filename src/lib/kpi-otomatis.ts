@@ -1,4 +1,5 @@
 import { ketepatanWaktu } from "@/lib/skor";
+import { hitungNilaiRevisi, labelNilaiRevisi, tallyDariItems, type QcItem } from "@/lib/qc";
 
 /**
  * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, Laporan Harian,
@@ -46,6 +47,8 @@ export type Data = {
   outputTypes: string[];
   contentMetrics?: ContentItemMetric[];
   followers?: FollowerMini[];
+  /** Karya QC milik anggota yang di-ACC leader (lapis 1). Difilter per periode di sini. */
+  qcItems?: Pick<QcItem, "jenis" | "acc_at">[];
 };
 
 const wib = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
@@ -55,6 +58,19 @@ const bulat = (n: number) => Math.round(n * 10) / 10;
 export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   if (ind.source !== "otomatis" && ind.source !== "semi_otomatis") return null;
   const nama = ind.name.toLowerCase();
+
+  // 0. Akurasi revisi / penurunan major revision: nilai revisi rumus qc-dashboard
+  //    (No Revisi 1, Minor 0,5, Major 0) dari karya yang di-ACC leader di periode ini.
+  if (/akurasi revisi|penurunan major revision/.test(nama)) {
+    const ada = (d.qcItems ?? []).filter((q) => q.acc_at && dalam(wib(q.acc_at), d.start, d.end));
+    const t = tallyDariItems(ada);
+    const nilai = hitungNilaiRevisi(t);
+    if (nilai === null) return null;
+    return {
+      nilai,
+      info: `${ada.length} karya ACC: ${t.noRevisi} tanpa revisi, ${t.minor} minor, ${t.major} major (${labelNilaiRevisi(nilai)})`,
+    };
+  }
 
   // 1. Laporan harian: jumlah hari kirim laporan di periode.
   if (/daily report|report harian|laporan harian/.test(nama)) {

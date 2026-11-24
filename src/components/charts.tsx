@@ -500,8 +500,8 @@ export function TrendChart({ points, today }: { points: DayPoint[]; today: strin
           {/* Area Batang & Grid */}
           <div className="relative flex-1 min-w-0">
             {/* Garis Grid Horizontal Lembut */}
-            <div className="absolute inset-x-0 top-0 border-t border-dashed border-line/80" />
-            <div className="absolute inset-x-0 border-t border-dashed border-line/80" style={{ top: H / 2 }} />
+            <div className="absolute inset-x-0 top-0 border-t border-dashed border-[color-mix(in_srgb,var(--border)_80%,transparent)]" />
+            <div className="absolute inset-x-0 border-t border-dashed border-[color-mix(in_srgb,var(--border)_80%,transparent)]" style={{ top: H / 2 }} />
             <div className="absolute inset-x-0 bottom-0 border-t border-line" />
 
             {/* Kolom Tiap Hari */}
@@ -540,7 +540,7 @@ export function TrendChart({ points, today }: { points: DayPoint[]; today: strin
                     <div
                       className={clsx(
                         "relative w-full max-w-[28px] rounded-t-lg transition-all duration-300 overflow-hidden",
-                        future ? "border border-dashed border-line/80 bg-sunken/40" : "bg-kobalt-soft/70 dark:bg-kobalt-soft/40",
+                        future ? "border border-dashed border-[color-mix(in_srgb,var(--border)_80%,transparent)] bg-sunken/40" : "bg-kobalt-soft/70 dark:bg-kobalt-soft/40",
                         isToday && "ring-2 ring-kobalt ring-offset-1 ring-offset-[var(--surface)]",
                         isHovered && "brightness-110"
                       )}
@@ -573,7 +573,7 @@ export function TrendChart({ points, today }: { points: DayPoint[]; today: strin
               const r = p.expected ? p.reports / p.expected : 0;
               return (
                 <div key={p.day} className="flex-1 flex flex-col items-center gap-1 min-w-0">
-                  <div className="w-full max-w-[28px] h-2 rounded-full bg-sunken overflow-hidden border border-line/50">
+                  <div className="w-full max-w-[28px] h-2 rounded-full bg-sunken overflow-hidden border border-[color-mix(in_srgb,var(--border)_50%,transparent)]">
                     {!future && (
                       <div
                         className={clsx(
@@ -818,7 +818,7 @@ export function TeamComparisonShowcase({
           </div>
 
           {/* Baris Pembagian Volume Kerja Head-to-Head */}
-          <div className="h-3 rounded-full bg-sunken overflow-hidden flex border border-line/40">
+          <div className="h-3 rounded-full bg-sunken overflow-hidden flex border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
             <div
               className="h-full bg-sosmed transition-all duration-700 relative group cursor-pointer"
               style={{ width: `${t1Pct}%` }}
@@ -943,7 +943,7 @@ export function TeamComparisonShowcase({
                     {t.donePeriod}{" "}
                     <span className="text-xs font-semibold text-muted font-sans">selesai</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden border border-line/40">
+                  <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                     <div
                       className={clsx("h-full rounded-full transition-all duration-700", barColor)}
                       style={{ width: `${(t.donePeriod / maxDone) * 100}%` }}
@@ -1010,7 +1010,7 @@ export function TeamComparisonShowcase({
 
               {/* Anggota & Status Lapor Hari Ini (Avatar Stack) */}
               {t.members && t.members.length > 0 && (
-                <div className="pt-2 border-t border-line/60">
+                <div className="pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)]">
                   <div className="flex items-center justify-between text-[11px] font-bold text-muted mb-2">
                     <span>Roster Anggota ({t.members.length})</span>
                     <span>

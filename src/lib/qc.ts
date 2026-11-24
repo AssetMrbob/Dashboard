@@ -1,97 +1,140 @@
 export type QcType = "desain" | "video" | "naskah";
 export type QcStatus = "menunggu" | "revisi" | "acc" | "ditolak";
+export type QcJenis = "no_revisi" | "minor" | "major";
 export type AnnotationTool = "pointer" | "comment" | "circle" | "rect" | "text" | "arrow";
 
 export interface QcAnnotation {
   id: string;
   tool: AnnotationTool;
-  x: number; // percentage (0-100) on canvas
-  y: number; // percentage (0-100) on canvas
-  width?: number; // percentage (0-100) for rect / circle
-  height?: number; // percentage (0-100)
+  x: number; // persen (0-100) di kanvas
+  y: number;
+  width?: number;
+  height?: number;
   text?: string;
   color: string;
-  timestamp?: number; // detik saat frame dipause (untuk video)
-  timestampFormatted?: string; // misal "00:14"
+  timestamp?: number; // detik saat frame dipause (video)
+  timestampFormatted?: string;
   author: string;
   createdAt: string;
   resolved: boolean;
 }
 
-export interface RubricCriterion {
+/** Satu putaran: pengiriman anggota + penilaian leader. decision null = menunggu dinilai. */
+export interface QcRound {
   id: string;
-  name: string;
-  weight: number; // persentase (e.g. 25%)
-  score: number; // 0 - 100
+  item_id: string;
+  layer: 1 | 2; // 1 = leader, 2 = SPV
+  round_no: number;
+  file_url: string;
   note: string;
+  submitted_at: string;
+  decision: Exclude<QcStatus, "menunggu"> | null;
+  jenis: Exclude<QcJenis, "no_revisi"> | null;
+  kategori: string[];
+  keterangan: string;
+  annotations: QcAnnotation[];
+  reviewed_at: string | null;
 }
 
 export interface QcItem {
   id: string;
   title: string;
   type: QcType;
+  format: string;
   creator_id: string;
   creator_name: string;
-  team_id?: string | null;
-  target_leader_name?: string;
-  target_leader_id?: string;
-  platform: string; // "instagram" | "tiktok" | "youtube" | "iklan" | "request"
-  file_url: string; // link gdrive, figma, canva, youtube, dsb
-  preview_url?: string; // url media langsung (gambar / mp4) untuk interactive annotator
-  naskah_id?: string | null; // terhubung ke halaman naskah
-  notes?: string;
-  leader_notes?: string;
+  team_id: string | null;
+  target_leader_id: string;
+  target_leader_name: string;
   status: QcStatus;
-  annotations: QcAnnotation[];
+  jenis: QcJenis | null;
+  total_revisi: number;
+  acc_at: string | null; // ACC lapis 1 (leader): dasar nilai revisi tim
+  layer: 1 | 2;
+  forwarded_at: string | null;
+  spv_jenis: QcJenis | null;
+  spv_total_revisi: number;
+  spv_acc_at: string | null;
   created_at: string;
   updated_at: string;
+  rounds: QcRound[];
 }
 
-export const QC_STATUS_CONFIG: Record<QcStatus, { label: string; color: string; badgeCls: string }> = {
-  menunggu: {
-    label: "Menunggu Review",
-    color: "#f59e0b",
-    badgeCls: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30",
-  },
-  revisi: {
-    label: "Perlu Revisi",
-    color: "#ef4444",
-    badgeCls: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30",
-  },
-  acc: {
-    label: "ACC / Disetujui",
-    color: "#10b981",
-    badgeCls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-  },
-  ditolak: {
-    label: "Ditolak",
-    color: "#6b7280",
-    badgeCls: "bg-gray-500/10 text-gray-400 border-gray-500/30",
-  },
+/** Label lapis penilaian. */
+export const QC_LAYER_LABEL: Record<1 | 2, string> = { 1: "Leader", 2: "SPV" };
+
+export const QC_STATUS_CONFIG: Record<QcStatus, { label: string; badgeCls: string }> = {
+  menunggu: { label: "Menunggu Review", badgeCls: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30" },
+  revisi: { label: "Perlu Revisi", badgeCls: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30" },
+  acc: { label: "ACC / Disetujui", badgeCls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" },
+  ditolak: { label: "Ditolak", badgeCls: "bg-gray-500/10 text-gray-500 border-gray-500/30" },
 };
 
-export const DEFAULT_RUBRIC_BY_TYPE: Record<QcType, RubricCriterion[]> = {
-  desain: [
-    { id: "brand", name: "Kesesuaian Brand & Guideline (Warna, Font, Logo)", weight: 25, score: 85, note: "Logo dan warna utama sudah sesuai" },
-    { id: "hierarchy", name: "Hierarki Visual & Komposisi Layout", weight: 25, score: 80, note: "Beri ruang bernapas lebih di sisi judul" },
-    { id: "readability", name: "Keterbacaan Teks (Ukuran font mobile, kontras)", weight: 25, score: 75, note: "Cek teks disclaimer terlalu kecil" },
-    { id: "cta", name: "Kejelasan Call-To-Action (Ajakan Bertindak)", weight: 25, score: 90, note: "CTA swipe jelas" },
-  ],
-  video: [
-    { id: "hook", name: "Daya Tarik Hook 3 Detik Awal (Stop Scrolling)", weight: 30, score: 80, note: "Pace visual detik 1-3 sudah dinamis" },
-    { id: "audio", name: "Kejernihan Audio & Balancing Backsound", weight: 25, score: 70, note: "Voice over tertimpa beat musik di detik 00:18" },
-    { id: "pacing", name: "Ritme Visual & Transisi (Tidak membosankan)", weight: 25, score: 85, note: "Transisi rapi dan energik" },
-    { id: "cta_video", name: "Kejelasan Pesan Inti & CTA Akhir", weight: 20, score: 85, note: "Ajakan klik link di bio jelas" },
-  ],
-  naskah: [
-    { id: "hook_script", name: "Trigger Hook & Empathy Point", weight: 30, score: 90, note: "Pertanyaan pembuka sangat relatable" },
-    { id: "body_value", name: "Struktur Argumen & Kepadatan Value", weight: 30, score: 80, note: "Poin ke-2 bisa dipersingkat" },
-    { id: "tone", name: "Tone of Voice (Santai, Berbobot, Asik)", weight: 20, score: 85, note: "Bahasa natural dan mengalir" },
-    { id: "cta_script", name: "Call to Action & Engagement Prompt", weight: 20, score: 85, note: "Bagus memicu interaksi komen" },
-  ],
+export const QC_JENIS_CONFIG: Record<QcJenis, { label: string; badgeCls: string }> = {
+  no_revisi: { label: "No Revisi", badgeCls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" },
+  minor: { label: "Revisi Minor", badgeCls: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30" },
+  major: { label: "Revisi Major", badgeCls: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30" },
 };
 
-/** Format detik ke format mm:ss */
+/**
+ * Kategori revisi yang bisa dicentang leader. Sementara umum per jenis karya;
+ * sesuaikan dengan sheet penilaian per role bila Owner mengirim daftar finalnya.
+ */
+export const QC_KATEGORI: Record<QcType, string[]> = {
+  desain: ["Brand & guideline", "Layout & komposisi", "Teks / typo", "Warna & kontras", "Aset / kualitas gambar", "CTA & informasi", "Brief tidak sesuai"],
+  video: ["Hook awal", "Audio & backsound", "Visual & transisi", "Teks / subtitle", "Durasi & pacing", "CTA & informasi", "Brief tidak sesuai"],
+  naskah: ["Hook", "Alur & struktur", "Tone of voice", "Typo & tata bahasa", "Fakta & informasi", "CTA", "Brief tidak sesuai"],
+};
+
+export type QcTally = { noRevisi: number; minor: number; major: number };
+
+/** Nilai revisi 0..100. Rumus sama dengan qc-dashboard: No Revisi 1, Minor 0.5, Major 0. */
+export function hitungNilaiRevisi({ noRevisi, minor, major }: QcTally): number | null {
+  const total = noRevisi + minor + major;
+  if (total <= 0) return null;
+  const nilai = Math.round(((noRevisi * 1 + minor * 0.5) / total) * 100);
+  return Math.min(100, Math.max(0, nilai));
+}
+
+export function labelNilaiRevisi(nilai: number): "Sangat Baik" | "Cukup Baik" | "Perlu Ditingkatkan" {
+  if (nilai >= 75) return "Sangat Baik";
+  if (nilai >= 50) return "Cukup Baik";
+  return "Perlu Ditingkatkan";
+}
+
+/** Jenis akhir project dari putaran yang dikembalikan: terberat menang, tanpa revisi = no_revisi. */
+export function jenisProject(rounds: Pick<QcRound, "decision" | "jenis">[]): QcJenis {
+  const rev = rounds.filter((r) => r.decision === "revisi");
+  if (rev.length === 0) return "no_revisi";
+  return rev.some((r) => r.jenis === "major") ? "major" : "minor";
+}
+
+/**
+ * Hitung tally dari karya yang sudah ACC leader (lapis 1). Karya yang diteruskan ke SPV tetap
+ * dihitung dengan jenis lapis 1; ditolak atau masih berjalan di lapis 1 tidak dihitung.
+ */
+export function tallyDariItems(items: Pick<QcItem, "acc_at" | "jenis">[]): QcTally {
+  const t: QcTally = { noRevisi: 0, minor: 0, major: 0 };
+  for (const i of items) {
+    if (!i.acc_at || !i.jenis) continue;
+    if (i.jenis === "no_revisi") t.noRevisi++;
+    else if (i.jenis === "minor") t.minor++;
+    else t.major++;
+  }
+  return t;
+}
+
+export function validUrlHttp(u: string): boolean {
+  if (u.length > 1000) return false;
+  try {
+    const p = new URL(u);
+    return p.protocol === "https:" || p.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/** Format detik ke mm:ss */
 export function formatSeconds(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);

@@ -78,7 +78,7 @@ function Panel({
 }) {
   return (
     <section className={clsx("card p-5 min-w-0 shadow-xs", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-1 border-b border-line/60">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-1 border-b border-[color-mix(in_srgb,var(--border)_60%,transparent)]">
         <div className="flex items-center gap-2.5">
           {Icon && (
             <div className="size-8 rounded-xl bg-kobalt-soft text-kobalt grid place-items-center shrink-0">
@@ -185,7 +185,7 @@ function PeriodBadge({
           {pct}%
         </span>
       </div>
-      <div className="mt-2.5 h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+      <div className="mt-2.5 h-2 rounded-full bg-sunken overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
         <div
           className="h-full rounded-full bg-gradient-to-r from-kobalt/80 to-kobalt transition-all duration-700"
           style={{ width: `${pct}%` }}
@@ -252,7 +252,7 @@ function ActivityFeed({
               </span>
             </div>
 
-            <div className="min-w-0 flex-1 rounded-xl bg-sunken/60 hover:bg-sunken p-2.5 transition-colors border border-line/40 text-[13px] leading-snug">
+            <div className="min-w-0 flex-1 rounded-xl bg-sunken/60 hover:bg-sunken p-2.5 transition-colors border border-[color-mix(in_srgb,var(--border)_40%,transparent)] text-[13px] leading-snug">
               <div className="flex flex-wrap items-baseline gap-1">
                 <span className="font-extrabold text-main">{who?.nickname ?? "Seseorang"}</span>
                 <span className="text-muted">
@@ -392,7 +392,7 @@ export default async function DashboardPage() {
       <div className="grid gap-5 lg:grid-cols-12 items-stretch">
         {/* Kartu Status Laporan Hari Ini dengan Donut Chart */}
         <section className="card p-5 lg:col-span-6 flex flex-col justify-between gap-4 shadow-xs">
-          <div className="flex items-center justify-between border-b border-line/60 pb-3">
+          <div className="flex items-center justify-between border-b border-[color-mix(in_srgb,var(--border)_60%,transparent)] pb-3">
             <div className="flex items-center gap-2">
               <span className="size-2 rounded-full bg-kobalt animate-pulse" />
               <h2 className="text-[15px] font-extrabold tracking-tight">Status Laporan Hari Ini</h2>
@@ -414,7 +414,7 @@ export default async function DashboardPage() {
           </div>
 
           {/* Avatar Baris: Siapa sudah lapor & belum */}
-          <div className="pt-3 border-t border-line/60">
+          <div className="pt-3 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)]">
             <div className="text-[11px] font-bold text-muted mb-2 flex items-center justify-between">
               <span>Roster Anggota Hari Ini</span>
               <span>
@@ -458,7 +458,7 @@ export default async function DashboardPage() {
             <div className="rounded-2xl bg-[var(--surface)] p-4 border border-line shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between text-muted">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider">To-do Hari Ini</span>
-                <CheckCircle2 className="size-4 text-emerald-500" />
+                <CheckCircle2 className="size-4 text-emerald-700 dark:text-emerald-400" />
               </div>
               <div className="mt-2">
                 <div className="text-2xl font-black text-main tabular-nums">
@@ -476,7 +476,7 @@ export default async function DashboardPage() {
                 <Clock className="size-4 text-kobalt" />
               </div>
               <div className="mt-2">
-                <div className="text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                   {teamDiscipline}%
                 </div>
                 <div className="text-[11px] text-muted font-medium mt-0.5">
@@ -776,7 +776,7 @@ async function MyDashboard({
                     Skor KPI Sementara
                   </div>
                   <div className="flex items-baseline gap-1 mt-1">
-                    <span className="text-3xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                    <span className="text-3xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                       {me.discipline}
                     </span>
                     <span className="text-muted font-bold text-sm">/ 100</span>
@@ -799,7 +799,7 @@ async function MyDashboard({
 
               {/* Satu Progress Bar Halus */}
               <div className="mt-3">
-                <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                <div className="h-2 rounded-full bg-sunken overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                   <div
                     className="h-full rounded-full bg-emerald-500 transition-all duration-700"
                     style={{ width: `${Math.min(100, Math.max(0, me.discipline))}%` }}
@@ -810,17 +810,17 @@ async function MyDashboard({
 
             {/* 3. Ringkasan Kinerja Esensial: To-do Tuntas & Output ACC */}
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+              <div className="rounded-xl bg-sunken/60 border border-[color-mix(in_srgb,var(--border)_80%,transparent)] p-2.5">
                 <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
                   To-do Tuntas
                 </div>
                 <div className="font-black text-main mt-0.5 tabular-nums">
-                  <span className="text-emerald-500 dark:text-emerald-400 font-black">{me.periodDone}</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-black">{me.periodDone}</span>
                   <span className="text-muted font-medium ml-1">/ {me.periodTotal || me.periodDone}</span>
                 </div>
               </div>
 
-              <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+              <div className="rounded-xl bg-sunken/60 border border-[color-mix(in_srgb,var(--border)_80%,transparent)] p-2.5">
                 <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
                   Output ACC
                 </div>
@@ -831,10 +831,10 @@ async function MyDashboard({
             </div>
 
             {/* 4. Footer */}
-            <div className="pt-2 border-t border-line/60 flex items-center justify-between text-xs">
+            <div className="pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)] flex items-center justify-between text-xs">
               <span className="text-muted">
                 {report ? (
-                  <span className="text-emerald-500 font-semibold flex items-center gap-1">
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
                     ✓ Lapor {formatTime(report.submitted_at)} WIB ({report.on_time ? "Tepat" : "Telat"})
                   </span>
                 ) : (

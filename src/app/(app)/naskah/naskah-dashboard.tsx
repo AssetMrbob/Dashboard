@@ -396,7 +396,7 @@ export function NaskahDashboard({ me, members, items }: NaskahDashboardProps) {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-line/60 text-[11px]">
+                  <div className="flex items-center justify-between pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)] text-[11px]">
                     <span
                       className={clsx(
                         "px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border",

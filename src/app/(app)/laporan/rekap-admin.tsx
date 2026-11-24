@@ -134,7 +134,7 @@ export async function RekapLaporanAdmin({ supabase, teams }: { supabase: Supabas
                       {!isWorkday ? (
                         <span className="text-xs text-muted font-medium">Libur</span>
                       ) : sent ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-500">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
                           ✓ Sudah lapor
                         </span>
                       ) : (
@@ -150,7 +150,7 @@ export async function RekapLaporanAdmin({ supabase, teams }: { supabase: Supabas
                     </td>
 
                     <td className="py-3 px-3 tabular-nums">
-                      <span className="font-black text-emerald-500 dark:text-emerald-400">
+                      <span className="font-black text-emerald-700 dark:text-emerald-400">
                         {s.periodDone}
                       </span>
                       <span className="text-xs text-muted font-medium ml-1">
@@ -169,7 +169,7 @@ export async function RekapLaporanAdmin({ supabase, teams }: { supabase: Supabas
 
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2">
-                        <span className="font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                        <span className="font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {s.discipline}%
                         </span>
                         <span

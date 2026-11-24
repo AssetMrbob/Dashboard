@@ -169,7 +169,7 @@ export function VideoAnnotator({
       {/* 1. VIDEO PLAYER & FRAME ANNOTATION WORKSPACE */}
       <div className="flex-1 flex flex-col rounded-3xl border border-line bg-black overflow-hidden shadow-xs">
         {/* Annotation Toolbar (Aktif terutama saat video dipause) */}
-        <div className="p-3 border-b border-line/40 bg-[var(--surface)] flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3 border-b border-[color-mix(in_srgb,var(--border)_40%,transparent)] bg-[var(--surface)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-sunken border border-line text-xs font-semibold">
             <button
               type="button"
@@ -236,7 +236,7 @@ export function VideoAnnotator({
               {isPlaying ? (
                 <span className="text-amber-500">▶ Memutar Video (Pause untuk menggambar)</span>
               ) : (
-                <span className="text-emerald-500 font-extrabold">⏸ Video Dipause (Mode Koreksi Aktif)</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-extrabold">⏸ Video Dipause (Mode Koreksi Aktif)</span>
               )}
             </span>
           </div>
@@ -510,7 +510,7 @@ export function VideoAnnotator({
                             "px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors flex items-center gap-1",
                             ann.resolved
                               ? "bg-emerald-500 text-white border-emerald-500"
-                              : "border-line text-muted hover:text-emerald-500"
+                              : "border-line text-muted hover:text-emerald-700 dark:text-emerald-400"
                           )}
                         >
                           <Check className="size-3" />
@@ -532,7 +532,7 @@ export function VideoAnnotator({
                       {ann.text}
                     </p>
 
-                    <div className="text-[10px] text-muted flex items-center justify-between pt-1 border-t border-line/40">
+                    <div className="text-[10px] text-muted flex items-center justify-between pt-1 border-t border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                       <span>Oleh: <strong className="text-main">{ann.author}</strong></span>
                       <span className="capitalize">{ann.tool}</span>
                     </div>

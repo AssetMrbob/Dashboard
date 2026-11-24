@@ -604,7 +604,7 @@ export function VisualAnnotator({
                           "px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors flex items-center gap-1",
                           ann.resolved
                             ? "bg-emerald-500 text-white border-emerald-500"
-                            : "border-line text-muted hover:text-emerald-500"
+                            : "border-line text-muted hover:text-emerald-700 dark:text-emerald-400"
                         )}
                         title="Tandai selesai direvisi"
                       >
@@ -632,7 +632,7 @@ export function VisualAnnotator({
                     {ann.text}
                   </p>
 
-                  <div className="text-[10px] text-muted flex items-center justify-between pt-1 border-t border-line/40">
+                  <div className="text-[10px] text-muted flex items-center justify-between pt-1 border-t border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                     <span>Oleh: <strong className="text-main">{ann.author}</strong></span>
                     <span>{ann.createdAt}</span>
                   </div>
