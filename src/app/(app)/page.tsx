@@ -326,6 +326,7 @@ export default async function DashboardPage() {
   const teamSummaries = isAdmin
     ? teams.map((t) => {
         const s = stats.filter((x) => x.teamSlug === t.slug);
+        const top = s.slice().sort((a, b) => b.periodDone - a.periodDone)[0];
         return {
           slug: t.slug,
           name: t.name,
@@ -333,6 +334,19 @@ export default async function DashboardPage() {
           sentToday: s.filter((x) => x.todayReport).length,
           donePeriod: s.reduce((a, x) => a + x.periodDone, 0),
           discipline: s.length ? Math.round(s.reduce((a, x) => a + x.discipline, 0) / s.length) : 0,
+          todayDone: s.reduce((a, x) => a + x.todayDone, 0),
+          todayTotal: s.reduce((a, x) => a + x.todayTotal, 0),
+          outputs: s.reduce((a, x) => a + x.outputs, 0),
+          approved: s.reduce((a, x) => a + x.approved, 0),
+          topMemberName: top?.nickname,
+          topMemberDone: top?.periodDone,
+          members: s.map((m) => ({
+            id: m.id,
+            nickname: m.nickname,
+            avatar: m.avatar,
+            reported: !!m.todayReport,
+            onTime: m.todayReport?.on_time,
+          })),
         };
       })
     : [];
@@ -587,14 +601,14 @@ export default async function DashboardPage() {
         </Panel>
       )}
 
-      {/* Tabel Kinerja Anggota */}
+      {/* Kinerja & Produktivitas Anggota (Kartu Grid & Tabel) */}
       <Panel
         title="Kinerja & Produktivitas Anggota"
-        subtitle="Daftar kontribusi tiap anggota, peringkat capaian, dan rekaman laporan harian"
+        subtitle="Kartu kontribusi tiap anggota, peringkat capaian, to-do harian, dan rekaman laporan"
         icon={Target}
         action={
           <span className="text-xs text-muted hidden sm:inline">
-            Klik baris untuk membaca laporan lengkap
+            Tersedia tampilan Kartu (default) dan Tabel
           </span>
         }
       >

@@ -2,6 +2,20 @@
 
 import React, { useState } from "react";
 import clsx from "clsx";
+import {
+  Trophy,
+  Users,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  Video,
+  Megaphone,
+  Check,
+  Flame,
+  ArrowRight,
+  TrendingUp,
+  ShieldCheck,
+} from "lucide-react";
 import type { DayPoint, MemberStat } from "@/lib/dashboard";
 import { Avatar } from "@/components/avatar";
 import { formatDate } from "@/lib/date";
@@ -742,65 +756,304 @@ export function DisciplineGrid({
   );
 }
 
-/** Perbandingan visual tim (Sosmed vs Marketing) dengan progress bar bertingkat. */
-export function TeamComparisonBars({
+export interface TeamShowcaseItem {
+  slug: string;
+  name: string;
+  membersCount: number;
+  sentToday: number;
+  donePeriod: number;
+  discipline: number;
+  todayDone?: number;
+  todayTotal?: number;
+  outputs?: number;
+  approved?: number;
+  topMemberName?: string;
+  topMemberDone?: number;
+  members?: {
+    id: string;
+    nickname: string;
+    avatar: string | null;
+    reported: boolean;
+    onTime?: boolean;
+  }[];
+}
+
+/** Tampilan Head-to-Head & Showcase Kinerja Tim (Sosmed vs Marketing) dengan kartu interaktif dan metrik komparasi. */
+export function TeamComparisonShowcase({
   teams,
 }: {
-  teams: {
-    slug: string;
-    name: string;
-    membersCount: number;
-    sentToday: number;
-    donePeriod: number;
-    discipline: number;
-  }[];
+  teams: TeamShowcaseItem[];
 }) {
   const maxDone = Math.max(1, ...teams.map((t) => t.donePeriod));
+  const totalCombinedDone = teams.reduce((acc, t) => acc + t.donePeriod, 0);
+
+  // Perbandingan Head-to-Head jika ada 2 tim (Sosmed vs Marketing)
+  const isHeadToHead = teams.length === 2;
+  const team1 = teams[0];
+  const team2 = teams[1];
+
+  const t1Pct = totalCombinedDone ? Math.round((team1.donePeriod / totalCombinedDone) * 100) : 50;
+  const t2Pct = 100 - t1Pct;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {teams.map((t) => {
-        const isSosmed = t.slug === "sosmed";
-        const accentClass = isSosmed ? "text-sosmed" : "text-marketing";
-        const bgBarClass = isSosmed ? "bg-sosmed" : "bg-marketing";
-
-        return (
-          <div key={t.slug} className="card p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className={clsx("size-3 rounded-full", bgBarClass)} />
-                <h3 className="font-bold text-sm">{t.name}</h3>
-                <span className="text-xs text-muted">({t.membersCount} anggota)</span>
-              </div>
-              <span className={clsx("text-xs font-black px-2 py-0.5 rounded-full bg-sunken", accentClass)}>
-                {t.discipline}% disiplin
-              </span>
+    <div className="space-y-4">
+      {/* 1. Komparasi Baris Head-to-Head (Jika 2 Tim) */}
+      {isHeadToHead && totalCombinedDone > 0 && (
+        <div className="rounded-2xl bg-sunken/60 border border-line p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <div className="flex items-center gap-2">
+              <span className="size-2 rounded-full bg-sosmed animate-pulse" />
+              <span className="text-sosmed">{team1.name} ({t1Pct}%)</span>
             </div>
 
-            {/* To-do Selesai */}
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-muted">To-do Periode</span>
-                <span className="font-extrabold tabular-nums">{t.donePeriod} selesai</span>
-              </div>
-              <div className="h-2 rounded-full bg-sunken overflow-hidden">
-                <div
-                  className={clsx("h-full rounded-full transition-all duration-500", bgBarClass)}
-                  style={{ width: `${(t.donePeriod / maxDone) * 100}%` }}
-                />
-              </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--surface)] border border-line text-[11px] text-muted">
+              <span>Total Volume Kerja:</span>
+              <strong className="text-main font-black tabular-nums">{totalCombinedDone} To-do</strong>
             </div>
 
-            {/* Laporan Hari Ini */}
-            <div className="flex items-center justify-between text-xs pt-1 border-t border-line text-muted">
-              <span>Laporan Hari Ini</span>
-              <span className="font-extrabold text-main tabular-nums">
-                {t.sentToday} / {t.membersCount} terkirim
-              </span>
+            <div className="flex items-center gap-2">
+              <span className="text-marketing">{team2.name} ({t2Pct}%)</span>
+              <span className="size-2 rounded-full bg-marketing animate-pulse" />
             </div>
           </div>
-        );
-      })}
+
+          {/* Baris Pembagian Volume Kerja Head-to-Head */}
+          <div className="h-3 rounded-full bg-sunken overflow-hidden flex border border-line/40">
+            <div
+              className="h-full bg-sosmed transition-all duration-700 relative group cursor-pointer"
+              style={{ width: `${t1Pct}%` }}
+              title={`${team1.name}: ${team1.donePeriod} to-do (${t1Pct}%)`}
+            />
+            <div
+              className="h-full bg-marketing transition-all duration-700 relative group cursor-pointer"
+              style={{ width: `${t2Pct}%` }}
+              title={`${team2.name}: ${team2.donePeriod} to-do (${t2Pct}%)`}
+            />
+          </div>
+
+          {/* Label Keunggulan Masing-masing */}
+          <div className="flex flex-wrap items-center justify-between text-[11px] text-muted pt-0.5">
+            <div className="flex items-center gap-1">
+              {team1.discipline >= team2.discipline ? (
+                <span className="text-hijau font-semibold flex items-center gap-1">
+                  <ShieldCheck className="size-3" /> Unggul Disiplin ({team1.discipline}%)
+                </span>
+              ) : (
+                <span>Disiplin: {team1.discipline}%</span>
+              )}
+            </div>
+
+            <div className="text-center font-medium">
+              Selisih:{" "}
+              <strong className="text-main">
+                {Math.abs(team1.donePeriod - team2.donePeriod)} to-do
+              </strong>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {team2.discipline >= team1.discipline ? (
+                <span className="text-hijau font-semibold flex items-center gap-1">
+                  <ShieldCheck className="size-3" /> Unggul Disiplin ({team2.discipline}%)
+                </span>
+              ) : (
+                <span>Disiplin: {team2.discipline}%</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. Kartu Showcase Tim (Sosmed vs Marketing) */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {teams.map((t) => {
+          const isSosmed = t.slug === "sosmed";
+          const accentColor = isSosmed ? "text-sosmed" : "text-marketing";
+          const borderAccent = isSosmed ? "border-sosmed/30 hover:border-sosmed/60" : "border-marketing/30 hover:border-marketing/60";
+          const bgGlow = isSosmed
+            ? "bg-gradient-to-br from-sosmed/[0.08] via-[var(--surface)] to-[var(--surface)]"
+            : "bg-gradient-to-br from-marketing/[0.08] via-[var(--surface)] to-[var(--surface)]";
+          const barColor = isSosmed ? "bg-sosmed" : "bg-marketing";
+
+          const allReported = t.sentToday === t.membersCount && t.membersCount > 0;
+          const todayPct = t.todayTotal ? Math.round(((t.todayDone ?? 0) / t.todayTotal) * 100) : 0;
+
+          return (
+            <div
+              key={t.slug}
+              className={clsx(
+                "card p-5 space-y-4 border transition-all duration-300 hover:shadow-md relative overflow-hidden",
+                borderAccent,
+                bgGlow
+              )}
+            >
+              {/* Header Kartu: Ikon Tim, Nama, dan Status Laporan */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={clsx(
+                      "size-11 rounded-2xl grid place-items-center text-white dark:text-black shadow-xs shrink-0",
+                      barColor
+                    )}
+                  >
+                    {isSosmed ? <Video className="size-5.5" /> : <Megaphone className="size-5.5" />}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-extrabold text-base tracking-tight text-main">{t.name}</h3>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sunken text-muted border border-line">
+                        {t.membersCount} Anggota
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted mt-0.5">
+                      {isSosmed ? "Konten, Video, & Media Sosial" : "Kampanye, Iklan, & Akuisisi"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Badge Status Laporan Masuk Hari Ini */}
+                <span
+                  className={clsx(
+                    "px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 flex items-center gap-1.5",
+                    allReported
+                      ? "bg-hijau-soft text-hijau"
+                      : t.sentToday > 0
+                      ? "bg-kunyit-soft text-kunyit-text"
+                      : "bg-merah-soft text-merah"
+                  )}
+                >
+                  <span
+                    className={clsx(
+                      "size-1.5 rounded-full",
+                      allReported ? "bg-hijau" : t.sentToday > 0 ? "bg-kunyit" : "bg-merah"
+                    )}
+                  />
+                  {t.sentToday}/{t.membersCount} Lapor
+                </span>
+              </div>
+
+              {/* Grid 4 Metrik Kinerja Tim */}
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                {/* 1. To-do Periode Selesai */}
+                <div className="p-3 rounded-xl bg-sunken/70 border border-line space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-muted uppercase tracking-wider">
+                    <span>To-do Periode</span>
+                    <TrendingUp className="size-3 text-kobalt" />
+                  </div>
+                  <div className="text-2xl font-black text-main tabular-nums">
+                    {t.donePeriod}{" "}
+                    <span className="text-xs font-semibold text-muted font-sans">selesai</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden border border-line/40">
+                    <div
+                      className={clsx("h-full rounded-full transition-all duration-700", barColor)}
+                      style={{ width: `${(t.donePeriod / maxDone) * 100}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 2. Disiplin Laporan */}
+                <div className="p-3 rounded-xl bg-sunken/70 border border-line space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-muted uppercase tracking-wider">
+                    <span>Disiplin Laporan</span>
+                    <ShieldCheck className={clsx("size-3", t.discipline >= 90 ? "text-hijau" : "text-kunyit-text")} />
+                  </div>
+                  <div className="text-2xl font-black tabular-nums" style={{ color: t.discipline >= 90 ? "var(--color-hijau)" : t.discipline >= 75 ? "var(--color-kobalt)" : "var(--color-kunyit)" }}>
+                    {t.discipline}%
+                  </div>
+                  <div className="text-[11px] font-semibold text-muted">
+                    {t.discipline >= 90 ? "Kepatuhan Sangat Baik" : t.discipline >= 75 ? "Kepatuhan Baik" : "Perlu Ditingkatkan"}
+                  </div>
+                </div>
+
+                {/* 3. To-do Hari Ini */}
+                <div className="p-3 rounded-xl bg-sunken/70 border border-line space-y-1">
+                  <div className="text-[11px] font-bold text-muted uppercase tracking-wider">
+                    Hari Ini
+                  </div>
+                  <div className="text-lg font-black text-main tabular-nums">
+                    {t.todayDone ?? 0}
+                    <span className="text-muted text-xs font-medium">/{t.todayTotal ?? 0} to-do</span>
+                  </div>
+                  <div className="text-[11px] text-muted font-medium">
+                    {todayPct}% tuntas hari ini
+                  </div>
+                </div>
+
+                {/* 4. Output & Inovasi */}
+                <div className="p-3 rounded-xl bg-sunken/70 border border-line space-y-1">
+                  <div className="text-[11px] font-bold text-muted uppercase tracking-wider">
+                    Output & ACC
+                  </div>
+                  <div className="text-lg font-black text-main tabular-nums">
+                    {t.outputs ?? 0}{" "}
+                    <span className="text-hijau text-xs font-bold">({t.approved ?? 0} ACC)</span>
+                  </div>
+                  <div className="text-[11px] text-muted font-medium">
+                    {t.outputs ? Math.round(((t.approved ?? 0) / t.outputs) * 100) : 0}% approval rate
+                  </div>
+                </div>
+              </div>
+
+              {/* MVP / Top Contributor Banner */}
+              {t.topMemberName && t.topMemberDone ? (
+                <div className="p-2.5 rounded-xl bg-sunken/50 border border-line flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="size-4 text-amber-500 shrink-0" />
+                    <span className="text-muted">Top Performer:</span>
+                    <strong className="text-main font-extrabold">{t.topMemberName}</strong>
+                  </div>
+                  <span className="font-black text-kobalt tabular-nums">
+                    {t.topMemberDone} to-do
+                  </span>
+                </div>
+              ) : null}
+
+              {/* Anggota & Status Lapor Hari Ini (Avatar Stack) */}
+              {t.members && t.members.length > 0 && (
+                <div className="pt-2 border-t border-line/60">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-muted mb-2">
+                    <span>Roster Anggota ({t.members.length})</span>
+                    <span>
+                      {t.sentToday} / {t.members.length} lapor
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {t.members.map((m) => (
+                      <div
+                        key={m.id}
+                        className="relative group"
+                        title={`${m.nickname}: ${
+                          m.reported
+                            ? m.onTime
+                              ? "Lapor tepat waktu"
+                              : "Lapor terlambat"
+                            : "Belum lapor hari ini"
+                        }`}
+                      >
+                        <Avatar name={m.nickname} url={m.avatar} size={30} dim={!m.reported} />
+                        <span
+                          className={clsx(
+                            "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-[var(--surface)]",
+                            m.reported
+                              ? m.onTime
+                                ? "bg-hijau"
+                                : "bg-kunyit"
+                              : "bg-merah"
+                          )}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
+
+/** Alias untuk backward compatibility */
+export const TeamComparisonBars = TeamComparisonShowcase;

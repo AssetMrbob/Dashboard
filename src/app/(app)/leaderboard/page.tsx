@@ -28,14 +28,6 @@ function nada(skor: number): { warna: string; grade: string } {
   return { warna: "var(--muted)", grade: "–" };
 }
 
-function Batang({ skor, className }: { skor: number; className?: string }) {
-  return (
-    <div className={clsx("h-1.5 rounded-full bg-sunken overflow-hidden", className)} role="presentation">
-      <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, skor))}%`, background: nada(skor).warna }} />
-    </div>
-  );
-}
-
 function Stat({ icon: Icon, label, value, sub, warna }: { icon: typeof Users; label: string; value: string; sub?: string; warna: string }) {
   return (
     <li className="glass p-4 min-w-0">
@@ -197,17 +189,52 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       )}
 
       {perTim.length > 1 && (
-        <section className="glass p-4 sm:p-6 mt-4" aria-label="Rata-rata skor per tim">
-          <h2 className="lb-title">Rata-rata per Tim</h2>
-          <ul className="space-y-3">
+        <section className="glass p-5 sm:p-6 mt-5 space-y-4" aria-label="Rata-rata skor per tim">
+          <div className="flex items-center justify-between">
+            <h2 className="lb-title !mb-0">Komparasi Skor per Tim</h2>
+            <span className="text-xs text-muted font-medium">Berdasarkan realisasi KPI tervalidasi</span>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
             {perTim.map((t) => (
-              <li key={t.nama} className="grid grid-cols-[7rem_1fr_3.5rem] sm:grid-cols-[9rem_1fr_4rem] items-center gap-3">
-                <div className="min-w-0"><div className="text-sm font-semibold truncate">{t.nama}</div><div className="text-xs text-muted">{t.jumlah} orang</div></div>
-                <Batang skor={t.rata} className="h-2.5" />
-                <div className="text-right font-black tabular-nums" style={{ color: nada(t.rata).warna }}>{fmt(t.rata)}</div>
-              </li>
+              <div
+                key={t.nama}
+                className={clsx(
+                  "rounded-2xl p-4 border transition-all duration-200 shadow-xs",
+                  t.slug === "sosmed"
+                    ? "bg-gradient-to-br from-sosmed/[0.06] via-[var(--surface)] to-[var(--surface)] border-sosmed/30"
+                    : t.slug === "marketing"
+                    ? "bg-gradient-to-br from-marketing/[0.06] via-[var(--surface)] to-[var(--surface)] border-marketing/30"
+                    : "bg-sunken border-line"
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-extrabold text-sm text-main">{t.nama}</h3>
+                    <p className="text-xs text-muted mt-0.5">{t.jumlah} peserta KPI</p>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-2xl font-black tabular-nums" style={{ color: nada(t.rata).warna }}>
+                      {fmt(t.rata)}
+                    </div>
+                    <div className="text-[11px] font-bold text-muted">Grade {grade(t.rata) || "–"}</div>
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <div className="h-2 rounded-full bg-sunken overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, t.rata))}%`,
+                        background: nada(t.rata).warna,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
       )}
     </div>
