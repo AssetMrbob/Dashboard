@@ -25,6 +25,15 @@ describe("susunPeringkat", () => {
     ]);
     expect(r.map((x) => x.peringkat)).toEqual([1, 1, 3]);
   });
+  it("skor sama berantai: semua yang sama ikut peringkat yang sama", () => {
+    const r = susunPeringkat([
+      { id: "a", nama: "Ani", tim: "S", indikator: [ind(90, true)] },
+      { id: "b", nama: "Budi", tim: "S", indikator: [ind(0, true)] },
+      { id: "c", nama: "Cici", tim: "S", indikator: [ind(0, true)] },
+      { id: "d", nama: "Dedi", tim: "S", indikator: [ind(0, true)] },
+    ]);
+    expect(r.map((x) => x.peringkat)).toEqual([1, 2, 2, 2]);
+  });
   it("orang tanpa indikator tidak ikut", () => {
     expect(susunPeringkat([{ id: "a", nama: "Ani", tim: "S", indikator: [] }])).toEqual([]);
   });

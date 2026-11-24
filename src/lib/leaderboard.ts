@@ -21,6 +21,10 @@ export function susunPeringkat(orang: Masukan[]): BarisPeringkat[] {
       total: o.indikator.length,
     }))
     .sort((a, b) => b.skor - a.skor || a.nama.localeCompare(b.nama, "id"));
-  return baris.map((b, i) => ({ ...b, peringkat: i > 0 && baris[i - 1].skor === b.skor ? 0 : i + 1 }))
-    .map((b, i, arr) => ({ ...b, peringkat: b.peringkat || arr[i - 1].peringkat }));
+  const hasil: BarisPeringkat[] = [];
+  baris.forEach((b, i) => {
+    const sama = i > 0 && hasil[i - 1].skor === b.skor;
+    hasil.push({ ...b, peringkat: sama ? hasil[i - 1].peringkat : i + 1 });
+  });
+  return hasil;
 }
