@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import clsx from "clsx";
-import { ExternalLink, FileText, Image as ImageIcon, Plus, Send, Video, X } from "lucide-react";
+import { FileText, Image as ImageIcon, Plus, Send, Video, X } from "lucide-react";
 import type { Profile } from "@/lib/types";
 import {
   hitungNilaiRevisi,
@@ -10,13 +10,16 @@ import {
   QC_JENIS_CONFIG,
   QC_LAYER_LABEL,
   QC_STATUS_CONFIG,
+  driveEmbedUrl,
   tallyDariItems,
+  type QcAnnotation,
   type QcItem,
   type QcType,
 } from "@/lib/qc";
 import { Dialog } from "@/components/dialog";
 import { PageHeader } from "@/components/page-header";
 import { QcRevisionPanel } from "@/components/qc/qc-revision-panel";
+import { DriveAnnotator } from "@/components/qc/drive-annotator";
 import { submitQc } from "./actions";
 
 export interface LeaderOption {
@@ -45,6 +48,8 @@ export function QcDashboard({
   loadError: boolean;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [viewRound, setViewRound] = useState<string | null>(null);
+  const [draftAnn, setDraftAnn] = useState<QcAnnotation[]>([]);
   const [statusFilter, setStatusFilter] = useState("semua");
   const [typeFilter, setTypeFilter] = useState("semua");
   const [open, setOpen] = useState(false);
@@ -61,6 +66,11 @@ export function QcDashboard({
 
   const pilihanLeader = leaders.filter((l) => l.id !== me.id);
   const active = items.find((i) => i.id === activeId) ?? null;
+  const aktifRounds = active?.rounds ?? [];
+  const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
+  const bisaMenilai = !!active && (active.layer === 1 ? (me.role === "leader" || me.role === "super_admin") && active.creator_id !== me.id : me.role === "super_admin");
+  // Penanda hanya bisa diedit pada putaran terbuka yang sedang dinilai oleh penilai yang berhak.
+  const shownEditable = !!shown && bisaMenilai && active!.status === "menunggu" && shown.decision === null;
   const isLeaderOrAdmin = me.role === "leader" || me.role === "super_admin";
 
   const filtered = useMemo(
@@ -133,27 +143,32 @@ export function QcDashboard({
             </div>
           </div>
           <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
-            <div className="flex-1 p-6 space-y-4 text-sm overflow-y-auto">
-              <dl className="grid grid-cols-2 gap-3 max-w-md">
-                <div><dt className="label">Pembuat</dt><dd className="font-bold">{active.creator_name}</dd></div>
-                <div><dt className="label">Leader tujuan</dt><dd className="font-bold">{active.target_leader_name}</dd></div>
-                <div><dt className="label">Tipe</dt><dd className="font-bold capitalize">{active.type}</dd></div>
-                <div><dt className="label">Format</dt><dd className="font-bold">{active.format}</dd></div>
-              </dl>
-              {active.rounds.at(-1) && (
-                <a
-                  href={active.rounds.at(-1)!.file_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-primary inline-flex"
-                >
-                  <ExternalLink className="size-4" />
-                  Buka karya (lapis {QC_LAYER_LABEL[active.layer]}, putaran {active.rounds.at(-1)!.round_no})
-                </a>
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="px-4 py-2 border-b border-line flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <span><span className="text-muted">Pembuat:</span> <strong>{active.creator_name}</strong></span>
+                <span><span className="text-muted">Leader:</span> <strong>{active.target_leader_name}</strong></span>
+                <span><span className="text-muted">Tipe:</span> <strong className="capitalize">{active.type}</strong> · {active.format}</span>
+                <label className="ml-auto flex items-center gap-2">
+                  <span className="text-muted">Lihat putaran</span>
+                  <select className="input !h-8 !w-auto" value={shown?.id ?? ""} onChange={(e) => setViewRound(e.target.value)}>
+                    {active.rounds.map((r) => (
+                      <option key={r.id} value={r.id}>Lapis {QC_LAYER_LABEL[r.layer]} · putaran {r.round_no}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {shown && (
+                <DriveAnnotator
+                  key={shown.id}
+                  embedUrl={driveEmbedUrl(shown.file_url)}
+                  fileUrl={shown.file_url}
+                  type={active.type}
+                  annotations={shownEditable ? draftAnn : shown.annotations}
+                  editable={shownEditable}
+                  onChange={setDraftAnn}
+                  authorName={me.nickname}
+                />
               )}
-              <p className="text-xs text-muted max-w-md leading-relaxed">
-                Karya dibuka di Google Drive. Penilaian dan daftar revisi diisi di panel samping.
-              </p>
             </div>
             <QcRevisionPanel
               key={active.id + active.rounds.length + active.status}
@@ -164,8 +179,12 @@ export function QcDashboard({
                   : me.role === "super_admin"
               }
               canForward={isLeaderOrAdmin && active.creator_id !== me.id}
+              annotations={draftAnn}
               canResubmit={active.creator_id === me.id || me.role === "super_admin"}
-              onDone={info}
+              onDone={(m) => {
+                setDraftAnn([]);
+                info(m);
+              }}
             />
           </div>
         </div>
@@ -248,7 +267,7 @@ export function QcDashboard({
             <button
               key={item.id}
               type="button"
-              onClick={() => setActiveId(item.id)}
+              onClick={() => { setActiveId(item.id); setViewRound(null); setDraftAnn([]); }}
               className="card card-hover text-left p-5 flex flex-col justify-between gap-4 cursor-pointer"
             >
               <div className="space-y-3">

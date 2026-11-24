@@ -45,7 +45,26 @@ const reviewSchema = z.object({
   jenis: z.enum(["minor", "major"]).optional(),
   kategori: z.array(z.string().max(80)).max(20).default([]),
   keterangan: z.string().trim().max(4000, "Keterangan maksimal 4000 karakter.").default(""),
-  annotations: z.array(z.record(z.string(), z.unknown())).max(200).default([]),
+  annotations: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        tool: z.enum(["comment", "rect"]),
+        x: z.number().min(0).max(100),
+        y: z.number().min(0).max(100),
+        width: z.number().min(0).max(100).optional(),
+        height: z.number().min(0).max(100).optional(),
+        text: z.string().max(500).optional(),
+        color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+        timestamp: z.number().min(0).max(86400).optional(),
+        timestampFormatted: z.string().max(10).optional(),
+        author: z.string().max(100),
+        createdAt: z.string().max(40),
+        resolved: z.boolean(),
+      }),
+    )
+    .max(100)
+    .default([]),
 });
 
 function pesanValidasi(e: z.ZodError) {

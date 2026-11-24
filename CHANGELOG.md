@@ -2,6 +2,16 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 24 Nov 2026 (sore, bagian 6) — QC revisi 2 lapis, nilai revisi, penanda di pratinjau Drive
+
+- **Mas Joko (Backend)**: migration `0013_qc_revisi.sql` (tabel `qc_items`, `qc_rounds`; fungsi `qc_submit`, `qc_resubmit`, `qc_review`, `qc_forward`, `qc_leader_options`). Semua perubahan lewat fungsi; tabel hanya bisa dibaca. Notifikasi dibuat di dalam fungsi.
+- **Alur**: tim mengajukan (putaran 1), leader ACC / Minta Revisi (Minor atau Major dipilih leader tiap putaran) / Tolak. Tim kirim link baru di card yang sama sampai ACC. Setelah ACC leader, leader boleh meneruskan ke SPV; siklus mengulang dari putaran 1 di lapis SPV.
+- **Nilai revisi** (rumus qc-dashboard): No Revisi 1, Minor 0,5, Major 0. Dihitung dari lapis leader; hasil lapis SPV dicatat terpisah. Jenis project = revisi terberat; ACC putaran 1 = No Revisi.
+- **KPI**: indikator "Akurasi revisi" dan "Penurunan major revision" diubah ke semi-otomatis (`supabase/seed/kpi_qc_semi_otomatis.sql`) dan terisi dari nilai revisi.
+- **Mbak Sekar (UI/UX Designer)**: form QC baru; kontras hijau mode terang (`emerald-700`); perbaikan `border-line/NN` yang tidak menghasilkan garis.
+- **Penanda koreksi**: pratinjau file Google Drive (gambar dan video) disematkan lewat `/preview`, dengan pin atau kotak di atasnya; waktu video diketik manual. CSP ditambah `frame-src https://drive.google.com`. Hanya link file Drive; folder dan situs lain dibuka lewat tombol.
+- **Mbah Joko (DevOps)**: migration dipasang ke staging lalu produksi.
+
 ## 24 Nov 2026 (sore, bagian 5) — Scorecard Tabel Biasa, Proporsi Kartu Hero, & Phase 5 Performa Konten
 
 - **Scorecard KPI Format Tabel Biasa**: Tampilan indikator diubah kembali dari grid kartu menjadi tabel standar yang rapi dan mudah dibaca:

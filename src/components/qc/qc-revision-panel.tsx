@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import clsx from "clsx";
 import { AlertTriangle, ArrowUpRight, CheckCircle2, ExternalLink, Send } from "lucide-react";
 import { forwardQc, reviewQc, resubmitQc } from "@/app/(app)/qc/actions";
-import { QC_JENIS_CONFIG, QC_KATEGORI, QC_LAYER_LABEL, QC_STATUS_CONFIG, type QcItem } from "@/lib/qc";
+import { QC_JENIS_CONFIG, QC_KATEGORI, QC_LAYER_LABEL, QC_STATUS_CONFIG, type QcAnnotation, type QcItem } from "@/lib/qc";
 
 const tgl = (iso: string) =>
   new Date(iso).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -15,12 +15,14 @@ export function QcRevisionPanel({
   canReview,
   canResubmit,
   canForward,
+  annotations,
   onDone,
 }: {
   item: QcItem;
   canReview: boolean;
   canResubmit: boolean;
   canForward: boolean;
+  annotations: QcAnnotation[];
   onDone: (message: string) => void;
 }) {
   const [pending, start] = useTransition();
@@ -53,7 +55,7 @@ export function QcRevisionPanel({
 
   const nilai = (decision: "revisi" | "acc" | "ditolak") =>
     jalankan(() =>
-      reviewQc({ item: item.id, decision, jenis: jenis || undefined, kategori, keterangan, annotations: [] }),
+      reviewQc({ item: item.id, decision, jenis: jenis || undefined, kategori, keterangan, annotations }),
     );
 
   return (
@@ -185,6 +187,9 @@ export function QcRevisionPanel({
                 })}
               </div>
             </div>
+            <p className="text-muted">
+              {annotations.length > 0 ? `${annotations.length} penanda di karya akan ikut terkirim.` : "Bisa juga menandai langsung di karya (tombol Tandai di sebelah kiri)."}
+            </p>
             <div>
               <label className="label" htmlFor="qc-ket">Keterangan revisi</label>
               <textarea
