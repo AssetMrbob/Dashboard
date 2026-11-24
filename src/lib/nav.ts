@@ -40,8 +40,18 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
       label: "Konten",
       items: [
         { href: "/kalender", label: "Kalender Konten", icon: "calendar" },
+        { href: "/naskah", label: "Buat Naskah", icon: "naskah" },
+        { href: "/qc", label: "Quality Control (QC)", icon: "qc" },
         { href: "/performa/instagram", label: "Performa Instagram", icon: "instagram" },
         { href: "/performa/tiktok", label: "Performa TikTok", icon: "tiktok" },
+      ],
+    });
+  } else {
+    groups.push({
+      label: "Kreatif & QC",
+      items: [
+        { href: "/naskah", label: "Buat Naskah", icon: "naskah" },
+        { href: "/qc", label: "Quality Control (QC)", icon: "qc" },
       ],
     });
   }

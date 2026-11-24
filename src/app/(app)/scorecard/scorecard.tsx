@@ -559,18 +559,12 @@ export function Scorecard({
                     <th className="py-3 px-2 w-24 text-center bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-x-2 border-emerald-500/40 font-black">
                       Target
                     </th>
-                    <th className="py-3 px-2 w-16 text-center">Satuan</th>
                     {/* Header Realisasi Berwarna Biru Lembut */}
                     <th className="py-3 px-3 w-32 text-center bg-blue-500/20 text-blue-600 dark:text-blue-400 border-x-2 border-blue-500/40 font-black">
                       Realisasi
                     </th>
-                    <th className="py-3 px-2 w-16 text-center">Satuan</th>
-                    <th className="py-3 px-2 w-20 text-center">Durasi</th>
-                    <th className="py-3 px-2 w-14 text-center">Ket.</th>
-                    <th className="py-3 px-2 w-20 text-center">Skor</th>
-                    <th className="py-3 px-2 w-20 text-center">Skor Akhir</th>
-                    <th className="py-3 px-3 min-w-[200px]">Keterangan & Bukti</th>
-                    <th className="py-3 px-3 w-32 text-center">Status / Aksi</th>
+                    <th className="py-3 px-2 w-24 text-center">Skor Akhir</th>
+                    <th className="py-3 px-4 min-w-[260px]">Keterangan & Bukti</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -644,12 +638,7 @@ export function Scorecard({
                             {fmt(Number(i.target), 0)}
                           </td>
 
-                          {/* 6. Satuan */}
-                          <td className="py-3 px-2 text-center text-muted font-semibold capitalize">
-                            {i.unit === "%" ? "%" : i.unit}
-                          </td>
-
-                          {/* 7. Realisasi (Kolom Biru DENGAN INPUT LANGSUNG) */}
+                          {/* 6. Realisasi (Kolom Biru DENGAN INPUT LANGSUNG) */}
                           <td className="py-2 px-2 text-center bg-blue-500/10 border-x-2 border-blue-500/30">
                             {bisaIsi && !locked ? (
                               <div className="flex flex-col items-center gap-1">
@@ -677,60 +666,28 @@ export function Scorecard({
                             )}
                           </td>
 
-                          {/* 8. Satuan Realisasi */}
-                          <td className="py-3 px-2 text-center text-muted font-semibold capitalize">
-                            {i.unit === "%" ? "%" : i.unit}
-                          </td>
-
-                          {/* 9. Durasi */}
-                          <td className="py-3 px-2 text-center text-muted font-medium">
-                            Weekly
-                          </td>
-
-                          {/* 10. Keterangan Max/Min */}
-                          <td className="py-3 px-2 text-center font-bold text-muted capitalize">
-                            {i.direction === "min" ? "Min" : "Max"}
-                          </td>
-
-                          {/* 11. Skor Capaian Live */}
-                          <td className="py-3 px-2 text-center font-black tabular-nums">
-                            <span
-                              className={clsx(
-                                skor === null
-                                  ? "text-muted"
-                                  : skor >= 90
-                                  ? "text-emerald-500 dark:text-emerald-400"
-                                  : skor >= 60
-                                  ? "text-amber-500"
-                                  : "text-rose-500"
-                              )}
-                            >
-                              {skor === null ? "–" : fmt(skor, 0)}
-                            </span>
-                          </td>
-
-                          {/* 12. Skor Akhir Live (Skor × Bobot / 100) */}
+                          {/* 7. Skor Akhir Live (Skor × Bobot / 100) */}
                           <td className="py-3 px-2 text-center font-black tabular-nums text-main">
                             {akhir === null ? "–" : fmt(akhir, 2)}
                           </td>
 
-                          {/* 13. Keterangan & Link Bukti Langsung */}
-                          <td className="py-2 px-3 text-left">
-                            <div className="space-y-1">
+                          {/* 8. Keterangan & Bukti (Form Kosong untuk Diisi Tim Sendiri) */}
+                          <td className="py-2.5 px-3 text-left">
+                            <div className="space-y-1.5">
                               {bisaIsi && !locked ? (
                                 <>
-                                  <input
-                                    type="text"
-                                    className="input h-7 text-xs w-full bg-[var(--surface)] border-line/60 rounded-md"
-                                    placeholder="Catatan / keterangan..."
-                                    aria-label={`Catatan ${i.name}`}
+                                  <textarea
+                                    rows={2}
+                                    className="input text-xs w-full bg-[var(--surface)] border-line/70 rounded-lg p-2 resize-y min-h-[46px] leading-relaxed"
+                                    placeholder="Ketik keterangan capaian di sini..."
+                                    aria-label={`Keterangan ${i.name}`}
                                     value={d.catatan}
                                     onChange={(e) => updateDraft(i.id, { catatan: e.target.value }, d)}
                                   />
-                                  <div className="flex items-center gap-1">
+                                  <div className="flex items-center gap-1.5">
                                     <input
                                       type="url"
-                                      className="input h-6 text-[10px] w-full bg-[var(--surface)] border-line/60 rounded-md"
+                                      className="input h-7 text-xs flex-1 bg-[var(--surface)] border-line/70 rounded-lg px-2.5"
                                       placeholder="Link bukti https://..."
                                       aria-label={`Link bukti ${i.name}`}
                                       value={d.bukti}
@@ -741,91 +698,79 @@ export function Scorecard({
                                         href={d.bukti}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="text-kobalt hover:underline p-1"
-                                        title="Buka link"
+                                        className="btn-outline h-7 px-2 text-[11px] font-bold text-kobalt inline-flex items-center gap-1 shrink-0"
+                                        title="Buka link bukti"
                                       >
-                                        <ExternalLink className="size-3" />
+                                        <ExternalLink className="size-3" /> Buka
                                       </a>
+                                    )}
+                                    {isDirty && (
+                                      <button
+                                        type="button"
+                                        className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-7 px-2.5 text-[11px] rounded-lg shadow-2xs shrink-0 inline-flex items-center gap-1"
+                                        disabled={busy === i.id}
+                                        onClick={() => simpanSatu(i)}
+                                        title="Simpan baris ini"
+                                      >
+                                        <Check className="size-3 stroke-[3]" />
+                                        {busy === i.id ? "..." : "Simpan"}
+                                      </button>
                                     )}
                                   </div>
                                 </>
                               ) : (
-                                <div className="space-y-0.5">
-                                  <div className="text-main font-medium">{r?.catatan || "–"}</div>
+                                <div className="space-y-1">
+                                  <div className="text-main font-medium whitespace-pre-wrap">{r?.catatan || "–"}</div>
                                   {r?.bukti_url && (
                                     <a
                                       href={r.bukti_url}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 text-[10px] text-kobalt font-bold hover:underline"
+                                      className="inline-flex items-center gap-1 text-[11px] text-kobalt font-bold hover:underline"
                                     >
-                                      <ExternalLink className="size-3" /> Bukti
+                                      <ExternalLink className="size-3" /> Buka Bukti
                                     </a>
                                   )}
                                 </div>
                               )}
-                              {r?.status === "ditolak" && r.catatan_validasi && (
-                                <div className="text-[10px] text-rose-500 font-semibold">
-                                  Ditolak: {r.catatan_validasi}
-                                </div>
-                              )}
-                            </div>
-                          </td>
 
-                          {/* 14. Status / Aksi */}
-                          <td className="py-2 px-2 text-center">
-                            <div className="space-y-1.5 flex flex-col items-center">
-                              <span
-                                className={clsx(
-                                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border shrink-0",
-                                  T.badgeCls
-                                )}
-                              >
-                                <T.Icon className="size-2.5" />
-                                {T.label}
-                              </span>
-
-                              {/* Tombol Simpan Baris Tunggal jika Berubah */}
-                              {isDirty && bisaIsi && (
-                                <button
-                                  type="button"
-                                  className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-6 px-2 text-[10px] rounded-md shadow-2xs cursor-pointer flex items-center gap-1"
-                                  disabled={busy === i.id}
-                                  onClick={() => simpanSatu(i)}
-                                >
-                                  <Check className="size-3 stroke-[3]" />
-                                  {busy === i.id ? "..." : "Simpan"}
-                                </button>
-                              )}
-
-                              {/* Panel Validasi untuk Leader & Bayu */}
-                              {bisaValidasi && r && r.status === "diajukan" && (
-                                <div className="flex flex-col gap-1 pt-1 border-t border-line/60 w-full">
-                                  <input
-                                    className="input h-6 text-[10px] bg-[var(--surface)] w-full"
-                                    placeholder="Alasan tolak..."
-                                    aria-label={`Alasan tolak ${i.name}`}
-                                    value={alasan[r.id] ?? ""}
-                                    onChange={(e) => setAlasan((a) => ({ ...a, [r.id]: e.target.value }))}
-                                  />
-                                  <div className="flex items-center justify-center gap-1">
-                                    <button
-                                      type="button"
-                                      className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-6 px-2 text-[10px] rounded shadow-xs cursor-pointer"
-                                      disabled={busy === i.id}
-                                      onClick={() => validasi(r, "valid")}
-                                    >
-                                      Valid
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn border border-rose-500 text-rose-500 hover:bg-rose-500/10 font-bold h-6 px-2 text-[10px] rounded cursor-pointer"
-                                      disabled={busy === i.id}
-                                      onClick={() => validasi(r, "ditolak")}
-                                    >
-                                      Tolak
-                                    </button>
-                                  </div>
+                              {/* Status validasi & tindakan leader */}
+                              {r && (
+                                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                  <span
+                                    className={clsx(
+                                      "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border shrink-0",
+                                      T.badgeCls
+                                    )}
+                                  >
+                                    <T.Icon className="size-2.5" />
+                                    {T.label}
+                                  </span>
+                                  {r.status === "ditolak" && r.catatan_validasi && (
+                                    <span className="text-[10px] text-rose-500 font-semibold">
+                                      Catatan tolak: {r.catatan_validasi}
+                                    </span>
+                                  )}
+                                  {bisaValidasi && r.status === "diajukan" && (
+                                    <div className="inline-flex items-center gap-1 ml-auto">
+                                      <button
+                                        type="button"
+                                        className="btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-6 px-2 text-[10px] rounded cursor-pointer"
+                                        disabled={busy === i.id}
+                                        onClick={() => validasi(r, "valid")}
+                                      >
+                                        Valid
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="btn border border-rose-500 text-rose-500 hover:bg-rose-500/10 font-bold h-6 px-2 text-[10px] rounded cursor-pointer"
+                                        disabled={busy === i.id}
+                                        onClick={() => validasi(r, "ditolak")}
+                                      >
+                                        Tolak
+                                      </button>
+                                    </div>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -844,29 +789,21 @@ export function Scorecard({
                     </td>
                     {/* Total Bobot */}
                     <td className="py-3 px-2 text-center text-main font-black tabular-nums">
-                      {fmt(totalBobot, 0)}
+                      {fmt(totalBobot, 0)}%
                     </td>
                     {/* Target */}
                     <td className="py-3 px-2 text-center text-emerald-500 font-black tabular-nums bg-emerald-500/10 border-x-2 border-emerald-500/30">
                       –
                     </td>
-                    <td className="py-3 px-2 text-center text-muted">–</td>
                     {/* Realisasi Terisi */}
                     <td className="py-3 px-2 text-center text-blue-500 font-black tabular-nums bg-blue-500/10 border-x-2 border-blue-500/30">
                       {liveRows.filter((x) => x.valStr.trim() !== "").length} Terisi
                     </td>
-                    <td className="py-3 px-2 text-center text-muted">–</td>
-                    <td className="py-3 px-2 text-center text-muted">–</td>
-                    <td className="py-3 px-2 text-center text-muted">–</td>
-                    {/* Rata-rata Skor */}
-                    <td className="py-3 px-2 text-center font-black tabular-nums text-main">
-                      {fmt(avgSkor, 0)}
-                    </td>
                     {/* SKOR KPI TOTAL (HIGHLIGHT BIRU/CYAN SEPERTI DI EXCEL) */}
-                    <td className="py-2 px-1 text-center bg-cyan-500/20 border-2 border-cyan-500 text-cyan-500 dark:text-cyan-300 font-black text-sm tabular-nums shadow-xs">
+                    <td className="py-2 px-1 text-center bg-cyan-500/20 border-2 border-cyan-500 text-cyan-600 dark:text-cyan-300 font-black text-sm tabular-nums shadow-xs">
                       {fmt(total, 1)}
                     </td>
-                    <td colSpan={2} className="py-2 px-3 text-center">
+                    <td className="py-2 px-3 text-center">
                       {bisaIsi && (
                         <button
                           type="button"
