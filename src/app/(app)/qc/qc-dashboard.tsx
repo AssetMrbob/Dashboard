@@ -178,7 +178,7 @@ export function QcDashboard({
                   ? isLeaderOrAdmin && active.creator_id !== me.id
                   : me.role === "super_admin"
               }
-              canForward={isLeaderOrAdmin && active.creator_id !== me.id}
+              canForward={isLeaderOrAdmin && active.creator_id !== me.id && leaders.find((l) => l.id === active.target_leader_id)?.role !== "super_admin"}
               annotations={draftAnn}
               canResubmit={active.creator_id === me.id || me.role === "super_admin"}
               onDone={(m) => {

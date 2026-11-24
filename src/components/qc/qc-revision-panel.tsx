@@ -219,9 +219,9 @@ export function QcRevisionPanel({
           </div>
         )}
 
-        {canResubmit && item.status === "revisi" && (
+        {canResubmit && (item.status === "revisi" || item.status === "ditolak") && (
           <div className="space-y-3 rounded-2xl border border-kobalt/40 p-3">
-            <p className="font-black text-main">Kirim revisi (putaran {nextNo})</p>
+            <p className="font-black text-main">{item.status === "ditolak" ? "Kirim ulang setelah ditolak" : "Kirim revisi"} (putaran {nextNo})</p>
             <p className="text-muted">Tempel link Google Drive baru. Kartu ini tetap sama, hanya putarannya bertambah.</p>
             <div>
               <label className="label" htmlFor="qc-url">Link baru *</label>
@@ -234,7 +234,7 @@ export function QcRevisionPanel({
             {error && <p role="alert" className="text-rose-600 font-semibold">{error}</p>}
             <button type="button" disabled={pending} onClick={() => jalankan(() => resubmitQc({ item: item.id, url, note }))} className="btn-primary">
               <Send className="size-4" />
-              Kirim Revisi
+              {item.status === "ditolak" ? "Kirim Ulang" : "Kirim Revisi"}
             </button>
           </div>
         )}
