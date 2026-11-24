@@ -22,11 +22,22 @@ import { PageHeader } from "@/components/page-header";
 import { Dialog } from "@/components/dialog";
 import { ActionMenu } from "@/components/action-menu";
 import { StatusMessage } from "@/components/status-message";
+import { grade } from "@/lib/skor";
 import { saveMember, resetPassword, setActive, deleteMember } from "./actions";
 
 const ROLE = { super_admin: "Super Admin", leader: "Leader", member: "Member" } as const;
 
-export function MemberList({ me, members, teams }: { me: Profile; members: Profile[]; teams: Team[] }) {
+export function MemberList({
+  me,
+  members,
+  teams,
+  kpiScores = {},
+}: {
+  me: Profile;
+  members: Profile[];
+  teams: Team[];
+  kpiScores?: Record<string, number>;
+}) {
   const isAdmin = me.role === "super_admin";
   const [editing, setEditing] = useState<Profile | "new" | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean }>({ text: "", ok: true });
@@ -255,8 +266,14 @@ export function MemberList({ me, members, teams }: { me: Profile; members: Profi
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold text-muted truncate mt-1.5">
-                      {m.job_title || "Anggota Tim"} · {teamName(m.team_id)}
+                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                      <span className="text-xs font-bold text-muted truncate">
+                        {m.job_title || "Anggota Tim"} · {teamName(m.team_id)}
+                      </span>
+                      <span className="text-muted/60">•</span>
+                      <span className="text-[10px] font-bold text-muted uppercase">
+                        {m.role === "super_admin" ? "Admin" : m.role === "leader" ? "Leader" : "Member"}
+                      </span>
                     </div>
                   </div>
 
@@ -268,28 +285,56 @@ export function MemberList({ me, members, teams }: { me: Profile; members: Profi
                   />
                 </div>
 
-                {/* 2. Informasi Status & Akses Esensial */}
-                <div className="rounded-2xl bg-sunken/80 border border-line p-3.5 flex items-center justify-between">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className={clsx(
-                        "px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border",
-                        m.active
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                          : "bg-merah-soft text-merah border-merah/30"
-                      )}
-                    >
-                      {m.active ? "AKTIF" : "OFF"}
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sunken border border-line text-main">
-                      {m.role === "super_admin" ? "Super Admin" : m.role === "leader" ? "Leader" : "Member"}
-                    </span>
-                  </div>
+                {/* 2. Skor KPI di Tengah Kartu (Sesuai Permintaan: Misal 90/100) */}
+                {(() => {
+                  const score = kpiScores[m.id] ?? 0;
+                  const g = grade(score);
+                  const fmtScore = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(score);
 
-                  <span className={clsx("text-xs font-bold", m.fills_daily ? "text-emerald-500" : "text-muted")}>
-                    {m.fills_daily ? "Wajib Lapor" : "Bebas Lapor"}
-                  </span>
-                </div>
+                  return (
+                    <div className="rounded-2xl bg-sunken/80 border border-line p-3.5">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">
+                            Skor KPI
+                          </div>
+                          <div className="flex items-baseline gap-1 mt-0.5">
+                            <span className="text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                              {fmtScore}
+                            </span>
+                            <span className="text-muted font-bold text-xs">/ 100</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={clsx(
+                              "px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border",
+                              score >= 90
+                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                                : score >= 75
+                                ? "bg-kobalt-soft text-kobalt border-kobalt/30"
+                                : score > 0
+                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                : "bg-sunken text-muted border-line"
+                            )}
+                          >
+                            {g ? `Grade ${g}` : "Belum Ada"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5">
+                        <div className="h-1.5 rounded-full bg-sunken overflow-hidden border border-line/40">
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                            style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* 3. Footer: Email & Tombol Aksi Bersih */}
                 <div className="pt-2 border-t border-line/60 flex items-center justify-between gap-2">

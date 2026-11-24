@@ -308,43 +308,53 @@ export function AntreanValidasi({
             <span className="text-xs text-muted font-bold">{selesai.length} diproses</span>
           </div>
 
-          <div className="divide-y divide-line text-xs">
+          {/* Setiap Keputusan Terakhir Dipisahkan Menjadi Pill Container */}
+          <div className="space-y-2.5">
             {selesai.map((x) => {
               const isValid = x.r.status === "valid";
               return (
                 <div
                   key={x.r.id}
-                  className="py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-sunken/40 px-2 rounded-xl transition-colors"
+                  className="p-3.5 sm:p-4 rounded-2xl sm:rounded-full border border-line bg-sunken/50 hover:bg-sunken flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 transition-colors shadow-xs"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-extrabold text-main">{x.nama}</span>
-                      <span className="text-muted">·</span>
-                      <span className="text-muted font-semibold">{x.ind.name}</span>
-                      <span className="text-muted">·</span>
-                      <span className="font-mono font-bold text-main tabular-nums">
-                        {fmt(Number(x.r.nilai))} {x.ind.unit}
-                      </span>
-                    </div>
-                    {x.r.catatan_validasi && (
-                      <div className="text-muted mt-1 text-[11px]">
-                        Alasan / Catatan: <span className="text-main font-medium">{x.r.catatan_validasi}</span>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <Avatar
+                      name={x.nama}
+                      url={x.avatar ?? null}
+                      size={36}
+                      className="shrink-0 ring-1 ring-emerald-500/20"
+                    />
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-extrabold text-sm text-main">{x.nama}</span>
+                        <span className="text-muted text-xs">·</span>
+                        <span className="text-xs text-kobalt font-bold truncate">{x.ind.name}</span>
+                        <span className="text-muted text-xs">·</span>
+                        <span className="font-mono font-bold text-xs text-main tabular-nums bg-[var(--surface)] px-2 py-0.5 rounded-full border border-line">
+                          {fmt(Number(x.r.nilai))} {x.ind.unit}
+                        </span>
                       </div>
-                    )}
+                      {x.r.catatan_validasi && (
+                        <div className="text-muted mt-1 text-[11px] truncate">
+                          Catatan: <span className="text-main font-medium">{x.r.catatan_validasi}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <span
                     className={clsx(
-                      "inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-black shrink-0 border",
+                      "inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider shrink-0 border shadow-xs",
                       isValid
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                         : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
                     )}
                   >
                     {isValid ? (
-                      <Check className="size-3" strokeWidth={3} />
+                      <Check className="size-3.5" strokeWidth={3} />
                     ) : (
-                      <X className="size-3" strokeWidth={3} />
+                      <X className="size-3.5" strokeWidth={3} />
                     )}
                     {isValid ? "VALID" : "DITOLAK"}
                   </span>

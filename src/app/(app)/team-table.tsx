@@ -19,11 +19,11 @@ import type { MemberStat } from "@/lib/dashboard";
 
 export function TeamTable({
   rows,
-  elapsed,
+  elapsed: _elapsed,
   showTeam,
 }: {
   rows: MemberStat[];
-  elapsed: number;
+  elapsed?: number;
   showTeam: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);

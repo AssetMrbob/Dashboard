@@ -289,7 +289,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             </section>
           )}
 
-          {/* TABEL PERINGKAT LENGKAP */}
+          {/* TABEL PERINGKAT LENGKAP - DIPISAHKAN PILL PER ANGGOTA */}
           <section className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-line">
               <h2 className="text-base font-black text-main">
@@ -298,7 +298,8 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               <span className="text-xs text-muted font-bold">{semua.length} peserta terdaftar</span>
             </div>
 
-            <div className="divide-y divide-line">
+            {/* Setiap Anggota Dipisahkan Menjadi Pill Container Sendiri */}
+            <div className="space-y-2.5">
               {semua.map((o) => {
                 const g = grade(o.skor);
                 const isTop1 = o.peringkat === 1;
@@ -310,31 +311,41 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                     key={o.id}
                     href={href(o.id)}
                     className={clsx(
-                      "py-3.5 px-3 rounded-2xl flex items-center justify-between gap-4 hover:bg-sunken/60 transition-all group",
-                      o.saya && "bg-sunken/40 border border-emerald-500/20"
+                      "p-3.5 sm:p-4 rounded-2xl sm:rounded-full border transition-all duration-200 flex items-center justify-between gap-3 sm:gap-4 group bg-sunken/50 hover:bg-sunken hover:border-emerald-500/50 shadow-xs",
+                      o.saya
+                        ? "border-emerald-500/40 ring-1 ring-emerald-500/20 bg-emerald-500/[0.04]"
+                        : "border-line"
                     )}
                   >
-                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                      {/* Badge Peringkat */}
-                      <div className="size-8 rounded-full grid place-items-center shrink-0 font-black text-xs">
-                        {isTop1 ? (
-                          <span className="size-8 rounded-full bg-amber-500/20 text-amber-500 grid place-items-center">
-                            <Crown className="size-4" />
-                          </span>
-                        ) : isTop2 ? (
-                          <span className="size-8 rounded-full bg-slate-300/20 text-slate-400 grid place-items-center">
-                            <Medal className="size-4" />
-                          </span>
-                        ) : isTop3 ? (
-                          <span className="size-8 rounded-full bg-amber-700/20 text-amber-600 dark:text-amber-500 grid place-items-center">
-                            <Medal className="size-4" />
-                          </span>
-                        ) : (
-                          <span className="text-muted font-bold tabular-nums">#{o.peringkat}</span>
+                    {/* Grup Kiri: Pill Peringkat + Avatar + Nama & Tim Terpadu */}
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      {/* Pill Peringkat */}
+                      <span
+                        className={clsx(
+                          "px-3 py-1 rounded-full text-xs font-black tracking-wider uppercase flex items-center gap-1.5 shrink-0 border",
+                          isTop1
+                            ? "bg-amber-500/20 text-amber-500 border-amber-500/40 shadow-xs"
+                            : isTop2
+                            ? "bg-slate-300/20 text-slate-300 border-slate-400/40"
+                            : isTop3
+                            ? "bg-amber-700/20 text-amber-500 border-amber-700/40"
+                            : "bg-[var(--surface)] text-muted border-line"
                         )}
-                      </div>
+                      >
+                        {isTop1 ? (
+                          <Crown className="size-3.5" />
+                        ) : isTop2 || isTop3 ? (
+                          <Medal className="size-3.5" />
+                        ) : null}
+                        #{o.peringkat}
+                      </span>
 
-                      <Avatar name={o.nama} url={o.avatar} size={40} className="shrink-0 ring-1 ring-line" />
+                      <Avatar
+                        name={o.nama}
+                        url={o.avatar}
+                        size={40}
+                        className="shrink-0 ring-2 ring-emerald-500/20"
+                      />
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -342,7 +353,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                             {o.nama}
                           </span>
                           {o.saya && (
-                            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-kobalt text-white dark:text-black">
+                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-kobalt text-white dark:text-black shrink-0">
                               Saya
                             </span>
                           )}
@@ -353,9 +364,9 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                       </div>
                     </div>
 
-                    {/* Progress Bar di Layar Sedang/Besar */}
-                    <div className="hidden sm:block w-32 shrink-0">
-                      <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                    {/* Tengah: Progress Bar Halus di Layar Sedang & Besar */}
+                    <div className="hidden md:block w-36 shrink-0">
+                      <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden border border-line/40">
                         <div
                           className="h-full rounded-full bg-emerald-500 transition-all duration-700"
                           style={{ width: `${Math.max(0, Math.min(100, o.skor))}%` }}
@@ -363,19 +374,30 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                       </div>
                     </div>
 
-                    {/* Skor & Grade */}
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="text-right">
-                        <div className="text-base font-black text-main tabular-nums group-hover:text-emerald-500 transition-colors">
+                    {/* Kanan: Pill Skor KPI */}
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="px-3.5 py-1.5 rounded-full bg-[var(--surface)] border border-line font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-xs">
+                        <span className="text-emerald-500 dark:text-emerald-400 tabular-nums font-black">
                           {fmt(o.skor)}
-                          <span className="text-xs text-muted font-medium ml-0.5">/ 100</span>
-                        </div>
-                        <div className="text-[10px] font-extrabold text-muted">
+                        </span>
+                        <span className="text-muted font-bold text-xs">/ 100</span>
+                        <span
+                          className={clsx(
+                            "ml-1 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wider uppercase",
+                            g === "A" || g === "B"
+                              ? "bg-emerald-500/15 text-emerald-500"
+                              : g === "C"
+                              ? "bg-amber-500/15 text-amber-500"
+                              : "bg-rose-500/15 text-rose-500"
+                          )}
+                        >
                           Grade {g || "–"}
-                        </div>
+                        </span>
                       </div>
 
-                      <ChevronRight className="size-4 text-muted group-hover:text-main group-hover:translate-x-0.5 transition-all" />
+                      <div className="size-7 rounded-full bg-[var(--surface)] border border-line grid place-items-center text-muted group-hover:text-main group-hover:border-emerald-500/50 transition-colors shrink-0">
+                        <ChevronRight className="size-3.5" />
+                      </div>
                     </div>
                   </Link>
                 );
