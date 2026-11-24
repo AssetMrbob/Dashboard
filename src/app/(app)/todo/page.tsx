@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
 import { getMe, isLeaderOrAdmin } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import { todayWib } from "@/lib/date";
-import type { OutputType, Project, Todo } from "@/lib/types";
+import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { PROJECT_FIELDS } from "@/lib/types";
 import { cekError } from "@/lib/query-error";
 import { TodoBoard } from "./todo-board";
@@ -14,10 +13,16 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const today = todayWib();
   const canSwitch = isLeaderOrAdmin(profile);
-  const members = canSwitch ? await visibleMembers(supabase) : [profile];
+  // Pimpinan melihat semua anggota yang wajib lapor, DAN dirinya sendiri (Bayu tidak wajib lapor,
+  // tetapi tetap boleh punya to-do). Diri sendiri selalu di urutan pertama dan jadi pilihan awal.
+  // To-do pimpinan tidak ikut hitungan disiplin tim karena statistik hanya memakai yang wajib lapor.
+  let members: Profile[] = [profile];
+  if (canSwitch) {
+    const others = (await visibleMembers(supabase)).filter((m) => m.id !== profile.id);
+    members = [profile, ...others];
+  }
 
-  const userId = sp.u && members.some((m) => m.id === sp.u) ? sp.u : profile.fills_daily ? profile.id : members[0]?.id;
-  if (!userId) redirect("/");
+  const userId = sp.u && members.some((m) => m.id === sp.u) ? sp.u : profile.id;
   const target = members.find((m) => m.id === userId)!;
   const date = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
 
@@ -30,7 +35,10 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
   const [todosRes, outputRes, catsRes, pendingRes, projectsRes] = await Promise.all([
     supabase.from("todos").select("*").eq("user_id", userId).eq("date", date)
       .order("done").order("start_time", { nullsFirst: false }).order("sort_order").returns<Todo[]>(),
-    supabase.from("output_types").select("*").eq("team_id", target.team_id ?? "").order("sort_order").returns<OutputType[]>(),
+    // Akun tanpa tim (Bayu) tidak punya jenis output.
+    target.team_id
+      ? supabase.from("output_types").select("*").eq("team_id", target.team_id).order("sort_order").returns<OutputType[]>()
+      : Promise.resolve({ data: [] as OutputType[], error: null }),
     supabase.from("todos").select("category").eq("user_id", userId).not("category", "is", null)
       .order("created_at", { ascending: false }).limit(200),
     canSwitch

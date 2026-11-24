@@ -5,7 +5,9 @@ import clsx from "clsx";
 import { Plus, Trash2, Copy, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { KpiIndicator, KpiSource, Period, Profile, Team } from "@/lib/types";
-import { formatDate } from "@/lib/date";
+import { formatDate, todayWib, workdaysBetween } from "@/lib/date";
+import { InsightList, KpiStrip } from "@/components/kpi-strip";
+import { kpiTargetInsights, kpiTargetSummary, kpiTargetTiles } from "@/lib/insight";
 import { pesanError } from "@/lib/errors";
 import { PageHeader } from "@/components/page-header";
 import { StatusMessage } from "@/components/status-message";
@@ -90,6 +92,9 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
   const grouped = teams.map((t) => ({ team: t, people: members.filter((m) => m.team_id === t.id) })).filter((g) => g.people.length);
   const noTeam = members.filter((m) => !m.team_id);
 
+  // Dihitung dari baris yang sedang tampil, jadi ikut berubah saat leader mengedit sebelum menyimpan.
+  const ksum = kpiTargetSummary(rows, period, todayWib(), workdaysBetween);
+
   return (
     <div>
       <PageHeader title="Target KPI" subtitle="Indikator, bobot, dan target per orang per periode." action={
@@ -109,6 +114,11 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
           </select>
         </>
       } />
+
+      <div className="space-y-3 mb-5">
+        <KpiStrip tiles={kpiTargetTiles(ksum)} label={`Ringkasan target KPI ${user.nickname}`} />
+        <InsightList items={kpiTargetInsights(ksum, user.nickname)} title="Insight target KPI" />
+      </div>
 
       <div className={clsx("card overflow-hidden transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line">

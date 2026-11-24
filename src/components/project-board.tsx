@@ -12,6 +12,8 @@ import { diffDays, formatDate } from "@/lib/date";
 import { ApprovalPill } from "@/lib/project-ui";
 import { pesanError } from "@/lib/errors";
 import { StatusMessage } from "@/components/status-message";
+import { InsightList, KpiStrip } from "@/components/kpi-strip";
+import { projectInsights, projectSummary, projectTiles } from "@/lib/insight";
 
 const COLUMNS: ProjectStatus[] = ["belum_mulai", "berjalan", "selesai"];
 
@@ -35,13 +37,15 @@ export function DeadlineNote({ p, today }: { p: Pick<Project, "deadline" | "stat
 
 type View = "tugas" | "arsip" | "tabel";
 
-export function ProjectBoard({ initial, today, owner, members = [], canEdit, toolbar }: {
+export function ProjectBoard({ initial, today, owner, members = [], canEdit, toolbar, summary = "penuh" }: {
   initial: Project[];
   today: string;
   owner: Profile;              // pemilik project baru
   members?: Profile[];         // untuk avatar bila menampilkan banyak orang
   canEdit: boolean;
   toolbar?: React.ReactNode;   // filter tambahan (halaman Target Mingguan)
+  /** Strip KPI di atas papan. "penuh" = angka + insight, "ringkas" = angka saja, "tidak" = tanpa. Sama di To-do dan Target Mingguan. */
+  summary?: "penuh" | "ringkas" | "tidak";
 }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
@@ -58,6 +62,8 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, too
 
   const active = items.filter((p) => !p.archived);
   const archived = items.filter((p) => p.archived);
+  // Dihitung dari state lokal, jadi angka ikut berubah saat kartu dipindah atau diubah.
+  const sum = useMemo(() => projectSummary(items, today), [items, today]);
 
   async function create(status: ProjectStatus = "belum_mulai") {
     if (busy) return;
@@ -93,6 +99,12 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, too
 
   return (
     <div>
+      {summary !== "tidak" && (
+        <div className="space-y-3 mb-4">
+          <KpiStrip tiles={projectTiles(sum)} label="Ringkasan target mingguan" />
+          {summary === "penuh" && <InsightList items={projectInsights(sum)} title="Insight target" />}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <div className="flex items-center gap-1 overflow-x-auto">
           <button className={tabCls(view === "tugas")} aria-pressed={view === "tugas"} onClick={() => setView("tugas")}><LineChart className="size-4" aria-hidden />Tugas</button>

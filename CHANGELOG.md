@@ -2,6 +2,14 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 24 Nov 2026 — To-do Bayu, Target Mingguan seragam, strip KPI dan insight (branch, menunggu SETUJU Owner)
+
+Permintaan Owner. Dikerjakan Mbak Ayu (Frontend) dan Mas Joko (logika insight). Belum masuk main.
+- To-do: Bayu (super admin) kini punya To-do sendiri, urutan pertama dan pilihan awal. Tidak ada perubahan database: aturan akses sudah mengizinkan. To-do Bayu tidak ikut hitungan disiplin tim dan tidak muncul di Aktivitas terbaru.
+- Project di To-do dan Target Mingguan memang sudah satu tabel. Kini juga satu nama ("Target Mingguan"), satu komponen papan, dan angka ringkasan yang sama. Di To-do ada tautan "Buka halaman lengkap" ke orang yang sama.
+- Laporan Tim: strip angka, insight, tabel per anggota, tren, dan kalender disiplin di atas rekap harian.
+- To-do, Target Mingguan, Target KPI: strip angka dan insight di bagian atas. Aturan insight ada di `src/lib/insight.ts` (35 tes baru).
+
 ## 23 Nov 2026 — Perbaikan pembaruan paket (Dependabot)
 
 Dikerjakan DevOps (pipeline & deploy), diuji QA.

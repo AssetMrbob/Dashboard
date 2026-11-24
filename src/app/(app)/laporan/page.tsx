@@ -9,10 +9,10 @@ import { RekapLaporanAdmin } from "./rekap-admin";
 export const metadata = { title: "Laporan Harian" };
 
 export default async function LaporanPage() {
-  const { supabase, profile, team } = await getMe();
+  const { supabase, profile, team, teams } = await getMe();
   // Super admin: rekap hanya-lihat semua anggota. Peran lain yang tidak wajib lapor: kembali ke dashboard.
   if (!profile.fills_daily) {
-    if (profile.role === "super_admin") return <RekapLaporanAdmin supabase={supabase} />;
+    if (profile.role === "super_admin") return <RekapLaporanAdmin supabase={supabase} teams={teams} />;
     redirect("/");
   }
   const today = todayWib();

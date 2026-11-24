@@ -14,6 +14,9 @@ import { Avatar } from "@/components/avatar";
 import { ProjectBoard } from "@/components/project-board";
 import { PageHeader } from "@/components/page-header";
 import { StatusMessage } from "@/components/status-message";
+import { InsightList, KpiStrip } from "@/components/kpi-strip";
+import { todoInsights, todoSummary, todoTiles } from "@/lib/insight";
+import Link from "next/link";
 
 type Props = {
   me: Profile;
@@ -84,6 +87,8 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
   const tomorrow = addDays(today, 1);
   const doneCount = todos.filter((t) => t.done).length;
   const sorted = [...todos].sort(sortTodos);
+  const sum = todoSummary(todos, today);
+  const canApprove = me.role !== "member";
 
   // Dari notifikasi `/todo?approval=1`: langsung ke bagian "Menunggu persetujuan".
   useEffect(() => {
@@ -247,6 +252,11 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
         </div>
       </div>
 
+      <div className="space-y-3 my-4">
+        <KpiStrip tiles={todoTiles(sum, canApprove ? pending.length : undefined)} label={`Ringkasan to-do ${formatDate(date)}`} />
+        <InsightList items={todoInsights(sum, { isOwn, name: target.nickname, isToday: date === today, pendingAcc: canApprove ? pending.length : 0 })} title="Insight hari ini" />
+      </div>
+
       <StatusMessage message={error} onClose={() => setError("")} className="my-2" />
 
       <div className={clsx("transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
@@ -304,10 +314,13 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
         </div>
       </div>
 
-      {/* Project (Target Mingguan) */}
+      {/* Target Mingguan: papan dan angka yang sama persis dengan halaman Target Mingguan */}
       <section className="mt-12" aria-labelledby="judul-project">
-        <h2 id="judul-project" className="text-xl font-extrabold tracking-tight mb-3">Project</h2>
-        <ProjectBoard initial={projects} today={today} owner={target} canEdit={canEdit} />
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+          <h2 id="judul-project" className="text-xl font-extrabold tracking-tight">Target Mingguan{isOwn ? "" : ` ${target.nickname}`}</h2>
+          <Link href={`/target-mingguan?u=${target.id}`} className="text-sm font-semibold text-kobalt hover:underline">Buka halaman lengkap</Link>
+        </div>
+        <ProjectBoard initial={projects} today={today} owner={target} canEdit={canEdit} summary="ringkas" />
       </section>
     </div>
   );

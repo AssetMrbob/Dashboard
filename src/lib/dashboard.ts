@@ -32,7 +32,7 @@ export async function loadDashboard(supabase: SupabaseClient, members: Profile[]
     supabase.rpc("dash_daily", { p_start: start, p_end: end }),
     supabase.from("daily_reports").select("user_id, date, on_time, submitted_at, notes, problems, todo_summary")
       .in("user_id", ids).gte("date", start).lte("date", end).returns<ReportRow[]>(),
-    supabase.rpc("dash_activity", { p_limit: 8 }),
+    supabase.rpc("dash_activity", { p_limit: 30 }),
     supabase.from("todos").select("id", { count: "exact", head: true }).eq("approval", "menunggu").eq("done", true),
   ]);
   for (const [r, k] of [[dailyRes, "statistik harian"], [reportsRes, "laporan"], [activityRes, "aktivitas"], [pendingRes, "to-do menunggu ACC"]] as const) {
@@ -86,7 +86,7 @@ export async function loadDashboard(supabase: SupabaseClient, members: Profile[]
     };
   });
 
-  return { today, period: period ?? null, workdays, elapsed, stats, trend, activity: (activity ?? []) as Activity[], pending: pending ?? 0 };
+  return { today, period: period ?? null, workdays, elapsed, stats, trend, activity: ((activity ?? []) as Activity[]).filter((a) => ids.includes(a.user_id)).slice(0, 8), pending: pending ?? 0 };
 }
 
 export function disciplineTone(p: number): "good" | "info" | "warn" | "bad" {
