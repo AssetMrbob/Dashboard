@@ -242,11 +242,11 @@ export function MemberList({ me, members, teams }: { me: Profile; members: Profi
                   !m.active ? "opacity-60 border-line" : "border-line"
                 )}
               >
-                {/* 1. Header: Nama Besar, Status Badge, dan Avatar */}
+                {/* 1. Header: Nama & Avatar Bulat */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-2xl font-black text-main tracking-tight leading-none truncate">
+                      <h3 className="text-xl sm:text-2xl font-black text-main tracking-tight leading-none truncate">
                         {m.nickname}
                       </h3>
                       {m.id === me.id && (
@@ -255,78 +255,43 @@ export function MemberList({ me, members, teams }: { me: Profile; members: Profi
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 mt-2 flex-wrap">
-                      <span
-                        className={clsx(
-                          "px-3 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border",
-                          m.active
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                            : "bg-merah-soft text-merah border-merah/30"
-                        )}
-                      >
-                        {m.active ? "AKTIF" : "NONAKTIF"}
-                      </span>
-                      <span className="text-xs font-bold text-muted truncate">
-                        · {teamName(m.team_id)}
-                      </span>
+                    <div className="text-xs font-bold text-muted truncate mt-1.5">
+                      {m.job_title || "Anggota Tim"} · {teamName(m.team_id)}
                     </div>
                   </div>
 
                   <Avatar
                     name={m.nickname}
                     url={m.avatar_url}
-                    size={52}
+                    size={48}
                     className="ring-2 ring-emerald-500/30 shrink-0"
                   />
                 </div>
 
-                {/* 2. Grid 4 Informasi Inti: ROLE, TIM, LAPORAN, STATUS */}
-                <div className="rounded-2xl bg-sunken/80 border border-line p-3.5 grid grid-cols-4 gap-1 text-center">
-                  <div>
-                    <div className="text-xs sm:text-sm font-black text-main truncate">
-                      {m.role === "super_admin" ? "Admin" : m.role === "leader" ? "Leader" : "Member"}
-                    </div>
-                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                      ROLE
-                    </div>
+                {/* 2. Informasi Status & Akses Esensial */}
+                <div className="rounded-2xl bg-sunken/80 border border-line p-3.5 flex items-center justify-between">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={clsx(
+                        "px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border",
+                        m.active
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                          : "bg-merah-soft text-merah border-merah/30"
+                      )}
+                    >
+                      {m.active ? "AKTIF" : "OFF"}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sunken border border-line text-main">
+                      {m.role === "super_admin" ? "Super Admin" : m.role === "leader" ? "Leader" : "Member"}
+                    </span>
                   </div>
-                  <div>
-                    <div className="text-xs sm:text-sm font-black text-main truncate">
-                      {teamName(m.team_id)}
-                    </div>
-                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                      TIM
-                    </div>
-                  </div>
-                  <div>
-                    <div className={clsx("text-xs sm:text-sm font-black truncate", m.fills_daily ? "text-emerald-500" : "text-muted")}>
-                      {m.fills_daily ? "Wajib" : "Bebas"}
-                    </div>
-                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                      LAPORAN
-                    </div>
-                  </div>
-                  <div>
-                    <div className={clsx("text-xs sm:text-sm font-black truncate", m.active ? "text-emerald-500" : "text-merah")}>
-                      {m.active ? "Aktif" : "Off"}
-                    </div>
-                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                      STATUS
-                    </div>
-                  </div>
-                </div>
 
-                {/* 3. Highlight Box: Jabatan */}
-                <div className="rounded-2xl bg-sunken/80 border border-line px-4 py-3 flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
-                    JABATAN
-                  </span>
-                  <span className="text-sm font-black text-emerald-500 dark:text-emerald-400 truncate max-w-[60%] text-right">
-                    {m.job_title || "Anggota Tim"}
+                  <span className={clsx("text-xs font-bold", m.fills_daily ? "text-emerald-500" : "text-muted")}>
+                    {m.fills_daily ? "Wajib Lapor" : "Bebas Lapor"}
                   </span>
                 </div>
 
-                {/* 4. Footer: Email & Tombol Aksi Bersih */}
+                {/* 3. Footer: Email & Tombol Aksi Bersih */}
                 <div className="pt-2 border-t border-line/60 flex items-center justify-between gap-2">
                   <div className="text-xs text-muted truncate font-mono flex items-center gap-1.5 min-w-0">
                     <Mail className="size-3.5 text-muted shrink-0" />

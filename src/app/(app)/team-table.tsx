@@ -143,12 +143,6 @@ export function TeamTable({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredRows.map((r) => {
             const isExpanded = open === r.id;
-            const donePct = r.periodTotal
-              ? Math.round((r.periodDone / r.periodTotal) * 100)
-              : r.periodDone > 0
-              ? 100
-              : 0;
-            const avgRate = elapsed > 0 ? (r.periodDone / elapsed).toFixed(1) : "0.0";
 
             return (
               <div
@@ -158,119 +152,88 @@ export function TeamTable({
                   isExpanded ? "border-emerald-500/50 ring-2 ring-emerald-500/20" : "border-line"
                 )}
               >
-                {/* 1. Header Kartu: Nama Besar, Status Badge, dan Avatar Bulat */}
+                {/* 1. Header Kartu: Nama & Tim + Avatar Bulat */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-2xl font-black text-main tracking-tight leading-none truncate">
+                    <h3 className="text-xl sm:text-2xl font-black text-main tracking-tight leading-none truncate">
                       {r.nickname}
                     </h3>
-                    <div className="flex items-center gap-2 mt-2 flex-wrap">
-                      <span
-                        className={clsx(
-                          "px-3 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border",
-                          r.discipline >= 90
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                            : r.discipline >= 75
-                            ? "bg-kobalt-soft text-kobalt border-kobalt/30"
-                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                        )}
-                      >
-                        {r.discipline >= 90 ? "BAGUS" : r.discipline >= 75 ? "DISIPLIN" : "CUKUP"}
-                      </span>
-                      {showTeam && (
-                        <span className="text-xs font-bold text-muted truncate">
-                          · {r.teamName}
-                        </span>
-                      )}
+                    <div className="text-xs font-bold text-muted truncate mt-1.5">
+                      {r.job || "Anggota Tim"} {showTeam && `· ${r.teamName}`}
                     </div>
                   </div>
 
                   <Avatar
                     name={r.nickname}
                     url={r.avatar}
-                    size={52}
+                    size={48}
                     className="ring-2 ring-emerald-500/30 shrink-0"
                   />
                 </div>
 
-                {/* 2. Grid 4 Metrik Utama: PROJECTS, NO REVISI, REVISI, NILAI */}
-                <div className="rounded-2xl bg-sunken/80 border border-line p-3.5 grid grid-cols-4 gap-1 text-center">
-                  <div>
-                    <div className="text-xl sm:text-2xl font-black text-main tabular-nums">
-                      {r.periodTotal || r.periodDone}
+                {/* 2. Skor KPI Sementara (Bersih & Fokus: Misal 94/100) */}
+                <div className="rounded-2xl bg-sunken/80 border border-line p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">
+                        Skor KPI Sementara
+                      </div>
+                      <div className="flex items-baseline gap-1 mt-1">
+                        <span className="text-3xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                          {r.discipline}
+                        </span>
+                        <span className="text-muted font-bold text-sm">/ 100</span>
+                      </div>
                     </div>
-                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                      PROJECTS
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xl sm:text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
-                      {r.periodDone}
-                    </div>
-                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                      NO REVISI
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xl sm:text-2xl font-black text-amber-500 dark:text-amber-400 tabular-nums">
-                      {r.approved}
-                    </div>
-                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                      REVISI
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xl sm:text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
-                      {r.discipline}%
-                    </div>
-                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                      NILAI
-                    </div>
-                  </div>
-                </div>
 
-                {/* 3. Dua Batang Progres Halus: No Revisi & Nilai Revisi */}
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
-                      <span className="text-muted">No Revisi</span>
-                      <span className="font-extrabold text-main tabular-nums">{donePct}%</span>
-                    </div>
+                    <span
+                      className={clsx(
+                        "px-3 py-1 rounded-full text-[11px] font-black tracking-wider uppercase border",
+                        r.discipline >= 90
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                          : r.discipline >= 75
+                          ? "bg-kobalt-soft text-kobalt border-kobalt/30"
+                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                      )}
+                    >
+                      {r.discipline >= 90 ? "BAGUS" : r.discipline >= 75 ? "DISIPLIN" : "CUKUP"}
+                    </span>
+                  </div>
+
+                  {/* Satu Progress Bar Halus */}
+                  <div className="mt-3">
                     <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
                       <div
                         className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                        style={{ width: `${donePct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
-                      <span className="text-muted">Nilai Revisi</span>
-                      <span className="font-extrabold text-emerald-500 dark:text-emerald-400 tabular-nums">
-                        {r.discipline}%
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
-                      <div
-                        className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                        style={{ width: `${r.discipline}%` }}
+                        style={{ width: `${Math.min(100, Math.max(0, r.discipline))}%` }}
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* 4. Banner Rata-Rata Revisi */}
-                <div className="rounded-2xl bg-sunken/80 border border-line px-4 py-3 flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
-                    RATA-RATA REVISI
-                  </span>
-                  <span className="text-base font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
-                    {avgRate}x / project
-                  </span>
+                {/* 3. Ringkasan Kinerja Esensial: To-do Tuntas & Output ACC */}
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                    <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
+                      To-do Tuntas
+                    </div>
+                    <div className="font-black text-main mt-0.5 tabular-nums">
+                      <span className="text-emerald-500 dark:text-emerald-400 font-black">{r.periodDone}</span>
+                      <span className="text-muted font-medium ml-1">/ {r.periodTotal || r.periodDone}</span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                    <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
+                      Output ACC
+                    </div>
+                    <div className="font-black text-amber-500 dark:text-amber-400 mt-0.5 tabular-nums">
+                      {r.approved} <span className="text-muted font-medium text-[11px]">revisi</span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* 5. Footer: Alert / Status & Tombol Lihat Detail */}
+                {/* 4. Footer: Alert Status & Tombol Detail */}
                 <div className="pt-2 border-t border-line/60 space-y-2">
                   <div className="text-xs text-muted truncate">
                     {r.todayReport?.problems ? (
@@ -282,7 +245,7 @@ export function TeamTable({
                       <div className="flex items-center gap-1.5 truncate">
                         <span className="text-emerald-500 font-bold shrink-0">✓</span>
                         <span className="truncate">
-                          Laporan: <strong className="text-main font-semibold">{formatTime(r.todayReport.submitted_at)} WIB</strong> ({r.todayReport.on_time ? "Tepat" : "Telat"})
+                          Lapor: <strong className="text-main font-semibold">{formatTime(r.todayReport.submitted_at)} WIB</strong> ({r.todayReport.on_time ? "Tepat" : "Telat"})
                         </span>
                       </div>
                     ) : (

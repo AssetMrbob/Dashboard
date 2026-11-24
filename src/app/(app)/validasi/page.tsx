@@ -28,20 +28,23 @@ export default async function ValidasiPage() {
   cekError(e3, "periode");
   const userIds = [...new Set(list.map((r) => r.user_id))];
   const { data: people, error: e4 } = userIds.length
-    ? await supabase.from("profiles").select("id,nickname,job_title").in("id", userIds)
+    ? await supabase.from("profiles").select("id,nickname,job_title,avatar_url").in("id", userIds)
     : { data: [], error: null };
   cekError(e4, "anggota");
 
   const indMap = new Map((inds ?? []).map((i) => [i.id, i]));
   const perMap = new Map((periods ?? []).map((p) => [p.id, p]));
-  const orang = new Map((people ?? []).map((p: { id: string; nickname: string; job_title: string }) => [p.id, p]));
+  const orang = new Map((people ?? []).map((p: { id: string; nickname: string; job_title: string; avatar_url: string | null }) => [p.id, p]));
 
   const items: ItemValidasi[] = list.flatMap((r) => {
     const ind = indMap.get(r.indicator_id);
     if (!ind) return [];
     const per = perMap.get(ind.period_id);
+    const p = orang.get(r.user_id);
     return [{
-      r, ind, nama: orang.get(r.user_id)?.nickname ?? "?",
+      r, ind, nama: p?.nickname ?? "?",
+      avatar: p?.avatar_url ?? null,
+      jobTitle: p?.job_title ?? null,
       periode: per ? `${per.start_date} – ${per.end_date}` : "",
       milikSendiri: r.user_id === profile.id,
     }];

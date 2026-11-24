@@ -716,121 +716,88 @@ async function MyDashboard({
         {/* Kartu Performa Individual Saya (Desain Rujukan) */}
         <div className="lg:col-span-5">
           <div className="card p-5 sm:p-6 rounded-3xl border border-line hover:border-emerald-500/50 transition-all duration-300 hover:shadow-[0_4px_24px_rgba(16,185,129,0.08)] flex flex-col justify-between gap-4 h-full bg-[var(--surface)]">
-            {/* 1. Header: Nama Besar, Status Badge, dan Avatar */}
+            {/* 1. Header: Nama & Tim + Avatar */}
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-2xl font-black text-main tracking-tight leading-none truncate">
+                <h3 className="text-xl sm:text-2xl font-black text-main tracking-tight leading-none truncate">
                   {profile.nickname}
                 </h3>
-                <div className="flex items-center gap-2 mt-2 flex-wrap">
-                  <span
-                    className={clsx(
-                      "px-3 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border",
-                      me.discipline >= 90
-                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                        : me.discipline >= 75
-                        ? "bg-kobalt-soft text-kobalt border-kobalt/30"
-                        : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                    )}
-                  >
-                    {me.discipline >= 90 ? "BAGUS" : me.discipline >= 75 ? "DISIPLIN" : "CUKUP"}
-                  </span>
-                  <span className="text-xs font-bold text-muted truncate">
-                    · {teams.find((t) => t.id === profile.team_id)?.name ?? "Anggota Tim"}
-                  </span>
+                <div className="text-xs font-bold text-muted truncate mt-1.5">
+                  {profile.job_title || "Anggota Tim"} · {teams.find((t) => t.id === profile.team_id)?.name ?? "Semua Tim"}
                 </div>
               </div>
 
               <Avatar
                 name={profile.nickname}
                 url={profile.avatar_url}
-                size={52}
+                size={48}
                 className="ring-2 ring-emerald-500/30 shrink-0"
               />
             </div>
 
-            {/* 2. Grid 4 Metrik: PROJECTS, NO REVISI, REVISI, NILAI */}
-            <div className="rounded-2xl bg-sunken/80 border border-line p-3.5 grid grid-cols-4 gap-1 text-center">
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-main tabular-nums">
-                  {me.periodTotal || me.periodDone}
+            {/* 2. Skor KPI Sementara (Bersih & Fokus: Misal 94/100) */}
+            <div className="rounded-2xl bg-sunken/80 border border-line p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">
+                    Skor KPI Sementara
+                  </div>
+                  <div className="flex items-baseline gap-1 mt-1">
+                    <span className="text-3xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                      {me.discipline}
+                    </span>
+                    <span className="text-muted font-bold text-sm">/ 100</span>
+                  </div>
                 </div>
-                <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                  PROJECTS
-                </div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
-                  {me.periodDone}
-                </div>
-                <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                  NO REVISI
-                </div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-amber-500 dark:text-amber-400 tabular-nums">
-                  {me.approved}
-                </div>
-                <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                  REVISI
-                </div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
-                  {me.discipline}%
-                </div>
-                <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
-                  NILAI
-                </div>
-              </div>
-            </div>
 
-            {/* 3. Dua Batang Progres Halus: No Revisi & Nilai Revisi */}
-            <div className="space-y-3">
-              <div>
-                <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
-                  <span className="text-muted">No Revisi</span>
-                  <span className="font-extrabold text-main tabular-nums">
-                    {me.periodTotal ? Math.round((me.periodDone / me.periodTotal) * 100) : 100}%
-                  </span>
-                </div>
+                <span
+                  className={clsx(
+                    "px-3 py-1 rounded-full text-[11px] font-black tracking-wider uppercase border",
+                    me.discipline >= 90
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                      : me.discipline >= 75
+                      ? "bg-kobalt-soft text-kobalt border-kobalt/30"
+                      : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                  )}
+                >
+                  {me.discipline >= 90 ? "BAGUS" : me.discipline >= 75 ? "DISIPLIN" : "CUKUP"}
+                </span>
+              </div>
+
+              {/* Satu Progress Bar Halus */}
+              <div className="mt-3">
                 <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
                   <div
                     className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                    style={{
-                      width: `${me.periodTotal ? Math.round((me.periodDone / me.periodTotal) * 100) : 100}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
-                  <span className="text-muted">Nilai Revisi</span>
-                  <span className="font-extrabold text-emerald-500 dark:text-emerald-400 tabular-nums">
-                    {me.discipline}%
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
-                  <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                    style={{ width: `${me.discipline}%` }}
+                    style={{ width: `${Math.min(100, Math.max(0, me.discipline))}%` }}
                   />
                 </div>
               </div>
             </div>
 
-            {/* 4. Banner Rata-Rata Revisi */}
-            <div className="rounded-2xl bg-sunken/80 border border-line px-4 py-3 flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
-                RATA-RATA REVISI
-              </span>
-              <span className="text-base font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
-                {d.elapsed.length > 0 ? (me.periodDone / d.elapsed.length).toFixed(1) : "0.0"}x / project
-              </span>
+            {/* 3. Ringkasan Kinerja Esensial: To-do Tuntas & Output ACC */}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
+                  To-do Tuntas
+                </div>
+                <div className="font-black text-main mt-0.5 tabular-nums">
+                  <span className="text-emerald-500 dark:text-emerald-400 font-black">{me.periodDone}</span>
+                  <span className="text-muted font-medium ml-1">/ {me.periodTotal || me.periodDone}</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
+                  Output ACC
+                </div>
+                <div className="font-black text-amber-500 dark:text-amber-400 mt-0.5 tabular-nums">
+                  {me.approved} <span className="text-muted font-medium text-[11px]">revisi</span>
+                </div>
+              </div>
             </div>
 
-            {/* 5. Footer */}
+            {/* 4. Footer */}
             <div className="pt-2 border-t border-line/60 flex items-center justify-between text-xs">
               <span className="text-muted">
                 {report ? (

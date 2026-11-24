@@ -1,11 +1,6 @@
 import clsx from "clsx";
 import Link from "next/link";
-import "@fontsource/poppins/500.css";
-import "@fontsource/poppins/600.css";
-import "@fontsource/poppins/700.css";
-import "@fontsource/poppins/800.css";
-import "@fontsource/poppins/900.css";
-import { Crown, Medal, Trophy, Users, Gauge, BadgeCheck, TrendingUp } from "lucide-react";
+import { Crown, Medal, Trophy, Users, Gauge, BadgeCheck, TrendingUp, ChevronRight } from "lucide-react";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
@@ -14,83 +9,32 @@ import { grade } from "@/lib/skor";
 import { formatDate } from "@/lib/date";
 import type { KpiIndicator, KpiRealisasi, Period, Profile } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
+import { Avatar } from "@/components/avatar";
 import { PeriodSelect } from "./period-select";
 
 export const metadata = { title: "Leaderboard" };
 const fmt = (n: number, d = 1) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);
 
-/** Warna skor mengikuti grade rapor (A/B hijau, C oranye, di bawahnya merah); selalu disertai huruf grade. */
-function nada(skor: number): { warna: string; grade: string } {
-  const g = grade(skor);
-  if (g === "A" || g === "B") return { warna: "var(--lb-ok)", grade: g };
-  if (g === "C") return { warna: "var(--lb-mid)", grade: g };
-  if (skor > 0) return { warna: "var(--lb-bad)", grade: "–" };
-  return { warna: "var(--muted)", grade: "–" };
-}
-
-function Stat({ icon: Icon, label, value, sub, warna }: { icon: typeof Users; label: string; value: string; sub?: string; warna: string }) {
-  return (
-    <li className="glass p-4 min-w-0">
-      <div className="lb-stat-bar" style={{ background: warna }} aria-hidden />
-      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-        <Icon className="size-3.5" aria-hidden />{label}
-      </div>
-      <div className="mt-2 text-[30px] leading-none font-black tracking-tight tabular-nums">{value}</div>
-      {sub && <div className="mt-1.5 text-xs text-muted">{sub}</div>}
-    </li>
-  );
-}
-
 type Orang = BarisPeringkat & { avatar: string | null; slug: string | null; saya: boolean };
-
-const warnaSkor = (skor: number) => nada(skor).warna;
-const inisial = (nama: string) => nama.slice(0, 2).toUpperCase();
-
-/** Foto bila ada; kalau tidak, inisial di atas warna tema (bukan emoji). */
-function Foto({ o, ukuran }: { o: Orang; ukuran: number }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  if (o.avatar) return <img src={o.avatar} alt={o.nama} />;
-  return <div className="grid place-items-center font-black bg-kobalt-soft text-kobalt" style={{ fontSize: ukuran }}>{inisial(o.nama)}</div>;
-}
-
-function Podium({ top, href }: { top: Orang[]; href: (id: string) => string }) {
-  // Urutan tampil: juara 2, juara 1, juara 3 (juara 1 di tengah).
-  const susunan = [top[1], top[0], top[2]].filter(Boolean) as Orang[];
-  return (
-    <ol className={clsx("lb-podium", top.length === 1 && "n1", top.length === 2 && "n2")} aria-label="Tiga peringkat teratas">
-      {susunan.map((o) => {
-        const rank = top.indexOf(o) + 1;
-        return (
-          <li key={o.id} className="contents">
-            <Link href={href(o.id)} className={`podium-col rank-${rank}`}>
-              <div className="podium-avatar-wrap">
-                <div className="podium-medal" aria-hidden>{rank === 1 ? <Crown className="size-full" fill="currentColor" /> : <Medal className="size-full" fill="currentColor" />}</div>
-                <div className="podium-avatar"><Foto o={o} ukuran={rank === 1 ? 28 : rank === 2 ? 22 : 20} /></div>
-              </div>
-              <div className="podium-name-label"><span className="sr-only">Peringkat {rank}: </span>{o.nama}</div>
-              <div className="podium-pillar">
-                <div className="pillar-rate">{fmt(o.skor)}</div>
-                <div className="pillar-rate-label">Skor KPI</div>
-              </div>
-              <div className="podium-platform" />
-            </Link>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const { supabase, profile, teams } = await getMe();
   const sp = await searchParams;
-  const { data: periods, error } = await supabase.from("periods").select("*").order("start_date", { ascending: false }).returns<Period[]>();
+  const { data: periods, error } = await supabase
+    .from("periods")
+    .select("*")
+    .order("start_date", { ascending: false })
+    .returns<Period[]>();
   cekError(error, "periode");
   const period = periods?.find((p) => p.id === sp.p) ?? periods?.find((p) => p.status === "berjalan") ?? periods?.[0];
 
   const members: Profile[] = profile.role === "member" ? [profile] : await visibleMembers(supabase, false);
   const { data: inds, error: e2 } = period
-    ? await supabase.from("kpi_indicators").select("*").eq("period_id", period.id).returns<KpiIndicator[]>()
+    ? await supabase
+        .from("kpi_indicators")
+        .select("*")
+        .eq("period_id", period.id)
+        .returns<KpiIndicator[]>()
     : { data: [] as KpiIndicator[], error: null };
   cekError(e2, "target KPI");
   const ids = (inds ?? []).map((i) => i.id);
@@ -102,140 +46,382 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const realMap = new Map((real ?? []).map((r) => [r.indicator_id, r]));
   const tim = new Map(teams.map((t) => [t.id, t]));
   const orangMap = new Map(members.map((m) => [m.id, m]));
-  const baris = susunPeringkat(members.map((m) => ({
-    id: m.id, nama: m.nickname, tim: m.team_id ? tim.get(m.team_id)?.name ?? "" : "Admin",
-    indikator: (inds ?? []).filter((i) => i.user_id === m.id).map((i) => {
-      const r = realMap.get(i.id);
-      return { weight: Number(i.weight), target: Number(i.target), direction: i.direction,
-               realisasi: r ? Number(r.nilai) : null, valid: r?.status === "valid" };
-    }),
-  })));
+  const baris = susunPeringkat(
+    members.map((m) => ({
+      id: m.id,
+      nama: m.nickname,
+      tim: m.team_id ? tim.get(m.team_id)?.name ?? "" : "Admin",
+      indikator: (inds ?? [])
+        .filter((i) => i.user_id === m.id)
+        .map((i) => {
+          const r = realMap.get(i.id);
+          return {
+            weight: Number(i.weight),
+            target: Number(i.target),
+            direction: i.direction,
+            realisasi: r ? Number(r.nilai) : null,
+            valid: r?.status === "valid",
+          };
+        }),
+    }))
+  );
 
   const semua: Orang[] = baris.map((b) => {
     const m = orangMap.get(b.id);
-    return { ...b, avatar: m?.avatar_url ?? null, slug: m?.team_id ? tim.get(m.team_id)?.slug ?? null : null, saya: b.id === profile.id };
+    return {
+      ...b,
+      avatar: m?.avatar_url ?? null,
+      slug: m?.team_id ? tim.get(m.team_id)?.slug ?? null : null,
+      saya: b.id === profile.id,
+    };
   });
   const berskor = semua.filter((o) => o.skor > 0);
   const top = berskor.slice(0, 3);
-  const sisa = semua.filter((o) => !top.includes(o));
 
   const rata = semua.length ? semua.reduce((s, o) => s + o.skor, 0) / semua.length : 0;
   const tertinggi = semua.length ? Math.max(...semua.map((o) => o.skor)) : 0;
   const validTotal = semua.reduce((s, o) => s + o.valid, 0);
   const indikatorTotal = semua.reduce((s, o) => s + o.total, 0);
 
-  // Ringkasan per tim (rata-rata skor), sebagai grafik batang.
-  const perTim = [...new Set(semua.map((o) => o.tim))].map((nama) => {
-    const orang = semua.filter((o) => o.tim === nama);
-    return { nama, jumlah: orang.length, rata: orang.reduce((s, o) => s + o.skor, 0) / orang.length, slug: orang[0]?.slug ?? null };
-  }).sort((a, b) => b.rata - a.rata);
+  const perTim = [...new Set(semua.map((o) => o.tim))]
+    .map((nama) => {
+      const orang = semua.filter((o) => o.tim === nama);
+      return {
+        nama,
+        jumlah: orang.length,
+        rata: orang.reduce((s, o) => s + o.skor, 0) / orang.length,
+        slug: orang[0]?.slug ?? null,
+      };
+    })
+    .sort((a, b) => b.rata - a.rata);
 
   const href = (id: string) => `/scorecard?u=${id}&p=${period?.id ?? ""}`;
   const periodLabel = (p: Period) =>
     `${formatDate(p.start_date)} – ${formatDate(p.end_date, { day: "numeric", month: "short", year: "numeric" })}${p.status === "berjalan" ? " · berjalan" : p.status === "arsip" ? " · arsip" : ""}`;
 
   return (
-    <div className="lb-theme">
-      <PageHeader title="Leaderboard" subtitle="Peringkat skor KPI. Hanya realisasi yang sudah valid dihitung." action={
-        period && <PeriodSelect value={period.id} options={(periods ?? []).map((p) => ({ id: p.id, label: periodLabel(p) }))} />
-      } />
+    <div className="space-y-6">
+      <PageHeader
+        title="Leaderboard Tim"
+        subtitle="Peringkat capaian skor KPI berdasarkan realisasi tervalidasi."
+        action={
+          period && (
+            <PeriodSelect
+              value={period.id}
+              options={(periods ?? []).map((p) => ({ id: p.id, label: periodLabel(p) }))}
+            />
+          )
+        }
+      />
 
-      <ul aria-label="Ringkasan" className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <Stat warna="var(--lb-mid)" icon={Users} label="Peserta" value={String(semua.length)} sub={profile.role === "member" ? "Hanya kamu" : "Yang terlihat olehmu"} />
-        <Stat warna="var(--lb-info)" icon={Gauge} label="Rata-rata skor" value={fmt(rata)} sub="Dari semua peserta" />
-        <Stat warna="var(--lb-ok)" icon={TrendingUp} label="Skor tertinggi" value={fmt(tertinggi)} sub={top[0] ? top[0].nama : "Belum ada"} />
-        <Stat warna="var(--lb-accent)" icon={BadgeCheck} label="Indikator valid" value={`${validTotal}/${indikatorTotal}`} sub={indikatorTotal ? `${Math.round((validTotal / indikatorTotal) * 100)}% sudah divalidasi` : "Belum ada target"} />
-      </ul>
+      {/* Ringkasan 4 Kartu Metrik */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
+            <Users className="size-3.5 text-kobalt" />
+            <span>Peserta</span>
+          </div>
+          <div className="text-2xl font-black text-main mt-2 tabular-nums">
+            {semua.length}
+          </div>
+          <div className="text-[11px] text-muted mt-1 font-medium">
+            {profile.role === "member" ? "Akun Anda" : "Semua anggota tim"}
+          </div>
+        </div>
+
+        <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
+            <Gauge className="size-3.5 text-kobalt" />
+            <span>Rata-Rata Skor</span>
+          </div>
+          <div className="text-2xl font-black text-emerald-500 dark:text-emerald-400 mt-2 tabular-nums">
+            {fmt(rata)} <span className="text-sm font-semibold text-muted">/ 100</span>
+          </div>
+          <div className="text-[11px] text-muted mt-1 font-medium">Grade {grade(rata) || "–"} rata-rata</div>
+        </div>
+
+        <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
+            <TrendingUp className="size-3.5 text-amber-500" />
+            <span>Skor Tertinggi</span>
+          </div>
+          <div className="text-2xl font-black text-amber-500 dark:text-amber-400 mt-2 tabular-nums">
+            {fmt(tertinggi)} <span className="text-sm font-semibold text-muted">/ 100</span>
+          </div>
+          <div className="text-[11px] text-muted mt-1 font-medium truncate">
+            {top[0] ? top[0].nama : "Belum ada"}
+          </div>
+        </div>
+
+        <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+          <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
+            <BadgeCheck className="size-3.5 text-emerald-500" />
+            <span>Indikator Valid</span>
+          </div>
+          <div className="text-2xl font-black text-main mt-2 tabular-nums">
+            {validTotal} <span className="text-sm font-semibold text-muted">/ {indikatorTotal}</span>
+          </div>
+          <div className="text-[11px] text-muted mt-1 font-medium">
+            {indikatorTotal ? `${Math.round((validTotal / indikatorTotal) * 100)}% divalidasi` : "Belum ada target"}
+          </div>
+        </div>
+      </div>
 
       {semua.length === 0 ? (
-        <div className="glass text-center py-14 px-4">
-          <Trophy className="size-9 mx-auto text-muted mb-2" aria-hidden />
-          <p className="text-sm text-muted">Belum ada target KPI yang bisa diperingkat di periode ini.</p>
+        <div className="card p-14 text-center rounded-3xl border border-line bg-[var(--surface)]">
+          <Trophy className="size-10 mx-auto text-muted mb-2 opacity-60" />
+          <p className="text-sm font-bold text-main">Belum Ada Target KPI</p>
+          <p className="text-xs text-muted mt-1">Belum ada target KPI yang bisa diperingkat di periode ini.</p>
         </div>
       ) : (
-        <section className="glass lb-section" aria-label="Leaderboard">
-          <h2 className="lb-title">Leaderboard Tim</h2>
-          <div className="lb-grid">
-            <div className="lb-left-col">
-              {top.length ? <Podium top={top} href={href} /> : (
-                <p className="text-sm text-muted py-10 text-center">Belum ada realisasi yang valid. Podium muncul setelah leader memvalidasi.</p>
-              )}
-            </div>
-            <div className="lb-col-divider" />
-            <div className="lb-right-col">
-              {sisa.length > 0 && <div className="lb-right-label">{top.length ? "Ranking Lainnya" : "Semua Peserta"}</div>}
-              <ol className="lb-list">
-                {sisa.map((o) => {
-                  const n = nada(o.skor);
-                  return (
-                    <li key={o.id} className="contents">
-                      <Link href={href(o.id)} className={clsx("lb-list-row", o.saya && "saya")}>
-                        <div className="lb-rank-badge"><span className="sr-only">Peringkat </span>{o.peringkat}</div>
-                        <div className="lb-list-avatar"><Foto o={o} ukuran={14} /></div>
-                        <div className="lb-list-info">
-                          <div className="lb-list-name">{o.nama}{o.saya && <span className="text-muted font-normal"> (saya)</span>}</div>
-                          <div className="lb-list-stats">{o.tim} · {o.valid}/{o.total} indikator valid · Grade {n.grade}</div>
-                        </div>
-                        <div className="lb-list-bar" role="presentation"><div className="lb-list-bar-fill" style={{ width: `${Math.max(0, Math.min(100, o.skor))}%`, background: warnaSkor(o.skor) }} /></div>
-                        <div className="lb-list-pct" style={{ color: warnaSkor(o.skor) }}>{fmt(o.skor)}</div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {perTim.length > 1 && (
-        <section className="glass p-5 sm:p-6 mt-5 space-y-4" aria-label="Rata-rata skor per tim">
-          <div className="flex items-center justify-between">
-            <h2 className="lb-title !mb-0">Komparasi Skor per Tim</h2>
-            <span className="text-xs text-muted font-medium">Berdasarkan realisasi KPI tervalidasi</span>
-          </div>
-
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            {perTim.map((t) => (
-              <div
-                key={t.nama}
-                className={clsx(
-                  "rounded-2xl p-4 border transition-all duration-200 shadow-xs",
-                  t.slug === "sosmed"
-                    ? "bg-gradient-to-br from-sosmed/[0.06] via-[var(--surface)] to-[var(--surface)] border-sosmed/30"
-                    : t.slug === "marketing"
-                    ? "bg-gradient-to-br from-marketing/[0.06] via-[var(--surface)] to-[var(--surface)] border-marketing/30"
-                    : "bg-sunken border-line"
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="font-extrabold text-sm text-main">{t.nama}</h3>
-                    <p className="text-xs text-muted mt-0.5">{t.jumlah} peserta KPI</p>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-2xl font-black tabular-nums" style={{ color: nada(t.rata).warna }}>
-                      {fmt(t.rata)}
-                    </div>
-                    <div className="text-[11px] font-bold text-muted">Grade {grade(t.rata) || "–"}</div>
-                  </div>
-                </div>
-
-                <div className="mt-3">
-                  <div className="h-2 rounded-full bg-sunken overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, t.rata))}%`,
-                        background: nada(t.rata).warna,
-                      }}
-                    />
-                  </div>
-                </div>
+        <div className="space-y-6">
+          {/* PODIUM TOP 3 */}
+          {top.length > 0 && (
+            <section className="card p-6 sm:p-8 rounded-3xl border border-line bg-[var(--surface)] shadow-xs">
+              <div className="text-center max-w-sm mx-auto mb-6">
+                <span className="text-xs font-black tracking-wider uppercase text-amber-500 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
+                  Top Achievers Periode Ini
+                </span>
+                <h2 className="text-xl font-black text-main tracking-tight mt-2">Podium Kehormatan</h2>
               </div>
-            ))}
-          </div>
-        </section>
+
+              {/* 3 Kartu Podium: Juara 2 di Kiri, Juara 1 di Tengah (Lebih Tinggi), Juara 3 di Kanan */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end max-w-4xl mx-auto">
+                {/* Juara 2 */}
+                {top[1] && (
+                  <Link
+                    href={href(top[1].id)}
+                    className="order-2 md:order-1 card p-5 rounded-2xl border border-line/80 hover:border-slate-400/50 bg-sunken/60 hover:bg-sunken transition-all duration-300 text-center flex flex-col items-center gap-3 group shadow-xs"
+                  >
+                    <div className="size-8 rounded-full bg-slate-300/20 text-slate-400 font-black text-xs grid place-items-center">
+                      <Medal className="size-4" />
+                    </div>
+                    <Avatar
+                      name={top[1].nama}
+                      url={top[1].avatar}
+                      size={56}
+                      className="ring-2 ring-slate-400/40"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-black text-base text-main truncate group-hover:text-kobalt transition-colors">
+                        {top[1].nama}
+                      </div>
+                      <div className="text-xs text-muted font-semibold truncate">{top[1].tim}</div>
+                    </div>
+                    <div className="w-full pt-2 border-t border-line/60">
+                      <div className="text-2xl font-black text-main tabular-nums">
+                        {fmt(top[1].skor)}
+                        <span className="text-xs text-muted font-bold ml-1">/ 100</span>
+                      </div>
+                      <div className="text-[11px] font-bold text-muted mt-0.5">
+                        Grade {grade(top[1].skor) || "–"} · Juara 2
+                      </div>
+                    </div>
+                  </Link>
+                )}
+
+                {/* Juara 1 (Emas / Lebih Besar) */}
+                {top[0] && (
+                  <Link
+                    href={href(top[0].id)}
+                    className="order-1 md:order-2 card p-6 sm:p-7 rounded-3xl border-2 border-amber-500/40 hover:border-amber-500 bg-gradient-to-b from-amber-500/[0.08] via-sunken to-sunken transition-all duration-300 text-center flex flex-col items-center gap-3.5 group shadow-[0_8px_30px_rgba(245,158,11,0.12)] relative"
+                  >
+                    <div className="absolute -top-3.5 px-3 py-0.5 rounded-full bg-amber-500 text-white font-black text-[11px] tracking-wider uppercase shadow-md flex items-center gap-1">
+                      <Crown className="size-3.5" /> Juara 1
+                    </div>
+                    <Avatar
+                      name={top[0].nama}
+                      url={top[0].avatar}
+                      size={68}
+                      className="ring-4 ring-amber-500/40 mt-1"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-black text-lg text-main truncate group-hover:text-amber-500 transition-colors">
+                        {top[0].nama}
+                      </div>
+                      <div className="text-xs text-muted font-semibold truncate">{top[0].tim}</div>
+                    </div>
+                    <div className="w-full pt-2 border-t border-line/60">
+                      <div className="text-3xl font-black text-amber-500 dark:text-amber-400 tabular-nums">
+                        {fmt(top[0].skor)}
+                        <span className="text-xs text-muted font-bold ml-1">/ 100</span>
+                      </div>
+                      <div className="text-xs font-extrabold text-main mt-0.5">
+                        Grade {grade(top[0].skor) || "A"} · Skor Terbaik
+                      </div>
+                    </div>
+                  </Link>
+                )}
+
+                {/* Juara 3 */}
+                {top[2] && (
+                  <Link
+                    href={href(top[2].id)}
+                    className="order-3 card p-5 rounded-2xl border border-line/80 hover:border-amber-700/50 bg-sunken/60 hover:bg-sunken transition-all duration-300 text-center flex flex-col items-center gap-3 group shadow-xs"
+                  >
+                    <div className="size-8 rounded-full bg-amber-700/20 text-amber-600 dark:text-amber-500 font-black text-xs grid place-items-center">
+                      <Medal className="size-4" />
+                    </div>
+                    <Avatar
+                      name={top[2].nama}
+                      url={top[2].avatar}
+                      size={56}
+                      className="ring-2 ring-amber-700/40"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-black text-base text-main truncate group-hover:text-kobalt transition-colors">
+                        {top[2].nama}
+                      </div>
+                      <div className="text-xs text-muted font-semibold truncate">{top[2].tim}</div>
+                    </div>
+                    <div className="w-full pt-2 border-t border-line/60">
+                      <div className="text-2xl font-black text-main tabular-nums">
+                        {fmt(top[2].skor)}
+                        <span className="text-xs text-muted font-bold ml-1">/ 100</span>
+                      </div>
+                      <div className="text-[11px] font-bold text-muted mt-0.5">
+                        Grade {grade(top[2].skor) || "–"} · Juara 3
+                      </div>
+                    </div>
+                  </Link>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* TABEL PERINGKAT LENGKAP */}
+          <section className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
+              <h2 className="text-base font-black text-main">
+                {top.length > 0 ? "Peringkat Lengkap Anggota" : "Semua Peserta"}
+              </h2>
+              <span className="text-xs text-muted font-bold">{semua.length} peserta terdaftar</span>
+            </div>
+
+            <div className="divide-y divide-line">
+              {semua.map((o) => {
+                const g = grade(o.skor);
+                const isTop1 = o.peringkat === 1;
+                const isTop2 = o.peringkat === 2;
+                const isTop3 = o.peringkat === 3;
+
+                return (
+                  <Link
+                    key={o.id}
+                    href={href(o.id)}
+                    className={clsx(
+                      "py-3.5 px-3 rounded-2xl flex items-center justify-between gap-4 hover:bg-sunken/60 transition-all group",
+                      o.saya && "bg-sunken/40 border border-emerald-500/20"
+                    )}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      {/* Badge Peringkat */}
+                      <div className="size-8 rounded-full grid place-items-center shrink-0 font-black text-xs">
+                        {isTop1 ? (
+                          <span className="size-8 rounded-full bg-amber-500/20 text-amber-500 grid place-items-center">
+                            <Crown className="size-4" />
+                          </span>
+                        ) : isTop2 ? (
+                          <span className="size-8 rounded-full bg-slate-300/20 text-slate-400 grid place-items-center">
+                            <Medal className="size-4" />
+                          </span>
+                        ) : isTop3 ? (
+                          <span className="size-8 rounded-full bg-amber-700/20 text-amber-600 dark:text-amber-500 grid place-items-center">
+                            <Medal className="size-4" />
+                          </span>
+                        ) : (
+                          <span className="text-muted font-bold tabular-nums">#{o.peringkat}</span>
+                        )}
+                      </div>
+
+                      <Avatar name={o.nama} url={o.avatar} size={40} className="shrink-0 ring-1 ring-line" />
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-sm text-main truncate group-hover:text-emerald-500 transition-colors">
+                            {o.nama}
+                          </span>
+                          {o.saya && (
+                            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-kobalt text-white dark:text-black">
+                              Saya
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-muted truncate mt-0.5">
+                          {o.tim} · {o.valid}/{o.total} indikator valid
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Progress Bar di Layar Sedang/Besar */}
+                    <div className="hidden sm:block w-32 shrink-0">
+                      <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                          style={{ width: `${Math.max(0, Math.min(100, o.skor))}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Skor & Grade */}
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right">
+                        <div className="text-base font-black text-main tabular-nums group-hover:text-emerald-500 transition-colors">
+                          {fmt(o.skor)}
+                          <span className="text-xs text-muted font-medium ml-0.5">/ 100</span>
+                        </div>
+                        <div className="text-[10px] font-extrabold text-muted">
+                          Grade {g || "–"}
+                        </div>
+                      </div>
+
+                      <ChevronRight className="size-4 text-muted group-hover:text-main group-hover:translate-x-0.5 transition-all" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* KOMPARASI TIM (Sosmed vs Marketing) */}
+          {perTim.length > 1 && (
+            <section className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-line">
+                <h2 className="text-base font-black text-main">Komparasi Rata-Rata Antar Tim</h2>
+                <span className="text-xs text-muted font-medium">Berdasarkan skor tervalidasi</span>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {perTim.map((t) => (
+                  <div
+                    key={t.nama}
+                    className="p-5 rounded-2xl bg-sunken/60 border border-line hover:border-emerald-500/40 transition-all duration-200 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-extrabold text-sm text-main">{t.nama}</h3>
+                        <p className="text-xs text-muted mt-0.5">{t.jumlah} peserta</p>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                          {fmt(t.rata)}
+                        </div>
+                        <div className="text-[11px] font-extrabold text-muted">Grade {grade(t.rata) || "–"}</div>
+                      </div>
+                    </div>
+
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                        style={{ width: `${Math.max(0, Math.min(100, t.rata))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       )}
     </div>
   );
