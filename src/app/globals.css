@@ -230,10 +230,25 @@ dialog.app-dialog::backdrop { background: rgb(0 0 0 / .4); }
 }
 
 /* ===== Tema warna Leaderboard (uji coba; acuan dashboard QC: merah, hijau, oranye + Poppins) ===== */
-.lb-theme { --lb-accent: #E11D0C; --lb-ok: #15803D; --lb-mid: #C2570C; --lb-bad: #DC2626; --lb-info: #0E7490;
+.lb-theme, .kpi-theme { --lb-accent: #E11D0C; --lb-ok: #15803D; --lb-mid: #C2570C; --lb-bad: #DC2626; --lb-info: #0E7490;
   font-family: "Poppins", var(--font-sans), ui-sans-serif, system-ui, sans-serif; }
-.dark .lb-theme { --lb-accent: #FF1203; --lb-ok: #4ADE80; --lb-mid: #F59E0B; --lb-bad: #FF5A4D; --lb-info: #13C4E9; }
-.lb-theme .lb-title::before { background: var(--lb-accent); }
+.dark .lb-theme, .kpi-theme { --lb-accent: #FF1203; --lb-ok: #4ADE80; --lb-mid: #F59E0B; --lb-bad: #FF5A4D; --lb-info: #13C4E9; }
+.kpi-theme .lb-title::before, .lb-theme .lb-title::before { background: var(--lb-accent); }
 .lb-theme .lb-list-row:hover, .lb-theme .lb-list-row.saya { border-color: color-mix(in srgb, var(--lb-mid) 60%, transparent); }
 .lb-theme .lb-title, .lb-theme .lb-list-name, .lb-theme .podium-name-label, .lb-theme .pillar-rate, .lb-theme .lb-list-pct { font-family: "Poppins", sans-serif; }
 .lb-stat-bar { width: 22px; height: 4px; border-radius: 2px; margin-bottom: 10px; }
+
+/* ===== KPI Scorecard ===== */
+.kpi-theme .kpi-big { font-family: "Poppins", sans-serif; font-weight: 900; letter-spacing: -2px; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi-theme h1, .kpi-theme .kpi-num, .kpi-theme .lb-title { font-family: "Poppins", sans-serif; }
+.kpi-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid var(--glass-border); background: var(--glass); cursor: pointer; transition: background .2s, border-color .2s; }
+.kpi-chip:hover { background: var(--glass-strong); }
+.kpi-chip[aria-pressed="true"] { background: var(--lb-accent); border-color: var(--lb-accent); color: #fff; }
+.kpi-chip .n { font-size: 11px; font-weight: 800; opacity: .8; }
+.kpi-card { padding: 18px 20px; transition: border-color .2s; }
+.kpi-card[data-status="valid"] { border-left: 3px solid var(--lb-ok); }
+.kpi-card[data-status="diajukan"] { border-left: 3px solid var(--lb-mid); }
+.kpi-card[data-status="ditolak"] { border-left: 3px solid var(--lb-bad); }
+.kpi-metric { background: var(--sunken); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.kpi-metric .l { font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.kpi-metric .v { margin-top: 4px; font-size: 20px; font-weight: 900; letter-spacing: -.5px; font-variant-numeric: tabular-nums; font-family: "Poppins", sans-serif; }

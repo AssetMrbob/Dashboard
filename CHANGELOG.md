@@ -2,6 +2,10 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## Scorecard KPI didesain ulang
+- Layout dipecah jelas: ringkasan skor (kiri) + 3 kartu angka (kanan), saringan status, lalu satu kartu per indikator (nama/status, 3 angka Target/Realisasi/Skor, bar skor, aksi).
+- Gaya kaca + warna merah/hijau/oranye, font Poppins; latar tetap hitam polos.
+
 ## 24 Nov 2026 (sore, bagian 4) — Leaderboard bergaya kaca (contoh untuk dicek Owner)
 
 - Leaderboard dirombak mengacu ke dashboard QC: kartu kaca (glass) di atas latar lembut, ringkasan 4 angka besar, podium juara 1-3 dengan foto, daftar peringkat berbatang skor + grade, dan grafik rata-rata per tim. Tema terang/gelap tetap.

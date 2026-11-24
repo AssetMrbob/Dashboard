@@ -1,3 +1,8 @@
+import "@fontsource/poppins/500.css";
+import "@fontsource/poppins/600.css";
+import "@fontsource/poppins/700.css";
+import "@fontsource/poppins/800.css";
+import "@fontsource/poppins/900.css";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import type { KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
