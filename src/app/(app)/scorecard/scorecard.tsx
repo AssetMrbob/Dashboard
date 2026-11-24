@@ -7,6 +7,7 @@ import { Check, FileText, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { KpiIndicator, KpiRealisasi, KpiStatus, Period, Profile, Team } from "@/lib/types";
 import { formatDate } from "@/lib/date";
+import type { Usulan } from "@/lib/kpi-otomatis";
 import { grade, skorAkhir, skorIndikator, skorKpi } from "@/lib/skor";
 import { pesanError } from "@/lib/errors";
 import { PageHeader } from "@/components/page-header";
@@ -24,9 +25,9 @@ const periodLabel = (p: Period) =>
 
 type Draft = { nilai: string; bukti: string; catatan: string };
 
-export function Scorecard({ me, members, teams, user, periods, period, indicators, realisasi, bisaValidasi }: {
+export function Scorecard({ me, members, teams, user, periods, period, indicators, realisasi, usulan, bisaValidasi }: {
   me: Profile; members: Profile[]; teams: Team[]; user: Profile; periods: Period[]; period: Period | null;
-  indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; bisaValidasi: boolean;
+  indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; bisaValidasi: boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
@@ -41,7 +42,7 @@ export function Scorecard({ me, members, teams, user, periods, period, indicator
   const nav = (u: string, p: string) => startTransition(() => router.push(`/scorecard?u=${u}&p=${p}`));
   const draftOf = (i: KpiIndicator): Draft => {
     const r = byInd.get(i.id);
-    return drafts[i.id] ?? { nilai: r ? String(r.nilai) : "", bukti: r?.bukti_url ?? "", catatan: r?.catatan ?? "" };
+    return drafts[i.id] ?? { nilai: r ? String(r.nilai) : usulan[i.id] ? String(usulan[i.id].nilai) : "", bukti: r?.bukti_url ?? "", catatan: r?.catatan ?? "" };
   };
   const setDraft = (id: string, c: Partial<Draft>, base: Draft) => setDrafts((d) => ({ ...d, [id]: { ...base, ...c } }));
 
@@ -139,6 +140,15 @@ export function Scorecard({ me, members, teams, user, periods, period, indicator
                       <span className="text-sm tabular-nums">Skor {skor === null ? "–" : fmt(skor)} → <b>{fmt(akhir, 2)}</b></span>
                     </div>
                   </div>
+
+                  {usulan[i.id] && (
+                    <div className="text-xs text-kobalt flex flex-wrap items-center gap-2">
+                      <span>Dihitung otomatis: <b>{fmt(usulan[i.id].nilai, 2)}</b> ({usulan[i.id].info})</span>
+                      {bisaIsi && !locked && r && Number(r.nilai) !== usulan[i.id].nilai && (
+                        <button className="underline" onClick={() => setDraft(i.id, { nilai: String(usulan[i.id].nilai) }, d)}>Pakai angka ini</button>
+                      )}
+                    </div>
+                  )}
 
                   {bisaIsi && !locked ? (
                     <div className="grid gap-2 sm:grid-cols-[120px_1fr_1fr_auto]">

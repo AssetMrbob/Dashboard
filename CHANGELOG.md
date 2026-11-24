@@ -2,6 +2,11 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 24 Nov 2026 (sore, bagian 3) — Indikator otomatis
+
+- Scorecard menampilkan angka usulan otomatis (`src/lib/kpi-otomatis.ts`) dari To-do, Project, dan Laporan Harian: daily report (jumlah hari kirim), kedisiplinan/penyelesaian project (Intime 1, Ontime 0,5, Overtime 0), request selesai ontime, ide/trend baru, dan "dealdone" per jenis output (selesai + disetujui leader). Angka terisi di kolom realisasi; pemilik menekan Ajukan, leader memvalidasi. Indikator yang bergantung pada performa konten/Instagram/kalender tetap manual (menunggu Fase 5).
+- 8 tes baru (total 188).
+
 ## 24 Nov 2026 (sore, bagian 2) — Validasi, Leaderboard, Panduan, Rapor
 
 - Validasi KPI (/validasi): antrean realisasi yang menunggu, validasi atau tolak dengan alasan; leader tidak memvalidasi miliknya sendiri. Anggota dialihkan ke Scorecard.
