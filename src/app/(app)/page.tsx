@@ -450,8 +450,41 @@ export default async function DashboardPage() {
         </section>
 
         {/* Kartu DayStrip & Panduan Jam Kerja */}
-        <div className="lg:col-span-6 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-6 flex flex-col justify-between gap-3.5">
           <DayStrip done={sent.length === stats.length && stats.length > 0} />
+
+          {/* 2 Kartu Metrik Ringkas Pengisi Ruang agar Tidak Ada Ruang Kosong */}
+          <div className="grid grid-cols-2 gap-3.5">
+            <div className="rounded-2xl bg-[var(--surface)] p-4 border border-line shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between text-muted">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider">To-do Hari Ini</span>
+                <CheckCircle2 className="size-4 text-emerald-500" />
+              </div>
+              <div className="mt-2">
+                <div className="text-2xl font-black text-main tabular-nums">
+                  {doneToday} <span className="text-xs font-bold text-muted">/ {totalToday}</span>
+                </div>
+                <div className="text-[11px] text-muted font-medium mt-0.5">
+                  {totalToday ? Math.round((doneToday / totalToday) * 100) : 0}% tugas tuntas
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-[var(--surface)] p-4 border border-line shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between text-muted">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider">Disiplin Tim</span>
+                <Clock className="size-4 text-kobalt" />
+              </div>
+              <div className="mt-2">
+                <div className="text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                  {teamDiscipline}%
+                </div>
+                <div className="text-[11px] text-muted font-medium mt-0.5">
+                  {sent.length} dari {stats.length} lapor hari ini
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* Quick Action & Insight Banner */}
           <div className="card p-4 bg-gradient-to-br from-kobalt-soft/50 via-surface to-surface border border-line flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">

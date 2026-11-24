@@ -3,6 +3,7 @@ import { getMe } from "@/lib/auth";
 import type { KpiIndicator, KpiRealisasi, Period, Profile } from "@/lib/types";
 import { cekError } from "@/lib/query-error";
 import { susunPeringkat } from "@/lib/leaderboard";
+import { loadDashboard } from "@/lib/dashboard";
 import { MemberList } from "./member-list";
 
 export const metadata = { title: "Anggota" };
@@ -20,7 +21,7 @@ export default async function AnggotaPage() {
     .returns<Profile[]>();
   cekError(error, "anggota");
 
-  // Load KPI periode aktif untuk menghitung skor KPI masing-masing anggota
+  // Load KPI periode aktif
   const { data: periods } = await supabase
     .from("periods")
     .select("*")
@@ -65,5 +66,16 @@ export default async function AnggotaPage() {
     kpiScores[row.id] = row.skor;
   }
 
-  return <MemberList me={profile} members={members ?? []} teams={teams} kpiScores={kpiScores} />;
+  // Load dashboard stats untuk to-do, revisi ACC, dan status laporan hari ini
+  const d = await loadDashboard(supabase, members ?? [], teams);
+
+  return (
+    <MemberList
+      me={profile}
+      members={members ?? []}
+      teams={teams}
+      kpiScores={kpiScores}
+      stats={d.stats}
+    />
+  );
 }

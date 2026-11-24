@@ -19,7 +19,6 @@ import type { MemberStat } from "@/lib/dashboard";
 
 export function TeamTable({
   rows,
-  elapsed: _elapsed,
   showTeam,
 }: {
   rows: MemberStat[];

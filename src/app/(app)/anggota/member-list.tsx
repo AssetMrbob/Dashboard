@@ -14,15 +14,19 @@ import {
   UserCheck,
   LayoutGrid,
   Table2,
-  Mail,
+  Check,
+  Circle,
+  AlertCircle,
 } from "lucide-react";
+import Link from "next/link";
 import type { Profile, Team } from "@/lib/types";
+import type { MemberStat } from "@/lib/dashboard";
+import { formatTime } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
 import { PageHeader } from "@/components/page-header";
 import { Dialog } from "@/components/dialog";
 import { ActionMenu } from "@/components/action-menu";
 import { StatusMessage } from "@/components/status-message";
-import { grade } from "@/lib/skor";
 import { saveMember, resetPassword, setActive, deleteMember } from "./actions";
 
 const ROLE = { super_admin: "Super Admin", leader: "Leader", member: "Member" } as const;
@@ -32,13 +36,16 @@ export function MemberList({
   members,
   teams,
   kpiScores = {},
+  stats = [],
 }: {
   me: Profile;
   members: Profile[];
   teams: Team[];
   kpiScores?: Record<string, number>;
+  stats?: MemberStat[];
 }) {
   const isAdmin = me.role === "super_admin";
+  const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Profile | "new" | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean }>({ text: "", ok: true });
   const [pending, start] = useTransition();
@@ -244,16 +251,22 @@ export function MemberList({
         >
           {filteredMembers.map((m) => {
             const a = actionsFor(m);
+            const stat = stats.find((s) => s.id === m.id);
+            const isExpanded = open === m.id;
+            const score = kpiScores[m.id] ?? stat?.discipline ?? 0;
+            const displayScore = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(score);
+            const isBagus = score >= 90;
+            const isDisiplin = score >= 75;
 
             return (
               <div
                 key={m.id}
                 className={clsx(
                   "card p-5 sm:p-6 rounded-3xl border transition-all duration-300 hover:border-emerald-500/50 hover:shadow-[0_4px_24px_rgba(16,185,129,0.08)] flex flex-col justify-between gap-4 relative overflow-hidden group bg-[var(--surface)]",
-                  !m.active ? "opacity-60 border-line" : "border-line"
+                  !m.active ? "opacity-60 border-line" : isExpanded ? "border-emerald-500/50 ring-2 ring-emerald-500/20" : "border-line"
                 )}
               >
-                {/* 1. Header: Nama & Avatar Bulat */}
+                {/* 1. Header: Nama & Avatar Bulat (Sesuai Desain Rujukan) */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -261,19 +274,13 @@ export function MemberList({
                         {m.nickname}
                       </h3>
                       {m.id === me.id && (
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-kobalt text-white dark:text-black">
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-kobalt text-white dark:text-black shrink-0">
                           Saya
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                      <span className="text-xs font-bold text-muted truncate">
-                        {m.job_title || "Anggota Tim"} · {teamName(m.team_id)}
-                      </span>
-                      <span className="text-muted/60">•</span>
-                      <span className="text-[10px] font-bold text-muted uppercase">
-                        {m.role === "super_admin" ? "Admin" : m.role === "leader" ? "Leader" : "Member"}
-                      </span>
+                    <div className="text-xs font-bold text-muted truncate mt-1.5">
+                      {m.job_title || (m.role === "super_admin" ? "Super Admin" : m.role === "leader" ? "Leader" : "Anggota Tim")} · {teamName(m.team_id)}
                     </div>
                   </div>
 
@@ -285,99 +292,214 @@ export function MemberList({
                   />
                 </div>
 
-                {/* 2. Skor KPI di Tengah Kartu (Sesuai Permintaan: Misal 90/100) */}
-                {(() => {
-                  const score = kpiScores[m.id] ?? 0;
-                  const g = grade(score);
-                  const fmtScore = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(score);
-
-                  return (
-                    <div className="rounded-2xl bg-sunken/80 border border-line p-3.5">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">
-                            Skor KPI
-                          </div>
-                          <div className="flex items-baseline gap-1 mt-0.5">
-                            <span className="text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
-                              {fmtScore}
-                            </span>
-                            <span className="text-muted font-bold text-xs">/ 100</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={clsx(
-                              "px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border",
-                              score >= 90
-                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                                : score >= 75
-                                ? "bg-kobalt-soft text-kobalt border-kobalt/30"
-                                : score > 0
-                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                                : "bg-sunken text-muted border-line"
-                            )}
-                          >
-                            {g ? `Grade ${g}` : "Belum Ada"}
-                          </span>
-                        </div>
+                {/* 2. Skor KPI Sementara (Kotak Tengah Sesuai Desain Rujukan) */}
+                <div className="rounded-2xl bg-sunken/80 border border-line p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">
+                        SKOR KPI SEMENTARA
                       </div>
-
-                      <div className="mt-2.5">
-                        <div className="h-1.5 rounded-full bg-sunken overflow-hidden border border-line/40">
-                          <div
-                            className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                            style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
-                          />
-                        </div>
+                      <div className="flex items-baseline gap-1 mt-1">
+                        <span className="text-3xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                          {displayScore}
+                        </span>
+                        <span className="text-muted font-bold text-sm">/ 100</span>
                       </div>
                     </div>
-                  );
-                })()}
 
-                {/* 3. Footer: Email & Tombol Aksi Bersih */}
-                <div className="pt-2 border-t border-line/60 flex items-center justify-between gap-2">
-                  <div className="text-xs text-muted truncate font-mono flex items-center gap-1.5 min-w-0">
-                    <Mail className="size-3.5 text-muted shrink-0" />
-                    <span className="truncate">{m.email}</span>
+                    <span
+                      className={clsx(
+                        "px-3 py-1 rounded-full text-[11px] font-black tracking-wider uppercase border",
+                        isBagus
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                          : isDisiplin
+                          ? "bg-kobalt-soft text-kobalt border-kobalt/30"
+                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                      )}
+                    >
+                      {isBagus ? "BAGUS" : isDisiplin ? "DISIPLIN" : "CUKUP"}
+                    </span>
                   </div>
 
-                  {isAdmin && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={a.edit}
-                        className="text-amber-500 dark:text-amber-400 font-bold text-xs hover:underline cursor-pointer flex items-center gap-1"
+                  {/* Satu Progress Bar Halus */}
+                  <div className="mt-3">
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                        style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Ringkasan Kinerja Esensial: TO-DO TUNTAS & OUTPUT ACC */}
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                    <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
+                      TO-DO TUNTAS
+                    </div>
+                    <div className="font-black text-main mt-0.5 tabular-nums">
+                      <span className="text-emerald-500 dark:text-emerald-400 font-black">
+                        {stat?.periodDone ?? 0}
+                      </span>
+                      <span className="text-muted font-medium ml-1">
+                        / {stat?.periodTotal || stat?.periodDone || 0}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                    <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
+                      OUTPUT ACC
+                    </div>
+                    <div className="font-black text-amber-500 dark:text-amber-400 mt-0.5 tabular-nums">
+                      {stat?.approved ?? 0} <span className="text-muted font-medium text-[11px]">revisi</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Footer: Alert Status Laporan & Aksi */}
+                <div className="pt-2 border-t border-line/60 space-y-2">
+                  <div className="text-xs text-muted truncate">
+                    {stat?.todayReport?.problems ? (
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="text-merah font-bold shrink-0">⚠ Kendala:</span>
+                        <span className="text-merah font-medium truncate">{stat.todayReport.problems}</span>
+                      </div>
+                    ) : stat?.todayReport ? (
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="text-emerald-500 font-bold shrink-0">✓</span>
+                        <span className="truncate">
+                          Lapor: <strong className="text-main font-semibold">{formatTime(stat.todayReport.submitted_at)} WIB</strong> ({stat.todayReport.on_time ? "Tepat" : "Telat"})
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-amber-500 font-bold shrink-0">⚠</span>
+                        <span>Belum lapor hari ini</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-0.5 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(isExpanded ? null : m.id)}
+                      className="text-amber-500 dark:text-amber-400 font-bold text-xs hover:underline cursor-pointer flex items-center gap-1 shrink-0"
+                    >
+                      {isExpanded ? "Tutup detail ←" : "Lihat detail →"}
+                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/todo?u=${m.id}`}
+                        className="text-xs text-muted hover:text-main font-semibold"
                       >
-                        Ubah →
-                      </button>
-                      <button
-                        type="button"
-                        onClick={a.reset}
-                        disabled={pending}
-                        className="btn-ghost size-7 p-0 rounded-lg hover:bg-sunken text-muted hover:text-main"
-                        title="Reset Password"
-                      >
-                        <KeyRound className="size-3.5" />
-                      </button>
-                      {a.toggle && (
-                        <button
-                          type="button"
-                          onClick={a.toggle}
-                          disabled={pending}
-                          className={clsx(
-                            "btn-ghost size-7 p-0 rounded-lg hover:bg-sunken",
-                            m.active ? "text-muted hover:text-amber-500" : "text-emerald-500"
+                        Buka to-do →
+                      </Link>
+
+                      {isAdmin && (
+                        <div className="flex items-center gap-1.5 pl-2 border-l border-line shrink-0">
+                          <button
+                            type="button"
+                            onClick={a.edit}
+                            className="text-amber-500 dark:text-amber-400 font-bold text-xs hover:underline cursor-pointer"
+                          >
+                            Ubah →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={a.reset}
+                            disabled={pending}
+                            className="btn-ghost size-6 p-0 rounded-lg hover:bg-sunken text-muted hover:text-main"
+                            title="Reset Password"
+                          >
+                            <KeyRound className="size-3" />
+                          </button>
+                          {a.toggle && (
+                            <button
+                              type="button"
+                              onClick={a.toggle}
+                              disabled={pending}
+                              className={clsx(
+                                "btn-ghost size-6 p-0 rounded-lg hover:bg-sunken",
+                                m.active ? "text-muted hover:text-amber-500" : "text-emerald-500"
+                              )}
+                              title={m.active ? "Nonaktifkan Akun" : "Aktifkan Akun"}
+                            >
+                              <Power className="size-3" />
+                            </button>
                           )}
-                          title={m.active ? "Nonaktifkan Akun" : "Aktifkan Akun"}
-                        >
-                          <Power className="size-3.5" />
-                        </button>
+                        </div>
                       )}
                     </div>
-                  )}
+                  </div>
                 </div>
+
+                {/* 5. Drawer Detail Laporan Hari Ini (Muncul saat Lihat Detail Diklik) */}
+                {isExpanded && (
+                  <div className="pt-3 border-t border-line space-y-3 animate-in fade-in duration-200">
+                    {stat?.todayReport ? (
+                      <div className="space-y-3 text-xs">
+                        <div className="font-extrabold text-main pb-1 border-b border-line flex items-center justify-between">
+                          <span>Detail Laporan Hari Ini</span>
+                          <span className="text-muted font-normal">{formatTime(stat.todayReport.submitted_at)} WIB</span>
+                        </div>
+
+                        <div>
+                          <div className="text-[11px] font-bold text-muted mb-1.5">
+                            To-do Saat Lapor ({stat.todayReport.todo_summary.length})
+                          </div>
+                          <ul className="space-y-1 max-h-32 overflow-y-auto pr-1">
+                            {stat.todayReport.todo_summary.map((t, idx) => (
+                              <li
+                                key={idx}
+                                className={clsx(
+                                  "flex items-start gap-1.5 text-[11px] leading-snug",
+                                  !t.done && "text-muted"
+                                )}
+                              >
+                                {t.done ? (
+                                  <Check className="size-3 text-emerald-500 shrink-0 mt-0.5" strokeWidth={3} />
+                                ) : (
+                                  <Circle className="size-3 text-muted shrink-0 mt-0.5" />
+                                )}
+                                <span className={clsx(t.done && "font-semibold")}>{t.title}</span>
+                              </li>
+                            ))}
+                            {!stat.todayReport.todo_summary.length && (
+                              <li className="text-muted italic">Tidak ada to-do terdata saat lapor.</li>
+                            )}
+                          </ul>
+                        </div>
+
+                        {stat.todayReport.notes && (
+                          <div className="p-2.5 rounded-xl bg-sunken border border-line">
+                            <div className="text-[10px] font-bold text-muted mb-0.5">Catatan Laporan</div>
+                            <p className="text-[11px] text-main whitespace-pre-line leading-relaxed">
+                              {stat.todayReport.notes}
+                            </p>
+                          </div>
+                        )}
+
+                        {stat.todayReport.problems && (
+                          <div className="p-2.5 rounded-xl bg-merah-soft/30 border border-merah/20">
+                            <div className="text-[10px] font-bold text-merah mb-0.5 flex items-center gap-1">
+                              <AlertCircle className="size-3" /> Kendala / Problem
+                            </div>
+                            <p className="text-[11px] text-merah font-medium whitespace-pre-line leading-relaxed">
+                              {stat.todayReport.problems}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-muted py-2 text-center">
+                        {m.nickname} belum mengirim laporan hari ini.
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
