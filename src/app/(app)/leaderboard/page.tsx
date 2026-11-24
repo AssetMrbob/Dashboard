@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import Link from "next/link";
 import { Crown, Medal, Trophy, Users, Gauge, BadgeCheck, TrendingUp } from "lucide-react";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
@@ -7,7 +8,6 @@ import { susunPeringkat, type BarisPeringkat } from "@/lib/leaderboard";
 import { grade } from "@/lib/skor";
 import { formatDate } from "@/lib/date";
 import type { KpiIndicator, KpiRealisasi, Period, Profile } from "@/lib/types";
-import { Avatar, TeamPill } from "@/components/avatar";
 import { PageHeader } from "@/components/page-header";
 import { PeriodSelect } from "./period-select";
 
@@ -46,32 +46,38 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Users; label: st
 
 type Orang = BarisPeringkat & { avatar: string | null; slug: string | null; saya: boolean };
 
-function Podium({ top }: { top: Orang[] }) {
-  // Urutan tampil: juara 2, juara 1, juara 3 (juara 1 di tengah, paling tinggi).
+const WARNA = { "text-hijau": "var(--color-hijau)", "text-kunyit-text": "var(--color-kunyit)", "text-merah": "var(--color-merah)", "text-muted": "var(--muted)" } as const;
+const warnaSkor = (skor: number) => WARNA[nada(skor).teks as keyof typeof WARNA];
+const inisial = (nama: string) => nama.slice(0, 2).toUpperCase();
+
+/** Foto bila ada; kalau tidak, inisial di atas warna tema (bukan emoji). */
+function Foto({ o, ukuran }: { o: Orang; ukuran: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (o.avatar) return <img src={o.avatar} alt={o.nama} />;
+  return <div className="grid place-items-center font-black bg-kobalt-soft text-kobalt" style={{ fontSize: ukuran }}>{inisial(o.nama)}</div>;
+}
+
+function Podium({ top, href }: { top: Orang[]; href: (id: string) => string }) {
+  // Urutan tampil: juara 2, juara 1, juara 3 (juara 1 di tengah).
   const susunan = [top[1], top[0], top[2]].filter(Boolean) as Orang[];
-  const gaya = (i: number) => (i === 0 ? { ring: "ring-kunyit", tinggi: "h-32", ukuran: 84 } : i === 1 ? { ring: "ring-[color:var(--border-control)]", tinggi: "h-24", ukuran: 64 } : { ring: "ring-kunyit/50", tinggi: "h-20", ukuran: 64 });
   return (
-    <ol className="flex items-end justify-center gap-3 sm:gap-5" aria-label="Tiga peringkat teratas">
+    <ol className={clsx("lb-podium", top.length === 1 && "n1", top.length === 2 && "n2")} aria-label="Tiga peringkat teratas">
       {susunan.map((o) => {
-        const idx = top.indexOf(o);
-        const g = gaya(idx);
-        const n = nada(o.skor);
+        const rank = top.indexOf(o) + 1;
         return (
-          <li key={o.id} className="flex flex-col items-center min-w-0 w-24 sm:w-32">
-            <div className="relative">
-              <div className={clsx("rounded-full ring-[3px] ring-offset-2 ring-offset-transparent", g.ring)}>
-                <Avatar name={o.nama} url={o.avatar} size={g.ukuran} />
+          <li key={o.id} className="contents">
+            <Link href={href(o.id)} className={`podium-col rank-${rank}`}>
+              <div className="podium-avatar-wrap">
+                <div className="podium-medal" aria-hidden>{rank === 1 ? <Crown className="size-full" fill="currentColor" /> : <Medal className="size-full" fill="currentColor" />}</div>
+                <div className="podium-avatar"><Foto o={o} ukuran={rank === 1 ? 28 : rank === 2 ? 22 : 20} /></div>
               </div>
-              <span className={clsx("absolute -top-2 -right-2 grid place-items-center size-6 rounded-full glass glass-strong", idx === 0 ? "text-kunyit-text" : "text-muted")} aria-hidden>
-                {idx === 0 ? <Crown className="size-3.5" /> : <Medal className="size-3.5" />}
-              </span>
-            </div>
-            <div className="mt-2 max-w-full truncate text-sm font-bold">{o.nama}</div>
-            <div className="text-[11px] text-muted">Peringkat {o.peringkat}</div>
-            <div className={clsx("mt-2 w-full rounded-t-xl glass flex flex-col items-center justify-center", g.tinggi)}>
-              <div className={clsx("text-2xl sm:text-3xl font-extrabold tabular-nums leading-none", n.teks)}>{fmt(o.skor)}</div>
-              <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-muted">Skor KPI</div>
-            </div>
+              <div className="podium-name-label"><span className="sr-only">Peringkat {rank}: </span>{o.nama}</div>
+              <div className="podium-pillar">
+                <div className="pillar-rate">{fmt(o.skor)}</div>
+                <div className="pillar-rate-label">Skor KPI</div>
+              </div>
+              <div className="podium-platform" />
+            </Link>
           </li>
         );
       })}
@@ -128,6 +134,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     return { nama, jumlah: orang.length, rata: orang.reduce((s, o) => s + o.skor, 0) / orang.length, slug: orang[0]?.slug ?? null };
   }).sort((a, b) => b.rata - a.rata);
 
+  const href = (id: string) => `/scorecard?u=${id}&p=${period?.id ?? ""}`;
   const periodLabel = (p: Period) =>
     `${formatDate(p.start_date)} – ${formatDate(p.end_date, { day: "numeric", month: "short", year: "numeric" })}${p.status === "berjalan" ? " · berjalan" : p.status === "arsip" ? " · arsip" : ""}`;
 
@@ -150,53 +157,44 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           <p className="text-sm text-muted">Belum ada target KPI yang bisa diperingkat di periode ini.</p>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
-          <section className="glass p-4 sm:p-6" aria-label="Podium">
-            <h2 className="flex items-center gap-2 text-[15px] font-bold tracking-tight mb-5">
-              <span className="w-1 h-4 rounded-full bg-kobalt" aria-hidden />Podium
-            </h2>
-            {top.length ? <Podium top={top} /> : (
-              <p className="text-sm text-muted py-10 text-center">Belum ada realisasi yang valid. Podium muncul setelah leader memvalidasi.</p>
-            )}
-          </section>
-
-          <section className="glass p-4 sm:p-6" aria-label="Daftar peringkat">
-            <h2 className="flex items-center gap-2 text-[15px] font-bold tracking-tight mb-4">
-              <span className="w-1 h-4 rounded-full bg-kobalt" aria-hidden />{top.length ? "Peringkat lainnya" : "Semua peserta"}
-            </h2>
-            <ol className="space-y-2">
-              {sisa.map((o) => {
-                const n = nada(o.skor);
-                return (
-                  <li key={o.id} className={clsx("flex items-center gap-3 rounded-xl border border-line bg-surface/60 px-3 py-2.5", o.saya && "ring-2 ring-kobalt/40")}>
-                    <span className="grid place-items-center size-8 shrink-0 rounded-full bg-sunken text-sm font-bold tabular-nums">{o.peringkat}</span>
-                    <Avatar name={o.nama} url={o.avatar} size={38} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="font-semibold truncate">{o.nama}{o.saya && <span className="text-muted font-normal"> (saya)</span>}</span>
-                        <TeamPill slug={o.slug} name={o.tim} />
-                      </div>
-                      <div className="mt-1 text-xs text-muted">{o.valid}/{o.total} indikator valid</div>
-                      <Batang skor={o.skor} className="mt-1.5 sm:hidden" />
-                    </div>
-                    <Batang skor={o.skor} className="hidden sm:block w-28" />
-                    <div className="text-right shrink-0 w-16">
-                      <div className={clsx("text-xl font-extrabold tabular-nums leading-none", n.teks)}>{fmt(o.skor)}</div>
-                      <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-muted">Grade {n.grade}</div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        </div>
+        <section className="glass lb-section" aria-label="Leaderboard">
+          <h2 className="lb-title">Leaderboard Tim</h2>
+          <div className="lb-grid">
+            <div className="lb-left-col">
+              {top.length ? <Podium top={top} href={href} /> : (
+                <p className="text-sm text-muted py-10 text-center">Belum ada realisasi yang valid. Podium muncul setelah leader memvalidasi.</p>
+              )}
+            </div>
+            <div className="lb-col-divider" />
+            <div className="lb-right-col">
+              {sisa.length > 0 && <div className="lb-right-label">{top.length ? "Ranking Lainnya" : "Semua Peserta"}</div>}
+              <ol className="lb-list">
+                {sisa.map((o) => {
+                  const n = nada(o.skor);
+                  return (
+                    <li key={o.id} className="contents">
+                      <Link href={href(o.id)} className={clsx("lb-list-row", o.saya && "saya")}>
+                        <div className="lb-rank-badge"><span className="sr-only">Peringkat </span>{o.peringkat}</div>
+                        <div className="lb-list-avatar"><Foto o={o} ukuran={14} /></div>
+                        <div className="lb-list-info">
+                          <div className="lb-list-name">{o.nama}{o.saya && <span className="text-muted font-normal"> (saya)</span>}</div>
+                          <div className="lb-list-stats">{o.tim} · {o.valid}/{o.total} indikator valid · Grade {n.grade}</div>
+                        </div>
+                        <div className="lb-list-bar" role="presentation"><div className="lb-list-bar-fill" style={{ width: `${Math.max(0, Math.min(100, o.skor))}%`, background: warnaSkor(o.skor) }} /></div>
+                        <div className="lb-list-pct" style={{ color: warnaSkor(o.skor) }}>{fmt(o.skor)}</div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </div>
+        </section>
       )}
 
       {perTim.length > 1 && (
         <section className="glass p-4 sm:p-6 mt-4" aria-label="Rata-rata skor per tim">
-          <h2 className="flex items-center gap-2 text-[15px] font-bold tracking-tight mb-4">
-            <span className="w-1 h-4 rounded-full bg-kobalt" aria-hidden />Rata-rata per tim
-          </h2>
+          <h2 className="lb-title">Rata-rata per Tim</h2>
           <ul className="space-y-3">
             {perTim.map((t) => (
               <li key={t.nama} className="grid grid-cols-[7rem_1fr_3.5rem] sm:grid-cols-[9rem_1fr_4rem] items-center gap-3">
