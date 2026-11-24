@@ -4,7 +4,6 @@ import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import {
-  ChevronDown,
   Check,
   Circle,
   AlertCircle,
@@ -13,9 +12,8 @@ import {
   Medal,
   LayoutGrid,
   Table2,
-  ExternalLink,
 } from "lucide-react";
-import { Avatar, Pill, TeamPill } from "@/components/avatar";
+import { Avatar, TeamPill } from "@/components/avatar";
 import { formatTime } from "@/lib/date";
 import type { MemberStat } from "@/lib/dashboard";
 
@@ -32,8 +30,6 @@ export function TeamTable({
   const [teamFilter, setTeamFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid"); // Default ke Card Grid!
-
-  const maxDone = Math.max(1, ...rows.map((r) => r.periodDone));
 
   // Filter & sort
   const filteredRows = useMemo(() => {

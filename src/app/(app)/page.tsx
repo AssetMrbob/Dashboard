@@ -711,42 +711,180 @@ async function MyDashboard({
         }
       />
 
-      {/* Banner Status Laporan Harian Saya & DayStrip */}
-      <section className="card p-5 grid gap-5 lg:grid-cols-12 items-center shadow-xs">
-        <div className="lg:col-span-5 flex items-center gap-4">
-          <div
-            className={clsx(
-              "size-14 rounded-2xl grid place-items-center shrink-0 shadow-xs",
-              report ? "bg-hijau-soft text-hijau" : "bg-kobalt-soft text-kobalt"
-            )}
-          >
-            {report ? <Check className="size-7" strokeWidth={2.5} /> : <Send className="size-6" />}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-[15px] font-extrabold text-main">
-              {report
-                ? `Laporan Terkirim (${formatTime(report.submitted_at)} WIB)`
-                : "Laporan Hari Ini Belum Dikirim"}
+      {/* Hero Section: Kartu Performa Saya & DayStrip Real-time */}
+      <div className="grid gap-5 lg:grid-cols-12 items-stretch">
+        {/* Kartu Performa Individual Saya (Desain Rujukan) */}
+        <div className="lg:col-span-5">
+          <div className="card p-5 sm:p-6 rounded-3xl border border-line hover:border-emerald-500/50 transition-all duration-300 hover:shadow-[0_4px_24px_rgba(16,185,129,0.08)] flex flex-col justify-between gap-4 h-full bg-[var(--surface)]">
+            {/* 1. Header: Nama Besar, Status Badge, dan Avatar */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-2xl font-black text-main tracking-tight leading-none truncate">
+                  {profile.nickname}
+                </h3>
+                <div className="flex items-center gap-2 mt-2 flex-wrap">
+                  <span
+                    className={clsx(
+                      "px-3 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border",
+                      me.discipline >= 90
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                        : me.discipline >= 75
+                        ? "bg-kobalt-soft text-kobalt border-kobalt/30"
+                        : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                    )}
+                  >
+                    {me.discipline >= 90 ? "BAGUS" : me.discipline >= 75 ? "DISIPLIN" : "CUKUP"}
+                  </span>
+                  <span className="text-xs font-bold text-muted truncate">
+                    · {teams.find((t) => t.id === profile.team_id)?.name ?? "Anggota Tim"}
+                  </span>
+                </div>
+              </div>
+
+              <Avatar
+                name={profile.nickname}
+                url={profile.avatar_url}
+                size={52}
+                className="ring-2 ring-emerald-500/30 shrink-0"
+              />
             </div>
-            <div className="text-xs text-muted mt-0.5">
-              {report
-                ? report.on_time
-                  ? "Tepat waktu sebelum 16.30. Hebat!"
-                  : "Terkirim setelah pukul 16.30 WIB."
-                : `${me.todayDone} dari ${me.todayTotal} to-do tuntas. Pastikan kirim sebelum 16.30 WIB.`}
+
+            {/* 2. Grid 4 Metrik: PROJECTS, NO REVISI, REVISI, NILAI */}
+            <div className="rounded-2xl bg-sunken/80 border border-line p-3.5 grid grid-cols-4 gap-1 text-center">
+              <div>
+                <div className="text-xl sm:text-2xl font-black text-main tabular-nums">
+                  {me.periodTotal || me.periodDone}
+                </div>
+                <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                  PROJECTS
+                </div>
+              </div>
+              <div>
+                <div className="text-xl sm:text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                  {me.periodDone}
+                </div>
+                <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                  NO REVISI
+                </div>
+              </div>
+              <div>
+                <div className="text-xl sm:text-2xl font-black text-amber-500 dark:text-amber-400 tabular-nums">
+                  {me.approved}
+                </div>
+                <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                  REVISI
+                </div>
+              </div>
+              <div>
+                <div className="text-xl sm:text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                  {me.discipline}%
+                </div>
+                <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                  NILAI
+                </div>
+              </div>
             </div>
-            {!report && (
-              <Link href="/laporan" className="btn-primary mt-2 text-xs h-8 px-3.5 inline-flex">
-                <Send className="size-3.5" /> Kirim Laporan Sekarang
+
+            {/* 3. Dua Batang Progres Halus: No Revisi & Nilai Revisi */}
+            <div className="space-y-3">
+              <div>
+                <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
+                  <span className="text-muted">No Revisi</span>
+                  <span className="font-extrabold text-main tabular-nums">
+                    {me.periodTotal ? Math.round((me.periodDone / me.periodTotal) * 100) : 100}%
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                    style={{
+                      width: `${me.periodTotal ? Math.round((me.periodDone / me.periodTotal) * 100) : 100}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
+                  <span className="text-muted">Nilai Revisi</span>
+                  <span className="font-extrabold text-emerald-500 dark:text-emerald-400 tabular-nums">
+                    {me.discipline}%
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                    style={{ width: `${me.discipline}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Banner Rata-Rata Revisi */}
+            <div className="rounded-2xl bg-sunken/80 border border-line px-4 py-3 flex items-center justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
+                RATA-RATA REVISI
+              </span>
+              <span className="text-base font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                {d.elapsed.length > 0 ? (me.periodDone / d.elapsed.length).toFixed(1) : "0.0"}x / project
+              </span>
+            </div>
+
+            {/* 5. Footer */}
+            <div className="pt-2 border-t border-line/60 flex items-center justify-between text-xs">
+              <span className="text-muted">
+                {report ? (
+                  <span className="text-emerald-500 font-semibold flex items-center gap-1">
+                    ✓ Lapor {formatTime(report.submitted_at)} WIB ({report.on_time ? "Tepat" : "Telat"})
+                  </span>
+                ) : (
+                  <span className="text-amber-500 font-semibold flex items-center gap-1">
+                    ⚠ Belum kirim laporan hari ini
+                  </span>
+                )}
+              </span>
+              <Link href="/scorecard" className="text-amber-500 dark:text-amber-400 font-bold hover:underline">
+                Lihat scorecard →
               </Link>
-            )}
+            </div>
           </div>
         </div>
 
-        <div className="lg:col-span-7">
+        {/* Kolom Kanan: DayStrip & Banner Status Pengiriman Laporan */}
+        <div className="lg:col-span-7 flex flex-col justify-between gap-4">
           <DayStrip done={Boolean(report)} />
+
+          <section className="card p-5 flex items-center gap-4 bg-gradient-to-br from-kobalt-soft/20 via-surface to-surface border border-line shadow-xs">
+            <div
+              className={clsx(
+                "size-14 rounded-2xl grid place-items-center shrink-0 shadow-xs",
+                report ? "bg-hijau-soft text-hijau" : "bg-kobalt-soft text-kobalt"
+              )}
+            >
+              {report ? <Check className="size-7" strokeWidth={2.5} /> : <Send className="size-6" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-extrabold text-main">
+                {report
+                  ? `Laporan Terkirim (${formatTime(report.submitted_at)} WIB)`
+                  : "Laporan Hari Ini Belum Dikirim"}
+              </div>
+              <div className="text-xs text-muted mt-0.5">
+                {report
+                  ? report.on_time
+                    ? "Tepat waktu sebelum 16.30. Hebat!"
+                    : "Terkirim setelah pukul 16.30 WIB."
+                  : `${me.todayDone} dari ${me.todayTotal} to-do tuntas. Pastikan kirim sebelum 16.30 WIB.`}
+              </div>
+              {!report && (
+                <Link href="/laporan" className="btn-primary mt-2.5 text-xs h-8 px-3.5 inline-flex">
+                  <Send className="size-3.5" /> Kirim Laporan Sekarang
+                </Link>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
 
       {/* Kartu Metrik Pribadi */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
