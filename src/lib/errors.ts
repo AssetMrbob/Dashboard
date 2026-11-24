@@ -30,6 +30,8 @@ const PESAN_KODE: Record<string, string> = {
 
 /** Pesan khusus per nama CHECK constraint (kode 23514) agar pengguna tahu isian mana yang salah. */
 const PESAN_CHECK: [RegExp, string][] = [
+  [/qc_rounds_file_url/, "Link karya tidak valid. Pakai alamat lengkap berawalan https:// tanpa spasi."],
+  [/qc_rounds_note|qc_rounds_keterangan/, "Isian terlalu panjang."],
   [/published_needs_link/, "Isi link postingan dulu sebelum status Published."],
   [/post_url_format/, "Link postingan harus berupa alamat lengkap yang diawali http:// atau https://."],
   [/thumbnail_format/, "Gambar thumbnail tidak valid. Unggah ulang gambarnya."],
@@ -65,6 +67,10 @@ export function pesanError(error: unknown, konteks?: string): string {
   if (code === "23514") {
     const hit = PESAN_CHECK.find(([re]) => re.test(message));
     if (hit) return hit[1];
+  }
+
+  if (code === "23505" && /qc_rounds_open_idx/.test(message)) {
+    return "Karya ini sudah punya putaran yang menunggu dinilai. Muat ulang halaman.";
   }
 
   if (code && PESAN_KODE[code]) return PESAN_KODE[code];

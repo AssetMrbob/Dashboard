@@ -115,7 +115,7 @@ export function QcDashboard({
   return (
     <div className="space-y-6">
       {toast && (
-        <div role="status" className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-bold text-xs flex items-center justify-between gap-3">
+        <div role="status" className="fixed top-3 inset-x-3 sm:inset-x-auto sm:right-6 sm:w-96 z-[60] p-3.5 rounded-2xl bg-[var(--surface)] border border-emerald-500/40 shadow-lg text-emerald-700 dark:text-emerald-400 font-bold text-xs flex items-center justify-between gap-3">
           <span>{toast}</span>
           <button type="button" onClick={() => setToast("")} aria-label="Tutup" className="cursor-pointer">
             <X className="size-4" />
@@ -183,6 +183,7 @@ export function QcDashboard({
               canResubmit={active.creator_id === me.id || me.role === "super_admin"}
               onDone={(m) => {
                 setDraftAnn([]);
+                setViewRound(null); // setelah kirim ulang, nilai, atau teruskan: tampilkan putaran terbaru
                 info(m);
               }}
             />
@@ -194,7 +195,7 @@ export function QcDashboard({
         title="Quality Control (QC)"
         subtitle="Ajukan hasil karya, leader menilai dan meminta revisi, dihitung sampai ACC."
         action={
-          <button type="button" onClick={() => setOpen(true)} className="btn-primary">
+          <button type="button" onClick={() => { setFormError(""); setOpen(true); }} className="btn-primary">
             <Plus className="size-4" />
             Ajukan QC Baru
           </button>
@@ -353,7 +354,7 @@ export function QcDashboard({
           </div>
           {formError && <p role="alert" className="text-rose-600 font-semibold">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2 border-t border-line">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">Batal</button>
+            <button type="button" onClick={() => { setOpen(false); setFormError(""); }} className="btn-ghost">Batal</button>
             <button type="submit" disabled={pending || pilihanLeader.length === 0} className="btn-primary">
               <Send className="size-4" />
               Kirim Pengajuan

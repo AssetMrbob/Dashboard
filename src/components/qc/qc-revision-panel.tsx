@@ -103,7 +103,7 @@ export function QcRevisionPanel({
                     </span>
                     {r.jenis && (
                       <span className={clsx("inline-block px-2 py-0.5 rounded-full border font-bold", QC_JENIS_CONFIG[r.jenis].badgeCls)}>
-                        {QC_JENIS_CONFIG[r.jenis].label} · dihitung
+                        {QC_JENIS_CONFIG[r.jenis].label} · {r.layer === 1 ? "dihitung" : "tidak mengubah nilai tim"}
                       </span>
                     )}
                   </div>
@@ -152,7 +152,7 @@ export function QcRevisionPanel({
                   <button
                     key={j}
                     type="button"
-                    onClick={() => setJenis(j)}
+                    onClick={() => { setJenis(j); setError(""); }}
                     aria-pressed={jenis === j}
                     className={clsx(
                       "rounded-xl border px-3 py-2 font-bold cursor-pointer",
@@ -175,7 +175,7 @@ export function QcRevisionPanel({
                       key={k}
                       type="button"
                       aria-pressed={on}
-                      onClick={() => setKategori((p) => (on ? p.filter((x) => x !== k) : [...p, k]))}
+                      onClick={() => { setKategori((p) => (on ? p.filter((x) => x !== k) : [...p, k])); setError(""); }}
                       className={clsx(
                         "rounded-full border px-2.5 py-1 cursor-pointer",
                         on ? "border-kobalt bg-kobalt-soft text-kobalt font-bold" : "border-line text-muted",
@@ -199,7 +199,7 @@ export function QcRevisionPanel({
                 className="textarea w-full"
                 placeholder="Tulis bagian yang perlu diperbaiki..."
                 value={keterangan}
-                onChange={(e) => setKeterangan(e.target.value)}
+                onChange={(e) => { setKeterangan(e.target.value); setError(""); }}
               />
             </div>
             {error && <p role="alert" className="text-rose-600 font-semibold">{error}</p>}
@@ -225,7 +225,7 @@ export function QcRevisionPanel({
             <p className="text-muted">Tempel link Google Drive baru. Kartu ini tetap sama, hanya putarannya bertambah.</p>
             <div>
               <label className="label" htmlFor="qc-url">Link baru *</label>
-              <input id="qc-url" type="url" className="input" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+              <input id="qc-url" type="url" className="input" placeholder="https://drive.google.com/…" value={url} onChange={(e) => { setUrl(e.target.value); setError(""); }} />
             </div>
             <div>
               <label className="label" htmlFor="qc-note">Catatan (opsional)</label>

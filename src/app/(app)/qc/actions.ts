@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getMe } from "@/lib/auth";
 import { pesanError } from "@/lib/errors";
-import { QC_KATEGORI } from "@/lib/qc";
+import { QC_KATEGORI, rapikanUrl } from "@/lib/qc";
 
 // Semua perubahan lewat fungsi database qc_* (lihat 0013_qc_revisi.sql). Fungsi itu yang
 // memeriksa siapa boleh apa dan membuat notifikasi; pengecekan di sini hanya untuk pesan jelas.
@@ -15,14 +15,10 @@ const urlSchema = z
   .trim()
   .min(1, "Link wajib diisi.")
   .max(1000, "Link terlalu panjang.")
-  .refine((u) => {
-    try {
-      const p = new URL(u);
-      return p.protocol === "https:" || p.protocol === "http:";
-    } catch {
-      return false;
-    }
-  }, "Link harus diawali https:// (misalnya link Google Drive).");
+  .refine((u) => rapikanUrl(u) !== null, "Link harus diawali https:// (misalnya link Google Drive).")
+  // Rapikan (spasi jadi %20, "http:foo" jadi "http://foo/") supaya sama dengan aturan database.
+  .transform((u) => rapikanUrl(u) as string)
+  .refine((u) => u.length <= 1000, "Link terlalu panjang.");
 
 const submitSchema = z.object({
   title: z.string().trim().min(1, "Judul wajib diisi.").max(200, "Judul maksimal 200 karakter."),

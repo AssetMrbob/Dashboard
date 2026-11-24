@@ -65,3 +65,40 @@ describe("parseWaktu", () => {
   it("tolak teks", () => expect(parseWaktu("abc")).toBeNull());
   it("round trip", () => expect(parseWaktu(formatSeconds(125))).toBe(125));
 });
+
+import { rapikanUrl, urutkanPutaran } from "@/lib/qc";
+import { pesanError } from "@/lib/errors";
+
+describe("urutan putaran (lapis Leader sebelum SPV)", () => {
+  it("putaran SPV tidak terselip di antara putaran leader", () => {
+    const r = [
+      { layer: 1 as const, round_no: 1 },
+      { layer: 2 as const, round_no: 1 },
+      { layer: 1 as const, round_no: 2 },
+    ];
+    expect(urutkanPutaran(r).map((x) => `${x.layer}.${x.round_no}`)).toEqual(["1.1", "1.2", "2.1"]);
+    expect(urutkanPutaran(r).at(-1)).toEqual({ layer: 2, round_no: 1 });
+  });
+});
+
+describe("rapikanUrl", () => {
+  it("spasi di link jadi %20, sesuai aturan database", () => {
+    expect(rapikanUrl("https://example.com/file name uji")).toBe("https://example.com/file%20name%20uji");
+    expect(rapikanUrl("  https://drive.google.com/file/d/abc/view ")).toBe("https://drive.google.com/file/d/abc/view");
+  });
+  it('"http:foo" dilengkapi jadi "http://foo/"', () => expect(rapikanUrl("http:foo")).toBe("http://foo/"));
+  it("bukan http(s) ditolak", () => {
+    expect(rapikanUrl("javascript:alert(1)")).toBeNull();
+    expect(rapikanUrl("ftp://a.com")).toBeNull();
+    expect(rapikanUrl("bukan link")).toBeNull();
+  });
+});
+
+describe("pesan error QC", () => {
+  it("aturan link putaran dijelaskan", () => {
+    expect(pesanError({ code: "23514", message: 'violates check constraint "qc_rounds_file_url_check"' })).toMatch(/Link karya tidak valid/);
+  });
+  it("putaran terbuka dobel dijelaskan", () => {
+    expect(pesanError({ code: "23505", message: 'duplicate key value violates unique constraint "qc_rounds_open_idx"' })).toMatch(/Muat ulang/);
+  });
+});

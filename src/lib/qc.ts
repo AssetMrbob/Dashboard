@@ -124,6 +124,21 @@ export function tallyDariItems(items: Pick<QcItem, "acc_at" | "jenis">[]): QcTal
   return t;
 }
 
+/** Urutan tampil putaran: lapis Leader dulu, baru SPV; di dalam lapis menurut nomor putaran. */
+export function urutkanPutaran<T extends Pick<QcRound, "layer" | "round_no">>(rounds: T[]): T[] {
+  return [...rounds].sort((a, b) => a.layer - b.layer || a.round_no - b.round_no);
+}
+
+/** Rapikan link supaya lolos aturan database (tanpa spasi, ada "://"). Null bila bukan http(s). */
+export function rapikanUrl(raw: string): string | null {
+  try {
+    const p = new URL(raw.trim());
+    return p.protocol === "https:" || p.protocol === "http:" ? p.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function validUrlHttp(u: string): boolean {
   if (u.length > 1000) return false;
   try {

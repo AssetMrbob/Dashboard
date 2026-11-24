@@ -1,5 +1,5 @@
 import { getMe } from "@/lib/auth";
-import type { QcItem, QcRound } from "@/lib/qc";
+import { urutkanPutaran, type QcItem, type QcRound } from "@/lib/qc";
 import { QcDashboard, type LeaderOption } from "./qc-dashboard";
 
 export const metadata = { title: "Quality Control (QC)" };
@@ -17,7 +17,7 @@ export default async function QcPage() {
 
   const items = ((itemsRes.data ?? []) as QcItem[]).map((i) => ({
     ...i,
-    rounds: [...((i.rounds ?? []) as QcRound[])].sort((a, b) => a.round_no - b.round_no),
+    rounds: urutkanPutaran((i.rounds ?? []) as QcRound[]),
   }));
   const leaders = (leadersRes.data ?? []) as LeaderOption[];
   const gagal = Boolean(itemsRes.error);
