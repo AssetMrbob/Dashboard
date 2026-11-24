@@ -36,3 +36,20 @@ describe("ketepatanWaktu (Reni: H-2 = 1, H-1 = 0,5, H-0 = 0)", () => {
     expect(ketepatanWaktu("2026-11-10", selesai)).toBe(v);
   });
 });
+
+describe("regresi rapor Cindy 15 Sep–12 Okt 2026 (sheet: Skor KPI 114,1)", () => {
+  // [bobot, target, realisasi, skor akhir di sheet]
+  const baris: [number, number, number, number][] = [
+    [15, 34, 36, 15.88], [15, 18, 22, 18.33], [10, 4, 5, 12.5], [5, 1, 1, 5], [10, 100, 90, 9],
+    [10, 31, 31, 10], [10, 6, 12, 20], [5, 90, 88, 4.89], [10, 100, 100, 10], [10, 20, 17, 8.5],
+  ];
+  const rows = baris.map(([weight, target, realisasi]) => ({ weight, target, realisasi, direction: "max" as const }));
+  it("bobot total 100", () => expect(rows.reduce((s, r) => s + r.weight, 0)).toBe(100));
+  it.each(baris.map((b, i) => [i + 1, ...b]))("indikator %i: skor akhir sama dengan sheet", (_n, weight, target, realisasi, sheet) => {
+    expect(Math.round(skorAkhir({ weight, target, realisasi, direction: "max" }) * 100) / 100).toBe(sheet);
+  });
+  it("total = 114,1 dan grade A", () => {
+    expect(skorKpi(rows)).toBe(114.1);
+    expect(grade(skorKpi(rows))).toBe("A");
+  });
+});
