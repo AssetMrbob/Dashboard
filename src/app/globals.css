@@ -103,7 +103,10 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
   .glass.glass-strong { background: var(--glass-strong); }
 }
 .glass.glass-strong { background: var(--glass-strong); }
-@utility card { @apply rounded-2xl border border-line bg-surface; }
+@utility card { @apply rounded-2xl border border-line bg-surface shadow-[0_1px_3px_rgb(0_0_0_/_0.04)] dark:shadow-[0_1px_3px_rgb(0_0_0_/_0.4)]; }
+@utility card-hover { @apply transition-all duration-200 hover:shadow-md hover:-translate-y-0.5; }
+@utility stat-card { @apply card p-4 sm:p-5 relative overflow-hidden transition-all duration-200 hover:shadow-md hover:-translate-y-0.5; }
+@utility badge-soft { @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold; }
 /* Ukuran sentuh: di HP (< md) tombol & isian minimal 44px, di laptop kembali ringkas. */
 @utility tap { @apply max-md:min-h-11 max-md:min-w-11; }
 @utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 h-11 md:h-9 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none max-md:min-h-11 max-md:min-w-11; }
