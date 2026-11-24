@@ -2,6 +2,12 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 24 Nov 2026 (sore, bagian 4) — Leaderboard bergaya kaca (contoh untuk dicek Owner)
+
+- Leaderboard dirombak mengacu ke dashboard QC: kartu kaca (glass) di atas latar lembut, ringkasan 4 angka besar, podium juara 1-3 dengan foto, daftar peringkat berbatang skor + grade, dan grafik rata-rata per tim. Tema terang/gelap tetap.
+- Utility baru `.glass` / `.ambient` di globals.css (token terang & gelap). Belum dipakai di halaman lain; menunggu persetujuan Owner untuk diterapkan ke semua halaman.
+- Perbaikan: peringkat dengan skor sama berantai kini benar.
+
 ## 24 Nov 2026 (sore, bagian 3) — Indikator otomatis
 
 - Scorecard menampilkan angka usulan otomatis (`src/lib/kpi-otomatis.ts`) dari To-do, Project, dan Laporan Harian: daily report (jumlah hari kirim), kedisiplinan/penyelesaian project (Intime 1, Ontime 0,5, Overtime 0), request selesai ontime, ide/trend baru, dan "dealdone" per jenis output (selesai + disetujui leader). Angka terisi di kolom realisasi; pemilik menekan Ajukan, leader memvalidasi. Indikator yang bergantung pada performa konten/Instagram/kalender tetap manual (menunggu Fase 5).

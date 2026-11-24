@@ -43,6 +43,10 @@
   --text: #0f1b2d;
   --muted: #5f6e84;   /* 5.19:1 di putih, 4.87:1 di --sunken */
   --sidebar: #ffffff;
+  --glass: rgb(255 255 255 / .66);
+  --glass-strong: rgb(255 255 255 / .82);
+  --glass-border: rgb(15 27 45 / .10);
+  --glass-shadow: 0 8px 30px rgb(15 27 45 / .07);
 }
 .dark {
   --bg: #000000;
@@ -53,6 +57,10 @@
   --text: #f1f3f6;
   --muted: #9198a3;
   --sidebar: #000000;
+  --glass: rgb(22 27 36 / .55);
+  --glass-strong: rgb(30 36 48 / .72);
+  --glass-border: rgb(255 255 255 / .10);
+  --glass-shadow: 0 10px 34px rgb(0 0 0 / .45);
   --color-kobalt: #4da3ff;
   --color-kobalt-soft: #0d2440;
   --color-kunyit: #f4c04d;
@@ -88,6 +96,20 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
 }
 
 /* Komponen dasar */
+/* Kaca (glass): kartu tembus pandang di atas latar .ambient. Tanpa dukungan blur, jatuh ke warna solid. */
+.glass { background: var(--surface); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); border-radius: 1rem; }
+@supports (backdrop-filter: blur(1px)) {
+  .glass { background: var(--glass); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); }
+  .glass.glass-strong { background: var(--glass-strong); }
+}
+.glass.glass-strong { background: var(--glass-strong); }
+/* Latar lembut di belakang kaca; hanya hiasan, tidak membawa informasi. */
+.ambient { position: relative; isolation: isolate; }
+.ambient::before { content: ""; position: absolute; inset: -2rem -1.5rem; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40rem 22rem at 8% -4%, color-mix(in srgb, var(--color-kobalt) 22%, transparent), transparent 70%),
+    radial-gradient(34rem 20rem at 96% 8%, color-mix(in srgb, var(--color-kunyit) 14%, transparent), transparent 70%),
+    radial-gradient(30rem 20rem at 70% 100%, color-mix(in srgb, var(--color-kobalt) 12%, transparent), transparent 70%); }
 @utility card { @apply rounded-2xl border border-line bg-surface; }
 /* Ukuran sentuh: di HP (< md) tombol & isian minimal 44px, di laptop kembali ringkas. */
 @utility tap { @apply max-md:min-h-11 max-md:min-w-11; }
