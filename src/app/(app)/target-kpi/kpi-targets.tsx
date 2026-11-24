@@ -96,37 +96,70 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
   const ksum = kpiTargetSummary(rows, period, todayWib(), workdaysBetween);
 
   return (
-    <div>
-      <PageHeader title="Target KPI" subtitle="Indikator, bobot, dan target per orang per periode." action={
-        <>
-          {members.length > 1 && (
-            <select className="input w-auto" value={user.id} aria-label="Anggota" onChange={(e) => nav(e.target.value, period?.id ?? "")}>
-              {noTeam.map((m) => <option key={m.id} value={m.id}>{m.nickname}{m.id === me.id ? " (saya)" : ""}</option>)}
-              {grouped.map((g) => (
-                <optgroup key={g.team.id} label={g.team.name}>
-                  {g.people.map((m) => <option key={m.id} value={m.id}>{m.nickname}{m.id === me.id ? " (saya)" : ""}</option>)}
-                </optgroup>
+    <div className="space-y-6">
+      <PageHeader
+        title="Target KPI"
+        subtitle="Indikator, bobot penilaian, dan target berkala per anggota untuk periode berjalan."
+        eyebrow="Target & Evaluasi"
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {members.length > 1 && (
+              <select
+                className="input w-auto h-9 text-xs font-semibold bg-surface"
+                value={user.id}
+                aria-label="Pilih anggota"
+                onChange={(e) => nav(e.target.value, period?.id ?? "")}
+              >
+                {noTeam.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nickname} {m.id === me.id ? "(Saya)" : ""}
+                  </option>
+                ))}
+                {grouped.map((g) => (
+                  <optgroup key={g.team.id} label={g.team.name}>
+                    {g.people.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nickname} {m.id === me.id ? "(Saya)" : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            )}
+            <select
+              className="input w-auto h-9 text-xs font-semibold bg-surface"
+              value={period?.id ?? ""}
+              aria-label="Pilih periode"
+              onChange={(e) => nav(user.id, e.target.value)}
+            >
+              {periods.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {periodLabel(p)}
+                </option>
               ))}
             </select>
-          )}
-          <select className="input w-auto" value={period?.id ?? ""} aria-label="Periode" onChange={(e) => nav(user.id, e.target.value)}>
-            {periods.map((p) => <option key={p.id} value={p.id}>{periodLabel(p)}</option>)}
-          </select>
-        </>
-      } />
+          </div>
+        }
+      />
 
-      <div className="space-y-3 mb-5">
+      <div className="space-y-4">
         <KpiStrip tiles={kpiTargetTiles(ksum)} label={`Ringkasan target KPI ${user.nickname}`} />
-        <InsightList items={kpiTargetInsights(ksum, user.nickname)} title="Insight target KPI" />
+        <InsightList items={kpiTargetInsights(ksum, user.nickname)} title="Insight Target KPI" />
       </div>
 
-      <div className={clsx("card overflow-hidden transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
-        <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line">
-          <div className="min-w-0">
-            <div className="font-medium truncate">{user.nickname} <span className="text-muted font-normal">· {user.job_title}</span></div>
+      <div
+        className={clsx("card overflow-hidden shadow-xs transition-opacity", isPending && "opacity-60")}
+        aria-busy={isPending}
+      >
+        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line bg-sunken/40">
+          <div className="min-w-0 flex items-center gap-2">
+            <span className="font-extrabold text-sm text-main">{user.nickname}</span>
+            <span className="text-xs text-muted font-normal">({user.job_title || "Anggota"})</span>
           </div>
           {canEdit && !editing && (
-            <button className="btn-outline h-8 text-[13px]" onClick={() => setEditing(true)}><Pencil className="size-3.5" />Ubah</button>
+            <button className="btn-outline h-8 px-3 text-xs font-bold" onClick={() => setEditing(true)}>
+              <Pencil className="size-3.5" /> Ubah Target
+            </button>
           )}
         </div>
 

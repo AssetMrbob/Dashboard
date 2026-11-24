@@ -113,97 +113,202 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
   const done = todos.filter((t) => t.done).length;
 
   return (
-    <div>
-      <PageHeader title="Laporan Harian" subtitle={formatLongDate(today)}
-        action={!report && left !== null && !isWeekend(today) && (
-          <div className={clsx("flex items-center gap-1.5 text-[13px] tabular-nums", left < 0 ? "text-merah font-semibold" : left <= 30 ? "text-kunyit-text font-semibold" : "text-muted")}>
-            <Clock className="size-4" aria-hidden />
-            {left < 0 ? `Lewat batas 16.30 (${-left} menit)` : left < 60 ? `${left} menit lagi sampai 16.30` : `Batas 16.30 · ${Math.floor(left / 60)} jam ${left % 60} menit lagi`}
-          </div>
-        )} />
+    <div className="space-y-6 max-w-3xl">
+      <PageHeader
+        title="Laporan Harian"
+        subtitle={`${formatLongDate(today)} • Rekap hasil kerja harian dan sinkronisasi ke WhatsApp grup tim`}
+        eyebrow="Kerja Harian"
+        action={
+          !report && left !== null && !isWeekend(today) && (
+            <div
+              className={clsx(
+                "flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold tabular-nums shadow-xs",
+                left < 0
+                  ? "border-merah/30 bg-merah-soft text-merah"
+                  : left <= 30
+                  ? "border-kunyit/30 bg-kunyit-soft text-kunyit-text"
+                  : "border-line bg-sunken text-muted"
+              )}
+            >
+              <Clock className="size-3.5" aria-hidden />
+              {left < 0
+                ? `Lewat batas 16.30 (${Math.abs(left)} menit)`
+                : left < 60
+                ? `${left} menit lagi sampai batas 16.30`
+                : `Batas 16.30 WIB (${Math.floor(left / 60)}j ${left % 60}m lagi)`}
+            </div>
+          )
+        }
+      />
 
       <StatusMessage message={info} tone="info" onClose={() => setInfo("")} className="mb-4" />
 
       {report && !editing ? (
-        <div className="card p-5">
-          <div className="flex items-start gap-3">
-            <div className="size-9 rounded-full bg-hijau-soft text-hijau grid place-items-center shrink-0"><Check className="size-5" aria-hidden /></div>
-            <div className="flex-1">
-              <div className="font-medium">Laporan terkirim pukul {formatTime(report.submitted_at)}</div>
-              <div className={clsx("text-sm", report.on_time ? "text-muted" : "text-merah")}>{report.on_time ? "Tepat waktu" : "Terlambat (lewat 16.30)"}</div>
+        <div className="card p-6 shadow-xs border-hijau/30 bg-gradient-to-br from-hijau-soft/30 via-surface to-surface space-y-4">
+          <div className="flex items-start gap-4">
+            <div className="size-12 rounded-2xl bg-hijau-soft text-hijau grid place-items-center shrink-0 shadow-xs">
+              <Check className="size-6" strokeWidth={2.5} aria-hidden />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-base text-main">Laporan Hari Ini Terkirim!</span>
+                <span
+                  className={clsx(
+                    "px-2.5 py-0.5 rounded-full text-xs font-black",
+                    report.on_time ? "bg-hijau-soft text-hijau" : "bg-merah-soft text-merah"
+                  )}
+                >
+                  {report.on_time ? "Tepat Waktu" : "Terlambat (Lewat 16.30)"}
+                </span>
+              </div>
+              <div className="text-xs text-muted mt-1">
+                Tersimpan pada pukul <strong>{formatTime(report.submitted_at)} WIB</strong>. Anda dapat mengirim ulang ke WhatsApp grup kapan saja.
+              </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 mt-5">
-            <button className="btn-primary" onClick={resend}><Send className="size-4" />Buka WhatsApp lagi</button>
-            <button className="btn-outline" onClick={() => setEditing(true)}><Pencil className="size-4" />Ubah laporan</button>
+
+          <div className="flex flex-wrap gap-2.5 pt-2 border-t border-line/60">
+            <button className="btn-primary h-10 px-4 text-xs font-bold" onClick={resend}>
+              <Send className="size-4" /> Buka WhatsApp Lagi
+            </button>
+            <button className="btn-outline h-10 px-4 text-xs font-bold" onClick={() => setEditing(true)}>
+              <Pencil className="size-3.5" /> Ubah Catatan Laporan
+            </button>
           </div>
         </div>
       ) : (
         <div className="space-y-5">
-          <section className="card">
-            <div className="flex items-center justify-between px-5 pt-4 pb-2">
-              <div className="text-[13px] font-medium">To-do hari ini</div>
-              <Link href="/todo" className="text-xs text-muted hover:text-main">Ubah di To-do →</Link>
+          {/* Snapshot To-do */}
+          <section className="card shadow-xs overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-sunken/40 border-b border-line">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-muted">
+                Daftar To-do Hari Ini ({done}/{todos.length} Selesai)
+              </div>
+              <Link href="/todo" className="text-xs font-bold text-kobalt hover:underline">
+                Ubah di menu To-do →
+              </Link>
             </div>
             {todos.length === 0 ? (
-              <p className="px-5 pb-5 text-sm text-muted">Belum ada to-do hari ini. <Link href="/todo" className="underline">Tambah dulu</Link>.</p>
+              <p className="px-5 py-6 text-sm text-muted text-center">
+                Belum ada to-do hari ini. <Link href="/todo" className="font-bold text-kobalt underline">Tambah to-do dulu</Link>.
+              </p>
             ) : (
-              <ul className="px-5 pb-4 space-y-2">
+              <ul className="px-5 py-4 space-y-2.5 divide-y divide-line/40">
                 {todos.map((t) => (
-                  <li key={t.id} className="flex items-start gap-2.5 text-sm">
-                    {t.done
-                      ? <Check className="size-4 mt-0.5 text-kobalt shrink-0" strokeWidth={2.5} aria-label="Selesai" />
-                      : <Circle className="size-4 mt-0.5 text-muted shrink-0" aria-label="Belum selesai" />}
-                    <span className={clsx("flex-1", !t.done && "text-muted")}>{t.title}</span>
-                    {!t.done && t.progress > 0 && <span className="text-xs text-muted tabular-nums">{t.progress}%</span>}
+                  <li key={t.id} className="flex items-start gap-2.5 pt-2 text-sm">
+                    {t.done ? (
+                      <Check className="size-4 mt-0.5 text-hijau shrink-0" strokeWidth={3} aria-label="Selesai" />
+                    ) : (
+                      <Circle className="size-4 mt-0.5 text-muted shrink-0" aria-label="Belum selesai" />
+                    )}
+                    <span className={clsx("flex-1 text-xs sm:text-sm leading-snug", !t.done ? "text-muted" : "font-medium text-main")}>
+                      {t.title}
+                    </span>
+                    {!t.done && t.progress > 0 && (
+                      <span className="text-xs font-bold text-kobalt tabular-nums">{t.progress}%</span>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
-            <div className="px-5 py-3 border-t border-line text-xs text-muted">{done} dari {todos.length} selesai</div>
+            <div className="px-5 py-2.5 bg-sunken/30 border-t border-line text-xs font-semibold text-muted tabular-nums">
+              {done} dari {todos.length} to-do tuntas hari ini
+            </div>
           </section>
 
-          <section className="card p-5 space-y-4">
+          {/* Form Isian Catatan & Problem */}
+          <section className="card p-5 sm:p-6 shadow-xs space-y-4">
             <div>
-              <label className="label" htmlFor="notes">Catatan</label>
-              <textarea id="notes" className="textarea" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Apa yang dikerjakan, progres penting, rencana besok…" />
+              <label className="label" htmlFor="notes">Catatan & Rencana Besok</label>
+              <textarea
+                id="notes"
+                className="textarea text-xs sm:text-sm"
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Rincian hasil pekerjaan hari ini, capaian penting, atau rencana lanjutan besok…"
+              />
             </div>
             <div>
-              <label className="label" htmlFor="problems">Problem</label>
-              <textarea id="problems" className="textarea" rows={2} value={problems} onChange={(e) => setProblems(e.target.value)} placeholder="Kendala yang perlu dibantu (kosongkan jika tidak ada)" />
+              <label className="label" htmlFor="problems">Problem & Kendala (Jika Ada)</label>
+              <textarea
+                id="problems"
+                className="textarea text-xs sm:text-sm"
+                rows={2}
+                value={problems}
+                onChange={(e) => setProblems(e.target.value)}
+                placeholder="Kendala yang dihadapi atau butuh bantuan rekan/leader (kosongkan jika tidak ada)"
+              />
             </div>
             {showDesignRef && (
-              <label className="flex items-center gap-2 text-sm cursor-pointer select-none min-h-11 md:min-h-0">
-                <input type="checkbox" className="size-5 md:size-4 accent-[var(--color-kobalt)]" checked={designRef} onChange={(e) => setDesignRef(e.target.checked)} />
-                Referensi desain hari ini sudah dikirim ke leader
+              <label className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer select-none p-3 rounded-xl bg-sunken border border-line">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--color-kobalt)]"
+                  checked={designRef}
+                  onChange={(e) => setDesignRef(e.target.checked)}
+                />
+                Referensi desain hari ini sudah dikirim ke Leader
               </label>
             )}
           </section>
 
           <StatusMessage message={error} onClose={() => setError("")} />
-          {stale && <button className="btn-outline" onClick={() => router.refresh()}><RotateCw className="size-4" />Muat ulang</button>}
-          <div className="flex flex-wrap items-center gap-3">
-            <button className="btn-primary h-11 px-5 text-[15px]" onClick={submit} disabled={saving || stale}>
-              <Send className="size-4" />{saving ? "Menyimpan…" : report ? "Simpan & buka WhatsApp" : "Kirim laporan"}
+          {stale && (
+            <button className="btn-outline text-xs h-9" onClick={() => router.refresh()}>
+              <RotateCw className="size-4" /> Muat Ulang Halaman
             </button>
-            {report && <button className="btn-ghost" onClick={() => setEditing(false)}>Batal</button>}
-            <span className="text-xs text-muted">Laporan disimpan, lalu WhatsApp terbuka dengan teks siap kirim. Pilih grup report.</span>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button className="btn-primary h-11 px-5 text-sm font-bold shadow-xs" onClick={submit} disabled={saving || stale}>
+              <Send className="size-4" /> {saving ? "Menyimpan…" : report ? "Simpan & Buka WhatsApp" : "Kirim Laporan & Buka WhatsApp"}
+            </button>
+            {report && (
+              <button className="btn-ghost text-xs" onClick={() => setEditing(false)}>
+                Batal
+              </button>
+            )}
+            <span className="text-xs text-muted flex-1 min-w-[200px]">
+              Laporan akan disimpan ke sistem dan otomatis membuka WhatsApp dengan format pesan siap kirim ke grup.
+            </span>
           </div>
         </div>
       )}
 
+      {/* Riwayat Laporan Sebelumnya */}
       {history.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-[13px] font-medium text-muted mb-2">Riwayat</h2>
-          <ul className="card divide-y divide-[var(--border)]">
+        <section className="mt-10 space-y-3">
+          <div className="flex items-center justify-between pb-1">
+            <h2 className="text-sm font-extrabold text-main">Riwayat Laporan Terakhir</h2>
+            <span className="text-xs text-muted font-medium">{history.length} laporan tercatat</span>
+          </div>
+          <ul className="card divide-y divide-line overflow-hidden shadow-xs">
             {history.map((r) => {
               const d = r.todo_summary.filter((t) => t.done).length;
               return (
-                <li key={r.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                  <span className="w-28 shrink-0">{formatDate(r.date, { weekday: "short", day: "numeric", month: "short" })}</span>
-                  <span className="text-muted flex-1 tabular-nums">{d}/{r.todo_summary.length} to-do</span>
-                  <span className="text-xs text-muted tabular-nums">{formatTime(r.submitted_at)}</span>
-                  <span className={clsx("chip", !r.on_time && "!bg-merah-soft !text-merah !border-transparent")}>{r.on_time ? "Tepat waktu" : "Terlambat"}</span>
+                <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-xs hover:bg-sunken/40 transition-colors">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="font-bold text-main w-32 shrink-0">
+                      {formatDate(r.date, { weekday: "short", day: "numeric", month: "short" })}
+                    </span>
+                    <span className="text-muted tabular-nums font-semibold">
+                      {d}/{r.todo_summary.length} to-do tuntas
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-muted tabular-nums font-medium hidden sm:inline">
+                      {formatTime(r.submitted_at)} WIB
+                    </span>
+                    <span
+                      className={clsx(
+                        "px-2 py-0.5 rounded-full text-[11px] font-black",
+                        r.on_time ? "bg-hijau-soft text-hijau" : "bg-merah-soft text-merah"
+                      )}
+                    >
+                      {r.on_time ? "Tepat Waktu" : "Terlambat"}
+                    </span>
+                  </div>
                 </li>
               );
             })}

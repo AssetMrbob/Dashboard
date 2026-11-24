@@ -1,7 +1,8 @@
 "use client";
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+
+import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import clsx from "clsx";
-import { Plus, KeyRound, Power, Trash2, Pencil } from "lucide-react";
+import { Plus, KeyRound, Power, Trash2, Pencil, Search, Users, Shield, UserCheck } from "lucide-react";
 import type { Profile, Team } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
 import { PageHeader } from "@/components/page-header";
@@ -10,22 +11,28 @@ import { ActionMenu } from "@/components/action-menu";
 import { StatusMessage } from "@/components/status-message";
 import { saveMember, resetPassword, setActive, deleteMember } from "./actions";
 
-const ROLE = { super_admin: "Super admin", leader: "Leader", member: "Member" } as const;
+const ROLE = { super_admin: "Super Admin", leader: "Leader", member: "Member" } as const;
 
 export function MemberList({ me, members, teams }: { me: Profile; members: Profile[]; teams: Team[] }) {
   const isAdmin = me.role === "super_admin";
   const [editing, setEditing] = useState<Profile | "new" | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean }>({ text: "", ok: true });
   const [pending, start] = useTransition();
+  const [search, setSearch] = useState("");
+  const [teamFilter, setTeamFilter] = useState<string>("all");
+
   const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "Semua";
 
   function run(fn: () => Promise<{ ok: boolean; message: string }>, ok?: (m: string) => string) {
     start(async () => {
       try {
         const r = await fn();
-        setNotice({ ok: r.ok, text: r.ok ? (ok ? ok(r.message) : r.message) : `Gagal: ${r.message}` });
+        setNotice({
+          ok: r.ok,
+          text: r.ok ? (ok ? ok(r.message) : r.message) : `Gagal: ${r.message}`,
+        });
       } catch {
-        setNotice({ ok: false, text: "Gagal: koneksi terputus. Coba lagi." });
+        setNotice({ ok: false, text: "Gagal: koneksi terputus. Silakan coba lagi." });
       }
     });
   }
@@ -34,125 +41,443 @@ export function MemberList({ me, members, teams }: { me: Profile; members: Profi
     const self = m.id === me.id;
     return {
       edit: () => setEditing(m),
-      reset: () => confirm(`Reset password ${m.nickname}?`) && run(() => resetPassword(m.id), (p) => `Password baru ${m.nickname}: ${p}  (sampaikan langsung, tidak dikirim email)`),
+      reset: () =>
+        confirm(`Reset password ${m.nickname}?`) &&
+        run(
+          () => resetPassword(m.id),
+          (p) => `Password baru ${m.nickname}: ${p} (sampaikan langsung kepada yang bersangkutan, tidak dikirim email)`
+        ),
       toggle: self ? null : () => run(() => setActive(m.id, !m.active)),
-      remove: self ? null : () => confirm(`Hapus akun ${m.nickname} beserta semua datanya? Tidak bisa dibatalkan. Pertimbangkan "Nonaktifkan".`) && run(() => deleteMember(m.id)),
+      remove: self
+        ? null
+        : () =>
+            confirm(
+              `Hapus akun ${m.nickname} beserta seluruh datanya? Tindakan ini permanen. Pertimbangkan opsi "Nonaktifkan".`
+            ) && run(() => deleteMember(m.id)),
     };
   };
 
+  const filteredMembers = useMemo(() => {
+    return members.filter((m) => {
+      const matchTeam =
+        teamFilter === "all" ||
+        (teamFilter === "none" ? !m.team_id : teams.find((t) => t.id === m.team_id)?.slug === teamFilter);
+      const matchSearch =
+        !search.trim() ||
+        m.nickname.toLowerCase().includes(search.toLowerCase()) ||
+        m.full_name.toLowerCase().includes(search.toLowerCase()) ||
+        m.email.toLowerCase().includes(search.toLowerCase()) ||
+        m.job_title.toLowerCase().includes(search.toLowerCase());
+      return matchTeam && matchSearch;
+    });
+  }, [members, teamFilter, search, teams]);
+
+  const activeCount = members.filter((m) => m.active).length;
+  const dailyCount = members.filter((m) => m.fills_daily && m.active).length;
+
   return (
-    <div>
-      <PageHeader title="Anggota" subtitle={isAdmin ? "Tambah, ubah, reset password, atau nonaktifkan akun." : "Anggota tim Anda."}
-        action={isAdmin && <button className="btn-primary" onClick={() => setEditing("new")}><Plus className="size-4" />Tambah akun</button>} />
+    <div className="space-y-6">
+      <PageHeader
+        title="Daftar Anggota Tim"
+        subtitle={
+          isAdmin
+            ? "Kelola akun pengguna, tim kerja, peran akses (role), reset password, atau aktivasi anggota."
+            : "Daftar rekan kerja dalam tim Creative Marketing Mr. Bob."
+        }
+        eyebrow="Manajemen Tim & Pengguna"
+        action={
+          isAdmin && (
+            <button className="btn-primary" onClick={() => setEditing("new")}>
+              <Plus className="size-4" /> Tambah Akun
+            </button>
+          )
+        }
+      />
 
-      <StatusMessage message={notice.text} tone={notice.ok ? "info" : "error"} onClose={() => setNotice({ text: "", ok: true })} className="mb-4 select-all" />
+      <StatusMessage
+        message={notice.text}
+        tone={notice.ok ? "info" : "error"}
+        onClose={() => setNotice({ text: "", ok: true })}
+        className="mb-4 select-all"
+      />
 
-      <ul className={clsx("card divide-y divide-[var(--border)] transition-opacity", pending && "opacity-60")} aria-busy={pending}>
-        {members.map((m) => {
+      {/* Ringkasan Jumlah Anggota */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="card p-4 flex items-center gap-3">
+          <div className="size-10 rounded-xl bg-kobalt-soft text-kobalt grid place-items-center shrink-0">
+            <Users className="size-5" />
+          </div>
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Total Anggota</div>
+            <div className="text-xl font-black text-main mt-0.5 tabular-nums">{members.length} Orang</div>
+          </div>
+        </div>
+
+        <div className="card p-4 flex items-center gap-3">
+          <div className="size-10 rounded-xl bg-hijau-soft text-hijau grid place-items-center shrink-0">
+            <UserCheck className="size-5" />
+          </div>
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Akun Aktif</div>
+            <div className="text-xl font-black text-hijau mt-0.5 tabular-nums">{activeCount} Aktif</div>
+          </div>
+        </div>
+
+        <div className="card p-4 flex items-center gap-3 col-span-2 sm:col-span-1">
+          <div className="size-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 grid place-items-center shrink-0">
+            <Shield className="size-5" />
+          </div>
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Wajib Lapor Harian</div>
+            <div className="text-xl font-black text-main mt-0.5 tabular-nums">{dailyCount} Orang</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Tim & Kolom Pencarian */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-sunken border border-line text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setTeamFilter("all")}
+            className={clsx(
+              "px-3 py-1 rounded-lg transition-colors cursor-pointer",
+              teamFilter === "all" ? "bg-[var(--surface)] text-main font-bold shadow-xs" : "text-muted hover:text-main"
+            )}
+          >
+            Semua ({members.length})
+          </button>
+          {teams.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTeamFilter(t.slug)}
+              className={clsx(
+                "px-3 py-1 rounded-lg transition-colors cursor-pointer",
+                teamFilter === t.slug ? "bg-[var(--surface)] text-kobalt font-bold shadow-xs" : "text-muted hover:text-main"
+              )}
+            >
+              {t.name} ({members.filter((m) => m.team_id === t.id).length})
+            </button>
+          ))}
+        </div>
+
+        <div className="relative min-w-56 flex-1 sm:max-w-xs ml-auto">
+          <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Cari nama, panggilan, atau email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full h-8 pl-8 pr-3 rounded-lg border border-line bg-[var(--surface)] text-xs outline-none focus:border-kobalt transition-colors"
+          />
+        </div>
+      </div>
+
+      {/* Daftar Pengguna */}
+      <ul
+        className={clsx("card divide-y divide-line overflow-hidden shadow-xs transition-opacity", pending && "opacity-60")}
+        aria-busy={pending}
+      >
+        {filteredMembers.map((m) => {
           const a = actionsFor(m);
           return (
-            <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-              <div className={clsx("flex items-center gap-3 min-w-0 flex-1", !m.active && "opacity-60")}>
-                <Avatar name={m.nickname} url={m.avatar_url} size={32} />
+            <li key={m.id} className="flex items-center gap-3 px-5 py-4 hover:bg-sunken/40 transition-colors">
+              <div className={clsx("flex items-center gap-3.5 min-w-0 flex-1", !m.active && "opacity-60")}>
+                <Avatar name={m.nickname} url={m.avatar_url} size={40} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">{m.nickname} <span className="text-muted font-normal">· {m.full_name}</span></div>
-                  <div className="text-xs text-muted truncate">{m.job_title} · {m.email}</div>
-                  {!m.active && <div className="sm:hidden text-xs font-semibold text-muted mt-0.5">Nonaktif</div>}
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-extrabold text-main">{m.nickname}</span>
+                    <span className="text-xs text-muted font-normal truncate">({m.full_name})</span>
+                    {m.id === me.id && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-kobalt-soft text-kobalt">
+                        Saya
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted truncate mt-0.5">
+                    {m.job_title || "Anggota"} • <span className="font-mono">{m.email}</span>
+                  </div>
                 </div>
-                <div className="hidden sm:flex gap-1">
-                  <span className="chip">{teamName(m.team_id)}</span>
-                  <span className="chip">{ROLE[m.role]}</span>
-                  {!m.active && <span className="chip">Nonaktif</span>}
+
+                <div className="hidden sm:flex items-center gap-1.5">
+                  <span className="chip font-bold">{teamName(m.team_id)}</span>
+                  <span
+                    className={clsx(
+                      "chip font-bold",
+                      m.role === "super_admin"
+                        ? "!bg-purple-500/10 !text-purple-600 dark:!text-purple-400 !border-purple-500/20"
+                        : m.role === "leader"
+                        ? "!bg-kobalt-soft !text-kobalt !border-kobalt/20"
+                        : ""
+                    )}
+                  >
+                    {ROLE[m.role]}
+                  </span>
+                  {!m.active ? (
+                    <span className="chip !bg-merah-soft !text-merah !border-merah/20 font-bold">Nonaktif</span>
+                  ) : (
+                    <span className="chip !bg-hijau-soft !text-hijau !border-hijau/20 font-bold">Aktif</span>
+                  )}
                 </div>
               </div>
+
               {isAdmin && (
                 <>
-                  {/* Laptop: tombol ikon berlabel */}
-                  <div className="hidden sm:flex">
-                    <button className="btn-ghost h-8 px-2" title="Ubah" aria-label={`Ubah ${m.nickname}`} onClick={a.edit}><Pencil className="size-4" /></button>
-                    <button className="btn-ghost h-8 px-2" title="Reset password" aria-label={`Reset password ${m.nickname}`} disabled={pending} onClick={a.reset}>
+                  {/* Tampilan Desktop: Tombol Aksi */}
+                  <div className="hidden sm:flex items-center gap-1">
+                    <button
+                      className="btn-ghost size-8 p-0 rounded-lg hover:bg-sunken"
+                      title="Ubah profil akun"
+                      aria-label={`Ubah ${m.nickname}`}
+                      onClick={a.edit}
+                    >
+                      <Pencil className="size-4" />
+                    </button>
+                    <button
+                      className="btn-ghost size-8 p-0 rounded-lg hover:bg-sunken"
+                      title="Reset password"
+                      aria-label={`Reset password ${m.nickname}`}
+                      disabled={pending}
+                      onClick={a.reset}
+                    >
                       <KeyRound className="size-4" />
                     </button>
                     {a.toggle && (
-                      <button className="btn-ghost h-8 px-2" title={m.active ? "Nonaktifkan" : "Aktifkan"} aria-label={`${m.active ? "Nonaktifkan" : "Aktifkan"} ${m.nickname}`} disabled={pending} onClick={a.toggle}>
+                      <button
+                        className={clsx(
+                          "btn-ghost size-8 p-0 rounded-lg hover:bg-sunken",
+                          m.active ? "hover:text-kunyit-text" : "hover:text-hijau"
+                        )}
+                        title={m.active ? "Nonaktifkan akun" : "Aktifkan akun"}
+                        aria-label={`${m.active ? "Nonaktifkan" : "Aktifkan"} ${m.nickname}`}
+                        disabled={pending}
+                        onClick={a.toggle}
+                      >
                         <Power className="size-4" />
                       </button>
                     )}
                     {a.remove && (
-                      <button className="btn-ghost h-8 px-2 hover:text-merah" title="Hapus" aria-label={`Hapus akun ${m.nickname}`} disabled={pending} onClick={a.remove}>
+                      <button
+                        className="btn-ghost size-8 p-0 rounded-lg hover:text-merah hover:bg-merah-soft"
+                        title="Hapus akun"
+                        aria-label={`Hapus akun ${m.nickname}`}
+                        disabled={pending}
+                        onClick={a.remove}
+                      >
                         <Trash2 className="size-4" />
                       </button>
                     )}
                   </div>
-                  {/* HP: menu ⋯ berisi teks */}
-                  <ActionMenu className="sm:hidden" label={`Aksi untuk ${m.nickname}`} actions={[
-                    { label: "Ubah", onSelect: a.edit },
-                    { label: "Reset password", onSelect: a.reset, disabled: pending },
-                    ...(a.toggle ? [{ label: m.active ? "Nonaktifkan" : "Aktifkan", onSelect: a.toggle, disabled: pending }] : []),
-                    ...(a.remove ? [{ label: "Hapus", onSelect: a.remove, danger: true, disabled: pending }] : []),
-                  ]} />
+
+                  {/* Tampilan HP: Menu Titik Tiga */}
+                  <ActionMenu
+                    className="sm:hidden"
+                    label={`Aksi untuk ${m.nickname}`}
+                    actions={[
+                      { label: "Ubah Profil", onSelect: a.edit },
+                      { label: "Reset Password", onSelect: a.reset, disabled: pending },
+                      ...(a.toggle
+                        ? [
+                            {
+                              label: m.active ? "Nonaktifkan Akun" : "Aktifkan Akun",
+                              onSelect: a.toggle,
+                              disabled: pending,
+                            },
+                          ]
+                        : []),
+                      ...(a.remove
+                        ? [{ label: "Hapus Akun", onSelect: a.remove, danger: true, disabled: pending }]
+                        : []),
+                    ]}
+                  />
                 </>
               )}
             </li>
           );
         })}
+        {filteredMembers.length === 0 && (
+          <li className="py-12 text-center text-sm text-muted">
+            Tidak ada anggota yang sesuai dengan kriteria pencarian atau filter.
+          </li>
+        )}
       </ul>
 
-      <Dialog open={editing !== null} onClose={() => setEditing(null)}
-        title={editing && editing !== "new" ? `Ubah ${editing.nickname}` : "Tambah akun"}>
+      {/* Modal Dialog Form Tambah / Ubah Anggota */}
+      <Dialog
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing && editing !== "new" ? `Ubah Akun ${editing.nickname}` : "Tambah Akun Baru"}
+      >
         {editing && (
-          <MemberForm key={editing === "new" ? "new" : editing.id} member={editing === "new" ? null : editing} teams={teams}
-            onClose={() => setEditing(null)} onDone={(text) => setNotice({ text, ok: true })} />
+          <MemberForm
+            key={editing === "new" ? "new" : editing.id}
+            member={editing === "new" ? null : editing}
+            teams={teams}
+            onClose={() => setEditing(null)}
+            onDone={(text) => setNotice({ text, ok: true })}
+          />
         )}
       </Dialog>
     </div>
   );
 }
 
-function MemberForm({ member, teams, onClose, onDone }: { member: Profile | null; teams: Team[]; onClose: () => void; onDone: (m: string) => void }) {
+function MemberForm({
+  member,
+  teams,
+  onClose,
+  onDone,
+}: {
+  member: Profile | null;
+  teams: Team[];
+  onClose: () => void;
+  onDone: (m: string) => void;
+}) {
   const [state, action, pending] = useActionState(saveMember, { ok: false, message: "" });
   const [role, setRole] = useState(member?.role ?? "member");
   const id = useId();
   const cb = useRef({ onDone, onClose });
   cb.current = { onDone, onClose };
-  useEffect(() => { if (state.ok) { cb.current.onDone(state.message); cb.current.onClose(); } }, [state]);
+
+  useEffect(() => {
+    if (state.ok) {
+      cb.current.onDone(state.message);
+      cb.current.onClose();
+    }
+  }, [state]);
 
   return (
     <form action={action} className="px-5 pb-5 pt-3 space-y-4">
       {member && <input type="hidden" name="id" value={member.id} />}
       <div className="grid grid-cols-2 gap-3">
-        <div className="col-span-2"><label className="label" htmlFor={`${id}-full`}>Nama lengkap</label><input id={`${id}-full`} name="full_name" className="input" defaultValue={member?.full_name} required data-autofocus /></div>
-        <div><label className="label" htmlFor={`${id}-nick`}>Panggilan</label><input id={`${id}-nick`} name="nickname" className="input" defaultValue={member?.nickname} required /></div>
-        <div><label className="label" htmlFor={`${id}-job`}>Jabatan</label><input id={`${id}-job`} name="job_title" className="input" defaultValue={member?.job_title} /></div>
-        <div className="col-span-2"><label className="label" htmlFor={`${id}-email`}>Email (untuk login)</label><input id={`${id}-email`} name="email" type="email" className="input" defaultValue={member?.email} required /></div>
+        <div className="col-span-2">
+          <label className="label" htmlFor={`${id}-full`}>
+            Nama Lengkap
+          </label>
+          <input
+            id={`${id}-full`}
+            name="full_name"
+            className="input"
+            defaultValue={member?.full_name}
+            required
+            data-autofocus
+            placeholder="Contoh: Muhammad Mario"
+          />
+        </div>
         <div>
-          <label className="label" htmlFor={`${id}-role`}>Role</label>
-          <select id={`${id}-role`} name="role" className="input" value={role} onChange={(e) => setRole(e.target.value as Profile["role"])}>
-            <option value="member">Member</option><option value="leader">Leader</option><option value="super_admin">Super admin</option>
+          <label className="label" htmlFor={`${id}-nick`}>
+            Nama Panggilan
+          </label>
+          <input
+            id={`${id}-nick`}
+            name="nickname"
+            className="input"
+            defaultValue={member?.nickname}
+            required
+            placeholder="Mario"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-job`}>
+            Jabatan
+          </label>
+          <input
+            id={`${id}-job`}
+            name="job_title"
+            className="input"
+            defaultValue={member?.job_title}
+            placeholder="Social Media Officer"
+          />
+        </div>
+        <div className="col-span-2">
+          <label className="label" htmlFor={`${id}-email`}>
+            Email Login
+          </label>
+          <input
+            id={`${id}-email`}
+            name="email"
+            type="email"
+            className="input"
+            defaultValue={member?.email}
+            required
+            placeholder="mario@mrbob.id"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-role`}>
+            Role Akses
+          </label>
+          <select
+            id={`${id}-role`}
+            name="role"
+            className="input"
+            value={role}
+            onChange={(e) => setRole(e.target.value as Profile["role"])}
+          >
+            <option value="member">Member</option>
+            <option value="leader">Leader Tim</option>
+            <option value="super_admin">Super Admin</option>
           </select>
         </div>
         <div>
-          <label className="label" htmlFor={`${id}-team`}>Tim</label>
-          <select id={`${id}-team`} name="team_id" className="input" defaultValue={member?.team_id ?? ""} disabled={role === "super_admin"}>
-            <option value="">—</option>
-            {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <label className="label" htmlFor={`${id}-team`}>
+            Tim
+          </label>
+          <select
+            id={`${id}-team`}
+            name="team_id"
+            className="input"
+            defaultValue={member?.team_id ?? ""}
+            disabled={role === "super_admin"}
+          >
+            <option value="">— (Semua Tim)</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
           </select>
         </div>
         {!member && (
           <div className="col-span-2">
-            <label className="label" htmlFor={`${id}-pw`}>Password awal (kosongkan = dibuat otomatis)</label>
-            <input id={`${id}-pw`} name="password" className="input" minLength={8} autoComplete="new-password" />
+            <label className="label" htmlFor={`${id}-pw`}>
+              Password Awal (Kosongkan = otomatis di-generate)
+            </label>
+            <input
+              id={`${id}-pw`}
+              name="password"
+              className="input"
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Minimal 8 karakter"
+            />
           </div>
         )}
-        <label className="col-span-2 flex items-center gap-2 text-sm min-h-11 md:min-h-0 cursor-pointer">
-          <input type="checkbox" name="fills_daily" defaultChecked={member?.fills_daily ?? true} className="size-5 md:size-4 accent-[var(--color-kobalt)]" />
-          Mengisi to-do &amp; laporan harian
+        <label className="col-span-2 flex items-center gap-2 text-sm min-h-11 md:min-h-0 cursor-pointer p-2.5 rounded-xl bg-sunken border border-line">
+          <input
+            type="checkbox"
+            name="fills_daily"
+            defaultChecked={member?.fills_daily ?? true}
+            className="size-4 accent-[var(--color-kobalt)]"
+          />
+          <span className="font-semibold text-main text-xs">
+            Wajib mengisi To-do & Laporan Harian (Dihitung dalam disiplin tim)
+          </span>
         </label>
       </div>
-      <p role="status" aria-live="polite" className="text-sm text-merah empty:hidden">{state.message && !state.ok ? state.message : ""}</p>
-      <div className="flex justify-end gap-2">
-        <button type="button" className="btn-ghost" onClick={onClose}>Batal</button>
-        <button className="btn-primary" disabled={pending}>{pending ? "Menyimpan…" : "Simpan"}</button>
+
+      <p role="status" aria-live="polite" className="text-sm text-merah empty:hidden">
+        {state.message && !state.ok ? state.message : ""}
+      </p>
+
+      <div className="flex justify-end gap-2 pt-2 border-t border-line">
+        <button type="button" className="btn-ghost" onClick={onClose}>
+          Batal
+        </button>
+        <button className="btn-primary" disabled={pending}>
+          {pending ? "Menyimpan…" : "Simpan Anggota"}
+        </button>
       </div>
     </form>
   );

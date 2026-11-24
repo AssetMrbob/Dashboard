@@ -94,26 +94,39 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, too
     setItems((xs) => xs.map((p) => (p.id === id ? { ...p, ...data } : p)));
   }
 
-  const tabCls = (on: boolean) => clsx("inline-flex items-center gap-2 h-9 px-3 rounded-xl text-sm font-semibold cursor-pointer whitespace-nowrap tap",
-    on ? "bg-sunken text-main" : "text-muted hover:text-main hover:bg-sunken/60");
+  const tabCls = (on: boolean) =>
+    clsx(
+      "inline-flex items-center gap-2 h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap tap",
+      on ? "bg-[var(--surface)] text-kobalt font-black shadow-xs" : "text-muted hover:text-main"
+    );
 
   return (
-    <div>
+    <div className="space-y-4">
       {summary !== "tidak" && (
-        <div className="space-y-3 mb-4">
+        <div className="space-y-3 mb-2">
           <KpiStrip tiles={projectTiles(sum)} label="Ringkasan target mingguan" />
-          {summary === "penuh" && <InsightList items={projectInsights(sum)} title="Insight target" />}
+          {summary === "penuh" && <InsightList items={projectInsights(sum)} title="Insight Target Mingguan" />}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <div className="flex items-center gap-1 overflow-x-auto">
-          <button className={tabCls(view === "tugas")} aria-pressed={view === "tugas"} onClick={() => setView("tugas")}><LineChart className="size-4" aria-hidden />Tugas</button>
-          <button className={tabCls(view === "arsip")} aria-pressed={view === "arsip"} onClick={() => setView("arsip")}><Archive className="size-4" aria-hidden />Arsip tugas{archived.length > 0 && <span className="text-xs text-muted">{archived.length}</span>}</button>
-          <button className={tabCls(view === "tabel")} aria-pressed={view === "tabel"} onClick={() => setView("tabel")}><Table2 className="size-4" aria-hidden />Tabel</button>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div className="inline-flex p-1 rounded-xl bg-sunken border border-line items-center gap-1 overflow-x-auto">
+          <button className={tabCls(view === "tugas")} aria-pressed={view === "tugas"} onClick={() => setView("tugas")}>
+            <LineChart className="size-3.5" aria-hidden /> Papan Tugas
+          </button>
+          <button className={tabCls(view === "arsip")} aria-pressed={view === "arsip"} onClick={() => setView("arsip")}>
+            <Archive className="size-3.5" aria-hidden /> Arsip {archived.length > 0 && <span className="chip !h-4 text-[10px] font-black">{archived.length}</span>}
+          </button>
+          <button className={tabCls(view === "tabel")} aria-pressed={view === "tabel"} onClick={() => setView("tabel")}>
+            <Table2 className="size-3.5" aria-hidden /> Tabel
+          </button>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2.5">
           {toolbar}
-          {canEdit && <button className="btn-primary h-9" onClick={() => create()} disabled={busy}><Plus className="size-4" />{busy ? "Membuat…" : "Baru"}</button>}
+          {canEdit && (
+            <button className="btn-primary h-9 px-3.5 text-xs font-bold" onClick={() => create()} disabled={busy}>
+              <Plus className="size-4" /> {busy ? "Membuat…" : "Project Baru"}
+            </button>
+          )}
         </div>
       </div>
 

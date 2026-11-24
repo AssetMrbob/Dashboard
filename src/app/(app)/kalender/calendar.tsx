@@ -73,37 +73,69 @@ export function CalendarView({ platform, month, view, today, gridStart, gridEnd,
     total: inMonth.length,
   };
 
-  const tabCls = (on: boolean) => clsx("inline-flex items-center gap-2 h-9 px-3 rounded-xl text-sm font-semibold cursor-pointer whitespace-nowrap tap",
-    on ? "bg-sunken text-main" : "text-muted hover:text-main hover:bg-sunken/60");
+  const tabCls = (on: boolean) =>
+    clsx(
+      "inline-flex items-center gap-2 h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap tap",
+      on ? "bg-[var(--surface)] text-kobalt font-black shadow-xs" : "text-muted hover:text-main"
+    );
 
   return (
-    <div>
-      <PageHeader title="Kalender Konten"
-        subtitle={`${counts.total} konten ${monthLabel}: ${counts.published} published, ${counts.scheduled} terjadwal.`}
-        action={<button className="btn-primary" onClick={() => setPicker(null)} disabled={busy}><Plus className="size-4" />Konten baru</button>} />
-      <StatusMessage message={error} onClose={() => setError("")} className="mb-3" />
+    <div className="space-y-4">
+      <PageHeader
+        title="Kalender Konten"
+        subtitle={`${counts.total} konten pada ${monthLabel}: ${counts.published} published, ${counts.scheduled} terjadwal.`}
+        eyebrow="Manajemen Media & Konten"
+        action={
+          <button className="btn-primary h-9 px-4 text-xs font-bold" onClick={() => setPicker(null)} disabled={busy}>
+            <Plus className="size-4" /> Konten Baru
+          </button>
+        }
+      />
+      <StatusMessage message={error} onClose={() => setError("")} className="mb-2" />
 
       {/* Tab platform */}
-      <div className="flex items-center gap-1 overflow-x-auto mb-3 border-b border-line">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-line">
         {PLATFORMS.map((p) => (
-          <button key={p} onClick={() => nav({ p })} aria-pressed={p === platform}
-            className={clsx("h-11 md:h-10 px-3 -mb-px border-b-2 text-sm font-semibold whitespace-nowrap cursor-pointer",
-              p === platform ? "border-kobalt text-kobalt" : "border-transparent text-muted hover:text-main")}>
+          <button
+            key={p}
+            onClick={() => nav({ p })}
+            aria-pressed={p === platform}
+            className={clsx(
+              "h-10 px-4 -mb-px border-b-2 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors",
+              p === platform
+                ? "border-kobalt text-kobalt"
+                : "border-transparent text-muted hover:text-main hover:border-line"
+            )}
+          >
             {PLATFORM_LABEL[p]}
           </button>
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <div className="flex items-center gap-1">
-          <button className={tabCls(view === "kalender")} aria-pressed={view === "kalender"} onClick={() => nav({ v: "kalender" })}><CalendarDays className="size-4" aria-hidden />Kalender</button>
-          <button className={tabCls(view === "tabel")} aria-pressed={view === "tabel"} onClick={() => nav({ v: "tabel" })}><Table2 className="size-4" aria-hidden />Tabel</button>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div className="inline-flex p-1 rounded-xl bg-sunken border border-line items-center gap-1">
+          <button className={tabCls(view === "kalender")} aria-pressed={view === "kalender"} onClick={() => nav({ v: "kalender" })}>
+            <CalendarDays className="size-3.5" aria-hidden /> Tampilan Kalender
+          </button>
+          <button className={tabCls(view === "tabel")} aria-pressed={view === "tabel"} onClick={() => nav({ v: "tabel" })}>
+            <Table2 className="size-3.5" aria-hidden /> Tabel
+          </button>
         </div>
-        <div className="ml-auto flex items-center gap-1">
-          <button className="btn-ghost h-9 px-2" onClick={() => shiftMonth(-1)} aria-label="Bulan sebelumnya"><ChevronLeft className="size-4" /></button>
-          <span className="text-sm font-bold min-w-36 text-center capitalize" aria-live="polite">{monthLabel}</span>
-          <button className="btn-ghost h-9 px-2" onClick={() => shiftMonth(1)} aria-label="Bulan berikutnya"><ChevronRight className="size-4" /></button>
-          <button className="btn-outline h-9 ml-1" onClick={() => nav({ m: todayWib().slice(0, 7) })}>Bulan ini</button>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center rounded-lg bg-sunken border border-line p-0.5">
+            <button className="btn-ghost size-8 p-0" onClick={() => shiftMonth(-1)} aria-label="Bulan sebelumnya" title="Bulan sebelumnya">
+              <ChevronLeft className="size-4" />
+            </button>
+            <span className="text-xs font-black min-w-32 text-center capitalize text-main px-2" aria-live="polite">
+              {monthLabel}
+            </span>
+            <button className="btn-ghost size-8 p-0" onClick={() => shiftMonth(1)} aria-label="Bulan berikutnya" title="Bulan berikutnya">
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+          <button className="btn-outline h-8 px-3 text-xs font-bold" onClick={() => nav({ m: todayWib().slice(0, 7) })}>
+            Bulan Ini
+          </button>
         </div>
       </div>
 

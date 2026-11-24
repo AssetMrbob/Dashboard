@@ -183,7 +183,11 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.nickname ?? "";
   const tab = date === today ? "today" : date === tomorrow ? "tomorrow" : "other";
-  const tabCls = (on: boolean) => clsx("inline-flex items-center gap-2 h-9 px-3 rounded-xl text-sm cursor-pointer tap", on ? "bg-sunken font-bold" : "text-muted hover:text-main hover:bg-sunken/60");
+  const tabCls = (on: boolean) =>
+    clsx(
+      "inline-flex items-center gap-2 h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer tap",
+      on ? "bg-[var(--surface)] text-kobalt shadow-xs font-black" : "text-muted hover:text-main hover:bg-black/5 dark:hover:bg-white/5"
+    );
   const rowProps = (t: Todo): RowProps => ({
     t, today, canEdit, open: openId === t.id,
     onToggleOpen: () => setOpenId(openId === t.id ? null : t.id),
@@ -191,17 +195,32 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
     outputTypes, categories,
   });
 
+  const completionPct = todos.length ? Math.round((doneCount / todos.length) * 100) : 0;
+
   return (
-    <div>
-      <PageHeader title={isOwn ? "To-do saya" : `To-do ${target.nickname}`} subtitle={formatLongDate(date)} />
+    <div className="space-y-5">
+      <PageHeader
+        title={isOwn ? "To-do Saya" : `To-do ${target.nickname}`}
+        subtitle={`${formatLongDate(date)} • Manajemen daftar tugas dan progres target kerja harian`}
+        eyebrow="Kerja Harian"
+        action={
+          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-sunken border border-line text-xs font-bold tabular-nums">
+            <span className="text-muted">Progres Hari Ini:</span>
+            <span className="text-main font-black">{doneCount}/{todos.length}</span>
+            <span className={clsx("px-2 py-0.5 rounded-full text-[11px] font-black", completionPct === 100 ? "bg-hijau-soft text-hijau" : "bg-kobalt-soft text-kobalt")}>
+              {completionPct}%
+            </span>
+          </div>
+        }
+      />
 
       {members.length > 1 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1 mb-4 -mx-1 px-1" role="group" aria-label="Pilih anggota">
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="group" aria-label="Pilih anggota">
           {members.map((m) => (
             <button key={m.id} onClick={() => go({ u: m.id })} aria-pressed={m.id === target.id}
-              className={clsx("flex items-center gap-1.5 h-8 pl-1 pr-3 rounded-full border text-[13px] whitespace-nowrap cursor-pointer tap",
-                m.id === target.id ? "border-kobalt bg-kobalt-soft text-kobalt font-semibold" : "border-line bg-surface text-muted hover:text-main")}>
-              <Avatar name={m.nickname} url={m.avatar_url} size={22} />
+              className={clsx("flex items-center gap-2 h-9 pl-1.5 pr-3.5 rounded-full border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all tap",
+                m.id === target.id ? "border-kobalt bg-kobalt-soft text-kobalt font-bold shadow-xs" : "border-line bg-surface text-muted hover:text-main hover:bg-sunken")}>
+              <Avatar name={m.nickname} url={m.avatar_url} size={24} />
               {m.id === me.id ? "Saya" : m.nickname}
             </button>
           ))}
@@ -209,19 +228,26 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
       )}
 
       {(pending.length > 0 || focusApproval) && (
-        <section ref={approvalRef} tabIndex={-1} aria-labelledby="judul-acc" className="card mb-5 scroll-mt-20 outline-none focus-visible:ring-2 focus-visible:ring-kobalt">
-          <h2 id="judul-acc" className="px-4 pt-3 pb-2 text-[13px] font-bold flex items-center gap-2">Menunggu persetujuan <span className="chip">{pending.length}</span></h2>
-          {pending.length === 0 && <p className="px-4 pb-4 text-sm text-muted">Tidak ada to-do yang menunggu ACC.</p>}
-          <ul className="divide-y divide-[var(--border)]">
+        <section ref={approvalRef} tabIndex={-1} aria-labelledby="judul-acc" className="card p-4 border-kunyit/30 bg-kunyit-soft/20 shadow-xs mb-5 scroll-mt-20 outline-none focus-visible:ring-2 focus-visible:ring-kobalt">
+          <div className="flex items-center justify-between pb-3 border-b border-kunyit/20 mb-3">
+            <h2 id="judul-acc" className="text-sm font-extrabold text-kunyit-text flex items-center gap-2">
+              <Sparkles className="size-4 text-kunyit" /> Menunggu Persetujuan (ACC)
+            </h2>
+            <span className="text-xs font-black px-2 py-0.5 rounded-full bg-kunyit-soft text-kunyit-text border border-kunyit/30 tabular-nums">
+              {pending.length} to-do
+            </span>
+          </div>
+          {pending.length === 0 && <p className="text-xs text-muted">Tidak ada to-do yang menunggu ACC.</p>}
+          <ul className="divide-y divide-kunyit/20">
             {pending.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-                <div className="min-w-0 flex-1 basis-56">
-                  <div className="text-[13px] truncate">{t.title}</div>
-                  <div className="text-xs text-muted">{nameOf(t.user_id)}, {t.output_type}, {formatDate(t.date)}</div>
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold text-main">{t.title}</div>
+                  <div className="text-xs text-muted mt-0.5">{nameOf(t.user_id)} • <span className="font-semibold text-main">{t.output_type}</span> • {formatDate(t.date)}</div>
                 </div>
-                <div className="flex items-center gap-3 sm:gap-2">
-                  <button className="btn-outline h-8 px-2.5 text-[13px]" onClick={() => decide(t, "ditolak")} aria-label={`Tolak ${t.title}`}>Tolak</button>
-                  <button className="btn-primary h-8 px-2.5 text-[13px]" onClick={() => decide(t, "disetujui")} aria-label={`Setujui ${t.title}`}><Check className="size-3.5" />Setujui</button>
+                <div className="flex items-center gap-2">
+                  <button className="btn border border-merah/40 text-merah hover:bg-merah-soft h-8 px-3 text-xs font-bold" onClick={() => decide(t, "ditolak")} aria-label={`Tolak ${t.title}`}>Tolak</button>
+                  <button className="btn bg-hijau text-white hover:brightness-110 h-8 px-3 text-xs font-bold" onClick={() => decide(t, "disetujui")} aria-label={`Setujui ${t.title}`}><Check className="size-3.5" strokeWidth={3} />Setujui</button>
                 </div>
               </li>
             ))}
@@ -229,25 +255,32 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
         </section>
       )}
 
-      {/* Tab tampilan + tombol Baru */}
-      <div className="flex flex-wrap items-center gap-2 mb-1">
-        <div className="flex items-center gap-1">
+      {/* Kontrol Navigasi Tanggal + Tombol Tambah */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div className="inline-flex p-1 rounded-xl bg-sunken border border-line items-center gap-1">
           <button onClick={() => go({ d: todayWib() })} className={tabCls(tab === "today")} aria-pressed={tab === "today"}>
-            <BadgeCheck className={clsx("size-[18px]", tab === "today" && "text-kobalt")} />Hari ini
+            <BadgeCheck className={clsx("size-4", tab === "today" ? "text-kobalt" : "text-muted")} /> Hari Ini
           </button>
           <button onClick={() => go({ d: addDays(todayWib(), 1) })} className={tabCls(tab === "tomorrow")} aria-pressed={tab === "tomorrow"}>
-            <ArrowRightCircle className={clsx("size-[18px]", tab === "tomorrow" && "text-kobalt")} />Besok
+            <ArrowRightCircle className={clsx("size-4", tab === "tomorrow" ? "text-kobalt" : "text-muted")} /> Besok
           </button>
-          <label className={clsx(tabCls(tab === "other"), "relative")}>
-            <CalendarRange className={clsx("size-[18px]", tab === "other" && "text-kobalt")} />
-            {tab === "other" ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "Tanggal lain"}
+          <label className={clsx(tabCls(tab === "other"), "relative cursor-pointer")}>
+            <CalendarRange className={clsx("size-4", tab === "other" ? "text-kobalt" : "text-muted")} />
+            {tab === "other" ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "Tanggal Lain"}
             <input type="date" value={date} onChange={(e) => e.target.value && go({ d: e.target.value })} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Pilih tanggal" />
           </label>
         </div>
-        <div className="ml-auto flex items-center gap-1">
-          <button className="btn-ghost h-9 px-2" onClick={() => go({ d: addDays(date, -1) })} aria-label="Hari sebelumnya"><ChevronLeft className="size-4" /></button>
-          <button className="btn-ghost h-9 px-2" onClick={() => go({ d: addDays(date, 1) })} aria-label="Hari berikutnya"><ChevronRight className="size-4" /></button>
-          {canEdit && <button className="btn-primary h-9 ml-1" onClick={focusNew}><Plus className="size-4" />Baru</button>}
+
+        <div className="flex items-center gap-1.5 ml-auto">
+          <div className="flex items-center rounded-lg bg-sunken border border-line p-0.5">
+            <button className="btn-ghost size-8 p-0" onClick={() => go({ d: addDays(date, -1) })} aria-label="Hari sebelumnya" title="Hari sebelumnya"><ChevronLeft className="size-4" /></button>
+            <button className="btn-ghost size-8 p-0" onClick={() => go({ d: addDays(date, 1) })} aria-label="Hari berikutnya" title="Hari berikutnya"><ChevronRight className="size-4" /></button>
+          </div>
+          {canEdit && (
+            <button className="btn-primary h-9 px-3.5 text-xs font-bold" onClick={focusNew}>
+              <Plus className="size-4" /> Tambah To-do
+            </button>
+          )}
         </div>
       </div>
 
