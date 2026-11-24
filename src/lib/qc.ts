@@ -33,14 +33,15 @@ export interface QcItem {
   creator_id: string;
   creator_name: string;
   team_id?: string | null;
-  platform: string; // "instagram" | "tiktok" | "youtube" | "branding" | "campaign"
+  target_leader_name?: string;
+  target_leader_id?: string;
+  platform: string; // "instagram" | "tiktok" | "youtube" | "iklan" | "request"
   file_url: string; // link gdrive, figma, canva, youtube, dsb
   preview_url?: string; // url media langsung (gambar / mp4) untuk interactive annotator
   naskah_id?: string | null; // terhubung ke halaman naskah
   notes?: string;
+  leader_notes?: string;
   status: QcStatus;
-  score?: number | null; // 0 - 100 (dari kalkulasi qc-dashboard)
-  rubric: RubricCriterion[];
   annotations: QcAnnotation[];
   created_at: string;
   updated_at: string;

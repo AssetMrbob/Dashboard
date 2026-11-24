@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
   ArrowLeft, Check, CheckCircle2, AlertTriangle, MessageSquare,
-  ShieldCheck, Copy, Sparkles, Trash2,
+  ShieldCheck, Copy, Sparkles, Trash2, Lock,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
@@ -72,6 +72,7 @@ export function NaskahEditor({
   const pending = useRef<unknown[] | null>(null);
 
   const isLeaderOrAdmin = me.role === "leader" || me.role === "super_admin";
+  const canEdit = isLeaderOrAdmin || c.created_by === me.id || c.pic_id === me.id;
 
   const { save, state: savingState, setState: setSavingState } = useVersionedSave<ContentItem>({
     supabase,
@@ -136,6 +137,16 @@ export function NaskahEditor({
 
   return (
     <div className="space-y-4">
+      {/* Banner Mode Baca Saja jika tidak punya akses edit */}
+      {!canEdit && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400 font-semibold">
+          <Lock className="size-4 shrink-0" />
+          <span>
+            Mode Baca Saja: Naskah ini dapat dibaca oleh seluruh anggota tim, namun pengeditan hanya dapat dilakukan oleh pembuat, PIC yang ditugaskan, dan leader.
+          </span>
+        </div>
+      )}
+
       {/* 1. TOP BAR ALA GOOGLE DOCS */}
       <div className="card p-3 sm:p-4 rounded-3xl bg-[var(--surface)] border border-line shadow-xs flex flex-wrap items-center justify-between gap-3">
         {/* Title & Breadcrumbs */}
@@ -152,15 +163,19 @@ export function NaskahEditor({
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                disabled={!canEdit}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={handleTitleBlur}
-                className="font-black text-base sm:text-lg text-main bg-transparent border-b border-transparent hover:border-line focus:border-kobalt outline-none transition-colors w-full px-1"
+                className={clsx(
+                  "font-black text-base sm:text-lg text-main bg-transparent border-b border-transparent outline-none transition-colors w-full px-1",
+                  canEdit ? "hover:border-line focus:border-kobalt" : "cursor-default opacity-90"
+                )}
                 placeholder="Judul Dokumen..."
               />
             </div>
             <div className="flex items-center gap-2 text-[11px] text-muted px-1">
-              <span>{savingState === "saving" ? "Menyimpan ke Cloud..." : "Tersimpan otomatis"}</span>
+              <span>{canEdit ? (savingState === "saving" ? "Menyimpan ke Cloud..." : "Tersimpan otomatis") : "Mode Baca Saja"}</span>
               <span>·</span>
               <span className="capitalize">{c.platform}</span>
               <span>·</span>
@@ -257,6 +272,7 @@ export function NaskahEditor({
           <BlockEditor
             initial={initialContent}
             userId={me.id}
+            editable={canEdit}
             onChange={(blocks) => {
               pending.current = blocks;
               setSavingState("saving");

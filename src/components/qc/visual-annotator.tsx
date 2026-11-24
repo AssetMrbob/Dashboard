@@ -51,6 +51,11 @@ export function VisualAnnotator({
     height?: number;
   } | null>(null);
 
+  const [imgError, setImgError] = useState(false);
+  const effectiveImage = !imgError && imageUrl && (imageUrl.startsWith("http") || imageUrl.startsWith("/"))
+    ? imageUrl
+    : "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&auto=format&fit=crop&q=80";
+
   const [zoom, setZoom] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -285,15 +290,16 @@ export function VisualAnnotator({
         >
           <div
             style={{ transform: `scale(${zoom})`, transformOrigin: "center center" }}
-            className="relative transition-transform duration-150 inline-block shadow-2xl rounded-2xl overflow-hidden bg-black/40 border border-line"
+            className="relative transition-transform duration-150 inline-block shadow-2xl rounded-2xl overflow-hidden bg-black/60 border border-line"
           >
             {/* The Design Image */}
             <img
               ref={imageRef}
-              src={imageUrl}
+              src={effectiveImage}
               alt="Preview Desain"
+              onError={() => setImgError(true)}
               draggable={false}
-              className="max-h-[70vh] max-w-full block select-none pointer-events-none object-contain"
+              className="max-h-[82vh] w-auto max-w-full block select-none pointer-events-none object-contain min-h-[460px] min-w-[320px] rounded-xl"
             />
 
             {/* Interactive Drawing & Annotation Layer */}
