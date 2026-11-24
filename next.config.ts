@@ -23,6 +23,8 @@ function contentSecurityPolicy() {
     "img-src": ["'self'", "data:", "blob:", sb.http],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", sb.http, sb.ws, ...(isDev ? ["ws:"] : [])],
+    // Pratinjau file Google Drive di halaman QC (alamat /file/d/ID/preview). Hanya Drive.
+    "frame-src": ["https://drive.google.com"],
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

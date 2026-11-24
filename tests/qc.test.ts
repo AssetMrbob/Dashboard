@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hitungNilaiRevisi, jenisProject, labelNilaiRevisi, tallyDariItems, validUrlHttp } from "@/lib/qc";
+import { driveEmbedUrl, formatSeconds, parseWaktu, hitungNilaiRevisi, jenisProject, labelNilaiRevisi, tallyDariItems, validUrlHttp } from "@/lib/qc";
 
 describe("nilai revisi (rumus qc-dashboard)", () => {
   it("kosong = null", () => expect(hitungNilaiRevisi({ noRevisi: 0, minor: 0, major: 0 })).toBeNull());
@@ -45,4 +45,23 @@ describe("validUrlHttp", () => {
   it("terima https drive", () => expect(validUrlHttp("https://drive.google.com/file/d/abc/view")).toBe(true));
   it("tolak javascript:", () => expect(validUrlHttp("javascript:alert(1)")).toBe(false));
   it("tolak bukan url", () => expect(validUrlHttp("abc")).toBe(false));
+});
+
+describe("driveEmbedUrl", () => {
+  it("file/d/ID/view -> preview", () =>
+    expect(driveEmbedUrl("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view?usp=sharing")).toBe("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/preview"));
+  it("open?id=", () =>
+    expect(driveEmbedUrl("https://drive.google.com/open?id=1AbCdEfGhIjKlMn")).toBe("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/preview"));
+  it("folder tidak bisa disematkan", () => expect(driveEmbedUrl("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMn")).toBeNull());
+  it("host lain ditolak", () => expect(driveEmbedUrl("https://evil.example/file/d/1AbCdEfGhIjKlMn/view")).toBeNull());
+  it("host mirip ditolak", () => expect(driveEmbedUrl("https://drive.google.com.evil.io/file/d/1AbCdEfGhIjKlMn/view")).toBeNull());
+  it("http ditolak", () => expect(driveEmbedUrl("http://drive.google.com/file/d/1AbCdEfGhIjKlMn/view")).toBeNull());
+});
+
+describe("parseWaktu", () => {
+  it("mm:ss", () => expect(parseWaktu("1:25")).toBe(85));
+  it("00:14", () => expect(parseWaktu("00:14")).toBe(14));
+  it("tolak detik > 59", () => expect(parseWaktu("1:75")).toBeNull());
+  it("tolak teks", () => expect(parseWaktu("abc")).toBeNull());
+  it("round trip", () => expect(parseWaktu(formatSeconds(125))).toBe(125));
 });

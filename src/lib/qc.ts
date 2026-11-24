@@ -140,3 +140,26 @@ export function formatSeconds(sec: number): string {
   const s = Math.floor(sec % 60);
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
+
+/**
+ * Ubah link berbagi Google Drive (file) menjadi alamat pratinjau yang boleh disematkan.
+ * Mengembalikan null untuk link lain (folder, Figma, Canva, dll): dibuka lewat tombol "Buka karya".
+ */
+export function driveEmbedUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.hostname !== "drive.google.com") return null;
+    const m = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})/) ?? (u.pathname === "/open" || u.pathname === "/uc" ? [null, u.searchParams.get("id") ?? ""] : null);
+    const id = m?.[1];
+    if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
+    return `https://drive.google.com/file/d/${id}/preview`;
+  } catch {
+    return null;
+  }
+}
+
+/** "1:25" atau "00:14" -> detik; format lain -> null. */
+export function parseWaktu(s: string): number | null {
+  const m = s.trim().match(/^(\d{1,3}):([0-5]?\d)$/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
