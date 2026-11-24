@@ -19,28 +19,6 @@ import { Avatar, Pill, TeamPill } from "@/components/avatar";
 import { formatTime } from "@/lib/date";
 import type { MemberStat } from "@/lib/dashboard";
 
-const tone = (p: number): "good" | "info" | "warn" | "bad" =>
-  p >= 100 ? "good" : p >= 80 ? "info" : p >= 60 ? "warn" : "bad";
-
-function Spark({ values }: { values: number[] }) {
-  const max = Math.max(1, ...values);
-  return (
-    <div className="flex items-end gap-[2px] h-6" aria-hidden>
-      {values.map((v, i) => (
-        <span
-          key={i}
-          className={clsx(
-            "w-[5px] rounded-xs transition-all duration-300",
-            v ? "bg-kobalt" : "bg-sunken border border-line"
-          )}
-          style={{ height: v ? `${Math.max(18, (v / max) * 100)}%` : 4 }}
-          title={`${v} to-do`}
-        />
-      ))}
-    </div>
-  );
-}
-
 export function TeamTable({
   rows,
   elapsed,
@@ -166,195 +144,185 @@ export function TeamTable({
           1. TAMPILAN KARTU (GRID OF MEMBER CARDS) - DEFAULT
           ======================================================== */}
       {viewMode === "grid" ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredRows.map((r, rankIdx) => {
-            const rank = rankIdx + 1;
-            const isTop1 = rank === 1;
-            const isTop2 = rank === 2;
-            const isTop3 = rank === 3;
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredRows.map((r) => {
             const isExpanded = open === r.id;
-            const todayPct = r.todayTotal
-              ? Math.round((r.todayDone / r.todayTotal) * 100)
+            const donePct = r.periodTotal
+              ? Math.round((r.periodDone / r.periodTotal) * 100)
+              : r.periodDone > 0
+              ? 100
               : 0;
-            const periodPct = Math.round((r.periodDone / maxDone) * 100);
+            const avgRate = elapsed > 0 ? (r.periodDone / elapsed).toFixed(1) : "0.0";
 
             return (
               <div
                 key={r.id}
                 className={clsx(
-                  "card p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-md relative overflow-hidden group",
-                  isExpanded && "ring-2 ring-kobalt/60 shadow-md",
-                  isTop1 && "border-amber-400/40 bg-gradient-to-br from-amber-400/[0.04] via-surface to-surface",
-                  isTop2 && "border-slate-300/40",
-                  isTop3 && "border-amber-700/30"
+                  "card p-5 sm:p-6 rounded-3xl border transition-all duration-300 hover:border-emerald-500/50 hover:shadow-[0_4px_24px_rgba(16,185,129,0.08)] flex flex-col justify-between gap-4 relative overflow-hidden group bg-[var(--surface)]",
+                  isExpanded ? "border-emerald-500/50 ring-2 ring-emerald-500/20" : "border-line"
                 )}
               >
-                {/* Header Kartu: Peringkat, Avatar, Nama, Tim */}
+                {/* 1. Header Kartu: Nama Besar, Status Badge, dan Avatar Bulat */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="relative shrink-0">
-                      <Avatar name={r.nickname} url={r.avatar} size={44} />
-                      {/* Badge Peringkat */}
+                  <div className="min-w-0">
+                    <h3 className="text-2xl font-black text-main tracking-tight leading-none truncate">
+                      {r.nickname}
+                    </h3>
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
                       <span
                         className={clsx(
-                          "absolute -top-1.5 -left-1.5 size-5 rounded-full text-[10px] font-black grid place-items-center ring-2 ring-[var(--surface)]",
-                          isTop1
-                            ? "bg-amber-400 text-black shadow-xs"
-                            : isTop2
-                            ? "bg-slate-300 text-black shadow-xs"
-                            : isTop3
-                            ? "bg-amber-700 text-white shadow-xs"
-                            : "bg-sunken text-muted border border-line"
+                          "px-3 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border",
+                          r.discipline >= 90
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                            : r.discipline >= 75
+                            ? "bg-kobalt-soft text-kobalt border-kobalt/30"
+                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
                         )}
                       >
-                        {isTop1 ? (
-                          <Trophy className="size-3" />
-                        ) : isTop2 || isTop3 ? (
-                          <Medal className="size-3" />
-                        ) : (
-                          rank
-                        )}
+                        {r.discipline >= 90 ? "BAGUS" : r.discipline >= 75 ? "DISIPLIN" : "CUKUP"}
                       </span>
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="font-extrabold text-sm text-main truncate tracking-tight group-hover:text-kobalt transition-colors">
-                        {r.nickname}
-                      </div>
-                      <div className="text-xs text-muted truncate mt-0.5">{r.job}</div>
+                      {showTeam && (
+                        <span className="text-xs font-bold text-muted truncate">
+                          · {r.teamName}
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {showTeam && <TeamPill slug={r.teamSlug} name={r.teamName} />}
+                  <Avatar
+                    name={r.nickname}
+                    url={r.avatar}
+                    size={52}
+                    className="ring-2 ring-emerald-500/30 shrink-0"
+                  />
                 </div>
 
-                {/* Status Laporan Hari Ini & To-do Hari Ini */}
-                <div className="p-3 rounded-xl bg-sunken/70 border border-line space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted font-medium">Laporan Hari Ini:</span>
-                    {r.todayReport ? (
-                      <span
-                        className={clsx(
-                          "px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums",
-                          r.todayReport.on_time
-                            ? "bg-hijau-soft text-hijau"
-                            : "bg-kunyit-soft text-kunyit-text"
-                        )}
-                      >
-                        {formatTime(r.todayReport.submitted_at)} WIB (
-                        {r.todayReport.on_time ? "Tepat" : "Telat"})
+                {/* 2. Grid 4 Metrik Utama: PROJECTS, NO REVISI, REVISI, NILAI */}
+                <div className="rounded-2xl bg-sunken/80 border border-line p-3.5 grid grid-cols-4 gap-1 text-center">
+                  <div>
+                    <div className="text-xl sm:text-2xl font-black text-main tabular-nums">
+                      {r.periodTotal || r.periodDone}
+                    </div>
+                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                      PROJECTS
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xl sm:text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                      {r.periodDone}
+                    </div>
+                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                      NO REVISI
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xl sm:text-2xl font-black text-amber-500 dark:text-amber-400 tabular-nums">
+                      {r.approved}
+                    </div>
+                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                      REVISI
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xl sm:text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                      {r.discipline}%
+                    </div>
+                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                      NILAI
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Dua Batang Progres Halus: No Revisi & Nilai Revisi */}
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
+                      <span className="text-muted">No Revisi</span>
+                      <span className="font-extrabold text-main tabular-nums">{donePct}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                        style={{ width: `${donePct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
+                      <span className="text-muted">Nilai Revisi</span>
+                      <span className="font-extrabold text-emerald-500 dark:text-emerald-400 tabular-nums">
+                        {r.discipline}%
                       </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                        style={{ width: `${r.discipline}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Banner Rata-Rata Revisi */}
+                <div className="rounded-2xl bg-sunken/80 border border-line px-4 py-3 flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
+                    RATA-RATA REVISI
+                  </span>
+                  <span className="text-base font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                    {avgRate}x / project
+                  </span>
+                </div>
+
+                {/* 5. Footer: Alert / Status & Tombol Lihat Detail */}
+                <div className="pt-2 border-t border-line/60 space-y-2">
+                  <div className="text-xs text-muted truncate">
+                    {r.todayReport?.problems ? (
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="text-merah font-bold shrink-0">⚠ Kendala:</span>
+                        <span className="text-merah font-medium truncate">{r.todayReport.problems}</span>
+                      </div>
+                    ) : r.todayReport ? (
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="text-emerald-500 font-bold shrink-0">✓</span>
+                        <span className="truncate">
+                          Laporan: <strong className="text-main font-semibold">{formatTime(r.todayReport.submitted_at)} WIB</strong> ({r.todayReport.on_time ? "Tepat" : "Telat"})
+                        </span>
+                      </div>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sunken text-muted border border-line">
-                        Belum lapor
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-amber-500 font-bold shrink-0">⚠</span>
+                        <span>Belum lapor hari ini</span>
+                      </div>
                     )}
                   </div>
 
-                  {/* To-do Hari Ini */}
-                  <div>
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="text-muted font-medium">To-do Hari Ini</span>
-                      <span className="font-extrabold text-main tabular-nums">
-                        {r.todayDone}/{r.todayTotal} ({todayPct}%)
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden border border-line/40">
-                      <div
-                        className="h-full rounded-full bg-kobalt transition-all duration-500"
-                        style={{ width: `${todayPct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Statistik Periode Berjalan (3 Kolom Ringkas) */}
-                <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                  <div className="p-2 rounded-xl bg-sunken/40 border border-line/60">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                      Periode
-                    </div>
-                    <div className="text-base font-black text-main mt-0.5 tabular-nums">
-                      {r.periodDone}
-                    </div>
-                    <div className="text-[10px] text-muted">{periodPct}% vol</div>
-                  </div>
-
-                  <div className="p-2 rounded-xl bg-sunken/40 border border-line/60">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                      Output
-                    </div>
-                    <div className="text-base font-black text-main mt-0.5 tabular-nums">
-                      {r.outputs}
-                    </div>
-                    <div className="text-[10px] text-hijau font-semibold">
-                      {r.approved > 0 ? `${r.approved} ACC` : "output"}
-                    </div>
-                  </div>
-
-                  <div className="p-2 rounded-xl bg-sunken/40 border border-line/60">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                      Disiplin
-                    </div>
-                    <div
-                      className={clsx(
-                        "text-base font-black mt-0.5 tabular-nums",
-                        r.discipline >= 90
-                          ? "text-hijau"
-                          : r.discipline >= 75
-                          ? "text-kobalt"
-                          : "text-kunyit-text"
-                      )}
-                    >
-                      {r.discipline}%
-                    </div>
-                    <div className="text-[10px] text-muted">
-                      {r.reported}/{elapsed} hari
-                    </div>
-                  </div>
-                </div>
-
-                {/* Tren 10 Hari & Tombol Laporan */}
-                <div className="pt-2 border-t border-line/60 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-muted font-medium">Tren:</span>
-                    <Spark values={r.spark} />
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center justify-between pt-0.5">
                     <button
                       type="button"
                       onClick={() => setOpen(isExpanded ? null : r.id)}
-                      className={clsx(
-                        "btn-outline h-7 px-2.5 text-xs font-bold transition-all",
-                        isExpanded && "bg-sunken text-kobalt"
-                      )}
+                      className="text-amber-500 dark:text-amber-400 font-bold text-xs hover:underline cursor-pointer flex items-center gap-1"
                     >
-                      {isExpanded ? "Tutup Laporan" : "Laporan"}
-                      <ChevronDown
-                        className={clsx(
-                          "size-3 transition-transform duration-200",
-                          isExpanded && "rotate-180"
-                        )}
-                      />
+                      {isExpanded ? "Tutup detail ←" : "Lihat detail →"}
                     </button>
+
                     <Link
                       href={`/todo?u=${r.id}`}
-                      className="btn-ghost size-7 p-0 rounded-lg hover:text-kobalt"
-                      title={`Buka to-do ${r.nickname}`}
+                      className="text-xs text-muted hover:text-main font-semibold"
                     >
-                      <ExternalLink className="size-3.5" />
+                      Buka to-do →
                     </Link>
                   </div>
                 </div>
 
-                {/* Drawer Laporan Hari Ini yang Terbuka Langsung di Kartu */}
+                {/* 6. Drawer Laporan Hari Ini yang Terbuka Langsung di Kartu */}
                 {isExpanded && (
                   <div className="pt-3 border-t border-line space-y-3 animate-in fade-in duration-200">
                     {r.todayReport ? (
                       <div className="space-y-3 text-xs">
-                        <div className="font-extrabold text-main pb-1 border-b border-line">
-                          Laporan Hari Ini ({formatTime(r.todayReport.submitted_at)} WIB)
+                        <div className="font-extrabold text-main pb-1 border-b border-line flex items-center justify-between">
+                          <span>Detail Laporan Hari Ini</span>
+                          <span className="text-muted font-normal">{formatTime(r.todayReport.submitted_at)} WIB</span>
                         </div>
 
                         {/* To-do saat lapor */}
@@ -372,7 +340,7 @@ export function TeamTable({
                                 )}
                               >
                                 {t.done ? (
-                                  <Check className="size-3 text-hijau shrink-0 mt-0.5" strokeWidth={3} />
+                                  <Check className="size-3 text-emerald-500 shrink-0 mt-0.5" strokeWidth={3} />
                                 ) : (
                                   <Circle className="size-3 text-muted shrink-0 mt-0.5" />
                                 )}
@@ -387,7 +355,7 @@ export function TeamTable({
 
                         {/* Catatan */}
                         {r.todayReport.notes && (
-                          <div className="p-2.5 rounded-lg bg-[var(--surface)] border border-line">
+                          <div className="p-2.5 rounded-xl bg-sunken border border-line">
                             <div className="text-[10px] font-bold text-muted mb-0.5">Catatan</div>
                             <p className="text-[11px] text-main whitespace-pre-line leading-relaxed">
                               {r.todayReport.notes}
@@ -397,7 +365,7 @@ export function TeamTable({
 
                         {/* Problem */}
                         {r.todayReport.problems && (
-                          <div className="p-2.5 rounded-lg bg-merah-soft/30 border border-merah/20">
+                          <div className="p-2.5 rounded-xl bg-merah-soft/30 border border-merah/20">
                             <div className="text-[10px] font-bold text-merah mb-0.5 flex items-center gap-1">
                               <AlertCircle className="size-3" /> Kendala / Problem
                             </div>
@@ -420,23 +388,21 @@ export function TeamTable({
         </div>
       ) : (
         /* ========================================================
-           2. TAMPILAN TABEL (OPTIONAL VIA TOGGLE)
+           2. TAMPILAN TABEL BERSIH & FOKUS PADA DATA PENTING
            ======================================================== */
         <div className="overflow-x-auto -mx-5 border-y border-line sm:border sm:rounded-2xl bg-[var(--surface)] shadow-xs">
-          <table className="w-full text-sm min-w-[800px] border-collapse">
+          <table className="w-full text-sm min-w-[760px] border-collapse">
             <thead>
               <tr className="text-left text-xs text-muted border-b border-line bg-sunken/60">
                 <th className="font-semibold pl-5 py-3 w-10 text-center">#</th>
                 <th className="font-semibold py-3 pr-3">Anggota</th>
                 {showTeam && <th className="font-semibold py-3 pr-3">Tim</th>}
+                <th className="font-semibold py-3 pr-3 text-center">Projects</th>
+                <th className="font-semibold py-3 pr-3 text-center">No Revisi</th>
+                <th className="font-semibold py-3 pr-3 text-center">Revisi (ACC)</th>
+                <th className="font-semibold py-3 pr-3">Nilai Disiplin</th>
                 <th className="font-semibold py-3 pr-3">Hari Ini</th>
-                <th className="font-semibold py-3 pr-3 w-48">To-do Selesai Periode</th>
-                <th className="font-semibold py-3 pr-3 text-right">Output</th>
-                <th className="font-semibold py-3 pr-3">10 Hari</th>
-                <th className="font-semibold py-3 pr-3">Disiplin</th>
-                <th className="w-12 pr-4 text-center">
-                  <span className="sr-only">Aksi</span>
-                </th>
+                <th className="w-24 pr-5 text-right font-semibold">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -477,10 +443,10 @@ export function TeamTable({
                         <div className="flex items-center gap-3">
                           <Avatar name={r.nickname} url={r.avatar} size={34} />
                           <div className="min-w-0">
-                            <div className="font-bold text-main tracking-tight group-hover:text-kobalt transition-colors">
+                            <div className="font-bold text-main tracking-tight group-hover:text-emerald-500 transition-colors">
                               {r.nickname}
                             </div>
-                            <div className="text-xs text-muted truncate max-w-[150px]">{r.job}</div>
+                            <div className="text-xs text-muted truncate max-w-[140px]">{r.job}</div>
                           </div>
                         </div>
                       </td>
@@ -491,76 +457,63 @@ export function TeamTable({
                         </td>
                       )}
 
+                      <td className="py-3 pr-3 text-center tabular-nums font-black text-main">
+                        {r.periodTotal || r.periodDone}
+                      </td>
+
+                      <td className="py-3 pr-3 text-center tabular-nums font-black text-emerald-500 dark:text-emerald-400">
+                        {r.periodDone}
+                      </td>
+
+                      <td className="py-3 pr-3 text-center tabular-nums font-black text-amber-500 dark:text-amber-400">
+                        {r.approved}
+                      </td>
+
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-2">
-                          {r.todayReport ? (
-                            <Pill tone={r.todayReport.on_time ? "good" : "warn"}>
-                              {formatTime(r.todayReport.submitted_at)}
-                            </Pill>
-                          ) : (
-                            <Pill tone="neutral">Belum lapor</Pill>
-                          )}
-                          <span className="text-xs text-muted tabular-nums font-semibold">
-                            {r.todayDone}/{r.todayTotal}
+                          <span className="font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                            {r.discipline}%
+                          </span>
+                          <span
+                            className={clsx(
+                              "px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border",
+                              r.discipline >= 90
+                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                                : r.discipline >= 75
+                                ? "bg-kobalt-soft text-kobalt border-kobalt/30"
+                                : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                            )}
+                          >
+                            {r.discipline >= 90 ? "BAGUS" : r.discipline >= 75 ? "DISIPLIN" : "CUKUP"}
                           </span>
                         </div>
                       </td>
 
                       <td className="py-3 pr-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex-1 h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
-                            <div
-                              className="h-full rounded-full bg-kobalt transition-all duration-500"
-                              style={{ width: `${(r.periodDone / maxDone) * 100}%` }}
-                            />
-                          </div>
-                          <span className="font-extrabold tabular-nums w-8 text-right text-main">
-                            {r.periodDone}
+                        {r.todayReport ? (
+                          <span
+                            className={clsx(
+                              "text-xs font-bold",
+                              r.todayReport.on_time ? "text-emerald-500" : "text-amber-500"
+                            )}
+                          >
+                            {formatTime(r.todayReport.submitted_at)} ({r.todayReport.on_time ? "Tepat" : "Telat"})
                           </span>
-                        </div>
-                      </td>
-
-                      <td className="py-3 pr-3 text-right tabular-nums">
-                        <span className="font-bold text-main">{r.outputs}</span>
-                        {r.approved > 0 && (
-                          <span className="text-xs text-hijau font-semibold ml-1.5">
-                            ({r.approved} ACC)
-                          </span>
+                        ) : (
+                          <span className="text-xs text-muted">Belum lapor</span>
                         )}
                       </td>
 
-                      <td className="py-3 pr-3">
-                        <Spark values={r.spark} />
-                      </td>
-
-                      <td className="py-3 pr-3">
-                        <div className="flex items-center gap-2">
-                          <Pill tone={tone(r.discipline)}>{r.discipline}%</Pill>
-                          <span className="text-xs text-muted tabular-nums">
-                            {r.reported}/{elapsed}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="py-1 pr-4 text-center">
+                      <td className="py-3 pr-5 text-right">
                         <button
                           type="button"
-                          className="btn-ghost size-8 p-0 rounded-lg"
-                          aria-expanded={open === r.id}
-                          aria-controls={`laporan-${r.id}`}
-                          aria-label={`${open === r.id ? "Tutup" : "Buka"} laporan ${r.nickname}`}
+                          className="text-amber-500 dark:text-amber-400 font-bold text-xs hover:underline cursor-pointer inline-flex items-center gap-1"
                           onClick={(e) => {
                             e.stopPropagation();
                             setOpen(open === r.id ? null : r.id);
                           }}
                         >
-                          <ChevronDown
-                            className={clsx(
-                              "size-4 text-muted transition-transform duration-200",
-                              open === r.id && "rotate-180 text-kobalt"
-                            )}
-                            aria-hidden
-                          />
+                          {open === r.id ? "Tutup ←" : "Detail →"}
                         </button>
                       </td>
                     </tr>

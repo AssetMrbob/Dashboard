@@ -20,8 +20,6 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-const TONE_TEXT: Record<Tone, string> = { good: "text-hijau", info: "text-kobalt", warn: "text-kunyit-text", bad: "text-merah" };
-
 /**
  * Laporan Tim untuk Super admin (HANYA LIHAT): ringkasan angka, insight, tabel per anggota,
  * tren, lalu rekap harian 14 hari. Super admin tidak wajib lapor (fills_daily=false),
@@ -100,46 +98,114 @@ export async function RekapLaporanAdmin({ supabase, teams }: { supabase: Supabas
       <KpiStrip tiles={tiles} label="Ringkasan laporan tim" />
       <InsightList items={insights} title="Insight" />
 
-      <Panel title="Per anggota">
+      <Panel title="Performa & Disiplin per Anggota">
         <div className="overflow-x-auto -mx-1 px-1">
-          <table className="w-full text-sm min-w-[640px]">
+          <table className="w-full text-sm min-w-[700px] border-collapse">
             <thead>
-              <tr className="border-b border-line text-muted text-[13px] text-left">
-                <th scope="col" className="py-2 pr-3 font-medium">Anggota</th>
-                <th scope="col" className="py-2 px-2 font-medium">Hari ini</th>
-                <th scope="col" className="py-2 px-2 font-medium">Disiplin periode</th>
-                <th scope="col" className="py-2 px-2 font-medium">To-do selesai</th>
-                <th scope="col" className="py-2 px-2 font-medium text-right">Output ACC</th>
-                <th scope="col" className="py-2 pl-2 font-medium text-right">Problem 14 hari</th>
+              <tr className="border-b border-line text-muted text-xs uppercase tracking-wider text-left bg-sunken/40">
+                <th scope="col" className="py-3 px-3 font-semibold">Anggota</th>
+                <th scope="col" className="py-3 px-3 font-semibold">Hari Ini</th>
+                <th scope="col" className="py-3 px-3 font-semibold">No Revisi (Selesai)</th>
+                <th scope="col" className="py-3 px-3 font-semibold text-center">Output ACC</th>
+                <th scope="col" className="py-3 px-3 font-semibold">Nilai Disiplin</th>
+                <th scope="col" className="py-3 px-3 font-semibold text-right">Problem (14 Hari)</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-line">
               {d.stats.map((s) => {
-                const tone = disciplineTone(s.discipline);
-                const tp = pct(s.periodDone, s.periodTotal);
                 const prob = problemReports.filter((r) => r.user_id === s.id).length;
                 const sent = sentToday.has(s.id);
+                const isBagus = s.discipline >= 90;
+                const isDisiplin = s.discipline >= 75;
+
                 return (
-                  <tr key={s.id} className="border-b border-line">
-                    <th scope="row" className="py-2.5 pr-3 text-left font-normal">
-                      <span className="inline-flex items-center gap-2">
-                        <Avatar name={s.nickname} url={s.avatar} size={26} />
-                        <span><span className="font-semibold block leading-tight">{s.nickname}</span><span className="text-xs text-muted">{s.job}</span></span>
+                  <tr key={s.id} className="hover:bg-sunken/40 transition-colors">
+                    <th scope="row" className="py-3 px-3 text-left font-normal">
+                      <span className="inline-flex items-center gap-3">
+                        <Avatar name={s.nickname} url={s.avatar} size={32} className="ring-1 ring-emerald-500/30 shrink-0" />
+                        <span className="min-w-0">
+                          <span className="font-extrabold text-main block leading-tight truncate">{s.nickname}</span>
+                          <span className="text-xs text-muted truncate block">{s.job}</span>
+                        </span>
                       </span>
                     </th>
-                    <td className="py-2.5 px-2">
-                      {!isWorkday ? <span className="text-muted">Libur</span>
-                        : sent ? <span className="font-semibold text-hijau">Sudah lapor</span>
-                        : <span className={clsx("font-semibold", pastDone ? "text-merah" : "text-muted")}>{pastDone ? "Belum, lewat 16.30" : "Belum"}</span>}
+
+                    <td className="py-3 px-3">
+                      {!isWorkday ? (
+                        <span className="text-xs text-muted font-medium">Libur</span>
+                      ) : sent ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-500">
+                          ✓ Sudah lapor
+                        </span>
+                      ) : (
+                        <span
+                          className={clsx(
+                            "inline-flex items-center gap-1 text-xs font-bold",
+                            pastDone ? "text-merah" : "text-amber-500"
+                          )}
+                        >
+                          {pastDone ? "⚠ Lewat 16.30" : "Belum lapor"}
+                        </span>
+                      )}
                     </td>
-                    <td className="py-2.5 px-2 tabular-nums"><span className="font-semibold">{s.discipline}%</span> <span className={clsx("text-xs font-semibold", TONE_TEXT[tone])}>{disciplineLabel(s.discipline)}</span></td>
-                    <td className="py-2.5 px-2 tabular-nums">{s.periodTotal ? <><span className="font-semibold">{tp}%</span> <span className="text-xs text-muted">{s.periodDone}/{s.periodTotal}</span></> : <span className="text-muted">Belum ada</span>}</td>
-                    <td className="py-2.5 px-2 tabular-nums text-right">{s.approved}/{s.outputs}</td>
-                    <td className={clsx("py-2.5 pl-2 tabular-nums text-right", prob >= 2 && "font-semibold text-kunyit-text")}>{prob}</td>
+
+                    <td className="py-3 px-3 tabular-nums">
+                      <span className="font-black text-emerald-500 dark:text-emerald-400">
+                        {s.periodDone}
+                      </span>
+                      <span className="text-xs text-muted font-medium ml-1">
+                        / {s.periodTotal || s.periodDone} to-do
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-3 tabular-nums text-center">
+                      <span className="font-black text-amber-500 dark:text-amber-400">
+                        {s.approved}
+                      </span>
+                      <span className="text-xs text-muted font-medium ml-1">
+                        / {s.outputs}
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                          {s.discipline}%
+                        </span>
+                        <span
+                          className={clsx(
+                            "px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border",
+                            isBagus
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                              : isDisiplin
+                              ? "bg-kobalt-soft text-kobalt border-kobalt/30"
+                              : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                          )}
+                        >
+                          {isBagus ? "BAGUS" : isDisiplin ? "DISIPLIN" : "CUKUP"}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-3 tabular-nums text-right">
+                      {prob > 0 ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-merah">
+                          ⚠ {prob} kendala
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted font-medium">Nihil</span>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
-              {d.stats.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-muted">Belum ada anggota yang wajib lapor.</td></tr>}
+              {d.stats.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-muted text-xs">
+                    Belum ada anggota yang wajib lapor.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

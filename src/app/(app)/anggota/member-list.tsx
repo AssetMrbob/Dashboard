@@ -15,11 +15,6 @@ import {
   LayoutGrid,
   Table2,
   Mail,
-  Briefcase,
-  CheckCircle2,
-  XCircle,
-  ShieldCheck,
-  ShieldAlert,
 } from "lucide-react";
 import type { Profile, Team } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
@@ -238,168 +233,141 @@ export function MemberList({ me, members, teams }: { me: Profile; members: Profi
         >
           {filteredMembers.map((m) => {
             const a = actionsFor(m);
-            const team = teams.find((t) => t.id === m.team_id);
-            const isSosmed = team?.slug === "sosmed";
-            const isMarketing = team?.slug === "marketing";
 
             return (
               <div
                 key={m.id}
                 className={clsx(
-                  "card p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-md relative overflow-hidden group border",
-                  !m.active && "opacity-65",
-                  isSosmed
-                    ? "border-sosmed/30 hover:border-sosmed/60 bg-gradient-to-br from-sosmed/[0.04] via-[var(--surface)] to-[var(--surface)]"
-                    : isMarketing
-                    ? "border-marketing/30 hover:border-marketing/60 bg-gradient-to-br from-marketing/[0.04] via-[var(--surface)] to-[var(--surface)]"
-                    : "border-purple-500/20 hover:border-purple-500/50 bg-gradient-to-br from-purple-500/[0.03] via-[var(--surface)] to-[var(--surface)]"
+                  "card p-5 sm:p-6 rounded-3xl border transition-all duration-300 hover:border-emerald-500/50 hover:shadow-[0_4px_24px_rgba(16,185,129,0.08)] flex flex-col justify-between gap-4 relative overflow-hidden group bg-[var(--surface)]",
+                  !m.active ? "opacity-60 border-line" : "border-line"
                 )}
               >
-                {/* Header: Avatar, Nama, Tim, Role Badge */}
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="relative shrink-0">
-                      <Avatar name={m.nickname} url={m.avatar_url} size={48} />
-                      <span
-                        className={clsx(
-                          "absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full ring-2 ring-[var(--surface)]",
-                          m.active ? "bg-hijau" : "bg-muted"
-                        )}
-                        title={m.active ? "Akun Aktif" : "Akun Nonaktif"}
-                      />
-                    </div>
-
-                    <div className="flex flex-col items-end gap-1.5">
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                        <span
-                          className={clsx(
-                            "chip font-extrabold text-[11px]",
-                            m.role === "super_admin"
-                              ? "!bg-purple-500/10 !text-purple-600 dark:!text-purple-400 !border-purple-500/20"
-                              : m.role === "leader"
-                              ? "!bg-kobalt-soft !text-kobalt !border-kobalt/20"
-                              : "!bg-sunken !text-muted"
-                          )}
-                        >
-                          {ROLE[m.role]}
+                {/* 1. Header: Nama Besar, Status Badge, dan Avatar */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-2xl font-black text-main tracking-tight leading-none truncate">
+                        {m.nickname}
+                      </h3>
+                      {m.id === me.id && (
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-kobalt text-white dark:text-black">
+                          Saya
                         </span>
-                        {m.id === me.id && (
-                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-kobalt text-white dark:text-black">
-                            Saya
-                          </span>
-                        )}
-                      </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
                       <span
                         className={clsx(
-                          "chip font-bold text-[11px]",
-                          isSosmed
-                            ? "!bg-sosmed-soft !text-sosmed !border-sosmed/20"
-                            : isMarketing
-                            ? "!bg-marketing-soft !text-marketing !border-marketing/20"
-                            : "!bg-sunken text-muted"
+                          "px-3 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border",
+                          m.active
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                            : "bg-merah-soft text-merah border-merah/30"
                         )}
                       >
-                        {teamName(m.team_id)}
+                        {m.active ? "AKTIF" : "NONAKTIF"}
+                      </span>
+                      <span className="text-xs font-bold text-muted truncate">
+                        · {teamName(m.team_id)}
                       </span>
                     </div>
                   </div>
 
-                  {/* Informasi Nama & Jabatan */}
+                  <Avatar
+                    name={m.nickname}
+                    url={m.avatar_url}
+                    size={52}
+                    className="ring-2 ring-emerald-500/30 shrink-0"
+                  />
+                </div>
+
+                {/* 2. Grid 4 Informasi Inti: ROLE, TIM, LAPORAN, STATUS */}
+                <div className="rounded-2xl bg-sunken/80 border border-line p-3.5 grid grid-cols-4 gap-1 text-center">
                   <div>
-                    <h3 className="font-extrabold text-base text-main truncate tracking-tight group-hover:text-kobalt transition-colors">
-                      {m.nickname}
-                    </h3>
-                    <p className="text-xs text-muted truncate mt-0.5 font-medium">{m.full_name}</p>
-                    <div className="flex items-center gap-1.5 text-xs text-muted mt-2">
-                      <Briefcase className="size-3.5 text-kobalt shrink-0" />
-                      <span className="truncate">{m.job_title || "Anggota Tim"}</span>
+                    <div className="text-xs sm:text-sm font-black text-main truncate">
+                      {m.role === "super_admin" ? "Admin" : m.role === "leader" ? "Leader" : "Member"}
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-muted mt-1 font-mono">
-                      <Mail className="size-3.5 text-muted shrink-0" />
-                      <span className="truncate">{m.email}</span>
+                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                      ROLE
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs sm:text-sm font-black text-main truncate">
+                      {teamName(m.team_id)}
+                    </div>
+                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                      TIM
+                    </div>
+                  </div>
+                  <div>
+                    <div className={clsx("text-xs sm:text-sm font-black truncate", m.fills_daily ? "text-emerald-500" : "text-muted")}>
+                      {m.fills_daily ? "Wajib" : "Bebas"}
+                    </div>
+                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                      LAPORAN
+                    </div>
+                  </div>
+                  <div>
+                    <div className={clsx("text-xs sm:text-sm font-black truncate", m.active ? "text-emerald-500" : "text-merah")}>
+                      {m.active ? "Aktif" : "Off"}
+                    </div>
+                    <div className="text-[10px] font-extrabold text-muted uppercase tracking-wider mt-1">
+                      STATUS
                     </div>
                   </div>
                 </div>
 
-                {/* Badge Status Wajib Lapor & Status Akun */}
-                <div className="pt-3 border-t border-line/60 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted font-medium">Laporan:</span>
-                    {m.fills_daily ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-kobalt">
-                        <ShieldCheck className="size-3.5" /> Wajib Lapor
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted">
-                        <ShieldAlert className="size-3.5" /> Bebas Lapor
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted font-medium">Status Akun:</span>
-                    {m.active ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-hijau">
-                        <CheckCircle2 className="size-3.5" /> Aktif
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-merah">
-                        <XCircle className="size-3.5" /> Nonaktif
-                      </span>
-                    )}
-                  </div>
+                {/* 3. Highlight Box: Jabatan */}
+                <div className="rounded-2xl bg-sunken/80 border border-line px-4 py-3 flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
+                    JABATAN
+                  </span>
+                  <span className="text-sm font-black text-emerald-500 dark:text-emerald-400 truncate max-w-[60%] text-right">
+                    {m.job_title || "Anggota Tim"}
+                  </span>
                 </div>
 
-                {/* Aksi Admin: Tombol Aksi Rapih di Bawah Kartu */}
-                {isAdmin && (
-                  <div className="pt-2 border-t border-line flex items-center justify-between gap-1">
-                    <button
-                      type="button"
-                      onClick={a.edit}
-                      className="btn-outline h-7 px-2.5 text-xs font-bold flex-1 flex items-center justify-center gap-1.5"
-                      title="Ubah profil akun"
-                    >
-                      <Pencil className="size-3" /> Ubah
-                    </button>
-                    <button
-                      type="button"
-                      onClick={a.reset}
-                      disabled={pending}
-                      className="btn-ghost size-7 p-0 rounded-lg hover:bg-sunken shrink-0"
-                      title="Reset Password"
-                      aria-label={`Reset password ${m.nickname}`}
-                    >
-                      <KeyRound className="size-3.5" />
-                    </button>
-                    {a.toggle && (
-                      <button
-                        type="button"
-                        onClick={a.toggle}
-                        disabled={pending}
-                        className={clsx(
-                          "btn-ghost size-7 p-0 rounded-lg hover:bg-sunken shrink-0",
-                          m.active ? "hover:text-kunyit-text" : "hover:text-hijau"
-                        )}
-                        title={m.active ? "Nonaktifkan Akun" : "Aktifkan Akun"}
-                        aria-label={`${m.active ? "Nonaktifkan" : "Aktifkan"} ${m.nickname}`}
-                      >
-                        <Power className="size-3.5" />
-                      </button>
-                    )}
-                    {a.remove && (
-                      <button
-                        type="button"
-                        onClick={a.remove}
-                        disabled={pending}
-                        className="btn-ghost size-7 p-0 rounded-lg hover:text-merah hover:bg-merah-soft shrink-0"
-                        title="Hapus Akun"
-                        aria-label={`Hapus akun ${m.nickname}`}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    )}
+                {/* 4. Footer: Email & Tombol Aksi Bersih */}
+                <div className="pt-2 border-t border-line/60 flex items-center justify-between gap-2">
+                  <div className="text-xs text-muted truncate font-mono flex items-center gap-1.5 min-w-0">
+                    <Mail className="size-3.5 text-muted shrink-0" />
+                    <span className="truncate">{m.email}</span>
                   </div>
-                )}
+
+                  {isAdmin && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={a.edit}
+                        className="text-amber-500 dark:text-amber-400 font-bold text-xs hover:underline cursor-pointer flex items-center gap-1"
+                      >
+                        Ubah →
+                      </button>
+                      <button
+                        type="button"
+                        onClick={a.reset}
+                        disabled={pending}
+                        className="btn-ghost size-7 p-0 rounded-lg hover:bg-sunken text-muted hover:text-main"
+                        title="Reset Password"
+                      >
+                        <KeyRound className="size-3.5" />
+                      </button>
+                      {a.toggle && (
+                        <button
+                          type="button"
+                          onClick={a.toggle}
+                          disabled={pending}
+                          className={clsx(
+                            "btn-ghost size-7 p-0 rounded-lg hover:bg-sunken",
+                            m.active ? "text-muted hover:text-amber-500" : "text-emerald-500"
+                          )}
+                          title={m.active ? "Nonaktifkan Akun" : "Aktifkan Akun"}
+                        >
+                          <Power className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}
