@@ -38,7 +38,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
   // Angka usulan otomatis dari To-do, Project, Laporan Harian, dan Performa Konten.
   const usulan: Record<string, Usulan> = {};
   if (period && (indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis")) {
-    const [t, pr, lp, ot, ci, cm, fm] = await Promise.all([
+    const [t, pr, lp, ot, ci, cm, fm, qc] = await Promise.all([
       supabase.from("todos").select("done,done_at,deadline,date,output_type,category,is_idea,approval")
         .eq("user_id", user.id)
         .or(`and(date.gte.${period.start_date},date.lte.${period.end_date}),and(done_at.gte.${period.start_date}T00:00:00+07:00,done_at.lte.${period.end_date}T23:59:59+07:00)`)
@@ -51,8 +51,11 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
         .lte("publish_at", `${period.end_date}T23:59:59+07:00`),
       supabase.from("content_metrics").select("*"),
       supabase.from("follower_metrics").select("*").gte("recorded_date", period.start_date).lte("recorded_date", period.end_date),
+      supabase.from("qc_items").select("jenis,acc_at").eq("creator_id", user.id)
+        .gte("acc_at", `${period.start_date}T00:00:00+07:00`)
+        .lte("acc_at", `${period.end_date}T23:59:59+07:00`).limit(2000),
     ]);
-    cekError(t.error, "to-do"); cekError(pr.error, "project"); cekError(lp.error, "laporan"); cekError(ot.error, "jenis output");
+    cekError(t.error, "to-do"); cekError(pr.error, "project"); cekError(lp.error, "laporan"); cekError(ot.error, "jenis output"); cekError(qc.error, "QC");
     
     const cmMap = new Map(((cm.data ?? []) as ContentMetrics[]).map((m) => [m.content_item_id, m]));
     const contentMetrics = (ci.data ?? []).map((item: { id: string; platform: string; format: string | null; pic_id: string | null; publish_at: string | null }) => {
@@ -81,6 +84,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
       laporanTanggal: (lp.data ?? []).map((x: { date: string }) => x.date),
       outputTypes: (ot.data ?? []).map((x: { name: string }) => x.name),
       contentMetrics,
+      qcItems: (qc.data ?? []) as { jenis: "no_revisi" | "minor" | "major" | null; acc_at: string | null }[],
       followers: ((fm.data ?? []) as FollowerMetric[]).map((f) => ({
         platform: f.platform,
         net_growth: Number(f.net_growth ?? 0),

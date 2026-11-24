@@ -129,7 +129,7 @@ export function ViewsAndERChart({
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-3 h-0.5 border-b border-dashed border-emerald-500/60" />
-            <span className="text-emerald-500">Target ({targetER}%)</span>
+            <span className="text-emerald-700 dark:text-emerald-400">Target ({targetER}%)</span>
           </div>
         </div>
       </div>
@@ -261,7 +261,7 @@ export function ViewsAndERChart({
               {fmt(chartData[activeIdx].views)} Views
             </span>
             <span className="text-muted">·</span>
-            <span className={clsx("font-black", chartData[activeIdx].er >= targetER ? "text-emerald-500" : "text-amber-500")}>
+            <span className={clsx("font-black", chartData[activeIdx].er >= targetER ? "text-emerald-700 dark:text-emerald-400" : "text-amber-500")}>
               ER {fmt(chartData[activeIdx].er, 1)}%
             </span>
             {chartData[activeIdx].isViral && (
@@ -314,7 +314,7 @@ export function FollowerGrowthTimeline({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-black text-sm text-main flex items-center gap-2">
-            <Target className="size-4 text-emerald-500" />
+            <Target className="size-4 text-emerald-700 dark:text-emerald-400" />
             Analisis Pertumbuhan Follower {platform === "instagram" ? "Instagram" : "TikTok"}
           </h3>
           <p className="text-xs text-muted mt-0.5">
@@ -323,7 +323,7 @@ export function FollowerGrowthTimeline({
         </div>
 
         <div className="text-right">
-          <div className="text-sm font-black text-emerald-500 tabular-nums">
+          <div className="text-sm font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
             +{fmt(totalGrowth)}{" "}
             <span className="text-xs font-semibold text-muted">/ {fmt(targetGrowth)}</span>
           </div>
@@ -333,7 +333,7 @@ export function FollowerGrowthTimeline({
 
       {/* Progress Bar Target KPI */}
       <div className="space-y-1.5">
-        <div className="h-2.5 rounded-full bg-sunken overflow-hidden border border-line/40">
+        <div className="h-2.5 rounded-full bg-sunken overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
           <div
             className={clsx(
               "h-full rounded-full transition-all duration-700",
@@ -439,7 +439,7 @@ export function InteractionBreakdown({
         </div>
 
         <div className="p-3 rounded-2xl bg-sunken/60 border border-line flex items-center gap-2">
-          <Bookmark className="size-4 text-emerald-500 shrink-0" />
+          <Bookmark className="size-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
           <div>
             <div className="text-[10px] text-muted font-bold uppercase">Saves</div>
             <div className="font-black text-main tabular-nums">{fmt(saves)} ({pSave}%)</div>
@@ -588,7 +588,7 @@ export function AiInsightCard({
                   className={clsx(
                     "size-4 shrink-0",
                     ins.tone === "good"
-                      ? "text-emerald-500"
+                      ? "text-emerald-700 dark:text-emerald-400"
                       : ins.tone === "warn"
                       ? "text-amber-500"
                       : "text-kobalt"

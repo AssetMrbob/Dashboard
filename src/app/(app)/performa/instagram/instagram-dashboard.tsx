@@ -338,17 +338,17 @@ export function InstagramDashboard({
         <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-muted">
             <div className="flex items-center gap-1.5">
-              <TrendingUp className="size-4 text-emerald-500" />
+              <TrendingUp className="size-4 text-emerald-700 dark:text-emerald-400" />
               <span>Rata-rata ER</span>
             </div>
-            <span className="text-[10px] text-emerald-500 font-bold">Target ≥4%</span>
+            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">Target ≥4%</span>
           </div>
           <div className="flex items-baseline gap-1 my-2">
             <span
               className={clsx(
                 "text-4xl sm:text-5xl font-black tabular-nums leading-none",
                 stats.avgER >= 4
-                  ? "text-emerald-500 dark:text-emerald-400"
+                  ? "text-emerald-700 dark:text-emerald-400"
                   : stats.avgER >= 2
                   ? "text-amber-500"
                   : "text-main"
@@ -390,7 +390,7 @@ export function InstagramDashboard({
               <Users className="size-4 text-amber-500" />
               <span>Follower Instagram</span>
             </div>
-            <span className="text-[10px] text-emerald-500 font-bold">+{stats.netGrowth}</span>
+            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">+{stats.netGrowth}</span>
           </div>
           <div className="flex items-baseline gap-1.5 my-2">
             <span className="text-4xl sm:text-5xl font-black text-main tabular-nums leading-none">
@@ -460,7 +460,7 @@ export function InstagramDashboard({
                   <th className="py-3.5 px-4 w-32 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line/60">
+              <tbody className="divide-y divide-[color-mix(in_srgb,var(--border)_60%,transparent)]">
                 {igItems.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="py-12 text-center text-sm text-muted">
@@ -558,7 +558,7 @@ export function InstagramDashboard({
                             className={clsx(
                               "font-black text-xs sm:text-sm",
                               er >= 4
-                                ? "text-emerald-500 dark:text-emerald-400"
+                                ? "text-emerald-700 dark:text-emerald-400"
                                 : er >= 2
                                 ? "text-amber-500"
                                 : "text-muted"

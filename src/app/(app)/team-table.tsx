@@ -178,7 +178,7 @@ export function TeamTable({
                         Skor KPI Sementara
                       </div>
                       <div className="flex items-baseline gap-1 mt-1">
-                        <span className="text-3xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                        <span className="text-3xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {r.discipline}
                         </span>
                         <span className="text-muted font-bold text-sm">/ 100</span>
@@ -201,7 +201,7 @@ export function TeamTable({
 
                   {/* Satu Progress Bar Halus */}
                   <div className="mt-3">
-                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                       <div
                         className="h-full rounded-full bg-emerald-500 transition-all duration-700"
                         style={{ width: `${Math.min(100, Math.max(0, r.discipline))}%` }}
@@ -212,17 +212,17 @@ export function TeamTable({
 
                 {/* 3. Ringkasan Kinerja Esensial: To-do Tuntas & Output ACC */}
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                  <div className="rounded-xl bg-sunken/60 border border-[color-mix(in_srgb,var(--border)_80%,transparent)] p-2.5">
                     <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
                       To-do Tuntas
                     </div>
                     <div className="font-black text-main mt-0.5 tabular-nums">
-                      <span className="text-emerald-500 dark:text-emerald-400 font-black">{r.periodDone}</span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-black">{r.periodDone}</span>
                       <span className="text-muted font-medium ml-1">/ {r.periodTotal || r.periodDone}</span>
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                  <div className="rounded-xl bg-sunken/60 border border-[color-mix(in_srgb,var(--border)_80%,transparent)] p-2.5">
                     <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
                       Output ACC
                     </div>
@@ -233,7 +233,7 @@ export function TeamTable({
                 </div>
 
                 {/* 4. Footer: Alert Status & Tombol Detail */}
-                <div className="pt-2 border-t border-line/60 space-y-2">
+                <div className="pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)] space-y-2">
                   <div className="text-xs text-muted truncate">
                     {r.todayReport?.problems ? (
                       <div className="flex items-center gap-1.5 truncate">
@@ -242,7 +242,7 @@ export function TeamTable({
                       </div>
                     ) : r.todayReport ? (
                       <div className="flex items-center gap-1.5 truncate">
-                        <span className="text-emerald-500 font-bold shrink-0">✓</span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold shrink-0">✓</span>
                         <span className="truncate">
                           Lapor: <strong className="text-main font-semibold">{formatTime(r.todayReport.submitted_at)} WIB</strong> ({r.todayReport.on_time ? "Tepat" : "Telat"})
                         </span>
@@ -298,7 +298,7 @@ export function TeamTable({
                                 )}
                               >
                                 {t.done ? (
-                                  <Check className="size-3 text-emerald-500 shrink-0 mt-0.5" strokeWidth={3} />
+                                  <Check className="size-3 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" strokeWidth={3} />
                                 ) : (
                                   <Circle className="size-3 text-muted shrink-0 mt-0.5" />
                                 )}
@@ -401,7 +401,7 @@ export function TeamTable({
                         <div className="flex items-center gap-3">
                           <Avatar name={r.nickname} url={r.avatar} size={34} />
                           <div className="min-w-0">
-                            <div className="font-bold text-main tracking-tight group-hover:text-emerald-500 transition-colors">
+                            <div className="font-bold text-main tracking-tight group-hover:text-emerald-700 dark:text-emerald-400 transition-colors">
                               {r.nickname}
                             </div>
                             <div className="text-xs text-muted truncate max-w-[140px]">{r.job}</div>
@@ -419,7 +419,7 @@ export function TeamTable({
                         {r.periodTotal || r.periodDone}
                       </td>
 
-                      <td className="py-3 pr-3 text-center tabular-nums font-black text-emerald-500 dark:text-emerald-400">
+                      <td className="py-3 pr-3 text-center tabular-nums font-black text-emerald-700 dark:text-emerald-400">
                         {r.periodDone}
                       </td>
 
@@ -429,7 +429,7 @@ export function TeamTable({
 
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-2">
-                          <span className="font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                          <span className="font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                             {r.discipline}%
                           </span>
                           <span
@@ -452,7 +452,7 @@ export function TeamTable({
                           <span
                             className={clsx(
                               "text-xs font-bold",
-                              r.todayReport.on_time ? "text-emerald-500" : "text-amber-500"
+                              r.todayReport.on_time ? "text-emerald-700 dark:text-emerald-400" : "text-amber-500"
                             )}
                           >
                             {formatTime(r.todayReport.submitted_at)} ({r.todayReport.on_time ? "Tepat" : "Telat"})

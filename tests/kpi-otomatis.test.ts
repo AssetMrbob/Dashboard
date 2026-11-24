@@ -98,3 +98,20 @@ describe("usulanOtomatis", () => {
     expect(r?.nilai).toBe(120);
   });
 });
+
+describe("akurasi revisi dari QC", () => {
+  const ind = { id: "x", name: "Akurasi revisi", source: "semi_otomatis" };
+  const base = { start: "2026-11-01", end: "2026-11-30", todos: [], projects: [], laporanTanggal: [], outputTypes: [] };
+  it("memakai rumus qc-dashboard hanya untuk ACC di periode", () => {
+    const u = usulanOtomatis(ind, {
+      ...base,
+      qcItems: [
+        { jenis: "no_revisi", acc_at: "2026-11-10T03:00:00Z" },
+        { jenis: "minor", acc_at: "2026-11-11T03:00:00Z" },
+        { jenis: "major", acc_at: "2026-10-01T03:00:00Z" },
+      ],
+    });
+    expect(u?.nilai).toBe(75);
+  });
+  it("tanpa karya ACC = tidak ada usulan", () => expect(usulanOtomatis(ind, base)).toBeNull());
+});

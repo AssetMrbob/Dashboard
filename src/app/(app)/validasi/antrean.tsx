@@ -96,11 +96,11 @@ export function AntreanValidasi({
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-muted">
               Telah Divalidasi
             </div>
-            <div className="text-2xl font-black text-emerald-500 dark:text-emerald-400 mt-1 tabular-nums">
+            <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
               {totalValid}
             </div>
           </div>
-          <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-500 grid place-items-center">
+          <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 grid place-items-center">
             <CheckCircle2 className="size-5" />
           </div>
         </div>
@@ -140,7 +140,7 @@ export function AntreanValidasi({
 
         {menunggu.length === 0 ? (
           <div className="text-center py-12 px-4 space-y-2">
-            <CheckCircle2 className="size-12 text-emerald-500 mx-auto opacity-90" />
+            <CheckCircle2 className="size-12 text-emerald-700 dark:text-emerald-400 mx-auto opacity-90" />
             <p className="text-sm font-black text-main">Semua Pengajuan Selesai Divalidasi</p>
             <p className="text-xs text-muted max-w-sm mx-auto">
               Tidak ada realisasi KPI yang menunggu keputusan saat ini. Semua capaian tim telah diproses.
@@ -216,7 +216,7 @@ export function AntreanValidasi({
                         className={clsx(
                           "text-lg font-black mt-1 tabular-nums",
                           pctAchieved >= 100
-                            ? "text-emerald-500 dark:text-emerald-400"
+                            ? "text-emerald-700 dark:text-emerald-400"
                             : pctAchieved >= 80
                             ? "text-kobalt"
                             : "text-amber-500"
@@ -263,7 +263,7 @@ export function AntreanValidasi({
                       Pengajuan ini adalah realisasi Anda sendiri. Validasi akan diproses oleh Super Admin.
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-line/70">
+                    <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)]">
                       <input
                         className="input flex-1 min-w-[200px] text-xs h-9 bg-[var(--surface)]"
                         placeholder="Tulis alasan jika ditolak (wajib diisi bila menolak)..."

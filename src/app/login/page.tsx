@@ -35,7 +35,7 @@ export default async function LoginPage({
           </p>
         </div>
 
-        <div className="card p-6 sm:p-8 shadow-md border-line/80 backdrop-blur-sm bg-surface/95 space-y-5">
+        <div className="card p-6 sm:p-8 shadow-md border-[color-mix(in_srgb,var(--border)_80%,transparent)] backdrop-blur-sm bg-surface/95 space-y-5">
           {sp.nonaktif && (
             <div className="p-3.5 rounded-xl bg-merah-soft text-merah border border-merah/20 text-xs font-semibold text-center">
               Akun Anda telah dinonaktifkan. Hubungi Bayu untuk mengaktifkan kembali.

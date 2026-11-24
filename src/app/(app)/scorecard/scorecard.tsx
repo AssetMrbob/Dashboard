@@ -380,7 +380,7 @@ export function Scorecard({
                 Skor KPI {user.nickname}
               </div>
               <div className="flex items-baseline gap-2 mt-2">
-                <span className="text-4xl sm:text-5xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                <span className="text-4xl sm:text-5xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                   {fmt(total)}
                 </span>
                 <span className="text-base font-bold text-muted">/ 100</span>
@@ -402,7 +402,7 @@ export function Scorecard({
           </div>
 
           <div>
-            <div className="relative h-2.5 rounded-full bg-sunken overflow-hidden border border-line/40">
+            <div className="relative h-2.5 rounded-full bg-sunken overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all duration-700"
                 style={{ width: `${Math.max(0, Math.min(100, total))}%` }}
@@ -434,11 +434,11 @@ export function Scorecard({
 
           <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
             <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
-              <BadgeCheck className="size-4 text-emerald-500" />
+              <BadgeCheck className="size-4 text-emerald-700 dark:text-emerald-400" />
               <span>Valid</span>
             </div>
             <div className="flex items-baseline gap-1.5 my-2">
-              <span className="text-4xl sm:text-5xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums leading-none">
+              <span className="text-4xl sm:text-5xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums leading-none">
                 {hitung.valid}
               </span>
               <span className="text-lg sm:text-xl font-bold text-muted">/ {liveRows.length}</span>
@@ -678,7 +678,7 @@ export function Scorecard({
                                 <>
                                   <textarea
                                     rows={2}
-                                    className="input text-xs w-full bg-[var(--surface)] border-line/70 rounded-lg p-2 resize-y min-h-[46px] leading-relaxed"
+                                    className="input text-xs w-full bg-[var(--surface)] border-[color-mix(in_srgb,var(--border)_70%,transparent)] rounded-lg p-2 resize-y min-h-[46px] leading-relaxed"
                                     placeholder="Ketik keterangan capaian di sini..."
                                     aria-label={`Keterangan ${i.name}`}
                                     value={d.catatan}
@@ -687,7 +687,7 @@ export function Scorecard({
                                   <div className="flex items-center gap-1.5">
                                     <input
                                       type="url"
-                                      className="input h-7 text-xs flex-1 bg-[var(--surface)] border-line/70 rounded-lg px-2.5"
+                                      className="input h-7 text-xs flex-1 bg-[var(--surface)] border-[color-mix(in_srgb,var(--border)_70%,transparent)] rounded-lg px-2.5"
                                       placeholder="Link bukti https://..."
                                       aria-label={`Link bukti ${i.name}`}
                                       value={d.bukti}
@@ -792,7 +792,7 @@ export function Scorecard({
                       {fmt(totalBobot, 0)}%
                     </td>
                     {/* Target */}
-                    <td className="py-3 px-2 text-center text-emerald-500 font-black tabular-nums bg-emerald-500/10 border-x-2 border-emerald-500/30">
+                    <td className="py-3 px-2 text-center text-emerald-700 dark:text-emerald-400 font-black tabular-nums bg-emerald-500/10 border-x-2 border-emerald-500/30">
                       –
                     </td>
                     {/* Realisasi Terisi */}

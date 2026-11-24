@@ -167,7 +167,7 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2.5 pt-2 border-t border-line/60">
+          <div className="flex flex-wrap gap-2.5 pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)]">
             <button className="btn-primary h-10 px-4 text-xs font-bold" onClick={resend}>
               <Send className="size-4" /> Buka WhatsApp Lagi
             </button>
@@ -193,7 +193,7 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
                 Belum ada to-do hari ini. <Link href="/todo" className="font-bold text-kobalt underline">Tambah to-do dulu</Link>.
               </p>
             ) : (
-              <ul className="px-5 py-4 space-y-2.5 divide-y divide-line/40">
+              <ul className="px-5 py-4 space-y-2.5 divide-y divide-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                 {todos.map((t) => (
                   <li key={t.id} className="flex items-start gap-2.5 pt-2 text-sm">
                     {t.done ? (

@@ -300,7 +300,7 @@ export function MemberList({
                         SKOR KPI SEMENTARA
                       </div>
                       <div className="flex items-baseline gap-1 mt-1">
-                        <span className="text-3xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                        <span className="text-3xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {displayScore}
                         </span>
                         <span className="text-muted font-bold text-sm">/ 100</span>
@@ -323,7 +323,7 @@ export function MemberList({
 
                   {/* Satu Progress Bar Halus */}
                   <div className="mt-3">
-                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                       <div
                         className="h-full rounded-full bg-emerald-500 transition-all duration-700"
                         style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
@@ -334,12 +334,12 @@ export function MemberList({
 
                 {/* 3. Ringkasan Kinerja Esensial: TO-DO TUNTAS & OUTPUT ACC */}
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                  <div className="rounded-xl bg-sunken/60 border border-[color-mix(in_srgb,var(--border)_80%,transparent)] p-2.5">
                     <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
                       TO-DO TUNTAS
                     </div>
                     <div className="font-black text-main mt-0.5 tabular-nums">
-                      <span className="text-emerald-500 dark:text-emerald-400 font-black">
+                      <span className="text-emerald-700 dark:text-emerald-400 font-black">
                         {stat?.periodDone ?? 0}
                       </span>
                       <span className="text-muted font-medium ml-1">
@@ -348,7 +348,7 @@ export function MemberList({
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-sunken/60 border border-line/80 p-2.5">
+                  <div className="rounded-xl bg-sunken/60 border border-[color-mix(in_srgb,var(--border)_80%,transparent)] p-2.5">
                     <div className="text-[10px] font-bold text-muted uppercase tracking-wider">
                       OUTPUT ACC
                     </div>
@@ -359,7 +359,7 @@ export function MemberList({
                 </div>
 
                 {/* 4. Footer: Alert Status Laporan & Aksi */}
-                <div className="pt-2 border-t border-line/60 space-y-2">
+                <div className="pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)] space-y-2">
                   <div className="text-xs text-muted truncate">
                     {stat?.todayReport?.problems ? (
                       <div className="flex items-center gap-1.5 truncate">
@@ -368,7 +368,7 @@ export function MemberList({
                       </div>
                     ) : stat?.todayReport ? (
                       <div className="flex items-center gap-1.5 truncate">
-                        <span className="text-emerald-500 font-bold shrink-0">✓</span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold shrink-0">✓</span>
                         <span className="truncate">
                           Lapor: <strong className="text-main font-semibold">{formatTime(stat.todayReport.submitted_at)} WIB</strong> ({stat.todayReport.on_time ? "Tepat" : "Telat"})
                         </span>
@@ -423,7 +423,7 @@ export function MemberList({
                               disabled={pending}
                               className={clsx(
                                 "btn-ghost size-6 p-0 rounded-lg hover:bg-sunken",
-                                m.active ? "text-muted hover:text-amber-500" : "text-emerald-500"
+                                m.active ? "text-muted hover:text-amber-500" : "text-emerald-700 dark:text-emerald-400"
                               )}
                               title={m.active ? "Nonaktifkan Akun" : "Aktifkan Akun"}
                             >
@@ -460,7 +460,7 @@ export function MemberList({
                                 )}
                               >
                                 {t.done ? (
-                                  <Check className="size-3 text-emerald-500 shrink-0 mt-0.5" strokeWidth={3} />
+                                  <Check className="size-3 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" strokeWidth={3} />
                                 ) : (
                                   <Circle className="size-3 text-muted shrink-0 mt-0.5" />
                                 )}

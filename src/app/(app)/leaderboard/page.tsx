@@ -134,7 +134,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             <Gauge className="size-3.5 text-kobalt" />
             <span>Rata-Rata Skor</span>
           </div>
-          <div className="text-2xl font-black text-emerald-500 dark:text-emerald-400 mt-2 tabular-nums">
+          <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-2 tabular-nums">
             {fmt(rata)} <span className="text-sm font-semibold text-muted">/ 100</span>
           </div>
           <div className="text-[11px] text-muted mt-1 font-medium">Grade {grade(rata) || "–"} rata-rata</div>
@@ -155,7 +155,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
         <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
           <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-muted">
-            <BadgeCheck className="size-3.5 text-emerald-500" />
+            <BadgeCheck className="size-3.5 text-emerald-700 dark:text-emerald-400" />
             <span>Indikator Valid</span>
           </div>
           <div className="text-2xl font-black text-main mt-2 tabular-nums">
@@ -191,7 +191,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                 {top[1] && (
                   <Link
                     href={href(top[1].id)}
-                    className="order-2 md:order-1 card p-5 rounded-2xl border border-line/80 hover:border-slate-400/50 bg-sunken/60 hover:bg-sunken transition-all duration-300 text-center flex flex-col items-center gap-3 group shadow-xs"
+                    className="order-2 md:order-1 card p-5 rounded-2xl border border-[color-mix(in_srgb,var(--border)_80%,transparent)] hover:border-slate-400/50 bg-sunken/60 hover:bg-sunken transition-all duration-300 text-center flex flex-col items-center gap-3 group shadow-xs"
                   >
                     <div className="size-8 rounded-full bg-slate-300/20 text-slate-400 font-black text-xs grid place-items-center">
                       <Medal className="size-4" />
@@ -208,7 +208,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                       </div>
                       <div className="text-xs text-muted font-semibold truncate">{top[1].tim}</div>
                     </div>
-                    <div className="w-full pt-2 border-t border-line/60">
+                    <div className="w-full pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)]">
                       <div className="text-2xl font-black text-main tabular-nums">
                         {fmt(top[1].skor)}
                         <span className="text-xs text-muted font-bold ml-1">/ 100</span>
@@ -241,7 +241,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                       </div>
                       <div className="text-xs text-muted font-semibold truncate">{top[0].tim}</div>
                     </div>
-                    <div className="w-full pt-2 border-t border-line/60">
+                    <div className="w-full pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)]">
                       <div className="text-3xl font-black text-amber-500 dark:text-amber-400 tabular-nums">
                         {fmt(top[0].skor)}
                         <span className="text-xs text-muted font-bold ml-1">/ 100</span>
@@ -257,7 +257,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                 {top[2] && (
                   <Link
                     href={href(top[2].id)}
-                    className="order-3 card p-5 rounded-2xl border border-line/80 hover:border-amber-700/50 bg-sunken/60 hover:bg-sunken transition-all duration-300 text-center flex flex-col items-center gap-3 group shadow-xs"
+                    className="order-3 card p-5 rounded-2xl border border-[color-mix(in_srgb,var(--border)_80%,transparent)] hover:border-amber-700/50 bg-sunken/60 hover:bg-sunken transition-all duration-300 text-center flex flex-col items-center gap-3 group shadow-xs"
                   >
                     <div className="size-8 rounded-full bg-amber-700/20 text-amber-600 dark:text-amber-500 font-black text-xs grid place-items-center">
                       <Medal className="size-4" />
@@ -274,7 +274,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                       </div>
                       <div className="text-xs text-muted font-semibold truncate">{top[2].tim}</div>
                     </div>
-                    <div className="w-full pt-2 border-t border-line/60">
+                    <div className="w-full pt-2 border-t border-[color-mix(in_srgb,var(--border)_60%,transparent)]">
                       <div className="text-2xl font-black text-main tabular-nums">
                         {fmt(top[2].skor)}
                         <span className="text-xs text-muted font-bold ml-1">/ 100</span>
@@ -349,7 +349,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-extrabold text-sm text-main truncate group-hover:text-emerald-500 transition-colors">
+                          <span className="font-extrabold text-sm text-main truncate group-hover:text-emerald-700 dark:text-emerald-400 transition-colors">
                             {o.nama}
                           </span>
                           {o.saya && (
@@ -366,7 +366,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
                     {/* Tengah: Progress Bar Halus di Layar Sedang & Besar */}
                     <div className="hidden md:block w-36 shrink-0">
-                      <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden border border-line/40">
+                      <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                         <div
                           className="h-full rounded-full bg-emerald-500 transition-all duration-700"
                           style={{ width: `${Math.max(0, Math.min(100, o.skor))}%` }}
@@ -377,7 +377,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                     {/* Kanan: Pill Skor KPI */}
                     <div className="flex items-center gap-2.5 shrink-0">
                       <div className="px-3.5 py-1.5 rounded-full bg-[var(--surface)] border border-line font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-xs">
-                        <span className="text-emerald-500 dark:text-emerald-400 tabular-nums font-black">
+                        <span className="text-emerald-700 dark:text-emerald-400 tabular-nums font-black">
                           {fmt(o.skor)}
                         </span>
                         <span className="text-muted font-bold text-xs">/ 100</span>
@@ -385,7 +385,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                           className={clsx(
                             "ml-1 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wider uppercase",
                             g === "A" || g === "B"
-                              ? "bg-emerald-500/15 text-emerald-500"
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
                               : g === "C"
                               ? "bg-amber-500/15 text-amber-500"
                               : "bg-rose-500/15 text-rose-500"
@@ -425,14 +425,14 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                         <p className="text-xs text-muted mt-0.5">{t.jumlah} peserta</p>
                       </div>
                       <div className="text-right">
-                        <div className="text-2xl font-black text-emerald-500 dark:text-emerald-400 tabular-nums">
+                        <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {fmt(t.rata)}
                         </div>
                         <div className="text-[11px] font-extrabold text-muted">Grade {grade(t.rata) || "–"}</div>
                       </div>
                     </div>
 
-                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-line/40">
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden border border-[color-mix(in_srgb,var(--border)_40%,transparent)]">
                       <div
                         className="h-full rounded-full bg-emerald-500 transition-all duration-700"
                         style={{ width: `${Math.max(0, Math.min(100, t.rata))}%` }}
