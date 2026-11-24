@@ -106,6 +106,7 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
 /* Latar lembut di belakang kaca; hanya hiasan, tidak membawa informasi. */
 .ambient { position: relative; isolation: isolate; }
 .ambient::before { content: ""; position: absolute; inset: -2rem -1.5rem; z-index: -1; pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 75% 85% at 50% 0%, #000 35%, transparent 100%); mask-image: radial-gradient(ellipse 75% 85% at 50% 0%, #000 35%, transparent 100%);
   background:
     radial-gradient(40rem 22rem at 8% -4%, color-mix(in srgb, var(--color-kobalt) 22%, transparent), transparent 70%),
     radial-gradient(34rem 20rem at 96% 8%, color-mix(in srgb, var(--color-kunyit) 14%, transparent), transparent 70%),

@@ -51,13 +51,13 @@ function Podium({ top }: { top: Orang[] }) {
   const susunan = [top[1], top[0], top[2]].filter(Boolean) as Orang[];
   const gaya = (i: number) => (i === 0 ? { ring: "ring-kunyit", tinggi: "h-32", ukuran: 84 } : i === 1 ? { ring: "ring-[color:var(--border-control)]", tinggi: "h-24", ukuran: 64 } : { ring: "ring-kunyit/50", tinggi: "h-20", ukuran: 64 });
   return (
-    <ol className="grid grid-cols-3 items-end gap-2 sm:gap-4" aria-label="Tiga peringkat teratas">
+    <ol className="flex items-end justify-center gap-3 sm:gap-5" aria-label="Tiga peringkat teratas">
       {susunan.map((o) => {
         const idx = top.indexOf(o);
         const g = gaya(idx);
         const n = nada(o.skor);
         return (
-          <li key={o.id} className="flex flex-col items-center min-w-0">
+          <li key={o.id} className="flex flex-col items-center min-w-0 w-24 sm:w-32">
             <div className="relative">
               <div className={clsx("rounded-full ring-[3px] ring-offset-2 ring-offset-transparent", g.ring)}>
                 <Avatar name={o.nama} url={o.avatar} size={g.ukuran} />
@@ -150,7 +150,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           <p className="text-sm text-muted">Belum ada target KPI yang bisa diperingkat di periode ini.</p>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
           <section className="glass p-4 sm:p-6" aria-label="Podium">
             <h2 className="flex items-center gap-2 text-[15px] font-bold tracking-tight mb-5">
               <span className="w-1 h-4 rounded-full bg-kobalt" aria-hidden />Podium
