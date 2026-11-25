@@ -155,6 +155,7 @@ export interface FollowerMetric {
   recorded_date: string;
   followers_count: number;
   net_growth: number;
+  stories_count?: number | null;
   sumber: "api" | "manual";
   catatan: string;
   created_at: string;

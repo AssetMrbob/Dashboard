@@ -53,6 +53,8 @@ export type Data = {
   followers?: FollowerMini[];
   /** Karya QC milik anggota yang di-ACC leader (lapis 1). Difilter per periode di sini. */
   qcItems?: Pick<QcItem, "jenis" | "acc_at">[];
+  storyDays?: { recorded_date: string; stories_count: number | null }[];
+  inboxItems?: { kind: "comment" | "dm"; received_at: string; reply_status: "pending" | "replied"; replied_at: string | null }[];
 };
 
 const wib = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
@@ -69,6 +71,23 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     !c.kecualikan_kpi && c.publish_at && dalam(wib(c.publish_at), rk.start, rk.end)
   );
   const ket = ` (konten tayang ${formatDate(rk.start)}–${formatDate(rk.end)})`;
+
+  // Mario: satu indikator 15% untuk upload, story, balasan komentar, dan DM ≤24 jam.
+  // Data inbox yang belum tersedia tidak boleh dihitung sebagai nol atau sebagai sudah dibalas.
+  if (/maintenance akun/.test(nama)) {
+    const hari = (d.storyDays ?? []).filter((x) => dalam(x.recorded_date, d.start, d.end) && x.stories_count !== null);
+    const inbox = (d.inboxItems ?? []).filter((x) => dalam(wib(x.received_at), d.start, d.end));
+    const komentar = inbox.filter((x) => x.kind === "comment");
+    const dm = inbox.filter((x) => x.kind === "dm");
+    if (!hari.length || !komentar.length || !dm.length || dm.some((x) => x.reply_status === "replied" && !x.replied_at)) return null;
+    const tanggalUpload = new Set((d.contentMetrics ?? []).filter((x) => x.platform === "instagram" && x.publish_at && dalam(wib(x.publish_at), d.start, d.end)).map((x) => wib(x.publish_at!)));
+    const upload = hari.filter((x) => tanggalUpload.has(x.recorded_date)).length;
+    const story = hari.filter((x) => (x.stories_count ?? 0) >= 15).length;
+    const balasKomentar = komentar.filter((x) => x.reply_status === "replied").length;
+    const dmCepat = dm.filter((x) => x.replied_at && Date.parse(x.replied_at) - Date.parse(x.received_at) <= 86400000).length;
+    const nilai = bulat((upload / hari.length + story / hari.length + balasKomentar / komentar.length + dmCepat / dm.length) * 25);
+    return { nilai, info: `Upload ${upload}/${hari.length} hari; ≥15 story ${story}/${hari.length} hari; komentar dibalas ${balasKomentar}/${komentar.length}; DM ≤24 jam ${dmCepat}/${dm.length}. Usulan perlu validasi leader.` };
+  }
 
   // 0. Akurasi revisi / penurunan major revision: nilai revisi rumus qc-dashboard
   //    (No Revisi 1, Minor 0,5, Major 0) dari karya yang di-ACC leader di periode ini.

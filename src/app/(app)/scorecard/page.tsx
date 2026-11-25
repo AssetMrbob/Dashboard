@@ -42,7 +42,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
   const usulan: Record<string, Usulan> = {};
   if (period && (indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name))) {
     const rk = rentangKonten(period.start_date, period.end_date); // konten digeser 7 hari
-    const [t, pr, lp, ot, ci, cm, fm, qc, sp] = await Promise.all([
+    const [t, pr, lp, ot, ci, cm, fm, qc, sp, inbox] = await Promise.all([
       supabase.from("todos").select("done,done_at,deadline,date,output_type,category,is_idea,approval")
         .eq("user_id", user.id)
         .or(`and(date.gte.${period.start_date},date.lte.${period.end_date}),and(done_at.gte.${period.start_date}T00:00:00+07:00,done_at.lte.${period.end_date}T23:59:59+07:00)`)
@@ -62,8 +62,15 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
       supabase.from("social_posts").select("content_item_id,platform,kind,published_at,views,reach,likes,comments,shares,saves,engagement_rate,engagement_rate_reach,is_viral,kecualikan_kpi")
         .gte("published_at", `${rk.start}T00:00:00+07:00`)
         .lte("published_at", `${rk.end}T23:59:59+07:00`).limit(2000),
+      indicators?.some((i) => /maintenance akun/i.test(i.name))
+        ? supabase.from("social_inbox").select("kind,received_at,reply_status,replied_at")
+          .eq("platform", "instagram")
+          .gte("received_at", `${period.start_date}T00:00:00+07:00`)
+          .lte("received_at", `${period.end_date}T23:59:59+07:00`).limit(5000)
+        : Promise.resolve({ data: [], error: null }),
     ]);
     cekError(t.error, "to-do"); cekError(pr.error, "project"); cekError(lp.error, "laporan"); cekError(ot.error, "jenis output"); cekError(qc.error, "QC");
+    if (inbox.error && !["PGRST205", "42P01"].includes(inbox.error.code)) cekError(inbox.error, "inbox sosmed");
     
     type SpMini = { content_item_id: string | null; platform: string; kind: string; published_at: string; views: number; reach: number; likes: number;
       comments: number; shares: number; saves: number; engagement_rate: number; engagement_rate_reach: number; is_viral: boolean; kecualikan_kpi: boolean };
@@ -122,6 +129,9 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
         followers_count: Number(f.followers_count ?? 0),
         recorded_date: f.recorded_date,
       })),
+      storyDays: ((fm.data ?? []) as FollowerMetric[]).filter((f) => f.platform === "instagram")
+        .map((f) => ({ recorded_date: f.recorded_date, stories_count: f.stories_count ?? null })),
+      inboxItems: inbox.error ? [] : (inbox.data ?? []) as { kind: "comment" | "dm"; received_at: string; reply_status: "pending" | "replied"; replied_at: string | null }[],
     };
     for (const i of indicators ?? []) {
       const u = usulanOtomatis(i, data);

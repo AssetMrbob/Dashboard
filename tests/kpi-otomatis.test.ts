@@ -7,6 +7,27 @@ const todo = (o: Partial<{ done: boolean; done_at: string | null; deadline: stri
   ({ done: true, done_at: "2026-11-20T03:00:00Z", deadline: null, date: "2026-11-20", output_type: null, category: null, is_idea: false, approval: "tidak_perlu", ...o });
 
 describe("usulanOtomatis", () => {
+  it("maintenance Mario menunggu data inbox, lalu menilai balasan komentar dan DM 24 jam", () => {
+    const indikator = ind("Maintenance akun: upload harian, min 15 story/hari", "semi_otomatis");
+    const data = {
+      ...base,
+      storyDays: [{ recorded_date: "2026-11-20", stories_count: 15 }],
+      contentMetrics: [{ platform: "instagram", format: "reels_video", pic_id: null, publish_at: "2026-11-20T03:00:00Z", views: 0, reach: 0, likes: 0, comments: 0, shares: 0, saves: 0, watch_time_seconds: 0, retention_rate_3s: 0, engagement_rate: 0, is_viral: false }],
+    };
+    expect(usulanOtomatis(indikator, data)).toBeNull();
+    const hasil = usulanOtomatis(indikator, { ...data, inboxItems: [
+      { kind: "comment" as const, received_at: "2026-11-20T08:00:00+07:00", reply_status: "replied" as const, replied_at: null },
+      { kind: "comment" as const, received_at: "2026-11-20T09:00:00+07:00", reply_status: "pending" as const, replied_at: null },
+      { kind: "dm" as const, received_at: "2026-11-20T08:00:00+07:00", reply_status: "replied" as const, replied_at: "2026-11-21T07:00:00+07:00" },
+      { kind: "dm" as const, received_at: "2026-11-20T08:00:00+07:00", reply_status: "replied" as const, replied_at: "2026-11-21T09:00:00+07:00" },
+    ] });
+    expect(hasil?.nilai).toBe(75);
+    expect(hasil?.info).toContain("DM ≤24 jam 1/2");
+    expect(usulanOtomatis(indikator, { ...data, inboxItems: [
+      { kind: "comment", received_at: "2026-11-20T08:00:00+07:00", reply_status: "replied", replied_at: null },
+      { kind: "dm", received_at: "2026-11-20T08:00:00+07:00", reply_status: "replied", replied_at: null },
+    ] })).toBeNull();
+  });
   it("indikator manual tidak dihitung", () => {
     expect(usulanOtomatis(ind("Daily report", "manual"), base)).toBeNull();
   });

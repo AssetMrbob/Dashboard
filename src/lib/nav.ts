@@ -42,8 +42,13 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
         { href: "/kalender", label: "Kalender Konten", icon: "calendar" },
         { href: "/naskah", label: "Buat Naskah", icon: "naskah" },
         { href: "/qc", label: "Quality Control (QC)", icon: "qc" },
-        { href: "/performa/instagram", label: "Performa Instagram", icon: "instagram" },
-        { href: "/performa/tiktok", label: "Performa TikTok", icon: "tiktok" },
+      ],
+    });
+    groups.push({
+      label: "Sosmed",
+      items: [
+        { href: "/performa/instagram", label: "Instagram", icon: "instagram" },
+        { href: "/performa/tiktok", label: "TikTok", icon: "tiktok" },
       ],
     });
   } else {

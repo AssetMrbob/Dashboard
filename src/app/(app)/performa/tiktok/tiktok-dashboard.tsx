@@ -26,6 +26,7 @@ import { StatusMessage } from "@/components/status-message";
 import { pesanError } from "@/lib/errors";
 import { CustomDropdown } from "@/components/custom-dropdown";
 import { MenuPerforma, PerformaAnalytics } from "@/components/performa/analytics";
+import { SosmedTabs } from "@/components/performa/sosmed-tabs";
 import { DaftarKonten, KOLOM_TIKTOK, type BarisKonten } from "@/components/performa/content-list";
 import { netKpi, type AudienceRow, type Konten, type SocialDaily } from "@/lib/performa";
 import { isVirtualItem, type PostInfo } from "@/lib/social-posts";
@@ -440,6 +441,8 @@ export function TikTokDashboard({
           </div>
         }
       />
+
+      <SosmedTabs platform="tiktok" aktif="performa" />
 
       {/* 1. RINGKASAN METRIK HERO: 4 KARTU PROPORSIAL */}
       <section aria-label="Ringkasan performa" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
