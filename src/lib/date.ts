@@ -35,7 +35,12 @@ export function workdaysBetween(start: string, end: string): string[] {
 }
 
 export function formatDate(date: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) {
-  return new Intl.DateTimeFormat("id-ID", { ...opts, timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"));
+  // Tanggal + jam (timestamptz, mis. publish_at) dibaca sebagai waktu WIB; tanggal saja tetap seperti biasa.
+  if (date.length > 10 && date.includes("T")) {
+    const d = new Date(date);
+    if (!Number.isNaN(d.getTime())) return new Intl.DateTimeFormat("id-ID", { ...opts, timeZone: TZ }).format(d);
+  }
+  return new Intl.DateTimeFormat("id-ID", { ...opts, timeZone: "UTC" }).format(new Date(date.slice(0, 10) + "T00:00:00Z"));
 }
 
 export function formatLongDate(date: string) {

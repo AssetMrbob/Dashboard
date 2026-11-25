@@ -84,3 +84,13 @@ describe("cekLinkPostingan (Published wajib link postingan asli)", () => {
     expect(cekLinkPostingan("youtube", "https://youtu.be/abc")).toBeNull();
   });
 });
+
+import { formatDate } from "@/lib/date";
+
+describe("formatDate menerima tanggal+jam (publish_at)", () => {
+  it("tidak crash dan memakai WIB", () => {
+    expect(formatDate("2026-11-23T04:47:46+00:00")).toBe(formatDate("2026-11-23"));
+    expect(formatDate("2026-11-22T20:00:00+00:00")).toBe(formatDate("2026-11-23")); // 03.00 WIB
+    expect(formatDate("2026-11-23")).toBe("23 Nov");
+  });
+});
