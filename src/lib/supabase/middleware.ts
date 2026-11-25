@@ -20,8 +20,9 @@ export async function updateSession(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const isLogin = request.nextUrl.pathname.startsWith("/login");
+  const isPreview = request.nextUrl.pathname.startsWith("/uji-login-fullscreen");
 
-  if (!user && !isLogin) {
+  if (!user && !isLogin && !isPreview) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

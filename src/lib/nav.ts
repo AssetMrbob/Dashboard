@@ -70,10 +70,11 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
   groups.push({ label: "Tim & Kinerja", items: tim });
 
   groups.push({
-    label: "Bantuan",
+    label: "Bantuan & Uji",
     items: [
       { href: "/panduan", label: "Panduan KPI", icon: "book" },
       { href: "/pengaturan", label: "Pengaturan", icon: "settings" },
+      { href: "/uji-login", label: "Uji Login (Anti-Slop)", icon: "flask" },
     ],
   });
   return groups;

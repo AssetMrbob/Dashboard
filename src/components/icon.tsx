@@ -1,6 +1,6 @@
 import {
   Home, CheckSquare, Send, Target, Flag, CalendarDays, BarChart3, Users, BadgeCheck,
-  LayoutGrid, Trophy, BookOpen, Settings, Camera, Video, FileText, ClipboardCheck, type LucideIcon,
+  LayoutGrid, Trophy, BookOpen, Settings, Camera, Video, FileText, ClipboardCheck, FlaskConical, type LucideIcon,
 } from "lucide-react";
 
 const MAP: Record<string, LucideIcon> = {
@@ -8,6 +8,7 @@ const MAP: Record<string, LucideIcon> = {
   calendar: CalendarDays, chart: BarChart3, users: Users, badge: BadgeCheck,
   grid: LayoutGrid, trophy: Trophy, book: BookOpen, settings: Settings,
   instagram: Camera, tiktok: Video, docs: FileText, naskah: FileText, qc: ClipboardCheck,
+  flask: FlaskConical, test: FlaskConical,
 };
 
 export function NavIcon({ name, className }: { name: string; className?: string }) {
