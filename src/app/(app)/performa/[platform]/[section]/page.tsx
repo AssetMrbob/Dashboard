@@ -121,7 +121,7 @@ export default async function SosmedSection({
               ))}
             </div>
             {section === "komentar" && <div className="hidden border-b border-line px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-muted md:grid md:grid-cols-[minmax(0,1fr)_minmax(220px,32%)] md:gap-6"><span>Komentar</span><span>Konten</span></div>}
-            {rows.length === 0 && <p className="p-5 text-sm text-muted">Belum ada data percakapan yang ditarik dari Metricool. Jumlah komentar postingan di tab Performa tidak menunjukkan mana yang sudah dibalas.</p>}
+            {rows.length === 0 && <p className="p-5 text-sm text-muted">Belum ada data {section === "komentar" ? "komentar" : "DM"} yang ditarik dari Metricool.{section === "komentar" ? " Jumlah komentar postingan di tab Performa tidak menunjukkan mana yang sudah dibalas." : " Kecepatan balas belum bisa dihitung sebelum waktu pesan dan balasannya tersinkron."}</p>}
             {rows.length > 0 && tampil.length === 0 && <p className="p-5 text-sm text-muted">Tidak ada percakapan yang cocok dengan filter ini.</p>}
             <ul className="divide-y divide-line">
               {tampil.map((item) => (
