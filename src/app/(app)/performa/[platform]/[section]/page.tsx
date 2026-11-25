@@ -3,7 +3,6 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
-import { SosmedTabs, type SosmedBagian } from "@/components/performa/sosmed-tabs";
 import { judulDariCaption, type Jaringan } from "@/lib/performa";
 
 type InboxItem = {
@@ -35,7 +34,6 @@ export default async function SosmedSection({
   const { status, q, urut } = await searchParams;
   if (!(["instagram", "tiktok"].includes(platform) && ["kompetitor", "komentar", "dm"].includes(section))) notFound();
   const jaringan = platform as Jaringan;
-  const bagian = section as SosmedBagian;
   const nama = jaringan === "instagram" ? "Instagram" : "TikTok";
   const { supabase, profile, team } = await getMe();
   if (profile.role !== "super_admin" && team?.slug !== "sosmed") notFound();
@@ -80,7 +78,6 @@ export default async function SosmedSection({
     <div className="space-y-6">
       <PageHeader title={`${section === "dm" ? "DM" : section === "komentar" ? "Komentar" : "Kompetitor"} ${nama}`}
         subtitle={section === "kompetitor" ? "Pantau akun pembanding dan konten mereka." : section === "komentar" ? "Cek komentar yang masuk pada postingan yang tersinkron dan temukan yang belum dibalas." : "Cek pesan masuk dan kecepatan balas Mario (target maksimal 24 jam)."} />
-      <SosmedTabs platform={jaringan} aktif={bagian} />
 
       {section === "kompetitor" ? (
         <div className="card rounded-2xl border border-line p-6 space-y-2">

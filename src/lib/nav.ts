@@ -1,6 +1,6 @@
 import type { Profile, Team } from "@/lib/types";
 
-export type NavItem = { href: string; label: string; icon: string; soon?: boolean };
+export type NavItem = { href: string; label: string; icon: string; soon?: boolean; disabled?: boolean; children?: NavItem[] };
 export type NavGroup = { label: string; items: NavItem[] };
 
 /**
@@ -47,8 +47,18 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
     groups.push({
       label: "Sosmed",
       items: [
-        { href: "/performa/instagram", label: "Instagram", icon: "instagram" },
-        { href: "/performa/tiktok", label: "TikTok", icon: "tiktok" },
+        ...(["instagram", "tiktok"] as const).map((platform) => ({
+          href: `/performa/${platform}`,
+          label: platform === "instagram" ? "Instagram" : "TikTok",
+          icon: platform,
+          children: [
+            { href: `/performa/${platform}`, label: "Performa", icon: "grid" },
+            { href: `/performa/${platform}/kompetitor`, label: "Kompetitor", icon: "users" },
+            { href: `/performa/${platform}/komentar`, label: "Komentar", icon: "send" },
+            { href: `/performa/${platform}/dm`, label: "DM", icon: "send" },
+            { href: `/performa/${platform}/explore-insights`, label: "Explore Insights · segera hadir", icon: "flask", disabled: true },
+          ],
+        })),
       ],
     });
   } else {

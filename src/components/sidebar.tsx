@@ -38,8 +38,13 @@ function Brand() {
 
 const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 
-function NavLink({ it, path, onNavigate }: { it: NavItem; path: string; onNavigate?: () => void }) {
-  const active = isActive(it.href, path);
+function NavLink({ it, path, onNavigate, exact = false }: { it: NavItem; path: string; onNavigate?: () => void; exact?: boolean }) {
+  const active = exact ? path === it.href : isActive(it.href, path);
+  if (it.disabled) return (
+    <li><span aria-disabled="true" className="flex h-9 items-center gap-3 rounded-xl px-3 text-[12.5px] text-muted opacity-60">
+      <NavIcon name={it.icon} className="size-4 shrink-0" /><span className="truncate">{it.label}</span>
+    </span></li>
+  );
   return (
     <li>
       <Link
@@ -59,6 +64,50 @@ function NavLink({ it, path, onNavigate }: { it: NavItem; path: string; onNaviga
   );
 }
 
+function NavBranch({ it, path, onNavigate }: { it: NavItem; path: string; onNavigate?: () => void }) {
+  const id = useId();
+  const active = isActive(it.href, path);
+  const [open, setOpen] = useState(active);
+  return (
+    <li>
+      <div className={clsx("flex items-center rounded-xl", active && "bg-kobalt-soft text-kobalt")}>
+        <Link href={it.href} onClick={() => { setOpen(true); onNavigate?.(); }}
+          className={clsx("flex h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-[13.5px] font-semibold lg:h-9", active ? "text-kobalt" : "text-main/80 hover:bg-sunken hover:text-main")}>
+          <NavIcon name={it.icon} className="size-[18px] shrink-0" />
+          <span className="truncate">{it.label}</span>
+        </Link>
+        <button type="button" onClick={() => setOpen(!open)} aria-label={`${open ? "Tutup" : "Buka"} submenu ${it.label}`}
+          aria-expanded={open} aria-controls={id} className="mr-1 grid size-9 shrink-0 place-items-center rounded-lg hover:bg-sunken">
+          <ChevronDown className={clsx("size-4 transition-transform", open && "rotate-180")} aria-hidden />
+        </button>
+      </div>
+      <ul id={id} hidden={!open} className="ml-5 mt-1 space-y-0.5 border-l border-line pl-2">
+        {it.children?.map((child) => <NavLink key={child.href} it={child} path={path} onNavigate={onNavigate} exact={child.href === it.href} />)}
+      </ul>
+    </li>
+  );
+}
+
+function NavGroupBlock({ group, path, onNavigate }: { group: NavGroup; path: string; onNavigate?: () => void }) {
+  const id = useId();
+  const active = group.items.some((it) => isActive(it.href, path) || it.children?.some((child) => isActive(child.href, path)));
+  const [open, setOpen] = useState(active);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={id}
+        className="mb-1 flex h-9 w-full items-center rounded-xl px-3 text-left text-xs font-semibold text-muted hover:bg-sunken hover:text-main">
+        {group.label}
+        <ChevronDown className={clsx("ml-auto size-4 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      <ul id={id} hidden={!open} className="space-y-0.5">
+        {group.items.map((it) => it.children
+          ? <NavBranch key={it.href} it={it} path={path} onNavigate={onNavigate} />
+          : <NavLink key={it.href} it={it} path={path} onNavigate={onNavigate} />)}
+      </ul>
+    </div>
+  );
+}
+
 function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
   const path = usePathname();
   const soonId = useId();
@@ -71,14 +120,7 @@ function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () =
 
   return (
     <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
-      {ready.map((g) => (
-        <div key={g.label}>
-          <div className="px-3 mb-1.5 text-xs font-semibold text-muted">{g.label}</div>
-          <ul className="space-y-0.5">
-            {g.items.map((it) => <NavLink key={it.href} it={it} path={path} onNavigate={onNavigate} />)}
-          </ul>
-        </div>
-      ))}
+      {ready.map((g) => <NavGroupBlock key={`${g.label}:${path}`} group={g} path={path} onNavigate={onNavigate} />)}
       {soon.length > 0 && (
         <div>
           <button type="button" onClick={() => setSoonOpen(!soonOpen)} aria-expanded={soonOpen} aria-controls={soonId}
