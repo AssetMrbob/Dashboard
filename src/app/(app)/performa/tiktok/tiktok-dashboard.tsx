@@ -30,6 +30,7 @@ import { DaftarKonten, KOLOM_TIKTOK, type BarisKonten } from "@/components/perfo
 import { netKpi, type AudienceRow, type Konten, type SocialDaily } from "@/lib/performa";
 import { isVirtualItem, type PostInfo } from "@/lib/social-posts";
 import { rentangKonten } from "@/lib/periode-konten";
+import { bolehHitungKonten, wajibLinkKalender } from "@/lib/kpi-kalender";
 
 const tanggalWib = (iso: string) =>
   new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
@@ -149,6 +150,7 @@ export function TikTokDashboard({
     let totalViews = 0;
     let totalReach = 0;
     let totalLikes = 0;
+    let likesKpi = 0;
     let totalComments = 0;
     let totalShares = 0;
     let totalSaves = 0;
@@ -163,6 +165,8 @@ export function TikTokDashboard({
         totalViews += m.views;
         totalReach += m.reach;
         totalLikes += m.likes;
+        if (selectedPeriod && (!wajibLinkKalender(selectedPeriod.start_date) ||
+          (!isVirtualItem(item.id) && bolehHitungKonten(selectedPeriod.start_date, item.post_url)))) likesKpi += m.likes;
         totalComments += m.comments;
         totalShares += m.shares;
         totalSaves += m.saves;
@@ -201,6 +205,7 @@ export function TikTokDashboard({
       avgRetention,
       viralCount,
       totalLikes,
+      likesKpi,
       totalComments,
       totalShares,
       totalSaves,
@@ -263,6 +268,8 @@ export function TikTokDashboard({
       views: m?.views ?? 0,
       reach: m?.reach ?? 0,
       likes: m?.likes ?? 0,
+      kpiEligible: !selectedPeriod || !wajibLinkKalender(selectedPeriod.start_date) ||
+        (!isVirtualItem(item.id) && bolehHitungKonten(selectedPeriod.start_date, item.post_url)),
       comments: m?.comments ?? 0,
       shares: m?.shares ?? 0,
       saves: m?.saves ?? 0,
@@ -509,17 +516,19 @@ export function TikTokDashboard({
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-muted">
             <div className="flex items-center gap-1.5">
               <Heart className="size-4 text-rose-500" />
-              <span>Total Likes TikTok</span>
+              <span>Likes TikTok (KPI)</span>
             </div>
             <span className="text-[10px] text-muted font-bold">Target 100K</span>
           </div>
           <div className="flex items-baseline gap-1.5 my-2">
             <span className="text-4xl sm:text-5xl lg:text-3xl xl:text-5xl font-black text-main tabular-nums leading-none">
-              {fmt(stats.totalLikes)}
+              {fmt(stats.likesKpi)}
             </span>
           </div>
           <div className="text-[11px] text-muted font-medium">
-            Follower: {stats.latestFollowers === null ? "–" : fmt(stats.latestFollowers)} {followerTerhitung.length ? `(${stats.netGrowth >= 0 ? "+" : ""}${stats.netGrowth})` : ""}
+            {selectedPeriod && wajibLinkKalender(selectedPeriod.start_date)
+              ? "Hanya video dengan link di Kalender Konten"
+              : `Follower: ${stats.latestFollowers === null ? "–" : fmt(stats.latestFollowers)}${followerTerhitung.length ? ` (${stats.netGrowth >= 0 ? "+" : ""}${stats.netGrowth})` : ""}`}
           </div>
         </div>
       </section>
@@ -539,8 +548,8 @@ export function TikTokDashboard({
           periode={{ start: selectedPeriod.start_date, end: selectedPeriod.end_date }}
           rentang={rk}
           today={today}
-          targetFollower={500}
-          followerBersihKpi={followerTerhitung.length ? stats.netGrowth : null}
+          targetLikes={100000}
+          followerBersihKpi={null}
           sejakKpi={sejakKpi}
         />
       )}

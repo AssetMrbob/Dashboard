@@ -54,6 +54,8 @@ export interface Konten {
   dikecualikan: boolean;
   /** false bila angka metriknya belum diisi. */
   adaMetrik: boolean;
+  /** false bila konten belum punya link di Kalender Konten pada periode yang mewajibkannya. */
+  kpiEligible?: boolean;
   /** Nama PIC dari Kalender Konten; kosong bila belum diisi. */
   pic?: string | null;
 }
@@ -301,7 +303,7 @@ export function buatInsight({
   const dipakai = konten.filter((k) => !k.dikecualikan && k.adaMetrik);
 
   // 1. Laju follower dibanding target.
-  if (followerBersihKpi !== null) {
+  if (platform === "instagram" && followerBersihKpi !== null) {
     const kurang = targetFollower - followerBersihKpi;
     const sisaHari = Math.max(0, diffDays(today, periodeEnd) + 1);
     const bersih = hari.filter((h) => h.net !== null).slice(-7);
