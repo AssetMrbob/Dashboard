@@ -267,3 +267,43 @@ dialog.app-dialog::backdrop { background: rgb(0 0 0 / .4); }
 .kpi-metric { background: var(--sunken); border-radius: 12px; padding: 10px 12px; min-width: 0; }
 .kpi-metric .l { font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 .kpi-metric .v { margin-top: 4px; font-size: 20px; font-weight: 900; letter-spacing: -.5px; font-variant-numeric: tabular-nums; font-family: "Poppins", sans-serif; }
+
+/* =====================================================================
+   Halaman Performa: warna lebih kontras (Owner, 25 Nov 2026). Gaya sama,
+   hanya token dipertegas, dan hanya berlaku di dalam .performa.
+   Teks terkecil: 5,5:1 (terang) dan 6,9:1 (gelap).
+   ===================================================================== */
+.performa {
+  --sunken: #f6f8fc;
+  --border: #c9d3e2;
+  --border-control: #6b788f;
+  --text: #0b1626;
+  --muted: #3a475c;
+  --color-kobalt: #0959a8;
+  --c-masuk: #0959a8;
+  --c-keluar: #a64200;
+  --c-hijau: #05603a;
+  --c-bahaya: #a8142f;
+  --c-target: #7a4d00;
+  --c-ungu: #5b25a8;
+  --c-pink: #a3175a;
+  --c-abu: #6b788f;
+}
+.dark .performa {
+  --sunken: #151920;
+  --border: #323946;
+  --border-control: #717b8c;
+  --text: #f7f9fc;
+  --muted: #c2c9d6;
+  --color-kobalt: #5cadff;
+  --c-masuk: #5cadff;
+  --c-keluar: #ff9f45;
+  --c-hijau: #3ddc97;
+  --c-bahaya: #ff8095;
+  --c-target: #ffc933;
+  --c-ungu: #c4a7ff;
+  --c-pink: #ff8cc6;
+  --c-abu: #8b94a5;
+}
+html:has(.performa) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.performa) { scroll-behavior: auto; } }

@@ -47,6 +47,15 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: { serverActions: { bodySizeLimit: "2mb" } },
+  // Thumbnail postingan (halaman Performa): diambil lewat server gambar Next, jadi CSP img-src
+  // tetap 'self'. Hanya server gambar Instagram & TikTok. Link aslinya kedaluwarsa, jadi
+  // hasilnya disimpan lama di cache.
+  images: {
+    minimumCacheTTL: 2678400, // 31 hari
+    remotePatterns: ["**.cdninstagram.com", "**.fbcdn.net", "**.tiktokcdn.com", "**.tiktokcdn-us.com", "**.tiktokcdn-eu.com"].map(
+      (hostname) => ({ protocol: "https" as const, hostname })
+    ),
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

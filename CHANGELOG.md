@@ -2,6 +2,13 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 25 Nov 2026 — Redesign halaman Performa Instagram & TikTok (branch, menunggu SETUJU untuk produksi)
+
+- **Mbak Sekar (UI/UX Designer) + Mbak Ayu (Frontend)**: grafik selebar kartu; grafik garis followers masuk vs keluar; ringkasan angka terbaru, selisih harian, laju terhadap target, dan insight yang dihitung dari data; kontras warna dipertegas di halaman Performa; menu lompat antar bagian; daftar konten berupa kartu dengan thumbnail dan judul, judul kolom berbentuk pil yang bisa diurutkan, saringan format/status, dan pencarian.
+- **Perbaikan data**: grafik lama memakai angka karangan (rincian follower dari rumus, hari kosong diisi, teks "AI Generated" tetap) dan angka cadangan follower yang ditulis di kode. Semua dihapus; data yang belum ada ditampilkan "–".
+- **Mas Joko (Backend) + Pak Slamet (Database)**: migration `0018_performa_lengkap.sql` (hanya menambah): kolom `thumbnail_url`, `avg_watch_seconds`, `skip_rate`; tabel `social_daily` dan `social_audience` (RLS, baca saja); `ingest_metricool` versi baru yang tetap menerima bentuk lama; hak anon pada `social_post_key` dicabut. Dipasang ke **staging** saja.
+- **Pemeriksaan**: uji unit, cek tipe, lint, uji RLS, build; halaman uji terpisah (bukan aplikasi dengan login) diklik di lebar 360–1440px.
+
 ## 24 Nov 2026 (sore, bagian 6) — QC revisi 2 lapis, nilai revisi, penanda di pratinjau Drive
 
 - **Mas Joko (Backend)**: migration `0013_qc_revisi.sql` (tabel `qc_items`, `qc_rounds`; fungsi `qc_submit`, `qc_resubmit`, `qc_review`, `qc_forward`, `qc_leader_options`). Semua perubahan lewat fungsi; tabel hanya bisa dibaca. Notifikasi dibuat di dalam fungsi.

@@ -122,7 +122,7 @@ export function AppShell({ groups, user, topRight, quickLogin, banner, children 
   useEffect(() => setOpen(false), [path]);
 
   return (
-    <div className="min-h-dvh bg-app">
+    <div className="min-h-dvh bg-app" style={{ "--banner-h": banner ? "1.75rem" : "0rem" } as React.CSSProperties}>
       <a href="#konten" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-kobalt focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white dark:focus:text-black">Lewati ke konten</a>
       {banner && <div className="sticky top-0 z-40">{banner}</div>}
       {/* Desktop */}

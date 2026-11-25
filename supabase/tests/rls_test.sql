@@ -1162,6 +1162,55 @@ select test.check('realisasi: Bayu bisa menolak realisasi',
 reset role;
 select test.logout();
 
+-- ================= 0018: data Performa (social_daily, social_audience, ingest) =================
+select public.ingest_metricool($j${
+ "posts":[{"platform":"instagram","kind":"reel","url":"https://www.instagram.com/reel/UJI18/","published_at":"2026-11-22T12:00:00+07:00",
+   "caption":"Judul uji","thumbnail":"https://scontent-x.cdninstagram.com/a.jpg","watch_seconds":5.9,"skip_rate":73.5,"views":10,"reach":5,"likes":1,"comments":0,"shares":0,"saves":0}],
+ "accounts":[{"platform":"instagram","date":"2026-11-11","gained":165,"lost":134},
+             {"platform":"instagram","date":"2026-11-22","followers":164088,"following":309,"gained":198,"lost":160,"views":117174,"reach":54299,"engaged":444,"stories":10}],
+ "audience":[{"platform":"instagram","dimension":"age_gender","label":"25-34","sub_label":"F","value":31137},
+             {"platform":"instagram","dimension":"hashtag","label":"#uji","value":2,"likes":10,"views":100}]
+}$j$::jsonb);
+-- Kiriman format lama (tanpa caption/thumbnail) tidak boleh menghapus yang sudah ada.
+select public.ingest_metricool($j${
+ "posts":[{"platform":"instagram","kind":"reel","url":"https://www.instagram.com/reel/UJI18/","published_at":"2026-11-22T12:00:00+07:00","views":20,"reach":5,"likes":1,"comments":0,"shares":0,"saves":0},
+          {"platform":"instagram","kind":"feed","url":"https://www.instagram.com/p/UJI18B/","published_at":"2026-11-22T12:00:00+07:00","thumbnail":"https://jahat.example.com/a.jpg","views":1,"reach":1,"likes":0,"comments":0,"shares":0,"saves":0}],
+ "accounts":[{"platform":"instagram","date":"2026-11-22","views":120000}]
+}$j$::jsonb);
+select test.check('0018: caption & thumbnail lama tidak tertimpa kosong',
+  (select caption = 'Judul uji' and thumbnail_url is not null and views = 20 and skip_rate = 73.5 from public.social_posts where post_key = 'ig:UJI18'));
+select test.check('0018: thumbnail dari domain lain diabaikan',
+  (select thumbnail_url is null from public.social_posts where post_key = 'ig:UJI18B'));
+select test.check('0018: angka yang tidak dikirim tetap kosong, bukan 0',
+  (select followers is null and views is null and gained = 165 and lost = 134 from public.social_daily where platform='instagram' and metric_date='2026-11-11'));
+select test.check('0018: angka harian lama tidak tertimpa kosong',
+  (select followers = 164088 and gained = 198 and views = 120000 from public.social_daily where platform='instagram' and metric_date='2026-11-22'));
+select test.check('0018: hari tanpa follower tidak masuk follower_metrics (KPI tidak berubah aturannya)',
+  (select count(*) = 0 from public.follower_metrics where platform='instagram' and recorded_date='2026-11-11'));
+select test.check('0018: follower_metrics tetap terisi seperti sebelumnya',
+  (select followers_count = 164088 and net_growth = 38 from public.follower_metrics where platform='instagram' and recorded_date='2026-11-22'));
+select test.check('0018: penonton & hashtag tersimpan',
+  (select count(*) = 2 from public.social_audience));
+
+select test.login('Mario');
+set role authenticated;
+select test.check('0018: akun aktif bisa membaca data harian & penonton',
+  (select count(*) >= 2 from public.social_daily) and (select count(*) = 2 from public.social_audience));
+select test.check('0018: user website tidak bisa menambah social_daily',
+  test.fails($$insert into public.social_daily(platform, metric_date) values ('instagram','2026-11-01')$$));
+with u as (update public.social_daily set followers = 1 returning 1)
+select test.check('0018: user website tidak bisa mengubah social_daily', (select count(*) = 0 from u));
+with d as (delete from public.social_daily returning 1)
+select test.check('0018: user website tidak bisa menghapus social_daily', (select count(*) = 0 from d));
+select test.check('0018: user website tidak bisa menambah social_audience',
+  test.fails($$insert into public.social_audience(platform, snapshot_date, dimension, label, value) values ('instagram','2026-11-01','country','ID',1)$$));
+with d as (delete from public.social_audience returning 1)
+select test.check('0018: user website tidak bisa menghapus social_audience', (select count(*) = 0 from d));
+select test.check('0018: user website tidak bisa memanggil ingest_metricool',
+  test.fails($$select public.ingest_metricool('{}'::jsonb)$$));
+reset role;
+select test.logout();
+
 -- ================= Hasil =================
 \o
 select case when ok then 'LULUS' else 'GAGAL' end as hasil, name as uji from test.results order by n;
