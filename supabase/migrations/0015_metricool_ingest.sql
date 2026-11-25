@@ -234,3 +234,35 @@ create trigger content_items_link_social
 
 -- Temuan review (Supabase Advisors): fungsi trigger dari 0012 tidak perlu bisa dipanggil user.
 revoke all on function public.content_metrics_guard() from public, anon, authenticated;
+
+-- Keputusan Owner 25 Nov 2026: ER = interaksi / reach × 100 (cara Instagram & Metricool).
+-- Kalau reach 0 (input manual tanpa reach), memakai views. Viral tetap dari views.
+create or replace function public.content_metrics_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  ci public.content_items;
+  base integer;
+begin
+  select * into ci from public.content_items where id = new.content_item_id;
+  if not found then raise exception 'Konten tidak ditemukan'; end if;
+
+  new.team_id := ci.team_id;
+
+  base := case when new.reach > 0 then new.reach else new.views end;
+  if base > 0 then
+    new.engagement_rate := round(((new.likes + new.comments + new.shares + new.saves)::numeric / base * 100), 2);
+  else
+    new.engagement_rate := 0;
+  end if;
+
+  if ci.platform = 'instagram' and new.views >= 30000 then
+    new.is_viral := true;
+  elsif ci.platform = 'tiktok' and new.views >= 100000 then
+    new.is_viral := true;
+  else
+    new.is_viral := false;
+  end if;
+
+  return new;
+end $$;
+revoke all on function public.content_metrics_guard() from public, anon, authenticated;

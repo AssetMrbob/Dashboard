@@ -103,9 +103,14 @@ export const TEMPLATES: { key: string; label: string; platform: Platform; format
 ];
 
 /** Hitung Engagement Rate (%) = (likes + comments + shares + saves) / views * 100 */
-export function calculateER(views: number, likes: number, comments: number, shares: number, saves: number): number {
-  if (!views || views <= 0) return 0;
-  return Number((((likes + comments + shares + saves) / views) * 100).toFixed(2));
+/**
+ * Engagement Rate (keputusan Owner 25 Nov 2026): interaksi / reach × 100, sama dengan Instagram & Metricool.
+ * Kalau reach kosong (mis. input manual tanpa reach), memakai views.
+ */
+export function calculateER(views: number, likes: number, comments: number, shares: number, saves: number, reach = 0): number {
+  const base = reach > 0 ? reach : views;
+  if (!base || base <= 0) return 0;
+  return Number((((likes + comments + shares + saves) / base) * 100).toFixed(2));
 }
 
 /** Cek status konten viral sesuai BLUEPRINT bagian 5: IG >= 30k, TikTok >= 100k views */

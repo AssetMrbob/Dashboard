@@ -32,6 +32,7 @@ import {
   InteractionBreakdown,
   AiInsightCard,
 } from "@/components/social-charts";
+import { isVirtualItem } from "@/lib/social-posts";
 
 const fmt = (n: number, d = 0) =>
   new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);
@@ -133,6 +134,7 @@ export function TikTokDashboard({
   // Statistik Ringkasan TikTok
   const stats = useMemo(() => {
     let totalViews = 0;
+    let totalReach = 0;
     let totalLikes = 0;
     let totalComments = 0;
     let totalShares = 0;
@@ -145,6 +147,7 @@ export function TikTokDashboard({
       const m = metricsMap.get(item.id);
       if (m && m.views > 0) {
         totalViews += m.views;
+        totalReach += m.reach;
         totalLikes += m.likes;
         totalComments += m.comments;
         totalShares += m.shares;
@@ -157,7 +160,7 @@ export function TikTokDashboard({
 
     const avgViews = countedItems > 0 ? Math.round(totalViews / countedItems) : 0;
     const avgER = totalViews > 0
-      ? calculateER(totalViews, totalLikes, totalComments, totalShares, totalSaves)
+      ? calculateER(totalViews, totalLikes, totalComments, totalShares, totalSaves, totalReach)
       : 0;
     const avgRetention = countedItems > 0 ? Math.round((sumRetention / countedItems) * 10) / 10 : 0;
 
@@ -585,7 +588,7 @@ export function TikTokDashboard({
 
                         {/* Aksi */}
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                          {canEdit && (
+                          {canEdit && !isVirtualItem(item.id) && (
                             <button
                               type="button"
                               className="btn-outline h-7 px-2.5 text-xs font-bold inline-flex items-center gap-1 cursor-pointer rounded-lg"
