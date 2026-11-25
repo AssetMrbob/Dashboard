@@ -1,5 +1,6 @@
 import type { ContentItem, Format } from "@/lib/content";
 import type { ContentMetrics } from "@/lib/types";
+import { judulDariCaption } from "@/lib/performa";
 
 /**
  * Postingan dari Metricool (tabel social_posts, migrasi 0015), ditarik scheduled task tiap pagi.
@@ -25,13 +26,24 @@ export interface SocialPost {
   fetched_at: string;
   kecualikan_kpi: boolean;
   kecualikan_alasan: string;
+  caption?: string | null;
+  /** Kolom migrasi 0018; belum ada sebelum migrasi dijalankan. */
+  thumbnail_url?: string | null;
+  avg_watch_seconds?: number | null;
+  skip_rate?: number | null;
 }
 
 /** Info postingan Metricool per baris tabel (id baris = id konten kalender atau id virtual). */
-export type PostInfo = { postId: string; kecualikan: boolean; alasan: string };
+export type PostInfo = {
+  postId: string;
+  kecualikan: boolean;
+  alasan: string;
+  thumb: string | null;
+  watchSeconds: number | null;
+  skipRate: number | null;
+};
 
-export const SOCIAL_POST_FIELDS =
-  "id,platform,kind,post_url,published_at,views,reach,likes,comments,shares,saves,engagement_rate,engagement_rate_reach,is_viral,content_item_id,fetched_at,kecualikan_kpi,kecualikan_alasan";
+const angkaAtauNull = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v));
 
 const VIRTUAL_PREFIX = "metricool:";
 
@@ -68,7 +80,14 @@ export function mergeSocialPosts(
   const postInfo: Record<string, PostInfo> = {};
 
   for (const p of posts) {
-    const info = { postId: p.id, kecualikan: Boolean(p.kecualikan_kpi), alasan: p.kecualikan_alasan ?? "" };
+    const info: PostInfo = {
+      postId: p.id,
+      kecualikan: Boolean(p.kecualikan_kpi),
+      alasan: p.kecualikan_alasan ?? "",
+      thumb: p.thumbnail_url ?? null,
+      watchSeconds: angkaAtauNull(p.avg_watch_seconds),
+      skipRate: angkaAtauNull(p.skip_rate),
+    };
     if (p.content_item_id) { postInfo[p.content_item_id] = info; continue; } // sudah tampil lewat Kalender Konten
     const id = VIRTUAL_PREFIX + p.id;
     postInfo[id] = info;
@@ -76,7 +95,7 @@ export function mergeSocialPosts(
       id,
       team_id: "",
       created_by: null,
-      title: `${KIND_TITLE[p.kind]} ${judulTanggal(p.published_at)}`,
+      title: judulDariCaption(p.caption) ?? `${KIND_TITLE[p.kind]} ${judulTanggal(p.published_at)}`,
       platform: p.platform,
       format: KIND_FORMAT[p.kind],
       pic_id: null,

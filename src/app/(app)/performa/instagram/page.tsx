@@ -3,7 +3,9 @@ import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import type { ContentMetrics, FollowerMetric, Period } from "@/lib/types";
 import type { ContentItem } from "@/lib/content";
-import { mergeSocialPosts, SOCIAL_POST_FIELDS, type SocialPost } from "@/lib/social-posts";
+import { mergeSocialPosts, type SocialPost } from "@/lib/social-posts";
+import { muatDataAkun } from "@/lib/performa-data";
+import { todayWib } from "@/lib/date";
 import { InstagramDashboard } from "./instagram-dashboard";
 
 export const metadata = { title: "Performa Instagram" };
@@ -32,7 +34,7 @@ export default async function InstagramPage({
     periods?.[0] ??
     null;
 
-  const [itemsRes, metricsRes, followersRes, postsRes] = await Promise.all([
+  const [itemsRes, metricsRes, followersRes, postsRes, akun] = await Promise.all([
     supabase
       .from("content_items")
       .select("id,team_id,created_by,title,platform,format,pic_id,pillar,script_status,production_status,thumbnail_status,content_status,revision_count,is_idea,publish_at,post_url,talent,reference,assets,thumbnail_url,template,content,source,created_at,updated_at")
@@ -54,11 +56,12 @@ export default async function InstagramPage({
     // Postingan dari Metricool (diisi scheduled task tiap pagi).
     supabase
       .from("social_posts")
-      .select(SOCIAL_POST_FIELDS)
+      .select("*")
       .eq("platform", "instagram")
       .order("published_at", { ascending: false })
       .limit(1000)
       .returns<SocialPost[]>(),
+    muatDataAkun(supabase, "instagram"),
   ]);
 
   cekError(itemsRes.error, "konten");
@@ -80,6 +83,9 @@ export default async function InstagramPage({
       postInfo={postInfo}
       metrics={metrics}
       followers={followers}
+      daily={akun.daily}
+      audience={akun.audience}
+      today={todayWib()}
     />
   );
 }
