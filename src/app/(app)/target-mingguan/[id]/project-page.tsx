@@ -16,6 +16,7 @@ import { useLeaveGuard, useVersionedSave } from "@/lib/use-autosave";
 import { Prop } from "@/components/prop-row";
 import { StatusMessage } from "@/components/status-message";
 import { ConflictBanner } from "@/components/conflict-banner";
+import { CustomDropdown } from "@/components/custom-dropdown";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), {
   ssr: false,
@@ -30,7 +31,6 @@ const ICON_NAME: Record<string, string> = {
 
 // Kontrol "hantu": terlihat seperti teks, kotak baru muncul saat disorot/fokus (gaya Notion).
 const ghost = "h-8 rounded-lg px-2 -mx-0.5 bg-transparent border border-transparent text-sm outline-none hover:bg-sunken focus:bg-surface focus:border-kobalt/50 transition-colors disabled:hover:bg-transparent tap";
-const pillSel = "appearance-none h-7 pl-2.5 pr-3 rounded-full text-[13px] font-semibold cursor-pointer outline-none disabled:cursor-default tap";
 const STATUS_STYLE: Record<ProjectStatus, string> = {
   belum_mulai: "bg-sunken text-muted",
   berjalan: "bg-kobalt-soft text-kobalt",
@@ -162,24 +162,52 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
       {/* Properti */}
       <div className="mt-4 pb-4 border-b border-line">
         <Prop icon={Circle} label="Status">
-          {(id) => (
-            <select id={id} value={p.status} disabled={locked} onChange={(e) => save({ status: e.target.value as ProjectStatus })} className={clsx(pillSel, STATUS_STYLE[p.status])}>
-              {(["belum_mulai", "berjalan", "selesai"] as ProjectStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-            </select>
+          {() => (
+            <div className="w-40">
+              <CustomDropdown
+                value={p.status}
+                disabled={locked}
+                onChange={(val) => val && save({ status: val as ProjectStatus })}
+                options={(["belum_mulai", "berjalan", "selesai"] as ProjectStatus[]).map((s) => ({
+                  value: s,
+                  label: STATUS_LABEL[s],
+                }))}
+                clearable={false}
+                size="sm"
+                triggerClassName={clsx("h-7 rounded-full text-xs font-semibold", STATUS_STYLE[p.status])}
+              />
+            </div>
           )}
         </Prop>
         <Prop icon={Gauge} label="Progress">
           {(id) => <ProgressInput id={id} value={p.progress} disabled={locked} done={done} onCommit={(v) => save({ progress: v })} />}
         </Prop>
         <Prop icon={Tag} label="Jenis">
-          {(id) => (
-            <>
-              <select id={id} value={p.kind} disabled={locked} onChange={(e) => save({ kind: e.target.value as ProjectKind })}
-                className={clsx(pillSel, "px-2.5", p.kind === "campaign" ? "bg-kobalt text-white dark:text-black" : p.kind === "ide" ? "bg-kobalt-soft text-kobalt" : "bg-sunken text-muted")}>
-                {(Object.keys(KIND_LABEL) as ProjectKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-              </select>
+          {() => (
+            <div className="flex items-center gap-2">
+              <div className="w-44">
+                <CustomDropdown
+                  value={p.kind}
+                  disabled={locked}
+                  onChange={(val) => val && save({ kind: val as ProjectKind })}
+                  options={(Object.keys(KIND_LABEL) as ProjectKind[]).map((k) => ({
+                    value: k,
+                    label: KIND_LABEL[k],
+                  }))}
+                  clearable={false}
+                  size="sm"
+                  triggerClassName={clsx(
+                    "h-7 rounded-full text-xs font-semibold px-2.5",
+                    p.kind === "campaign"
+                      ? "bg-kobalt text-white dark:text-black"
+                      : p.kind === "ide"
+                      ? "bg-kobalt-soft text-kobalt"
+                      : "bg-sunken text-muted"
+                  )}
+                />
+              </div>
               {(p.kind === "campaign" || p.kind === "ide") && <span className="text-xs text-muted">perlu ACC leader</span>}
-            </>
+            </div>
           )}
         </Prop>
         <Prop icon={CalendarDays} label="Deadline">

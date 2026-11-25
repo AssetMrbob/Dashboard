@@ -133,6 +133,18 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
 
 /* Sel tanggal/jam di tabel: kosong = benar-benar kosong (seperti Notion), ikon kalender muncul saat disorot */
 .dark input, .dark select { color-scheme: dark; }
+input[type="date"], input[type="time"] { color-scheme: dark; }
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  border-radius: 4px;
+  opacity: 0.65;
+  transition: opacity 0.2s;
+}
+input[type="date"]:hover::-webkit-calendar-picker-indicator,
+input[type="time"]:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
 .cell-pick::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
 .cell-pick:hover::-webkit-calendar-picker-indicator, .cell-pick:focus::-webkit-calendar-picker-indicator { opacity: .55; }
 .cell-pick[data-empty="true"]:not(:focus):not(:hover) { color: transparent; }

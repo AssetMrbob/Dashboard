@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/page-header";
 import { Dialog } from "@/components/dialog";
 import { ActionMenu } from "@/components/action-menu";
 import { StatusMessage } from "@/components/status-message";
+import { CustomDropdown } from "@/components/custom-dropdown";
 import { saveMember, resetPassword, setActive, deleteMember } from "./actions";
 
 const ROLE = { super_admin: "Super Admin", leader: "Leader", member: "Member" } as const;
@@ -675,6 +676,7 @@ function MemberForm({
 }) {
   const [state, action, pending] = useActionState(saveMember, { ok: false, message: "" });
   const [role, setRole] = useState(member?.role ?? "member");
+  const [teamId, setTeamId] = useState(member?.team_id ?? "");
   const id = useId();
   const cb = useRef({ onDone, onClose });
   cb.current = { onDone, onClose };
@@ -744,39 +746,40 @@ function MemberForm({
           />
         </div>
         <div>
-          <label className="label" htmlFor={`${id}-role`}>
+          <label className="label">
             Role Akses
           </label>
-          <select
-            id={`${id}-role`}
-            name="role"
-            className="input"
+          <input type="hidden" name="role" value={role} />
+          <CustomDropdown
             value={role}
-            onChange={(e) => setRole(e.target.value as Profile["role"])}
-          >
-            <option value="member">Member</option>
-            <option value="leader">Leader Tim</option>
-            <option value="super_admin">Super Admin</option>
-          </select>
+            onChange={(val) => val && setRole(val as Profile["role"])}
+            options={[
+              { value: "member", label: "Member" },
+              { value: "leader", label: "Leader Tim" },
+              { value: "super_admin", label: "Super Admin" },
+            ]}
+            clearable={false}
+            size="sm"
+            triggerClassName="h-9 font-semibold"
+          />
         </div>
         <div>
-          <label className="label" htmlFor={`${id}-team`}>
+          <label className="label">
             Tim
           </label>
-          <select
-            id={`${id}-team`}
-            name="team_id"
-            className="input"
-            defaultValue={member?.team_id ?? ""}
+          <input type="hidden" name="team_id" value={role === "super_admin" ? "" : teamId} />
+          <CustomDropdown
+            value={role === "super_admin" ? "" : teamId}
             disabled={role === "super_admin"}
-          >
-            <option value="">— (Semua Tim)</option>
-            {teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setTeamId(val ?? "")}
+            options={[
+              { value: "", label: "— (Semua Tim)" },
+              ...teams.map((t) => ({ value: t.id, label: t.name })),
+            ]}
+            clearable={false}
+            size="sm"
+            triggerClassName="h-9 font-semibold"
+          />
         </div>
         {!member && (
           <div className="col-span-2">

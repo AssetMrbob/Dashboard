@@ -27,6 +27,7 @@ import { grade, skorAkhir, skorIndikator, skorKpi } from "@/lib/skor";
 import { pesanError } from "@/lib/errors";
 import { PageHeader } from "@/components/page-header";
 import { StatusMessage } from "@/components/status-message";
+import { CustomDropdown } from "@/components/custom-dropdown";
 
 const fmt = (n: number, d = 1) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);
 const periodLabel = (p: Period) =>
@@ -308,43 +309,45 @@ export function Scorecard({
         action={
           <div className="flex flex-wrap items-center gap-2">
             {members.length > 1 && (
-              <select
-                className="input w-auto h-9 text-xs bg-[var(--surface)] font-semibold"
-                value={user.id}
-                aria-label="Pilih Anggota"
-                onChange={(e) => nav(e.target.value, period?.id ?? "")}
-              >
-                {noTeam.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nickname}
-                    {m.id === me.id ? " (saya)" : ""}
-                  </option>
-                ))}
-                {grouped.map((x) => (
-                  <optgroup key={x.team.id} label={x.team.name}>
-                    {x.people.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nickname}
-                        {m.id === me.id ? " (saya)" : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+              <div className="w-48 sm:w-56">
+                <CustomDropdown
+                  value={user.id}
+                  onChange={(val) => val && nav(val, period?.id ?? "")}
+                  options={[
+                    ...noTeam.map((m) => ({
+                      value: m.id,
+                      label: `${m.nickname}${m.id === me.id ? " (saya)" : ""}`,
+                    })),
+                    ...grouped.flatMap((x) =>
+                      x.people.map((m) => ({
+                        value: m.id,
+                        label: `${m.nickname}${m.id === me.id ? " (saya)" : ""}`,
+                        badge: x.team.name,
+                      }))
+                    ),
+                  ]}
+                  clearable={false}
+                  size="sm"
+                  triggerClassName="h-9 font-semibold"
+                />
+              </div>
             )}
 
-            <select
-              className="input w-auto h-9 text-xs bg-[var(--surface)] font-semibold"
-              value={period?.id ?? ""}
-              aria-label="Pilih Periode"
-              onChange={(e) => nav(user.id, e.target.value)}
-            >
-              {periods.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {periodLabel(p)}
-                </option>
-              ))}
-            </select>
+            <div className="w-56 sm:w-64">
+              <CustomDropdown
+                value={period?.id ?? ""}
+                onChange={(val) => val && nav(user.id, val)}
+                options={periods.map((p) => ({
+                  value: p.id,
+                  label: periodLabel(p),
+                  badge: p.status === "berjalan" ? "berjalan" : p.status === "arsip" ? "arsip" : undefined,
+                  badgeTone: p.status === "berjalan" ? "hijau" : undefined,
+                }))}
+                clearable={false}
+                size="sm"
+                triggerClassName="h-9 font-semibold"
+              />
+            </div>
 
             {period && (
               <Link

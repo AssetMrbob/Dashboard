@@ -16,6 +16,7 @@ import { pesanError } from "@/lib/errors";
 import { Dialog } from "@/components/dialog";
 import { useSort } from "@/lib/use-sort";
 import { SortTh } from "@/components/sort-th";
+import { CustomDropdown } from "@/components/custom-dropdown";
 
 const NASKAH_CATEGORIES = [
   { id: "semua", label: "Semua Kategori" },
@@ -304,19 +305,22 @@ export function NaskahDashboard({ me, members, items }: NaskahDashboardProps) {
         {/* Filter Pembuat & View Toggle */}
         <div className="flex items-center gap-2">
           {/* Dropdown Filter Pembuat */}
-          <select
-            className="input h-8 text-xs bg-[var(--surface)] font-semibold w-auto"
-            value={filterCreator}
-            onChange={(e) => setFilterCreator(e.target.value)}
-            aria-label="Filter berdasarkan Pembuat"
-          >
-            <option value="semua">Semua Pembuat</option>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nickname} {m.id === me.id ? "(Saya)" : ""}
-              </option>
-            ))}
-          </select>
+          <div className="w-44 sm:w-52">
+            <CustomDropdown
+              value={filterCreator}
+              onChange={(val) => val && setFilterCreator(val)}
+              options={[
+                { value: "semua", label: "Semua Pembuat" },
+                ...members.map((m) => ({
+                  value: m.id,
+                  label: `${m.nickname} ${m.id === me.id ? "(Saya)" : ""}`,
+                })),
+              ]}
+              clearable={false}
+              size="sm"
+              triggerClassName="h-8 text-xs font-semibold"
+            />
+          </div>
 
           {/* Grid / List Toggle */}
           <div className="flex items-center gap-1 p-1 rounded-xl bg-sunken border border-line">
@@ -539,31 +543,37 @@ export function NaskahDashboard({ me, members, items }: NaskahDashboardProps) {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="label font-bold text-main">Kategori Naskah</label>
-              <select
-                className="input w-full font-semibold"
+              <CustomDropdown
                 value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-              >
-                <option value="instagram">Instagram (IG)</option>
-                <option value="tiktok">TikTok</option>
-                <option value="youtube">YouTube</option>
-                <option value="iklan">Iklan</option>
-                <option value="request">Request Khusus</option>
-              </select>
+                onChange={(val) => val && setNewCategory(val)}
+                options={[
+                  { value: "instagram", label: "Instagram (IG)" },
+                  { value: "tiktok", label: "TikTok" },
+                  { value: "youtube", label: "YouTube" },
+                  { value: "iklan", label: "Iklan" },
+                  { value: "request", label: "Request Khusus" },
+                ]}
+                clearable={false}
+                size="sm"
+                triggerClassName="h-9 font-semibold"
+              />
             </div>
 
             <div className="space-y-1">
               <label className="label font-bold text-main">Format / Template</label>
-              <select
-                className="input w-full font-semibold"
+              <CustomDropdown
                 value={newTemplate}
-                onChange={(e) => setNewTemplate(e.target.value)}
-              >
-                <option value="blank">Naskah Kosong</option>
-                <option value="reels_hook">Reels / TikTok Hook 3s</option>
-                <option value="promo_iklan">Script Iklan Promosi</option>
-                <option value="carousel_edu">Carousel Edukasi 5 Slide</option>
-              </select>
+                onChange={(val) => val && setNewTemplate(val)}
+                options={[
+                  { value: "blank", label: "Naskah Kosong" },
+                  { value: "reels_hook", label: "Reels / TikTok Hook 3s" },
+                  { value: "promo_iklan", label: "Script Iklan Promosi" },
+                  { value: "carousel_edu", label: "Carousel Edukasi 5 Slide" },
+                ]}
+                clearable={false}
+                size="sm"
+                triggerClassName="h-9 font-semibold"
+              />
             </div>
           </div>
 

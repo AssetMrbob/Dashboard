@@ -5,6 +5,7 @@ import clsx from "clsx";
 import type { Profile, Project } from "@/lib/types";
 import { ProjectBoard } from "@/components/project-board";
 import { PageHeader } from "@/components/page-header";
+import { CustomDropdown } from "@/components/custom-dropdown";
 
 export function BoardPage({ me, members, filterUser, initial, today }: {
   me: Profile; members: Profile[]; filterUser: string; initial: Project[]; today: string;
@@ -23,11 +24,24 @@ export function BoardPage({ me, members, filterUser, initial, today }: {
           members={members}
           canEdit={owner.id === me.id || me.role !== "member"}
           toolbar={members.length > 1 && (
-            <select className="input w-auto h-9" value={filterUser} aria-label="Tampilkan project milik"
-              onChange={(e) => start(() => router.push(`/target-mingguan${e.target.value === "semua" ? "" : `?u=${e.target.value}`}`))}>
-              <option value="semua">Semua anggota</option>
-              {members.map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? `${m.nickname} (saya)` : m.nickname}</option>)}
-            </select>
+            <div className="w-48 sm:w-56">
+              <CustomDropdown
+                value={filterUser}
+                onChange={(val) => {
+                  if (val) start(() => router.push(`/target-mingguan${val === "semua" ? "" : `?u=${val}`}`));
+                }}
+                options={[
+                  { value: "semua", label: "Semua anggota" },
+                  ...members.map((m) => ({
+                    value: m.id,
+                    label: m.id === me.id ? `${m.nickname} (saya)` : m.nickname,
+                  })),
+                ]}
+                clearable={false}
+                size="sm"
+                triggerClassName="h-9 font-semibold"
+              />
+            </div>
           )}
         />
       </div>

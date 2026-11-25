@@ -13,6 +13,7 @@ import {
   Maximize2,
 } from "lucide-react";
 import { QUICK_USERS, type QuickUser } from "@/lib/quick-login-users";
+import { CustomDropdown } from "@/components/custom-dropdown";
 
 type AntiSlopLoginViewProps = {
   isStandalone?: boolean;
@@ -127,25 +128,22 @@ export function AntiSlopLoginView({ isStandalone = false }: AntiSlopLoginViewPro
 
           {/* Pemilih Cepat Akun Tim (Ringkas, Khusus Mode Uji) */}
           <div className="bg-sunken border border-line rounded-xl p-2.5 space-y-1.5">
-            <label htmlFor="quick-user-select" className="block text-[11px] font-bold uppercase tracking-wider text-muted">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-muted">
               Mode Uji: Pilih Akun
             </label>
-            <div className="relative">
-              <select
-                id="quick-user-select"
-                value={selectedNickname}
-                onChange={(e) => handleSelectQuickUser(e.target.value)}
-                className="w-full h-8 text-xs font-semibold bg-surface border border-control rounded-lg px-2.5 pr-8 appearance-none cursor-pointer text-main focus:outline-none focus:border-kobalt"
-              >
-                <option value="">-- Pilih Akun untuk Mengisi Otomatis --</option>
-                {QUICK_USERS.map((u) => (
-                  <option key={u.nickname} value={u.nickname}>
-                    {u.nickname} ({u.jobTitle})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="size-3.5 text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <CustomDropdown
+              value={selectedNickname}
+              onChange={(val) => handleSelectQuickUser(val ?? "")}
+              options={QUICK_USERS.map((u) => ({
+                value: u.nickname,
+                label: `${u.nickname} (${u.jobTitle})`,
+                badge: u.role,
+              }))}
+              placeholder="-- Pilih Akun untuk Mengisi Otomatis --"
+              clearable={false}
+              size="sm"
+              triggerClassName="h-8 font-semibold text-xs"
+            />
           </div>
 
           {/* Form Login Sederhana */}

@@ -23,6 +23,7 @@ import { Prop as BaseProp } from "@/components/prop-row";
 import { Dialog } from "@/components/dialog";
 import { StatusMessage } from "@/components/status-message";
 import { ConflictBanner } from "@/components/conflict-banner";
+import { CustomDropdown } from "@/components/custom-dropdown";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), {
   ssr: false,
@@ -33,20 +34,28 @@ const BlockEditor = dynamic(() => import("@/components/block-editor"), {
 const ITEM_FIELDS = "id,team_id,created_by,title,platform,format,pic_id,pillar,script_status,production_status,thumbnail_status,content_status,revision_count,is_idea,publish_at,post_url,talent,reference,assets,thumbnail_url,template,source,created_at,updated_at";
 
 const ghost = "h-8 rounded-lg px-2 bg-transparent border border-transparent text-sm outline-none hover:bg-sunken focus:bg-surface focus:border-kobalt/50 disabled:hover:bg-transparent tap";
-const pillSel = "appearance-none h-7 px-2.5 rounded-full text-[13px] font-semibold cursor-pointer outline-none disabled:cursor-default tap";
 
 function Prop(props: React.ComponentProps<typeof BaseProp>) {
   return <BaseProp className="grid-cols-[130px_minmax(0,1fr)] sm:grid-cols-[160px_minmax(0,1fr)]" {...props} />;
 }
 
-function Select<T extends string>({ id, value, options, labels, empty, onChange, disabled, tone }: {
+function Select<T extends string>({ value, options, labels, empty, onChange, disabled, tone }: {
   id?: string; value: T | null; options: T[]; labels: Record<T, string>; empty?: string; onChange: (v: T | null) => void; disabled?: boolean; tone: (v: T | null) => string;
 }) {
   return (
-    <select id={id} value={value ?? ""} disabled={disabled} onChange={(e) => onChange((e.target.value || null) as T | null)} className={clsx(pillSel, tone(value))}>
-      {empty !== undefined && <option value="">{empty}</option>}
-      {options.map((o) => <option key={o} value={o}>{labels[o]}</option>)}
-    </select>
+    <div className="w-auto min-w-[130px] max-w-[200px]">
+      <CustomDropdown
+        value={value}
+        disabled={disabled}
+        onChange={(val) => onChange((val || null) as T | null)}
+        options={options.map((o) => ({ value: o, label: labels[o] }))}
+        placeholder={empty ?? "Pilih..."}
+        clearable={empty !== undefined}
+        clearLabel={empty ?? "Kosongkan"}
+        size="sm"
+        triggerClassName={clsx("h-7 rounded-full text-[13px] font-semibold px-2.5", tone(value))}
+      />
+    </div>
   );
 }
 
@@ -195,23 +204,45 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
           )}
         </Prop>
         <Prop icon={User} label="PIC Eksekutor">
-          {(id) => (
-            <>
+          {() => (
+            <div className="flex items-center gap-2">
               {who(c.pic_id) && <Avatar name={who(c.pic_id)!.nickname} url={who(c.pic_id)!.avatar_url} size={22} />}
-              <select id={id} value={c.pic_id ?? ""} disabled={locked} onChange={(e) => save({ pic_id: e.target.value || null })} className={clsx(ghost, "appearance-none cursor-pointer font-semibold", !c.pic_id && "text-muted font-normal")}>
-                <option value="">Pilih PIC</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{p.nickname} ({p.job_title})</option>)}
-              </select>
-            </>
+              <div className="w-52">
+                <CustomDropdown
+                  value={c.pic_id}
+                  disabled={locked}
+                  onChange={(val) => save({ pic_id: val || null })}
+                  options={people.map((p) => ({
+                    value: p.id,
+                    label: `${p.nickname} (${p.job_title})`,
+                  }))}
+                  placeholder="Pilih PIC"
+                  clearable
+                  clearLabel="Tanpa PIC"
+                  size="sm"
+                  triggerClassName="h-7 text-xs font-semibold"
+                />
+              </div>
+            </div>
           )}
         </Prop>
         <Prop icon={Tag} label="Pillar">
-          {(id) => (
-            <>
-              <input id={id} list={`${id}-list`} defaultValue={c.pillar ?? ""} placeholder="Pilih atau ketik tema" className={clsx(ghost, "w-56")} disabled={locked}
-                onBlur={(e) => (e.target.value.trim() || null) !== c.pillar && save({ pillar: e.target.value.trim() || null })} />
-              <datalist id={`${id}-list`}>{pillars.map((p) => <option key={p} value={p} />)}</datalist>
-            </>
+          {() => (
+            <div className="w-56">
+              <CustomDropdown
+                value={c.pillar}
+                disabled={locked}
+                onChange={(val) => save({ pillar: val ? val.trim() : null })}
+                options={pillars.map((p) => ({ value: p, label: p }))}
+                placeholder="Pilih atau ketik tema"
+                allowCustom={!locked}
+                customLabelPrefix="+ Pakai tema"
+                clearable
+                clearLabel="Tanpa tema"
+                size="sm"
+                triggerClassName="h-7 text-xs font-semibold"
+              />
+            </div>
           )}
         </Prop>
         <Prop icon={FileText} label="Status naskah">

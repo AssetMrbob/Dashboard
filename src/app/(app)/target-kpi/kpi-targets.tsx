@@ -11,6 +11,7 @@ import { kpiTargetInsights, kpiTargetSummary, kpiTargetTiles } from "@/lib/insig
 import { pesanError } from "@/lib/errors";
 import { PageHeader } from "@/components/page-header";
 import { StatusMessage } from "@/components/status-message";
+import { CustomDropdown } from "@/components/custom-dropdown";
 
 const SOURCE_LABEL: Record<KpiSource, string> = {
   otomatis: "Otomatis",
@@ -104,40 +105,44 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
         action={
           <div className="flex flex-wrap items-center gap-2">
             {members.length > 1 && (
-              <select
-                className="input w-auto h-9 text-xs font-semibold bg-surface"
-                value={user.id}
-                aria-label="Pilih anggota"
-                onChange={(e) => nav(e.target.value, period?.id ?? "")}
-              >
-                {noTeam.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nickname} {m.id === me.id ? "(Saya)" : ""}
-                  </option>
-                ))}
-                {grouped.map((g) => (
-                  <optgroup key={g.team.id} label={g.team.name}>
-                    {g.people.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nickname} {m.id === me.id ? "(Saya)" : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+              <div className="w-48 sm:w-56">
+                <CustomDropdown
+                  value={user.id}
+                  onChange={(val) => val && nav(val, period?.id ?? "")}
+                  options={[
+                    ...noTeam.map((m) => ({
+                      value: m.id,
+                      label: `${m.nickname} ${m.id === me.id ? "(Saya)" : ""}`,
+                    })),
+                    ...grouped.flatMap((g) =>
+                      g.people.map((m) => ({
+                        value: m.id,
+                        label: `${m.nickname} ${m.id === me.id ? "(Saya)" : ""}`,
+                        badge: g.team.name,
+                      }))
+                    ),
+                  ]}
+                  clearable={false}
+                  size="sm"
+                  triggerClassName="h-9 font-semibold"
+                />
+              </div>
             )}
-            <select
-              className="input w-auto h-9 text-xs font-semibold bg-surface"
-              value={period?.id ?? ""}
-              aria-label="Pilih periode"
-              onChange={(e) => nav(user.id, e.target.value)}
-            >
-              {periods.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {periodLabel(p)}
-                </option>
-              ))}
-            </select>
+            <div className="w-56 sm:w-64">
+              <CustomDropdown
+                value={period?.id ?? ""}
+                onChange={(val) => val && nav(user.id, val)}
+                options={periods.map((p) => ({
+                  value: p.id,
+                  label: periodLabel(p),
+                  badge: p.status === "berjalan" ? "berjalan" : p.status === "arsip" ? "arsip" : undefined,
+                  badgeTone: p.status === "berjalan" ? "hijau" : undefined,
+                }))}
+                clearable={false}
+                size="sm"
+                triggerClassName="h-9 font-semibold"
+              />
+            </div>
           </div>
         }
       />
@@ -203,11 +208,21 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
                     </td>
                     <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">
                       {editing ? (
-                        <div className="flex gap-1 justify-end">
+                        <div className="flex gap-1 justify-end items-center">
                           <input type="number" className="input text-right w-24" value={r.target} aria-label={`Target indikator ${i + 1}`} onChange={(e) => update(r._key, { target: Number(e.target.value) })} />
-                          <select className="input w-16 px-1.5" value={r.unit} aria-label={`Satuan indikator ${i + 1}`} onChange={(e) => update(r._key, { unit: e.target.value })}>
-                            <option value="angka">#</option><option value="%">%</option>
-                          </select>
+                          <div className="w-16">
+                            <CustomDropdown
+                              value={r.unit}
+                              onChange={(val) => val && update(r._key, { unit: val })}
+                              options={[
+                                { value: "angka", label: "#" },
+                                { value: "%", label: "%" },
+                              ]}
+                              clearable={false}
+                              size="sm"
+                              triggerClassName="h-9 px-1.5 text-center font-bold"
+                            />
+                          </div>
                         </div>
                       ) : (
                         <>{r.direction === "min" && <span className="text-xs text-muted mr-1">maks</span>}{fmt(r.target)}{r.unit === "%" ? "%" : ""}</>
@@ -215,14 +230,26 @@ export function KpiTargets({ me, members, teams, user, periods, period, initial,
                     </td>
                     <td className="py-3 px-3">
                       {editing ? (
-                        <div className="space-y-1.5">
-                          <select className="input" value={r.source} aria-label={`Sumber indikator ${i + 1}`} onChange={(e) => update(r._key, { source: e.target.value as KpiSource })}>
-                            {Object.entries(SOURCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                          </select>
-                          <select className="input md:h-8 text-xs" value={r.direction} aria-label={`Arah indikator ${i + 1}`} onChange={(e) => update(r._key, { direction: e.target.value as "max" | "min" })}>
-                            <option value="max">Max (makin tinggi makin baik)</option>
-                            <option value="min">Min (makin rendah makin baik)</option>
-                          </select>
+                        <div className="space-y-1.5 min-w-[160px]">
+                          <CustomDropdown
+                            value={r.source}
+                            onChange={(val) => val && update(r._key, { source: val as KpiSource })}
+                            options={Object.entries(SOURCE_LABEL).map(([k, v]) => ({ value: k, label: v }))}
+                            clearable={false}
+                            size="sm"
+                            triggerClassName="h-9 font-semibold"
+                          />
+                          <CustomDropdown
+                            value={r.direction}
+                            onChange={(val) => val && update(r._key, { direction: val as "max" | "min" })}
+                            options={[
+                              { value: "max", label: "Max (makin tinggi makin baik)" },
+                              { value: "min", label: "Min (makin rendah makin baik)" },
+                            ]}
+                            clearable={false}
+                            size="sm"
+                            triggerClassName="h-8 text-xs font-semibold"
+                          />
                         </div>
                       ) : (
                         <span className={clsx("chip", r.source === "dikosongkan" && "opacity-60")}>{SOURCE_LABEL[r.source]}</span>

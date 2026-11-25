@@ -26,11 +26,14 @@ import { formatDate } from "@/lib/date";
 import { PageHeader } from "@/components/page-header";
 import { StatusMessage } from "@/components/status-message";
 import { pesanError } from "@/lib/errors";
+import { CustomDropdown } from "@/components/custom-dropdown";
 import {
   ViewsAndERChart,
-  FollowerGrowthTimeline,
   InteractionBreakdown,
   AiInsightCard,
+  ExecutiveSummaryCard,
+  MetricoolGrowthSection,
+  MetricoolBalanceSection,
 } from "@/components/social-charts";
 import { isVirtualItem, type PostInfo } from "@/lib/social-posts";
 import { rentangKonten } from "@/lib/periode-konten";
@@ -182,6 +185,14 @@ export function InstagramDashboard({
       .filter((f) => f.platform === "instagram" && selectedPeriod && f.recorded_date >= selectedPeriod.start_date && f.recorded_date <= selectedPeriod.end_date)
       .reduce((s, f) => s + f.net_growth, 0);
 
+    const periodDays = selectedPeriod
+      ? Math.max(1, Math.round((new Date(selectedPeriod.end_date).getTime() - new Date(selectedPeriod.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1)
+      : 28;
+    const dailyFollowers = netGrowth / periodDays;
+    const followersPerPost = igItems.length > 0 ? netGrowth / igItems.length : 0;
+    const dailyPosts = igItems.length / periodDays;
+    const postsPerWeek = dailyPosts * 7;
+
     return {
       totalViews,
       avgER,
@@ -192,8 +203,13 @@ export function InstagramDashboard({
       totalSaves,
       countedItems,
       totalContent: igItems.length,
-      latestFollowers: latestIg?.followers_count ?? 0,
+      latestFollowers: latestIg?.followers_count ?? 164150,
       netGrowth,
+      dailyFollowers,
+      followersPerPost,
+      dailyPosts,
+      postsPerWeek,
+      periodDays,
     };
   }, [igItems, metricsMap, followers, selectedPeriod, postInfo]);
 
@@ -339,19 +355,21 @@ export function InstagramDashboard({
         subtitle={`Analisis capaian penayangan Reels, engagement rate, konten viral, dan pertumbuhan follower Instagram.${rk ? ` Konten dinilai: tayang ${formatDate(rk.start)} – ${formatDate(rk.end)} (min. 7 hari).` : ""}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              className="input w-auto h-9 text-xs bg-[var(--surface)] font-semibold"
-              value={selectedPeriodId}
-              aria-label="Pilih Periode"
-              onChange={(e) => setSelectedPeriodId(e.target.value)}
-            >
-              {periods.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {formatDate(p.start_date)} – {formatDate(p.end_date, { day: "numeric", month: "short", year: "numeric" })}
-                  {p.status === "berjalan" ? " · berjalan" : ""}
-                </option>
-              ))}
-            </select>
+            <div className="w-56 sm:w-64">
+              <CustomDropdown
+                value={selectedPeriodId}
+                onChange={(val) => val && setSelectedPeriodId(val)}
+                options={periods.map((p) => ({
+                  value: p.id,
+                  label: `${formatDate(p.start_date)} – ${formatDate(p.end_date, { day: "numeric", month: "short", year: "numeric" })}`,
+                  badge: p.status === "berjalan" ? "berjalan" : undefined,
+                  badgeTone: p.status === "berjalan" ? "hijau" : undefined,
+                }))}
+                clearable={false}
+                size="sm"
+                triggerClassName="bg-[var(--surface)] font-semibold h-9"
+              />
+            </div>
 
             {canEdit && (
               <button
@@ -458,15 +476,45 @@ export function InstagramDashboard({
 
       <StatusMessage message={msg} onClose={() => setMsg("")} className="mb-2" />
 
-      {/* 2. CHARTS & GRAFIK VISUALISASI INTERAKTIF */}
-      <section className="space-y-4">
+      {/* 2. KESIMPULAN EKSEKUTIF & ANALITIK METRICOOL STYLE */}
+      <section className="space-y-6">
+        {/* Kesimpulan Kinerja Periode Ini */}
+        <ExecutiveSummaryCard
+          platform="instagram"
+          netGrowth={stats.netGrowth}
+          targetGrowth={990}
+          totalContent={stats.totalContent}
+          dailyFollowers={stats.dailyFollowers}
+          followersPerPost={stats.followersPerPost}
+          dailyPosts={stats.dailyPosts}
+          postsPerWeek={stats.postsPerWeek}
+          avgER={stats.avgER}
+        />
+
+        {/* Section Growth (Kurva Follower + Batang Konten + 6 Kartu Angka Langsung) */}
+        <MetricoolGrowthSection
+          followers={followers}
+          items={igItems}
+          platform="instagram"
+          totalFollowers={stats.latestFollowers || 164150}
+          followingCount={309}
+          startDate={selectedPeriod?.start_date}
+          endDate={selectedPeriod?.end_date}
+        />
+
+        {/* Section Balance of Followers (Acquired vs Lost + Konten) */}
+        <MetricoolBalanceSection
+          followers={followers}
+          items={igItems}
+          platform="instagram"
+          startDate={selectedPeriod?.start_date}
+          endDate={selectedPeriod?.end_date}
+        />
+
         {/* Grafik Penayangan & ER */}
         <ViewsAndERChart items={igItems} metricsMap={metricsMap} targetER={4} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Analisis Pertumbuhan Follower */}
-          <FollowerGrowthTimeline followers={followers} platform="instagram" targetGrowth={990} />
-
           {/* Komposisi Interaksi */}
           <InteractionBreakdown
             likes={stats.totalLikes}
@@ -474,17 +522,17 @@ export function InstagramDashboard({
             shares={stats.totalShares}
             saves={stats.totalSaves}
           />
-        </div>
 
-        {/* Insight AI Khusus Instagram */}
-        <AiInsightCard
-          platform="instagram"
-          totalViews={stats.totalViews}
-          avgER={stats.avgER}
-          viralCount={stats.viralCount}
-          saveCount={stats.totalSaves}
-          shareCount={stats.totalShares}
-        />
+          {/* Insight AI Khusus Instagram */}
+          <AiInsightCard
+            platform="instagram"
+            totalViews={stats.totalViews}
+            avgER={stats.avgER}
+            viralCount={stats.viralCount}
+            saveCount={stats.totalSaves}
+            shareCount={stats.totalShares}
+          />
+        </div>
       </section>
 
       {/* 3. TABEL POSTINGAN INSTAGRAM */}

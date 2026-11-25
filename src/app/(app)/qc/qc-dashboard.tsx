@@ -20,6 +20,7 @@ import { Dialog } from "@/components/dialog";
 import { PageHeader } from "@/components/page-header";
 import { QcRevisionPanel } from "@/components/qc/qc-revision-panel";
 import { DriveAnnotator } from "@/components/qc/drive-annotator";
+import { CustomDropdown } from "@/components/custom-dropdown";
 import { submitQc } from "./actions";
 
 export interface LeaderOption {
@@ -148,14 +149,22 @@ export function QcDashboard({
                 <span><span className="text-muted">Pembuat:</span> <strong>{active.creator_name}</strong></span>
                 <span><span className="text-muted">Leader:</span> <strong>{active.target_leader_name}</strong></span>
                 <span><span className="text-muted">Tipe:</span> <strong className="capitalize">{active.type}</strong> · {active.format}</span>
-                <label className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex items-center gap-2">
                   <span className="text-muted">Lihat putaran</span>
-                  <select className="input !h-8 !w-auto" value={shown?.id ?? ""} onChange={(e) => setViewRound(e.target.value)}>
-                    {active.rounds.map((r) => (
-                      <option key={r.id} value={r.id}>Lapis {QC_LAYER_LABEL[r.layer]} · putaran {r.round_no}</option>
-                    ))}
-                  </select>
-                </label>
+                  <div className="w-48">
+                    <CustomDropdown
+                      value={shown?.id ?? ""}
+                      onChange={(val) => val && setViewRound(val)}
+                      options={active.rounds.map((r) => ({
+                        value: r.id,
+                        label: `Lapis ${QC_LAYER_LABEL[r.layer]} · putaran ${r.round_no}`,
+                      }))}
+                      clearable={false}
+                      size="sm"
+                      triggerClassName="!h-8 text-xs font-semibold"
+                    />
+                  </div>
+                </div>
               </div>
               {shown && (
                 <DriveAnnotator
@@ -326,22 +335,32 @@ export function QcDashboard({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="label" htmlFor="qc-format">Platform / format</label>
-              <select id="qc-format" className="input" value={format} onChange={(e) => setFormat(e.target.value)}>
-                {["Request", "Instagram", "TikTok", "YouTube", "Iklan"].map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
-              </select>
+              <label className="label">Platform / format</label>
+              <CustomDropdown
+                value={format}
+                onChange={(val) => val && setFormat(val)}
+                options={["Request", "Instagram", "TikTok", "YouTube", "Iklan"].map((f) => ({
+                  value: f,
+                  label: f,
+                }))}
+                clearable={false}
+                size="sm"
+                triggerClassName="h-9 font-semibold"
+              />
             </div>
             <div>
-              <label className="label" htmlFor="qc-leader">Kirim kepada *</label>
-              <select id="qc-leader" required className="input" value={leader || pilihanLeader[0]?.id || ""} onChange={(e) => setLeader(e.target.value)}>
-                {pilihanLeader.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.nickname} — {l.job_title}
-                  </option>
-                ))}
-              </select>
+              <label className="label">Kirim kepada *</label>
+              <CustomDropdown
+                value={leader || pilihanLeader[0]?.id || ""}
+                onChange={(val) => val && setLeader(val)}
+                options={pilihanLeader.map((l) => ({
+                  value: l.id,
+                  label: `${l.nickname} — ${l.job_title}`,
+                }))}
+                clearable={false}
+                size="sm"
+                triggerClassName="h-9 font-semibold"
+              />
             </div>
           </div>
           <div>

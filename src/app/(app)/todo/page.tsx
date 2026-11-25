@@ -8,6 +8,35 @@ import { TodoBoard } from "./todo-board";
 
 export const metadata = { title: "To-do" };
 
+const DEFAULT_CATEGORIES = [
+  "Konten",
+  "Desain Grafis",
+  "Video Editing",
+  "Copywriting / Naskah",
+  "Riset & Ide",
+  "Quality Control (QC)",
+  "Administrasi",
+  "Meeting & Koordinasi",
+  "Request",
+  "Campaign / Event",
+  "Eksperimen / Trend",
+];
+
+const DEFAULT_OUTPUT_TYPES: Array<{ name: string; needs_approval: boolean }> = [
+  { name: "Video Reels / TikTok", needs_approval: false },
+  { name: "Feeds / Carousel", needs_approval: false },
+  { name: "Story", needs_approval: false },
+  { name: "Naskah Iklan", needs_approval: true },
+  { name: "Naskah Konten", needs_approval: false },
+  { name: "Naskah YouTube", needs_approval: true },
+  { name: "Video Iklan", needs_approval: true },
+  { name: "Video YouTube", needs_approval: true },
+  { name: "Desain Grafis", needs_approval: false },
+  { name: "Thumbnail", needs_approval: false },
+  { name: "Poster Promosi", needs_approval: false },
+  { name: "Liputan Event", needs_approval: false },
+];
+
 export default async function TodoPage({ searchParams }: { searchParams: Promise<{ u?: string; d?: string; approval?: string }> }) {
   const { supabase, profile } = await getMe();
   const sp = await searchParams;
@@ -35,10 +64,10 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
   const [todosRes, outputRes, catsRes, pendingRes, projectsRes] = await Promise.all([
     supabase.from("todos").select("*").eq("user_id", userId).eq("date", date)
       .order("done").order("start_time", { nullsFirst: false }).order("sort_order").returns<Todo[]>(),
-    // Akun tanpa tim (Bayu) tidak punya jenis output.
+    // Bila akun tanpa tim spesifik (Bayu), ambil seluruh jenis output yang ada
     target.team_id
       ? supabase.from("output_types").select("*").eq("team_id", target.team_id).order("sort_order").returns<OutputType[]>()
-      : Promise.resolve({ data: [] as OutputType[], error: null }),
+      : supabase.from("output_types").select("*").order("sort_order").returns<OutputType[]>(),
     supabase.from("todos").select("category").eq("user_id", userId).not("category", "is", null)
       .order("created_at", { ascending: false }).limit(200),
     canSwitch
@@ -55,7 +84,23 @@ export default async function TodoPage({ searchParams }: { searchParams: Promise
   cekError(projectsRes.error, "project");
   const todos = todosRes.data, outputTypes = outputRes.data, cats = catsRes.data, pending = pendingRes.data, projects = projectsRes.data;
 
-  const categories = [...new Set(["Request", ...(cats ?? []).map((c) => c.category as string)])].slice(0, 20);
+  // Gabungkan jenis output dari database dengan standar default agar opsi tidak pernah kosong
+  const mergedOutputTypes: OutputType[] = [...(outputTypes ?? [])];
+  for (const def of DEFAULT_OUTPUT_TYPES) {
+    if (!mergedOutputTypes.some((o) => o.name.toLowerCase() === def.name.toLowerCase())) {
+      mergedOutputTypes.push({
+        id: `def-${def.name}`,
+        team_id: target.team_id || "",
+        name: def.name,
+        needs_approval: def.needs_approval,
+        sort_order: 90,
+      });
+    }
+  }
+
+  // Gabungkan kategori historis user dengan daftar kategori default
+  const userCats = (cats ?? []).map((c) => c.category as string).filter(Boolean);
+  const categories = [...new Set([...DEFAULT_CATEGORIES, ...userCats])];
 
   return (
     <TodoBoard

@@ -16,6 +16,7 @@ import { InsightList, KpiStrip } from "@/components/kpi-strip";
 import { projectInsights, projectSummary, projectTiles } from "@/lib/insight";
 import { useSort } from "@/lib/use-sort";
 import { SortTh } from "@/components/sort-th";
+import { CustomDropdown } from "@/components/custom-dropdown";
 
 const COLUMNS: ProjectStatus[] = ["belum_mulai", "berjalan", "selesai"];
 
@@ -251,11 +252,17 @@ function ProjectTable({ items, today, who, showOwner, canEdit, onUpdate }: {
                 <td className="py-2 px-2 font-semibold"><Link href={`/target-mingguan/${p.id}`} className="hover:text-kobalt">{p.icon} {p.title || "Tanpa judul"}</Link></td>
                 {showOwner && <td className="py-2 px-2">{o && <span className="inline-flex items-center gap-1.5"><Avatar name={o.nickname} url={o.avatar_url} size={20} />{o.nickname}</span>}</td>}
                 <td className="py-2 px-2">
-                  <select value={p.status} disabled={!canEdit} onChange={(e) => onUpdate(p.id, { status: e.target.value as ProjectStatus })}
-                    aria-label={`Status: ${p.title || "Tanpa judul"}`}
-                    className={clsx("appearance-none h-7 px-2.5 rounded-full text-xs font-semibold cursor-pointer outline-none tap", pill[p.status])}>
-                    {COLUMNS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-                  </select>
+                  <div className="w-32">
+                    <CustomDropdown
+                      value={p.status}
+                      disabled={!canEdit}
+                      onChange={(val) => val && onUpdate(p.id, { status: val as ProjectStatus })}
+                      options={COLUMNS.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
+                      clearable={false}
+                      size="sm"
+                      triggerClassName={clsx("h-7 rounded-full text-xs font-semibold", pill[p.status])}
+                    />
+                  </div>
                 </td>
                 <td className="py-2 px-2 text-muted">{KIND_LABEL[p.kind]}</td>
                 <td className="py-2 px-2">
@@ -282,15 +289,20 @@ function ProjectTable({ items, today, who, showOwner, canEdit, onUpdate }: {
 
 /** Menu "Pindah ke…": pengganti seret-lepas di HP dan untuk keyboard. */
 function MoveMenu({ project, onMove }: { project: Project; onMove: (s: ProjectStatus) => void }) {
-  const id = useId();
   return (
-    <>
-      <label htmlFor={id} className="sr-only">Pindah {project.title || "Tanpa judul"} ke</label>
-      <select id={id} value="" onChange={(e) => e.target.value && onMove(e.target.value as ProjectStatus)}
-        className="appearance-none h-8 pl-2.5 pr-2.5 rounded-lg border border-black/[.08] dark:border-white/[.1] bg-transparent text-xs font-semibold text-muted hover:text-main cursor-pointer outline-none focus-visible:border-kobalt tap">
-        <option value="" disabled>Pindah ke…</option>
-        {COLUMNS.filter((s) => s !== project.status).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-      </select>
-    </>
+    <div className="w-28">
+      <CustomDropdown
+        value={null}
+        onChange={(val) => val && onMove(val as ProjectStatus)}
+        options={COLUMNS.filter((s) => s !== project.status).map((s) => ({
+          value: s,
+          label: STATUS_LABEL[s],
+        }))}
+        placeholder="Pindah ke…"
+        clearable={false}
+        size="sm"
+        triggerClassName="h-7 text-xs font-semibold text-muted hover:text-main"
+      />
+    </div>
   );
 }
