@@ -8,6 +8,7 @@ import { visibleMembers } from "@/lib/members";
 import type { ContentMetrics, FollowerMetric, KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
 import { cekError } from "@/lib/query-error";
 import { usulanOtomatis, type Usulan } from "@/lib/kpi-otomatis";
+import { erPostingan } from "@/lib/social-posts";
 import { Scorecard } from "./scorecard";
 
 export const metadata = { title: "KPI Scorecard" };
@@ -55,7 +56,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
         .gte("acc_at", `${period.start_date}T00:00:00+07:00`)
         .lte("acc_at", `${period.end_date}T23:59:59+07:00`).limit(2000),
       // Postingan Metricool yang belum ada di Kalender Konten (yang sudah ada terhitung lewat content_metrics).
-      supabase.from("social_posts").select("platform,kind,published_at,views,reach,likes,comments,shares,saves,engagement_rate_reach,is_viral")
+      supabase.from("social_posts").select("platform,kind,published_at,views,reach,likes,comments,shares,saves,engagement_rate,engagement_rate_reach,is_viral")
         .is("content_item_id", null)
         .gte("published_at", `${period.start_date}T00:00:00+07:00`)
         .lte("published_at", `${period.end_date}T23:59:59+07:00`).limit(2000),
@@ -84,7 +85,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
     });
 
     type SpMini = { platform: string; kind: string; published_at: string; views: number; reach: number; likes: number;
-      comments: number; shares: number; saves: number; engagement_rate_reach: number; is_viral: boolean };
+      comments: number; shares: number; saves: number; engagement_rate: number; engagement_rate_reach: number; is_viral: boolean };
     for (const p of (sp.data ?? []) as SpMini[]) {
       contentMetrics.push({
         platform: p.platform,
@@ -94,7 +95,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
         views: Number(p.views), reach: Number(p.reach), likes: Number(p.likes),
         comments: Number(p.comments), shares: Number(p.shares), saves: Number(p.saves),
         watch_time_seconds: 0, retention_rate_3s: 0,
-        engagement_rate: Number(p.engagement_rate_reach), is_viral: Boolean(p.is_viral),
+        engagement_rate: erPostingan(p), is_viral: Boolean(p.is_viral),
       });
     }
 

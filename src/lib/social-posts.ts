@@ -18,6 +18,7 @@ export interface SocialPost {
   comments: number;
   shares: number;
   saves: number;
+  engagement_rate: number;
   engagement_rate_reach: number;
   is_viral: boolean;
   content_item_id: string | null;
@@ -25,9 +26,13 @@ export interface SocialPost {
 }
 
 export const SOCIAL_POST_FIELDS =
-  "id,platform,kind,post_url,published_at,views,reach,likes,comments,shares,saves,engagement_rate_reach,is_viral,content_item_id,fetched_at";
+  "id,platform,kind,post_url,published_at,views,reach,likes,comments,shares,saves,engagement_rate,engagement_rate_reach,is_viral,content_item_id,fetched_at";
 
 const VIRTUAL_PREFIX = "metricool:";
+
+/** ER pakai reach; kalau reach kosong (TikTok tidak memberi reach), pakai versi views. */
+export const erPostingan = (p: { reach: number; engagement_rate: number; engagement_rate_reach: number }) =>
+  Number(p.reach) > 0 ? Number(p.engagement_rate_reach) : Number(p.engagement_rate);
 
 /** true untuk baris yang berasal dari Metricool dan belum ada di Kalender Konten. */
 export const isVirtualItem = (id: string) => id.startsWith(VIRTUAL_PREFIX);
@@ -98,7 +103,7 @@ export function mergeSocialPosts(
       saves: p.saves,
       watch_time_seconds: 0,
       retention_rate_3s: 0,
-      engagement_rate: Number(p.engagement_rate_reach),
+      engagement_rate: erPostingan(p),
       is_viral: p.is_viral,
       sumber: "api",
       fetched_at: p.fetched_at,

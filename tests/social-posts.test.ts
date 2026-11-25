@@ -14,6 +14,7 @@ const post = (over: Partial<SocialPost> = {}): SocialPost => ({
   comments: 22,
   shares: 36,
   saves: 83,
+  engagement_rate: 2.06,
   engagement_rate_reach: 4.14,
   is_viral: false,
   content_item_id: null,
@@ -44,6 +45,10 @@ describe("mergeSocialPosts", () => {
     expect(metrics[0].content_item_id).toBe(items[0].id);
     expect(metrics[0].sumber).toBe("api");
     expect(metrics[0].engagement_rate).toBe(4.14);
+  });
+  it("TikTok tanpa reach memakai ER versi views", () => {
+    const { metrics } = mergeSocialPosts([], [], [post({ platform: "tiktok", kind: "video", reach: 0, engagement_rate: 0.15, engagement_rate_reach: 0 })]);
+    expect(metrics[0].engagement_rate).toBe(0.15);
   });
   it("postingan yang sudah tersambung ke kalender tidak dobel", () => {
     const { items } = mergeSocialPosts([], [], [post({ content_item_id: "abc" })]);
