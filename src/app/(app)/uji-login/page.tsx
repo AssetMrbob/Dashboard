@@ -21,7 +21,7 @@ export default function UjiLoginPage() {
   const [viewport, setViewport] = useState<"desktop" | "tablet" | "mobile">("desktop");
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16">
+    <div className="space-y-6 w-full pb-16">
       
       {/* Header Halaman Pengujian */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-6 rounded-2xl border border-line bg-surface">
@@ -158,7 +158,7 @@ export default function UjiLoginPage() {
                   ? "max-w-[420px] shadow-2xl rounded-2xl overflow-hidden border-2 border-line"
                   : viewport === "tablet"
                   ? "max-w-[768px] shadow-xl rounded-2xl overflow-hidden border-2 border-line"
-                  : "max-w-6xl shadow-sm"
+                  : "w-full shadow-sm"
               }`}
             >
               <AntiSlopLoginView isStandalone={false} />

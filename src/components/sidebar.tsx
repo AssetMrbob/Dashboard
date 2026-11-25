@@ -150,8 +150,8 @@ export function AppShell({ groups, user, topRight, quickLogin, banner, children 
       </Dialog>
 
       <div className="lg:pl-64">
-        <div className="hidden lg:flex h-16 items-center justify-end px-8">{topRight}</div>
-        <main id="konten" tabIndex={-1} className="outline-none px-4 sm:px-6 lg:px-10 pb-16 pt-5 lg:pt-0 max-w-6xl mx-auto">{children}</main>
+        <div className="hidden lg:flex h-16 items-center justify-end px-6 lg:px-8 xl:px-10">{topRight}</div>
+        <main id="konten" tabIndex={-1} className="outline-none px-4 sm:px-6 lg:px-8 xl:px-10 pb-16 pt-5 lg:pt-0 w-full">{children}</main>
       </div>
     </div>
   );

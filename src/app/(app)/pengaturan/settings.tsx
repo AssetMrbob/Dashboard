@@ -115,7 +115,7 @@ export function Settings({
   }
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="max-w-2xl mx-auto space-y-5">
       <PageHeader
         title="Pengaturan Akun"
         subtitle="Kelola profil pribadi, preferensi tema antarmuka, dan keamanan kata sandi akun Anda."
