@@ -231,3 +231,6 @@ revoke all on function public.content_items_link_social() from public, anon, aut
 create trigger content_items_link_social
   after insert or update of post_url on public.content_items
   for each row execute function public.content_items_link_social();
+
+-- Temuan review (Supabase Advisors): fungsi trigger dari 0012 tidak perlu bisa dipanggil user.
+revoke all on function public.content_metrics_guard() from public, anon, authenticated;
