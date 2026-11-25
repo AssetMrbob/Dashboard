@@ -539,8 +539,8 @@ export function TikTokDashboard({
           periode={{ start: selectedPeriod.start_date, end: selectedPeriod.end_date }}
           rentang={rk}
           today={today}
-          targetFollower={500}
-          followerBersihKpi={followerTerhitung.length ? stats.netGrowth : null}
+          targetLikes={100000}
+          followerBersihKpi={null}
           sejakKpi={sejakKpi}
         />
       )}

@@ -97,6 +97,29 @@ describe("usulanOtomatis", () => {
     });
     expect(r?.nilai).toBe(120);
   });
+
+  it("KPI follower tanpa nama platform hanya menghitung Instagram", () => {
+    const r = usulanOtomatis(ind("Pertumbuhan follower bersih ≥10%"), {
+      ...base,
+      followers: [
+        { platform: "instagram", net_growth: 70, followers_count: 1000, recorded_date: "2026-11-20" },
+        { platform: "tiktok", net_growth: 200, followers_count: 5000, recorded_date: "2026-11-20" },
+      ],
+    });
+    expect(r?.nilai).toBe(70);
+  });
+
+  it("KPI likes TikTok menjumlah video yang dinilai dan mengecualikan iklan", () => {
+    const r = usulanOtomatis({ id: "likes", name: "Penambahan likes TikTok", source: "manual" }, {
+      ...base,
+      contentMetrics: [
+        { platform: "tiktok", format: "reels_video", pic_id: null, publish_at: "2026-11-17T01:00:00Z", views: 1000, reach: 0, likes: 400, comments: 0, shares: 0, saves: 0, watch_time_seconds: 0, retention_rate_3s: 0, engagement_rate: 0, is_viral: false },
+        { platform: "tiktok", format: "reels_video", pic_id: null, publish_at: "2026-11-18T01:00:00Z", views: 1000, reach: 0, likes: 900, comments: 0, shares: 0, saves: 0, watch_time_seconds: 0, retention_rate_3s: 0, engagement_rate: 0, is_viral: false, kecualikan_kpi: true },
+        { platform: "instagram", format: "reels_video", pic_id: null, publish_at: "2026-11-17T01:00:00Z", views: 1000, reach: 0, likes: 300, comments: 0, shares: 0, saves: 0, watch_time_seconds: 0, retention_rate_3s: 0, engagement_rate: 0, is_viral: false },
+      ],
+    });
+    expect(r?.nilai).toBe(400);
+  });
 });
 
 describe("akurasi revisi dari QC", () => {

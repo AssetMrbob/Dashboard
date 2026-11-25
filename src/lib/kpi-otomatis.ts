@@ -60,8 +60,9 @@ const dalam = (d: string, a: string, b: string) => d >= a && d <= b;
 const bulat = (n: number) => Math.round(n * 10) / 10;
 
 export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
-  if (ind.source !== "otomatis" && ind.source !== "semi_otomatis") return null;
   const nama = ind.name.toLowerCase();
+  const likesTikTok = /penambahan likes tiktok/.test(nama);
+  if (ind.source !== "otomatis" && ind.source !== "semi_otomatis" && !likesTikTok) return null;
   // Indikator per konten memakai rentang konten yang digeser 7 hari (lib/periode-konten).
   const rk = rentangKonten(d.start, d.end);
   const kontenDinilai = () => (d.contentMetrics ?? []).filter((c) =>
@@ -153,16 +154,24 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     return { nilai: passed.length, info: `${passed.length} video dengan hook 3s ≥ 30%${ket}` };
   }
 
-  // 10. Pertumbuhan follower (Dewi, Mario)
+  // 10. Likes TikTok (Mario): jumlah likes pada video yang masuk rentang KPI.
+  // Tetap memberi usulan meski indikator lama bertanda manual; pemilik yang memvalidasi.
+  if (likesTikTok) {
+    const cms = kontenDinilai().filter((c) => c.platform === "tiktok");
+    if (!cms.length) return null;
+    const likes = cms.reduce((sum, c) => sum + c.likes, 0);
+    return { nilai: likes, info: `${likes} likes dari ${cms.length} video TikTok${ket}` };
+  }
+
+  // 11. Pertumbuhan follower: KPI hanya memakai Instagram.
   if (/pertumbuhan follower/.test(nama)) {
-    let fms = (d.followers ?? []).filter((f) => dalam(f.recorded_date, d.start, d.end));
-    if (/ig|instagram/.test(nama)) fms = fms.filter((f) => f.platform === "instagram");
-    else if (/tiktok/.test(nama)) fms = fms.filter((f) => f.platform === "tiktok");
+    if (/tiktok/.test(nama)) return null;
+    const fms = (d.followers ?? []).filter((f) => f.platform === "instagram" && dalam(f.recorded_date, d.start, d.end));
     const net = fms.reduce((sum, f) => sum + f.net_growth, 0);
     return { nilai: net, info: `Pertumbuhan bersih +${net} follower di periode ini` };
   }
 
-  // 11. Avg views (Mario, Cindy)
+  // 12. Avg views (Mario, Cindy)
   if (/avg views|rata-rata views/.test(nama)) {
     let cms = kontenDinilai();
     if (/instagram|ig/.test(nama)) cms = cms.filter((c) => c.platform === "instagram");

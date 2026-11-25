@@ -301,7 +301,7 @@ export function buatInsight({
   const dipakai = konten.filter((k) => !k.dikecualikan && k.adaMetrik);
 
   // 1. Laju follower dibanding target.
-  if (followerBersihKpi !== null) {
+  if (platform === "instagram" && followerBersihKpi !== null) {
     const kurang = targetFollower - followerBersihKpi;
     const sisaHari = Math.max(0, diffDays(today, periodeEnd) + 1);
     const bersih = hari.filter((h) => h.net !== null).slice(-7);

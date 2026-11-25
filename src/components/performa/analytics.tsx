@@ -23,7 +23,7 @@ import {
   type SocialDaily,
 } from "@/lib/performa";
 import { angka, BatangBaris, Donat, GrafikWaktu, ringkas } from "./chart";
-import { CapaianPic, PalingDibagikan, StoryVsFollower, TargetFollower, WaktuPosting } from "./tambahan";
+import { CapaianPic, PalingDibagikan, StoryVsFollower, TargetFollower, TargetLikes, WaktuPosting } from "./tambahan";
 import { Angka, Kartu, Kelompok, Pil } from "./ui";
 
 const plus = (n: number | null, d = 0) => (n === null ? "–" : `${n > 0 ? "+" : ""}${angka(n, d)}`);
@@ -77,6 +77,7 @@ export function PerformaAnalytics({
   rentang,
   today,
   targetFollower,
+  targetLikes,
   followerBersihKpi,
   sejakKpi,
 }: {
@@ -89,7 +90,8 @@ export function PerformaAnalytics({
   periode: { start: string; end: string };
   rentang: { start: string; end: string };
   today: string;
-  targetFollower: number;
+  targetFollower?: number;
+  targetLikes?: number;
   /** Pertumbuhan versi KPI (follower_metrics). null = belum ada catatan. */
   followerBersihKpi: number | null;
   /** Tanggal catatan follower pertama dalam periode. */
@@ -110,7 +112,7 @@ export function PerformaAnalytics({
   const urutTerbit = useMemo(() => [...dipakai].sort((a, b) => a.publishAt.localeCompare(b.publishAt)), [dipakai]);
   const r = useMemo(() => ringkasFollower(hari), [hari]);
   const insight = useMemo(
-    () => buatInsight({ platform, hari, konten, followerBersihKpi, targetFollower, periodeEnd: periode.end, today }),
+    () => buatInsight({ platform, hari, konten, followerBersihKpi, targetFollower: targetFollower ?? 0, periodeEnd: periode.end, today }),
     [platform, hari, konten, followerBersihKpi, targetFollower, periode.end, today]
   );
 
@@ -139,7 +141,9 @@ export function PerformaAnalytics({
   const postPerHari = hariLewat ? konten.length / hariLewat : null;
   const bersihPerHari = r.totalBersih !== null && r.hariBersih ? r.totalBersih / r.hariBersih : null;
   const bersihPerPost = r.totalBersih !== null && konten.length ? r.totalBersih / konten.length : null;
-  const progres = followerBersihKpi !== null && targetFollower > 0 ? Math.max(0, Math.min(100, (followerBersihKpi / targetFollower) * 100)) : 0;
+  const capaian = ig ? followerBersihKpi : dipakai.length ? dipakai.reduce((s, k) => s + k.likes, 0) : null;
+  const targetKpi = ig ? targetFollower : targetLikes;
+  const progres = capaian !== null && targetKpi ? Math.max(0, Math.min(100, (capaian / targetKpi) * 100)) : 0;
 
   const format = perFormat(konten);
   const reels = urutTerbit.filter((k) => k.format === "reels_video");
@@ -218,14 +222,14 @@ export function PerformaAnalytics({
           </TileBesar>
           <TileBesar
             garis="var(--c-target)"
-            judul={`Target follower (KPI)${sejakKpi ? ` · tercatat sejak ${tgl(sejakKpi)}` : ""}`}
-            nilai={<>{followerBersihKpi === null ? "–" : angka(followerBersihKpi)} <span className="text-xl text-muted">/ {angka(targetFollower)}</span></>}
+            judul={ig ? `Target follower (KPI)${sejakKpi ? ` · tercatat sejak ${tgl(sejakKpi)}` : ""}` : "Target likes TikTok (KPI)"}
+            nilai={<>{capaian === null ? "–" : angka(capaian)} <span className="text-xl text-muted">/ {angka(targetKpi ?? 0)}</span></>}
           >
-            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progres)} aria-label="Capaian target follower" className="mb-1.5 h-3 overflow-hidden rounded-full border border-control bg-sunken">
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progres)} aria-label={ig ? "Capaian target follower" : "Capaian target likes TikTok"} className="mb-1.5 h-3 overflow-hidden rounded-full border border-control bg-sunken">
               <div className="h-full" style={{ width: `${progres}%`, background: "var(--c-masuk)" }} />
             </div>
             <b className="text-main">{angka(progres)}%</b>
-            {followerBersihKpi !== null && followerBersihKpi < targetFollower ? ` · kurang ${angka(targetFollower - followerBersihKpi)}` : ""}
+            {capaian !== null && targetKpi && capaian < targetKpi ? ` · kurang ${angka(targetKpi - capaian)}` : ""}
           </TileBesar>
         </div>
 
@@ -305,7 +309,8 @@ export function PerformaAnalytics({
           </Kartu>
         </div>
 
-        <TargetFollower followers={followers} platform={platform} periode={periode} target={targetFollower} />
+        {ig && targetFollower && <TargetFollower followers={followers} platform={platform} periode={periode} target={targetFollower} />}
+        {!ig && targetLikes && <TargetLikes konten={dipakai} rentang={rentang} today={today} target={targetLikes} />}
         {ig && <StoryVsFollower hari={hari} />}
 
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">

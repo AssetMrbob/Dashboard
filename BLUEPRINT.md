@@ -152,7 +152,7 @@ Format: indikator — bobot — target — sumber. Semua angka dari periode 15 S
 
 ### Bayu — SPV
 - Rata-rata KPI seluruh divisi — 20 — 93% — Otomatis: rata-rata skor tim
-- Pertumbuhan follower bersih ≥10% vs tahun lalu — 10 — 990 — IG otomatis, TikTok manual
+- Pertumbuhan follower bersih ≥10% vs tahun lalu — 10 — 990 — Instagram saja
 - Engagement rate rata-rata — 5 — 7% — IG otomatis, TikTok manual
 - Konten takedown/teguran (Min) — 5 — 0 — Otomatis: status Takedown di kalender
 - Winning content sosmed — 10 — 6 — Otomatis: konten viral seluruh akun
@@ -164,7 +164,7 @@ Format: indikator — bobot — target — sumber. Semua angka dari periode 15 S
 - Inisiatif SOP/workflow — 0 — 1 — Manual
 
 ### Dewi — Leader Sosmed
-- Pertumbuhan follower bersih ≥10% — 20 — 990 — IG otomatis, TikTok manual
+- Pertumbuhan follower bersih ≥10% — 20 — 990 — Instagram saja
 - Konten dengan ER ≥4% — 20 — 100% — Otomatis dari performa konten
 - Winning content seluruh tim — 15 — 6 — Otomatis dari performa konten
 - Tidak ada konten takedown — 10 — 100% — Otomatis: status Takedown
@@ -175,7 +175,7 @@ Format: indikator — bobot — target — sumber. Semua angka dari periode 15 S
 ### Mario — Social Media Officer
 - Maintenance akun: upload harian, min 15 story/hari — 15 — 100% — Semi-otomatis: posting dari kalender + jumlah story dari IG API (**ditarik tiap hari**, story hilang setelah 24 jam)
 - Pertumbuhan follower IG — 10 — 990 — Otomatis IG API
-- Penambahan likes TikTok — 10 — 100.000 — Manual
+- Penambahan likes TikTok — 10 — 100.000 — Usulan otomatis dari likes video, divalidasi seperti KPI lain
 - Posting IG dengan ER ≥4% — 5 — 26 — Otomatis dari performa konten
 - Avg views Instagram ≥17k — 15 — 100% — Otomatis dari performa konten
 - Avg views TikTok ≥17k — 15 — 100% — Performa konten (TikTok manual)

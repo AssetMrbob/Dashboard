@@ -10,6 +10,7 @@ import { cekError } from "@/lib/query-error";
 import { usulanOtomatis, type Usulan } from "@/lib/kpi-otomatis";
 import { erPostingan } from "@/lib/social-posts";
 import { rentangKonten } from "@/lib/periode-konten";
+import { bolehHitungKonten, wajibLinkKalender } from "@/lib/kpi-kalender";
 import { Scorecard } from "./scorecard";
 
 export const metadata = { title: "KPI Scorecard" };
@@ -39,7 +40,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
 
   // Angka usulan otomatis dari To-do, Project, Laporan Harian, dan Performa Konten.
   const usulan: Record<string, Usulan> = {};
-  if (period && (indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis")) {
+  if (period && (indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name))) {
     const rk = rentangKonten(period.start_date, period.end_date); // konten digeser 7 hari
     const [t, pr, lp, ot, ci, cm, fm, qc, sp] = await Promise.all([
       supabase.from("todos").select("done,done_at,deadline,date,output_type,category,is_idea,approval")
@@ -49,7 +50,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
       supabase.from("projects").select("status,deadline,completed_at,archived").eq("user_id", user.id).limit(2000),
       supabase.from("daily_reports").select("date").eq("user_id", user.id).gte("date", period.start_date).lte("date", period.end_date),
       user.team_id ? supabase.from("output_types").select("name").eq("team_id", user.team_id) : Promise.resolve({ data: [], error: null }),
-      supabase.from("content_items").select("id,platform,format,pic_id,publish_at")
+      supabase.from("content_items").select("id,platform,format,pic_id,publish_at,post_url")
         .gte("publish_at", `${rk.start}T00:00:00+07:00`)
         .lte("publish_at", `${rk.end}T23:59:59+07:00`),
       supabase.from("content_metrics").select("*"),
@@ -70,7 +71,9 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
     // Konten kalender yang postingannya dikecualikan dari KPI (mis. video iklan).
     const dikecualikan = new Set(spRows.filter((p) => p.kecualikan_kpi && p.content_item_id).map((p) => p.content_item_id!));
     const cmMap = new Map(((cm.data ?? []) as ContentMetrics[]).map((m) => [m.content_item_id, m]));
-    const contentMetrics = (ci.data ?? []).map((item: { id: string; platform: string; format: string | null; pic_id: string | null; publish_at: string | null }) => {
+    const contentMetrics = (ci.data ?? [])
+      .filter((item: { post_url: string | null }) => bolehHitungKonten(period.start_date, item.post_url))
+      .map((item: { id: string; platform: string; format: string | null; pic_id: string | null; publish_at: string | null; post_url: string | null }) => {
       const m = cmMap.get(item.id);
       return {
         platform: item.platform,
@@ -92,7 +95,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
     });
 
     // Postingan Metricool yang belum ada di Kalender Konten (yang sudah ada terhitung lewat content_metrics).
-    for (const p of spRows.filter((x) => !x.content_item_id)) {
+    for (const p of spRows.filter((x) => !x.content_item_id && !wajibLinkKalender(period.start_date))) {
       contentMetrics.push({
         platform: p.platform,
         format: p.kind === "feed" ? "carousel" : "reels_video",
