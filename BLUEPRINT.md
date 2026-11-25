@@ -359,7 +359,10 @@ Spesifikasi disetujui Bayu; semua pertanyaan terbuka sudah dijawab.
 
 **Risiko:** scheduled task gagal satu hari, jadi data telat sehari (tertutup oleh penarikan mundur 7 hari). Konektor Supabase di scheduled task punya akses admin, jadi prompt tugas hanya boleh memanggil `ingest_metricool`. Kalau butuh lebih andal, pindah ke API Metricool (paket Advanced) memakai fungsi yang sama.
 
-**[TERBUKA]** ER untuk KPI "ER ≥4%": dihitung dari views atau dari reach (cara Instagram/Metricool)? `social_posts` menyimpan keduanya.
+**Diputuskan Owner 25 Nov 2026:**
+- ER = interaksi / reach × 100 (cara Instagram/Metricool). Kalau reach kosong (TikTok, input manual), memakai views.
+- Kalender Konten adalah sumber utama (judul, PIC). Postingan Metricool yang belum ada di kalender tetap tampil di Performa & KPI sebagai baris "API".
+- Konten **Published** wajib memakai link postingan asli: Instagram `/p/` `/reel/` `/tv/`, TikTok `/video/<angka>`, IG Story link instagram.com (migrasi 0016, dijaga di aplikasi dan database).
 
 ### Phase 6 — KPI core
 **Isi:** mesin skor (bagian 4), resolver sumber per indikator (otomatis / semi-otomatis / manual) memakai data Phase 2–5, input manual + bukti (link/catatan), catatan dan edit angka oleh leader, validasi akhir Bayu (termasuk KPI Bayu), Validasi KPI, KPI Scorecard (status + kalender disiplin laporan), Leaderboard gabungan (nilai penuh untuk semua), Panduan KPI, ekspor PDF rapor (dengan grade A/B/C), `audit_log` untuk setiap perubahan angka.
