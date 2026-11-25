@@ -37,8 +37,8 @@ Web app internal untuk tim Creative Marketing. Semua pekerjaan pindah ke sini: t
 | To-do → KPI | 1 centang = 1 unit; belum dicentang tidak dihitung; to-do belum selesai pindah otomatis ke besok |
 | Kategori to-do | Satu kolom "Jenis output" (dipakai KPI) + kategori bebas per orang |
 | Target Mingguan | Tidak reset otomatis; member boleh membuat project sendiri |
-| Performa IG | Instagram Graph API (gratis), otomatis |
-| Performa TikTok | Input manual dulu; otomatis menyusul jika API disetujui. Metricool tidak dipakai |
+| Performa IG | Metricool (paket Free) lewat scheduled task Claude + MCP, otomatis tiap pagi. Diputuskan Owner 25 Nov 2026 (opsi B2), menggantikan Instagram Graph API |
+| Performa TikTok | Metricool lewat scheduled task yang sama (setelah TikTok disambungkan di Metricool). Input manual tetap ada sebagai cadangan |
 | Daily report | Tombol kirim → buka WhatsApp dengan teks siap kirim ke grup report; batas 16.30; pengingat 16.00 lewat notifikasi dashboard (tanpa email) |
 | Validasi KPI | Leader beri catatan atau ubah angka; validasi akhir oleh Bayu (termasuk KPI Bayu sendiri) |
 | Status KPI | Exceeding ≥100, On Track 80–99, At Risk 60–79, Off Track <60 |
@@ -351,11 +351,15 @@ Spesifikasi disetujui Bayu; semua pertanyaan terbuka sudah dijawab.
 **Sisa:** migrasi 74 konten Oktober 2026 dari Notion (butuh export). Daftar Pillar saat ini diketik bebas dengan saran dari yang sudah dipakai; rapikan setelah migrasi.
 
 ### Phase 5 — Performa konten
-**Isi:** integrasi Instagram Graph API (tarik per postingan memakai link postingan; tarik **story harian** karena hilang setelah 24 jam; jumlah komentar), input manual TikTok, tabel `content_metrics` dengan kolom `sumber` (API/manual), deteksi otomatis konten viral (IG >30K, TikTok >100K views), kalkulasi ER, follower growth.
+**Isi:** tabel `content_metrics` dan `follower_metrics` (migrasi 0012), input manual sebagai cadangan, deteksi otomatis konten viral (IG >30K, TikTok >100K views), kalkulasi ER, follower growth.
 
-**Selesai ketika:** angka performa IG masuk tanpa diketik.
+**Sumber otomatis (keputusan Owner 25 Nov 2026, opsi B2):** Metricool. Scheduled task Claude menarik data lewat Metricool MCP (gratis di semua paket) setiap pagi, mundur 7 hari, lalu menyimpannya lewat fungsi database `ingest_metricool(jsonb)` (migrasi 0015) memakai konektor Supabase. Data yang ditarik: postingan feed, reels, dan video TikTok (views, reach, likes, komentar, share, save), follower harian, dan jumlah story per hari. Story tersimpan di Metricool, jadi tidak hilang setelah 24 jam. Postingan disimpan di `social_posts` dan otomatis tersambung ke kalender konten bila link-nya sama dengan `post_url`. Caption tidak ditarik.
 
-**Risiko:** Instagram Graph API membutuhkan akun IG Business/Creator, Meta app, dan token yang perlu diperpanjang; mulai urus akses Meta **lebih awal** (paralel Phase 2–4). Simpan token di environment variable server, jangan di repo. Jalankan penarikan lewat cron (Vercel Cron / Supabase scheduled function).
+**Selesai ketika:** angka performa IG dan TikTok masuk tanpa diketik.
+
+**Risiko:** scheduled task gagal satu hari, jadi data telat sehari (tertutup oleh penarikan mundur 7 hari). Konektor Supabase di scheduled task punya akses admin, jadi prompt tugas hanya boleh memanggil `ingest_metricool`. Kalau butuh lebih andal, pindah ke API Metricool (paket Advanced) memakai fungsi yang sama.
+
+**[TERBUKA]** ER untuk KPI "ER ≥4%": dihitung dari views atau dari reach (cara Instagram/Metricool)? `social_posts` menyimpan keduanya.
 
 ### Phase 6 — KPI core
 **Isi:** mesin skor (bagian 4), resolver sumber per indikator (otomatis / semi-otomatis / manual) memakai data Phase 2–5, input manual + bukti (link/catatan), catatan dan edit angka oleh leader, validasi akhir Bayu (termasuk KPI Bayu), Validasi KPI, KPI Scorecard (status + kalender disiplin laporan), Leaderboard gabungan (nilai penuh untuk semua), Panduan KPI, ekspor PDF rapor (dengan grade A/B/C), `audit_log` untuk setiap perubahan angka.
