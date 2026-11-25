@@ -27,7 +27,7 @@ import { pesanError } from "@/lib/errors";
 import { CustomDropdown } from "@/components/custom-dropdown";
 import { MenuPerforma, PerformaAnalytics } from "@/components/performa/analytics";
 import { DaftarKonten, KOLOM_IG, type BarisKonten } from "@/components/performa/content-list";
-import type { AudienceRow, Konten, SocialDaily } from "@/lib/performa";
+import { netKpi, type AudienceRow, type Konten, type SocialDaily } from "@/lib/performa";
 import { isVirtualItem, type PostInfo } from "@/lib/social-posts";
 import { rentangKonten } from "@/lib/periode-konten";
 
@@ -266,13 +266,16 @@ export function InstagramDashboard({
       skipRate: postInfo[item.id]?.skipRate ?? null,
       dikecualikan: Boolean(postInfo[item.id]?.kecualikan),
       adaMetrik,
+      pic: item.pic_id ? memberMap.get(item.pic_id)?.nickname ?? null : null,
     }];
   });
 
   const followerPeriode = followers.filter(
     (f) => f.platform === "instagram" && selectedPeriod && f.recorded_date >= selectedPeriod.start_date && f.recorded_date <= selectedPeriod.end_date
   );
-  const sejakKpi = followerPeriode.reduce<string | null>((m, f) => (!m || f.recorded_date < m ? f.recorded_date : m), null);
+  // Catatan yang pertumbuhannya belum diketahui tidak dianggap nol.
+  const followerTerhitung = followerPeriode.filter((f) => netKpi(f) !== null);
+  const sejakKpi = followerTerhitung.reduce<string | null>((m, f) => (!m || f.recorded_date < m ? f.recorded_date : m), null);
 
   // Dewi (Leader Sosmed) dan Bayu (SPV) boleh mengecualikan postingan dari KPI, mis. video iklan.
   const canKecualikan =
@@ -502,7 +505,7 @@ export function InstagramDashboard({
               <Users className="size-4 text-amber-500" />
               <span>Follower Instagram</span>
             </div>
-            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">{stats.netGrowth >= 0 ? "+" : ""}{stats.netGrowth}</span>
+            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">{followerTerhitung.length ? `${stats.netGrowth >= 0 ? "+" : ""}${stats.netGrowth}` : "–"}</span>
           </div>
           <div className="flex items-baseline gap-1.5 my-2">
             <span className="text-4xl sm:text-5xl lg:text-3xl xl:text-5xl font-black text-main tabular-nums leading-none">
@@ -531,7 +534,7 @@ export function InstagramDashboard({
           rentang={rk}
           today={today}
           targetFollower={990}
-          followerBersihKpi={followerPeriode.length ? stats.netGrowth : null}
+          followerBersihKpi={followerTerhitung.length ? stats.netGrowth : null}
           sejakKpi={sejakKpi}
         />
       )}
