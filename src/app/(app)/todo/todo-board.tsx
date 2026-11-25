@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
   ChevronLeft, ChevronRight, Plus, Trash2, Sparkles, Check, Clock, Tag, Type, Layers, Gauge, CalendarDays,
-  BadgeCheck, ArrowRightCircle, Maximize2, CalendarRange,
+  BadgeCheck, ArrowRightCircle, Maximize2, CalendarRange, Calendar, ChevronDown,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
@@ -14,6 +14,9 @@ import { Avatar } from "@/components/avatar";
 import { ProjectBoard } from "@/components/project-board";
 import { PageHeader } from "@/components/page-header";
 import { StatusMessage } from "@/components/status-message";
+import { CustomDropdown } from "@/components/custom-dropdown";
+import { TodoCalendarArchive } from "@/components/todo-calendar-archive";
+import { registerOutputTypeAction } from "./actions";
 import Link from "next/link";
 
 type Props = {
@@ -33,6 +36,8 @@ type Props = {
 type RowProps = {
   t: Todo; today: string; canEdit: boolean; open: boolean; onToggleOpen: () => void;
   onPatch: (c: Partial<Todo>) => void; onRemove: () => void; outputTypes: OutputType[]; categories: string[];
+  onRegisterCategory?: (cat: string) => void;
+  onRegisterOutputType?: (out: string) => Promise<void> | void;
 };
 
 // Sel "hantu": terlihat seperti teks biasa, jadi kotak input saat disorot/fokus (gaya tabel Notion).
@@ -72,6 +77,51 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
   const [showNew, setShowNew] = useState(initial.length === 0);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
+
+  // State untuk Output Types & Kategori yang dapat bertambah secara dinamis
+  const [registeredOutputs, setRegisteredOutputs] = useState<OutputType[]>(outputTypes);
+  const [registeredCategories, setRegisteredCategories] = useState<string[]>(categories);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+
+  useEffect(() => {
+    setRegisteredOutputs(outputTypes);
+  }, [outputTypes]);
+
+  useEffect(() => {
+    setRegisteredCategories(categories);
+  }, [categories]);
+
+  const handleRegisterCategory = (newCat: string) => {
+    const trimmed = newCat.trim();
+    if (!trimmed) return;
+    setRegisteredCategories((prev) => {
+      if (prev.some((c) => c.toLowerCase() === trimmed.toLowerCase())) return prev;
+      return [trimmed, ...prev];
+    });
+  };
+
+  const handleRegisterOutputType = async (newOutput: string) => {
+    const trimmed = newOutput.trim();
+    if (!trimmed) return;
+    const tempId = crypto.randomUUID();
+    const tempItem: OutputType = {
+      id: tempId,
+      team_id: target.team_id || me.team_id || "",
+      name: trimmed,
+      needs_approval: false,
+      sort_order: registeredOutputs.length + 1,
+    };
+    setRegisteredOutputs((prev) => {
+      if (prev.some((o) => o.name.toLowerCase() === trimmed.toLowerCase())) return prev;
+      return [...prev, tempItem];
+    });
+
+    const res = await registerOutputTypeAction(trimmed, target.team_id || me.team_id);
+    if (res.ok && res.data) {
+      setRegisteredOutputs((prev) => prev.map((o) => (o.id === tempId ? res.data : o)));
+    }
+  };
+
   const newRef = useRef<HTMLInputElement>(null);
   const newMobileRef = useRef<HTMLInputElement>(null);
   const approvalRef = useRef<HTMLElement>(null);
@@ -192,7 +242,10 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
     t, today, canEdit, open: openId === t.id,
     onToggleOpen: () => setOpenId(openId === t.id ? null : t.id),
     onPatch: (c) => patch(t.id, c), onRemove: () => remove(t.id),
-    outputTypes, categories,
+    outputTypes: registeredOutputs,
+    categories: registeredCategories,
+    onRegisterCategory: handleRegisterCategory,
+    onRegisterOutputType: handleRegisterOutputType,
   });
 
   const completionPct = todos.length ? Math.round((doneCount / todos.length) * 100) : 0;
@@ -257,18 +310,30 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
 
       {/* Kontrol Navigasi Tanggal + Tombol Tambah */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
-        <div className="inline-flex p-1 rounded-xl bg-sunken border border-line items-center gap-1">
-          <button onClick={() => go({ d: todayWib() })} className={tabCls(tab === "today")} aria-pressed={tab === "today"}>
-            <BadgeCheck className={clsx("size-4", tab === "today" ? "text-kobalt" : "text-muted")} /> Hari Ini
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex p-1 rounded-xl bg-sunken border border-line items-center gap-1">
+            <button onClick={() => go({ d: todayWib() })} className={tabCls(tab === "today")} aria-pressed={tab === "today"}>
+              <BadgeCheck className={clsx("size-4", tab === "today" ? "text-kobalt" : "text-muted")} /> Hari Ini
+            </button>
+            <button onClick={() => go({ d: addDays(todayWib(), 1) })} className={tabCls(tab === "tomorrow")} aria-pressed={tab === "tomorrow"}>
+              <ArrowRightCircle className={clsx("size-4", tab === "tomorrow" ? "text-kobalt" : "text-muted")} /> Besok
+            </button>
+            <label className={clsx(tabCls(tab === "other"), "relative cursor-pointer")}>
+              <CalendarRange className={clsx("size-4", tab === "other" ? "text-kobalt" : "text-muted")} />
+              {tab === "other" ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "Tanggal Lain"}
+              <input type="date" value={date} onChange={(e) => e.target.value && go({ d: e.target.value })} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Pilih tanggal" />
+            </label>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setArchiveOpen(true)}
+            className="btn-outline h-9 px-3 text-xs font-bold flex items-center gap-1.5 shadow-xs"
+            title="Buka Kalender Arsip To-Do"
+          >
+            <Calendar className="size-4 text-kobalt" />
+            <span>Arsip Kalender</span>
           </button>
-          <button onClick={() => go({ d: addDays(todayWib(), 1) })} className={tabCls(tab === "tomorrow")} aria-pressed={tab === "tomorrow"}>
-            <ArrowRightCircle className={clsx("size-4", tab === "tomorrow" ? "text-kobalt" : "text-muted")} /> Besok
-          </button>
-          <label className={clsx(tabCls(tab === "other"), "relative cursor-pointer")}>
-            <CalendarRange className={clsx("size-4", tab === "other" ? "text-kobalt" : "text-muted")} />
-            {tab === "other" ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "Tanggal Lain"}
-            <input type="date" value={date} onChange={(e) => e.target.value && go({ d: e.target.value })} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Pilih tanggal" />
-          </label>
         </div>
 
         <div className="flex items-center gap-1.5 ml-auto">
@@ -315,7 +380,7 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
                 <th className="w-40 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Layers className="size-4" aria-hidden />Jenis output</span></th>
                 <th className="w-32 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Gauge className="size-4" aria-hidden />Progress</span></th>
                 <th className="w-36 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><CalendarDays className="size-4" aria-hidden />Deadline</span></th>
-                <th className="w-10"><span className="sr-only">Detail</span></th>
+                <th className="w-20 pr-2 text-right font-medium"><span className="sr-only">Aksi</span>Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -355,6 +420,16 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
         </div>
         <ProjectBoard initial={projects} today={today} owner={target} canEdit={canEdit} summary="tidak" />
       </section>
+
+      {/* Modal Arsip Kalender To-Do */}
+      <TodoCalendarArchive
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        userId={target.id}
+        userName={target.nickname}
+        currentDate={date}
+        onSelectDate={(newDate) => go({ d: newDate })}
+      />
     </div>
   );
 }
@@ -393,10 +468,9 @@ function useSynced<T>(value: T) {
   return [v, setV] as const;
 }
 
-function Row({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputTypes, categories }: RowProps) {
+function Row({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputTypes, categories, onRegisterCategory, onRegisterOutputType }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
   const [cat, setCat] = useSynced(t.category ?? "");
-  const [editingCat, setEditingCat] = useState(false);
   const [notes, setNotes] = useSynced(t.notes);
   const [progress, setProgress] = useSynced(t.progress);
   const detailId = useId();
@@ -422,28 +496,78 @@ function Row({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputT
             data-empty={!t.start_time} className={clsx(cell, "cell-pick tabular-nums")} />
         </td>
         <td className="px-0.5">
-          {editingCat || !cat ? (
-            <>
-              <input list={`cat-${t.id}`} disabled={!canEdit} value={cat} placeholder={canEdit ? "Pilih" : ""} aria-label={`Kategori: ${t.title}`} autoFocus={editingCat}
-                onChange={(e) => setCat(e.target.value)}
-                onBlur={() => { setEditingCat(false); if ((cat.trim() || null) !== t.category) onPatch({ category: cat.trim() || null }); }}
-                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                className={clsx(cell, "placeholder:text-muted")} />
-              <datalist id={`cat-${t.id}`}>{categories.map((c) => <option key={c} value={c} />)}</datalist>
-            </>
-          ) : (
-            <button disabled={!canEdit} onClick={() => setEditingCat(true)} aria-label={`Kategori ${cat}, ubah`} className="h-9 px-2 w-full text-left rounded-md hover:bg-sunken cursor-pointer disabled:cursor-default">
-              <span className={clsx("inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold max-w-full truncate", tagColor(cat))}>{cat}</span>
-            </button>
-          )}
+          <CustomDropdown
+            value={cat || null}
+            onChange={(newVal) => {
+              setCat(newVal ?? "");
+              onPatch({ category: newVal });
+            }}
+            options={categories.map((c) => ({ value: c, label: c }))}
+            placeholder="Pilih"
+            allowCustom={canEdit}
+            customLabelPrefix="+ Daftarkan kategori"
+            onRegisterCustom={(newCat) => {
+              if (onRegisterCategory) onRegisterCategory(newCat);
+            }}
+            disabled={!canEdit}
+            clearLabel="Tanpa kategori"
+            size="sm"
+            renderTrigger={() => (
+              <button
+                type="button"
+                disabled={!canEdit}
+                aria-label={`Kategori ${cat || "kosong"}, ubah`}
+                className="h-9 px-2 w-full text-left rounded-md hover:bg-sunken cursor-pointer disabled:cursor-default flex items-center justify-between gap-1 group/cat"
+              >
+                {cat ? (
+                  <span className={clsx("inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold max-w-[120px] truncate", tagColor(cat))}>
+                    {cat}
+                  </span>
+                ) : (
+                  <span className="text-muted/40 text-xs group-hover/cat:text-muted">Pilih</span>
+                )}
+                <ChevronDown className="size-3 text-muted/30 group-hover/cat:text-muted shrink-0" />
+              </button>
+            )}
+          />
         </td>
         <td className="px-0.5">
-          <select disabled={!canEdit} value={t.output_type ?? ""} aria-label={`Jenis output: ${t.title}`}
-            onChange={(e) => onPatch({ output_type: e.target.value || null })}
-            className={clsx(cell, "appearance-none cursor-pointer", !t.output_type && "text-transparent hover:text-[var(--muted)] focus:text-main touch:text-muted")}>
-            <option value="">Bukan output</option>
-            {outputTypes.map((o) => <option key={o.id} value={o.name}>{o.name}{o.needs_approval ? " (perlu ACC)" : ""}</option>)}
-          </select>
+          <CustomDropdown
+            value={t.output_type}
+            onChange={(newVal) => onPatch({ output_type: newVal })}
+            options={outputTypes.map((o) => ({
+              value: o.name,
+              label: o.name,
+              badge: o.needs_approval ? "perlu ACC" : undefined,
+              badgeTone: o.needs_approval ? "kunyit" : undefined,
+            }))}
+            placeholder="Bukan output"
+            allowCustom={canEdit}
+            customLabelPrefix="+ Daftarkan output"
+            onRegisterCustom={(newOut) => {
+              if (onRegisterOutputType) onRegisterOutputType(newOut);
+            }}
+            disabled={!canEdit}
+            clearLabel="Bukan output"
+            size="sm"
+            renderTrigger={() => (
+              <button
+                type="button"
+                disabled={!canEdit}
+                aria-label={`Jenis output ${t.output_type || "kosong"}, ubah`}
+                className="h-9 px-2 w-full text-left rounded-md hover:bg-sunken cursor-pointer disabled:cursor-default flex items-center justify-between gap-1 group/out"
+              >
+                {t.output_type ? (
+                  <span className="font-semibold text-main text-xs truncate max-w-[130px]">
+                    {t.output_type}
+                  </span>
+                ) : (
+                  <span className="text-muted/40 text-xs group-hover/out:text-muted">Pilih</span>
+                )}
+                <ChevronDown className="size-3 text-muted/30 group-hover/out:text-muted shrink-0" />
+              </button>
+            )}
+          />
         </td>
         <td className="px-2">
           <div className="group/p relative flex items-center gap-2 h-9">
@@ -463,12 +587,31 @@ function Row({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputT
             onChange={(e) => onPatch({ deadline: e.target.value || null })}
             data-empty={!t.deadline} className={clsx(cell, "cell-pick", deadlineTone(t, today))} />
         </td>
-        <td className="pr-1 text-right">
-          <button onClick={onToggleOpen} aria-expanded={open} aria-controls={detailId}
-            className="btn-ghost h-8 px-2 opacity-40 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100 touch:opacity-100"
-            aria-label={`Detail: ${t.title}`} title="Buka detail">
-            <Maximize2 className="size-3.5" />
-          </button>
+        <td className="pr-1 text-right whitespace-nowrap">
+          <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={onToggleOpen}
+              aria-expanded={open}
+              aria-controls={detailId}
+              className="btn-ghost size-8 p-0 opacity-40 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100 touch:opacity-100 cursor-pointer"
+              aria-label={`Detail: ${t.title}`}
+              title="Buka detail"
+            >
+              <Maximize2 className="size-3.5" />
+            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={onRemove}
+                className="btn-ghost size-8 p-0 opacity-40 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100 touch:opacity-100 text-muted hover:text-merah hover:bg-merah-soft/30 transition-colors cursor-pointer"
+                aria-label={`Hapus ${t.title}`}
+                title="Hapus to-do"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            )}
+          </div>
         </td>
       </tr>
       {open && (
@@ -500,7 +643,7 @@ function DoneAt({ t }: { t: Todo }) {
 }
 
 /** Tampilan HP: kartu ringkas, detail lengkap saat diketuk. */
-function TodoCard({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputTypes, categories }: RowProps) {
+function TodoCard({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, outputTypes, categories, onRegisterCategory, onRegisterOutputType }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
   const [cat, setCat] = useSynced(t.category ?? "");
   const [notes, setNotes] = useSynced(t.notes);
@@ -546,18 +689,43 @@ function TodoCard({ t, today, canEdit, open, onToggleOpen, onPatch, onRemove, ou
               </div>
               <div>
                 <label className="label" htmlFor={`${id}-cat`}>Kategori</label>
-                <input id={`${id}-cat`} list={`${id}-cats`} className="input" disabled={!canEdit} value={cat} placeholder="Pilih"
-                  onChange={(e) => setCat(e.target.value)}
-                  onBlur={() => (cat.trim() || null) !== t.category && onPatch({ category: cat.trim() || null })} />
-                <datalist id={`${id}-cats`}>{categories.map((c) => <option key={c} value={c} />)}</datalist>
+                <CustomDropdown
+                  value={cat || null}
+                  onChange={(newVal) => {
+                    setCat(newVal ?? "");
+                    onPatch({ category: newVal });
+                  }}
+                  options={categories.map((c) => ({ value: c, label: c }))}
+                  placeholder="Pilih kategori"
+                  allowCustom={canEdit}
+                  customLabelPrefix="+ Daftarkan kategori"
+                  onRegisterCustom={(newCat) => {
+                    if (onRegisterCategory) onRegisterCategory(newCat);
+                  }}
+                  disabled={!canEdit}
+                  clearLabel="Tanpa kategori"
+                />
               </div>
               <div>
                 <label className="label" htmlFor={`${id}-out`}>Jenis output</label>
-                <select id={`${id}-out`} className="input" disabled={!canEdit} value={t.output_type ?? ""}
-                  onChange={(e) => onPatch({ output_type: e.target.value || null })}>
-                  <option value="">Bukan output</option>
-                  {outputTypes.map((o) => <option key={o.id} value={o.name}>{o.name}{o.needs_approval ? " (perlu ACC)" : ""}</option>)}
-                </select>
+                <CustomDropdown
+                  value={t.output_type}
+                  onChange={(newVal) => onPatch({ output_type: newVal })}
+                  options={outputTypes.map((o) => ({
+                    value: o.name,
+                    label: o.name,
+                    badge: o.needs_approval ? "perlu ACC" : undefined,
+                    badgeTone: o.needs_approval ? "kunyit" : undefined,
+                  }))}
+                  placeholder="Bukan output"
+                  allowCustom={canEdit}
+                  customLabelPrefix="+ Daftarkan output"
+                  onRegisterCustom={(newOut) => {
+                    if (onRegisterOutputType) onRegisterOutputType(newOut);
+                  }}
+                  disabled={!canEdit}
+                  clearLabel="Bukan output"
+                />
               </div>
             </div>
             <div>
