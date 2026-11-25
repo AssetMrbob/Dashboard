@@ -367,6 +367,21 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* Banner Akses Uji Dashboard Anti-Slop */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-3 sm:px-4 rounded-xl border border-line bg-sunken/70 text-xs">
+        <div className="flex items-center gap-2 text-muted">
+          <span className="size-2 rounded-full bg-kobalt inline-block" />
+          <span><strong className="text-main">Eksperimen Desain:</strong> Ingin melihat perbandingan dashboard versi Anti-Slop (Decision-Driven)?</span>
+        </div>
+        <Link
+          href="/uji-dashboard"
+          className="font-bold text-kobalt hover:underline flex items-center gap-1 shrink-0"
+        >
+          <span>Buka Uji Dashboard</span>
+          <span>→</span>
+        </Link>
+      </div>
+
       {/* Header Utama dengan Periode & Ucapan Selamat */}
       <PageHeader
         eyebrow={`${greet()}, ${profile.nickname}`}
