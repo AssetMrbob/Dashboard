@@ -14,6 +14,8 @@ import { pesanError } from "@/lib/errors";
 import { StatusMessage } from "@/components/status-message";
 import { InsightList, KpiStrip } from "@/components/kpi-strip";
 import { projectInsights, projectSummary, projectTiles } from "@/lib/insight";
+import { useSort } from "@/lib/use-sort";
+import { SortTh } from "@/components/sort-th";
 
 const COLUMNS: ProjectStatus[] = ["belum_mulai", "berjalan", "selesai"];
 
@@ -217,22 +219,32 @@ function ProjectTable({ items, today, who, showOwner, canEdit, onUpdate }: {
   onUpdate: (id: string, c: Partial<Project>) => void;
 }) {
   const pill = { belum_mulai: "bg-[var(--border)] text-main", berjalan: "bg-kobalt-soft text-kobalt", selesai: "bg-hijau-soft text-hijau" };
+  // Urutkan tabel lewat klik judul kolom.
+  const tabel = useSort<Project>(items, {
+    nama: (p) => p.title,
+    pemilik: (p) => who(p.user_id)?.nickname ?? null,
+    status: (p) => STATUS_LABEL[p.status],
+    jenis: (p) => KIND_LABEL[p.kind],
+    deadline: (p) => p.deadline,
+    progress: (p) => p.progress,
+    arsip: (p) => p.archived,
+  });
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm min-w-[720px]">
         <thead>
           <tr className="border-b border-line text-muted text-[13px] text-left">
-            <th className="py-2 px-2 font-medium">Nama</th>
-            {showOwner && <th className="py-2 px-2 font-medium w-28">Pemilik</th>}
-            <th className="py-2 px-2 font-medium w-32">Status</th>
-            <th className="py-2 px-2 font-medium w-28">Jenis</th>
-            <th className="py-2 px-2 font-medium w-40">Deadline</th>
-            <th className="py-2 px-2 font-medium w-36">Progress</th>
-            <th className="py-2 px-2 font-medium w-16 text-center">Arsip</th>
+            <SortTh className="py-2 px-2 font-medium" label="Nama" k="nama" sort={tabel.sort} onSort={tabel.toggle} />
+            {showOwner && <SortTh className="py-2 px-2 font-medium w-28" label="Pemilik" k="pemilik" sort={tabel.sort} onSort={tabel.toggle} />}
+            <SortTh className="py-2 px-2 font-medium w-32" label="Status" k="status" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-28" label="Jenis" k="jenis" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-40" label="Deadline" k="deadline" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-36" label="Progress" k="progress" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-16 text-center" label="Arsip" k="arsip" sort={tabel.sort} onSort={tabel.toggle} />
           </tr>
         </thead>
         <tbody>
-          {items.map((p) => {
+          {tabel.sorted.map((p) => {
             const o = who(p.user_id);
             return (
               <tr key={p.id} className="border-b border-line hover:bg-sunken/50">

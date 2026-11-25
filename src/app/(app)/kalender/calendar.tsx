@@ -15,6 +15,8 @@ import { pesanError } from "@/lib/errors";
 import { Dialog } from "@/components/dialog";
 import { PageHeader } from "@/components/page-header";
 import { StatusMessage } from "@/components/status-message";
+import { useSort } from "@/lib/use-sort";
+import { SortTh } from "@/components/sort-th";
 
 const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
 const DAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
@@ -258,21 +260,33 @@ export function CalendarView({ platform, month, view, today, gridStart, gridEnd,
 }
 
 function ContentTable({ items, who }: { items: ContentItem[]; who: (id: string | null) => Person | undefined }) {
-  const sorted = [...items].sort((a, b) => (a.publish_at ?? "9").localeCompare(b.publish_at ?? "9"));
+  const bawaan = [...items].sort((a, b) => (a.publish_at ?? "9").localeCompare(b.publish_at ?? "9"));
+  const tabel = useSort<ContentItem>(bawaan, {
+    judul: (c) => c.title,
+    publish: (c) => c.publish_at,
+    format: (c) => (c.format ? FORMAT_LABEL[c.format] : null),
+    pic: (c) => who(c.pic_id)?.nickname ?? null,
+    pillar: (c) => c.pillar,
+    naskah: (c) => SCRIPT_LABEL[c.script_status],
+    produksi: (c) => (c.production_status ? PRODUCTION_LABEL[c.production_status] : null),
+    thumbnail: (c) => (c.thumbnail_status ? THUMB_LABEL[c.thumbnail_status] : null),
+    konten: (c) => (c.content_status ? CONTENT_LABEL[c.content_status] : null),
+  });
+  const sorted = tabel.sorted;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm min-w-[980px]">
         <thead>
           <tr className="border-b border-line text-muted text-[13px] text-left">
-            <th className="py-2 px-2 font-medium">Judul</th>
-            <th className="py-2 px-2 font-medium w-32">Publish</th>
-            <th className="py-2 px-2 font-medium w-28">Format</th>
-            <th className="py-2 px-2 font-medium w-28">PIC</th>
-            <th className="py-2 px-2 font-medium w-28">Pillar</th>
-            <th className="py-2 px-2 font-medium w-28">Naskah</th>
-            <th className="py-2 px-2 font-medium w-24">Produksi</th>
-            <th className="py-2 px-2 font-medium w-24">Thumbnail</th>
-            <th className="py-2 px-2 font-medium w-28">Konten</th>
+            <SortTh className="py-2 px-2 font-medium" label="Judul" k="judul" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-32" label="Publish" k="publish" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-28" label="Format" k="format" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-28" label="PIC" k="pic" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-28" label="Pillar" k="pillar" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-28" label="Naskah" k="naskah" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-24" label="Produksi" k="produksi" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-24" label="Thumbnail" k="thumbnail" sort={tabel.sort} onSort={tabel.toggle} />
+            <SortTh className="py-2 px-2 font-medium w-28" label="Konten" k="konten" sort={tabel.sort} onSort={tabel.toggle} />
             <th className="py-2 px-2 font-medium w-12">Link</th>
           </tr>
         </thead>

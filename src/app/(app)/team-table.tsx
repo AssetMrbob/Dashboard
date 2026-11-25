@@ -16,6 +16,8 @@ import {
 import { Avatar, TeamPill } from "@/components/avatar";
 import { formatTime } from "@/lib/date";
 import type { MemberStat } from "@/lib/dashboard";
+import { useSort } from "@/lib/use-sort";
+import { SortTh } from "@/components/sort-th";
 
 export function TeamTable({
   rows,
@@ -44,6 +46,19 @@ export function TeamTable({
     }
     return result.sort((a, b) => b.periodDone - a.periodDone || b.discipline - a.discipline);
   }, [rows, teamFilter, searchQuery]);
+
+  // Peringkat tetap dari urutan bawaan (selesai terbanyak), walau tabel diurutkan kolom lain.
+  const rankOf = useMemo(() => new Map(filteredRows.map((r, i) => [r.id, i + 1])), [filteredRows]);
+  const tabel = useSort<MemberStat>(filteredRows, {
+    rank: (r) => -(rankOf.get(r.id) ?? 0),
+    anggota: (r) => r.nickname,
+    tim: (r) => r.teamName,
+    projects: (r) => r.periodTotal || r.periodDone,
+    noRevisi: (r) => r.periodDone,
+    acc: (r) => r.approved,
+    disiplin: (r) => r.discipline,
+    hariIni: (r) => (r.todayReport ? r.todayReport.submitted_at : null),
+  });
 
   const cols = showTeam ? 9 : 8;
 
@@ -352,20 +367,20 @@ export function TeamTable({
           <table className="w-full text-sm min-w-[760px] border-collapse">
             <thead>
               <tr className="text-left text-xs text-muted border-b border-line bg-sunken/60">
-                <th className="font-semibold pl-5 py-3 w-10 text-center">#</th>
-                <th className="font-semibold py-3 pr-3">Anggota</th>
-                {showTeam && <th className="font-semibold py-3 pr-3">Tim</th>}
-                <th className="font-semibold py-3 pr-3 text-center">Projects</th>
-                <th className="font-semibold py-3 pr-3 text-center">No Revisi</th>
-                <th className="font-semibold py-3 pr-3 text-center">Revisi (ACC)</th>
-                <th className="font-semibold py-3 pr-3">Nilai Disiplin</th>
-                <th className="font-semibold py-3 pr-3">Hari Ini</th>
+                <SortTh className="font-semibold pl-5 py-3 w-10 text-center" label="#" k="rank" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="font-semibold py-3 pr-3" label="Anggota" k="anggota" sort={tabel.sort} onSort={tabel.toggle} />
+                {showTeam && <SortTh className="font-semibold py-3 pr-3" label="Tim" k="tim" sort={tabel.sort} onSort={tabel.toggle} />}
+                <SortTh className="font-semibold py-3 pr-3 text-center" label="Projects" k="projects" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="font-semibold py-3 pr-3 text-center" label="No Revisi" k="noRevisi" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="font-semibold py-3 pr-3 text-center" label="Revisi (ACC)" k="acc" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="font-semibold py-3 pr-3" label="Nilai Disiplin" k="disiplin" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="font-semibold py-3 pr-3" label="Hari Ini" k="hariIni" sort={tabel.sort} onSort={tabel.toggle} />
                 <th className="w-24 pr-5 text-right font-semibold">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {filteredRows.map((r, rankIdx) => {
-                const rank = rankIdx + 1;
+              {tabel.sorted.map((r) => {
+                const rank = rankOf.get(r.id) ?? 0;
                 const isTop1 = rank === 1;
                 const isTop2 = rank === 2;
                 const isTop3 = rank === 3;

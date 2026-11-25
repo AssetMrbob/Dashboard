@@ -18,6 +18,8 @@ import { CustomDropdown } from "@/components/custom-dropdown";
 import { TodoCalendarArchive } from "@/components/todo-calendar-archive";
 import { registerOutputTypeAction } from "./actions";
 import Link from "next/link";
+import { useSort } from "@/lib/use-sort";
+import { SortTh } from "@/components/sort-th";
 
 type Props = {
   me: Profile;
@@ -135,7 +137,18 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
   const canEdit = isOwn || me.role !== "member";
   const tomorrow = addDays(today, 1);
   const doneCount = todos.filter((t) => t.done).length;
-  const sorted = [...todos].sort(sortTodos);
+  const bawaan = useMemo(() => [...todos].sort(sortTodos), [todos]);
+  // Urutkan tabel lewat klik judul kolom.
+  const tabel = useSort<Todo>(bawaan, {
+    selesai: (t) => t.done,
+    tugas: (t) => t.title,
+    jam: (t) => t.start_time,
+    kategori: (t) => t.category,
+    output: (t) => t.output_type,
+    progress: (t) => t.progress,
+    deadline: (t) => t.deadline,
+  });
+  const sorted = tabel.sorted;
 
   // Dari notifikasi `/todo?approval=1`: langsung ke bagian "Menunggu persetujuan".
   useEffect(() => {
@@ -373,13 +386,13 @@ export function TodoBoard({ me, target, members, date, today, initial, outputTyp
           <table className="w-full text-sm min-w-[760px] border-collapse">
             <thead>
               <tr className="border-b border-line text-muted text-[13px]">
-                <th className="w-10 py-2 pl-2 text-left"><span className="sr-only">Selesai</span><Check className="size-4" strokeWidth={2.5} aria-hidden /></th>
-                <th className="py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Type className="size-4" aria-hidden />Tugas</span></th>
-                <th className="w-28 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Clock className="size-4" aria-hidden />Jam</span></th>
-                <th className="w-40 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Tag className="size-4" aria-hidden />Kategori</span></th>
-                <th className="w-40 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Layers className="size-4" aria-hidden />Jenis output</span></th>
-                <th className="w-32 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><Gauge className="size-4" aria-hidden />Progress</span></th>
-                <th className="w-36 py-2 px-2 font-medium text-left"><span className="inline-flex items-center gap-1.5"><CalendarDays className="size-4" aria-hidden />Deadline</span></th>
+                <SortTh className="w-10 py-2 pl-2 text-left" label={<><span className="sr-only">Selesai</span><Check className="size-4" strokeWidth={2.5} aria-hidden /></>} k="selesai" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="py-2 px-2 font-medium text-left" label={<span className="inline-flex items-center gap-1.5"><Type className="size-4" aria-hidden />Tugas</span>} k="tugas" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="w-28 py-2 px-2 font-medium text-left" label={<span className="inline-flex items-center gap-1.5"><Clock className="size-4" aria-hidden />Jam</span>} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="w-40 py-2 px-2 font-medium text-left" label={<span className="inline-flex items-center gap-1.5"><Tag className="size-4" aria-hidden />Kategori</span>} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="w-40 py-2 px-2 font-medium text-left" label={<span className="inline-flex items-center gap-1.5"><Layers className="size-4" aria-hidden />Jenis output</span>} k="output" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="w-32 py-2 px-2 font-medium text-left" label={<span className="inline-flex items-center gap-1.5"><Gauge className="size-4" aria-hidden />Progress</span>} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="w-36 py-2 px-2 font-medium text-left" label={<span className="inline-flex items-center gap-1.5"><CalendarDays className="size-4" aria-hidden />Deadline</span>} k="deadline" sort={tabel.sort} onSort={tabel.toggle} />
                 <th className="w-20 pr-2 text-right font-medium"><span className="sr-only">Aksi</span>Aksi</th>
               </tr>
             </thead>

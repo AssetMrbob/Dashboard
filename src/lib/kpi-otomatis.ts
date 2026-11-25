@@ -1,5 +1,7 @@
 import { ketepatanWaktu } from "@/lib/skor";
 import { hitungNilaiRevisi, labelNilaiRevisi, tallyDariItems, type QcItem } from "@/lib/qc";
+import { rentangKonten } from "@/lib/periode-konten";
+import { formatDate } from "@/lib/date";
 
 /**
  * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, Laporan Harian,
@@ -30,6 +32,8 @@ export type ContentItemMetric = {
   retention_rate_3s: number;
   engagement_rate: number;
   is_viral: boolean;
+  /** Dikecualikan dari KPI oleh Leader Sosmed / SPV (mis. video iklan). */
+  kecualikan_kpi?: boolean;
 };
 
 export type FollowerMini = {
@@ -58,6 +62,12 @@ const bulat = (n: number) => Math.round(n * 10) / 10;
 export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   if (ind.source !== "otomatis" && ind.source !== "semi_otomatis") return null;
   const nama = ind.name.toLowerCase();
+  // Indikator per konten memakai rentang konten yang digeser 7 hari (lib/periode-konten).
+  const rk = rentangKonten(d.start, d.end);
+  const kontenDinilai = () => (d.contentMetrics ?? []).filter((c) =>
+    !c.kecualikan_kpi && c.publish_at && dalam(wib(c.publish_at), rk.start, rk.end)
+  );
+  const ket = ` (konten tayang ${formatDate(rk.start)}–${formatDate(rk.end)})`;
 
   // 0. Akurasi revisi / penurunan major revision: nilai revisi rumus qc-dashboard
   //    (No Revisi 1, Minor 0,5, Major 0) dari karya yang di-ACC leader di periode ini.
@@ -114,41 +124,33 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
 
   // 6. Konten viral: IG >= 30K, TikTok >= 100K (Cindy, Mario, Zakki, Sulton, Bayu, Dewi)
   if (/konten viral|winning content/.test(nama)) {
-    const cms = (d.contentMetrics ?? []).filter((c) =>
-      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
-    );
+    const cms = kontenDinilai();
     const viral = cms.filter((c) => c.is_viral);
-    return { nilai: viral.length, info: `${viral.length} dari ${cms.length} konten viral di periode ini` };
+    return { nilai: viral.length, info: `${viral.length} dari ${cms.length} konten viral${ket}` };
   }
 
   // 7. Konten dengan ER ≥4% / Posting IG dengan ER ≥4% (Cindy, Mario, Dewi, Zakki)
   if (/er ≥4%|er >=4%|er ≥ 4%|er >= 4%/.test(nama)) {
-    let cms = (d.contentMetrics ?? []).filter((c) =>
-      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
-    );
+    let cms = kontenDinilai();
     if (/posting ig|instagram/.test(nama)) {
       cms = cms.filter((c) => c.platform === "instagram");
     }
     const passed = cms.filter((c) => c.engagement_rate >= 4);
-    return { nilai: passed.length, info: `${passed.length} dari ${cms.length} konten memiliki ER ≥ 4%` };
+    return { nilai: passed.length, info: `${passed.length} dari ${cms.length} konten memiliki ER ≥ 4%${ket}` };
   }
 
   // 8. Visual impact (save + share ≥30) (Zakki)
   if (/visual impact|save \+ share/.test(nama)) {
-    const cms = (d.contentMetrics ?? []).filter((c) =>
-      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
-    );
+    const cms = kontenDinilai();
     const passed = cms.filter((c) => (c.saves + c.shares) >= 30);
-    return { nilai: passed.length, info: `${passed.length} konten dengan save + share ≥ 30` };
+    return { nilai: passed.length, info: `${passed.length} konten dengan save + share ≥ 30${ket}` };
   }
 
   // 9. Hook retention 3 detik ≥30% (Cindy)
   if (/hook retention/.test(nama)) {
-    const cms = (d.contentMetrics ?? []).filter((c) =>
-      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
-    );
+    const cms = kontenDinilai();
     const passed = cms.filter((c) => c.retention_rate_3s >= 30);
-    return { nilai: passed.length, info: `${passed.length} video dengan hook 3s ≥ 30%` };
+    return { nilai: passed.length, info: `${passed.length} video dengan hook 3s ≥ 30%${ket}` };
   }
 
   // 10. Pertumbuhan follower (Dewi, Mario)
@@ -162,14 +164,12 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
 
   // 11. Avg views (Mario, Cindy)
   if (/avg views|rata-rata views/.test(nama)) {
-    let cms = (d.contentMetrics ?? []).filter((c) =>
-      c.publish_at && dalam(wib(c.publish_at), d.start, d.end)
-    );
+    let cms = kontenDinilai();
     if (/instagram|ig/.test(nama)) cms = cms.filter((c) => c.platform === "instagram");
     else if (/tiktok/.test(nama)) cms = cms.filter((c) => c.platform === "tiktok");
     if (!cms.length) return null;
     const avg = Math.round(cms.reduce((sum, c) => sum + c.views, 0) / cms.length);
-    return { nilai: avg, info: `Rata-rata ${avg} views dari ${cms.length} konten` };
+    return { nilai: avg, info: `Rata-rata ${avg} views dari ${cms.length} konten${ket}` };
   }
 
   return null;

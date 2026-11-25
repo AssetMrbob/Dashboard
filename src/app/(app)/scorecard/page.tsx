@@ -9,6 +9,7 @@ import type { ContentMetrics, FollowerMetric, KpiIndicator, KpiRealisasi, Period
 import { cekError } from "@/lib/query-error";
 import { usulanOtomatis, type Usulan } from "@/lib/kpi-otomatis";
 import { erPostingan } from "@/lib/social-posts";
+import { rentangKonten } from "@/lib/periode-konten";
 import { Scorecard } from "./scorecard";
 
 export const metadata = { title: "KPI Scorecard" };
@@ -39,6 +40,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
   // Angka usulan otomatis dari To-do, Project, Laporan Harian, dan Performa Konten.
   const usulan: Record<string, Usulan> = {};
   if (period && (indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis")) {
+    const rk = rentangKonten(period.start_date, period.end_date); // konten digeser 7 hari
     const [t, pr, lp, ot, ci, cm, fm, qc, sp] = await Promise.all([
       supabase.from("todos").select("done,done_at,deadline,date,output_type,category,is_idea,approval")
         .eq("user_id", user.id)
@@ -48,21 +50,25 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
       supabase.from("daily_reports").select("date").eq("user_id", user.id).gte("date", period.start_date).lte("date", period.end_date),
       user.team_id ? supabase.from("output_types").select("name").eq("team_id", user.team_id) : Promise.resolve({ data: [], error: null }),
       supabase.from("content_items").select("id,platform,format,pic_id,publish_at")
-        .gte("publish_at", `${period.start_date}T00:00:00+07:00`)
-        .lte("publish_at", `${period.end_date}T23:59:59+07:00`),
+        .gte("publish_at", `${rk.start}T00:00:00+07:00`)
+        .lte("publish_at", `${rk.end}T23:59:59+07:00`),
       supabase.from("content_metrics").select("*"),
       supabase.from("follower_metrics").select("*").gte("recorded_date", period.start_date).lte("recorded_date", period.end_date),
       supabase.from("qc_items").select("jenis,acc_at").eq("creator_id", user.id)
         .gte("acc_at", `${period.start_date}T00:00:00+07:00`)
         .lte("acc_at", `${period.end_date}T23:59:59+07:00`).limit(2000),
-      // Postingan Metricool yang belum ada di Kalender Konten (yang sudah ada terhitung lewat content_metrics).
-      supabase.from("social_posts").select("platform,kind,published_at,views,reach,likes,comments,shares,saves,engagement_rate,engagement_rate_reach,is_viral")
-        .is("content_item_id", null)
-        .gte("published_at", `${period.start_date}T00:00:00+07:00`)
-        .lte("published_at", `${period.end_date}T23:59:59+07:00`).limit(2000),
+      // Postingan Metricool di rentang konten (untuk yang belum ada di kalender & tanda dikecualikan).
+      supabase.from("social_posts").select("content_item_id,platform,kind,published_at,views,reach,likes,comments,shares,saves,engagement_rate,engagement_rate_reach,is_viral,kecualikan_kpi")
+        .gte("published_at", `${rk.start}T00:00:00+07:00`)
+        .lte("published_at", `${rk.end}T23:59:59+07:00`).limit(2000),
     ]);
     cekError(t.error, "to-do"); cekError(pr.error, "project"); cekError(lp.error, "laporan"); cekError(ot.error, "jenis output"); cekError(qc.error, "QC");
     
+    type SpMini = { content_item_id: string | null; platform: string; kind: string; published_at: string; views: number; reach: number; likes: number;
+      comments: number; shares: number; saves: number; engagement_rate: number; engagement_rate_reach: number; is_viral: boolean; kecualikan_kpi: boolean };
+    const spRows = (sp.data ?? []) as SpMini[];
+    // Konten kalender yang postingannya dikecualikan dari KPI (mis. video iklan).
+    const dikecualikan = new Set(spRows.filter((p) => p.kecualikan_kpi && p.content_item_id).map((p) => p.content_item_id!));
     const cmMap = new Map(((cm.data ?? []) as ContentMetrics[]).map((m) => [m.content_item_id, m]));
     const contentMetrics = (ci.data ?? []).map((item: { id: string; platform: string; format: string | null; pic_id: string | null; publish_at: string | null }) => {
       const m = cmMap.get(item.id);
@@ -81,12 +87,12 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
         retention_rate_3s: Number(m?.retention_rate_3s ?? 0),
         engagement_rate: Number(m?.engagement_rate ?? 0),
         is_viral: Boolean(m?.is_viral ?? false),
+        kecualikan_kpi: dikecualikan.has(item.id),
       };
     });
 
-    type SpMini = { platform: string; kind: string; published_at: string; views: number; reach: number; likes: number;
-      comments: number; shares: number; saves: number; engagement_rate: number; engagement_rate_reach: number; is_viral: boolean };
-    for (const p of (sp.data ?? []) as SpMini[]) {
+    // Postingan Metricool yang belum ada di Kalender Konten (yang sudah ada terhitung lewat content_metrics).
+    for (const p of spRows.filter((x) => !x.content_item_id)) {
       contentMetrics.push({
         platform: p.platform,
         format: p.kind === "feed" ? "carousel" : "reels_video",
@@ -96,6 +102,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
         comments: Number(p.comments), shares: Number(p.shares), saves: Number(p.saves),
         watch_time_seconds: 0, retention_rate_3s: 0,
         engagement_rate: erPostingan(p), is_viral: Boolean(p.is_viral),
+        kecualikan_kpi: Boolean(p.kecualikan_kpi),
       });
     }
 

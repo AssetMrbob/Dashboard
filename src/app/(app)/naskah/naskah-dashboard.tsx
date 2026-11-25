@@ -14,6 +14,8 @@ import type { ContentItem, Platform } from "@/lib/content";
 import { PageHeader } from "@/components/page-header";
 import { pesanError } from "@/lib/errors";
 import { Dialog } from "@/components/dialog";
+import { useSort } from "@/lib/use-sort";
+import { SortTh } from "@/components/sort-th";
 
 const NASKAH_CATEGORIES = [
   { id: "semua", label: "Semua Kategori" },
@@ -153,6 +155,16 @@ export function NaskahDashboard({ me, members, items }: NaskahDashboardProps) {
       return true;
     });
   }, [items, search, filterCategory, filterCreator, creatorMap]);
+
+  // Urutkan tabel (tampilan daftar) lewat klik judul kolom.
+  const tabel = useSort(filtered, {
+    nama: (i) => i.title,
+    kategori: (i) => (i.source === "request" ? "Request" : i.platform),
+    pembuat: (i) => creatorMap.get(i.created_by ?? "")?.nickname ?? null,
+    sumber: (i) => (i.publish_at ? "Kalender" : "Request Mandiri"),
+    status: (i) => (i.script_status === "naskah_acc" ? "ACC" : i.script_status === "revisi" ? "Revisi" : "Draft"),
+    tanggal: (i) => i.updated_at,
+  });
 
   // Handler buat dokumen baru
   const handleCreateDocument = async (e: React.FormEvent) => {
@@ -430,16 +442,16 @@ export function NaskahDashboard({ me, members, items }: NaskahDashboardProps) {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-line bg-sunken/60 text-[11px] font-black uppercase tracking-wider text-muted">
-                <th className="py-3 px-4">Nama Naskah</th>
-                <th className="py-3 px-3">Kategori</th>
-                <th className="py-3 px-3">Pembuat</th>
-                <th className="py-3 px-3">Sumber</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3 text-right">Akses & Tanggal</th>
+                <SortTh className="py-3 px-4" label="Nama Naskah" k="nama" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="py-3 px-3" label="Kategori" k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="py-3 px-3" label="Pembuat" k="pembuat" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="py-3 px-3" label="Sumber" k="sumber" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="py-3 px-3" label="Status" k="status" sort={tabel.sort} onSort={tabel.toggle} />
+                <SortTh className="py-3 px-3 text-right" label="Akses & Tanggal" k="tanggal" sort={tabel.sort} onSort={tabel.toggle} />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {filtered.map((item) => {
+              {tabel.sorted.map((item) => {
                 const creator = creatorMap.get(item.created_by ?? "");
                 const isFromCalendar = Boolean(item.publish_at);
                 const canEdit =

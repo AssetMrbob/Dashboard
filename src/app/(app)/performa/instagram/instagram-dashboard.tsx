@@ -32,7 +32,13 @@ import {
   InteractionBreakdown,
   AiInsightCard,
 } from "@/components/social-charts";
-import { isVirtualItem } from "@/lib/social-posts";
+import { isVirtualItem, type PostInfo } from "@/lib/social-posts";
+import { rentangKonten } from "@/lib/periode-konten";
+import { useSort } from "@/lib/use-sort";
+import { SortTh } from "@/components/sort-th";
+
+const tanggalWib = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
 const fmt = (n: number, d = 0) =>
   new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);
@@ -63,6 +69,7 @@ export function InstagramDashboard({
   periods,
   currentPeriod,
   items,
+  postInfo,
   metrics,
   followers,
 }: {
@@ -72,6 +79,7 @@ export function InstagramDashboard({
   periods: Period[];
   currentPeriod: Period | null;
   items: ContentItem[];
+  postInfo: Record<string, PostInfo>;
   metrics: ContentMetrics[];
   followers: FollowerMetric[];
 }) {
@@ -118,18 +126,23 @@ export function InstagramDashboard({
     () => periods.find((p) => p.id === selectedPeriodId) ?? currentPeriod,
     [periods, selectedPeriodId, currentPeriod]
   );
+  const rk = useMemo(
+    () => (selectedPeriod ? rentangKonten(selectedPeriod.start_date, selectedPeriod.end_date) : null),
+    [selectedPeriod]
+  );
 
   // Filter khusus Instagram dalam periode terpilih
   const igItems = useMemo(() => {
     return items.filter((item) => {
       if (item.platform !== "instagram" && item.platform !== "ig_story") return false;
-      if (selectedPeriod && item.publish_at) {
-        const d = item.publish_at.slice(0, 10);
-        if (d < selectedPeriod.start_date || d > selectedPeriod.end_date) return false;
+      // Konten dinilai memakai rentang yang digeser 7 hari (lib/periode-konten).
+      if (rk && item.publish_at) {
+        const d = tanggalWib(item.publish_at);
+        if (d < rk.start || d > rk.end) return false;
       }
       return true;
     });
-  }, [items, selectedPeriod]);
+  }, [items, rk]);
 
   // Statistik Ringkasan
   const stats = useMemo(() => {
@@ -144,6 +157,7 @@ export function InstagramDashboard({
 
     for (const item of igItems) {
       const m = metricsMap.get(item.id);
+      if (postInfo[item.id]?.kecualikan) continue; // dikecualikan dari KPI
       if (m && m.views > 0) {
         totalViews += m.views;
         totalReach += m.reach;
@@ -181,11 +195,47 @@ export function InstagramDashboard({
       latestFollowers: latestIg?.followers_count ?? 0,
       netGrowth,
     };
-  }, [igItems, metricsMap, followers, selectedPeriod]);
+  }, [igItems, metricsMap, followers, selectedPeriod, postInfo]);
 
   const canEdit =
     me.role === "super_admin" ||
     (me.team_id && teams.find((t) => t.id === me.team_id)?.name === "Sosmed");
+
+  // Urutkan tabel lewat klik judul kolom.
+  const tabel = useSort<ContentItem>(igItems, {
+    konten: (i) => i.title,
+    tanggal: (i) => i.publish_at,
+    pic: (i) => (i.pic_id ? memberMap.get(i.pic_id)?.nickname ?? null : null),
+    views: (i) => metricsMap.get(i.id)?.views ?? null,
+    reach: (i) => metricsMap.get(i.id)?.reach ?? null,
+    likes: (i) => metricsMap.get(i.id)?.likes ?? null,
+    interaksi: (i) => { const m = metricsMap.get(i.id); return m ? m.likes + m.comments + m.shares + m.saves : null; },
+    er: (i) => metricsMap.get(i.id)?.engagement_rate ?? null,
+    hook: (i) => metricsMap.get(i.id)?.retention_rate_3s ?? null,
+    watch: (i) => metricsMap.get(i.id)?.watch_time_seconds ?? null,
+    viral: (i) => metricsMap.get(i.id)?.is_viral ?? null,
+    sumber: (i) => `${metricsMap.get(i.id)?.sumber ?? "manual"}${postInfo[i.id]?.kecualikan ? " dikecualikan" : ""}`,
+  });
+
+  // Dewi (Leader Sosmed) dan Bayu (SPV) boleh mengecualikan postingan dari KPI, mis. video iklan.
+  const canKecualikan =
+    me.role === "super_admin" ||
+    (me.role === "leader" && teams.find((t) => t.id === me.team_id)?.name === "Sosmed");
+
+  async function toggleKecualikan(itemId: string) {
+    const info = postInfo[itemId];
+    if (!info) return;
+    setMsg("");
+    setBusy(itemId);
+    const { error } = await supabase.rpc("set_kecualikan_kpi", {
+      p_post: info.postId,
+      p_kecualikan: !info.kecualikan,
+      p_alasan: "",
+    });
+    setBusy(null);
+    if (error) return setMsg(`Gagal mengubah status KPI. ${pesanError(error)}`);
+    startTransition(() => router.refresh());
+  }
 
   function openMetricModal(item: ContentItem) {
     const m = metricsMap.get(item.id);
@@ -286,7 +336,7 @@ export function InstagramDashboard({
     <div className="space-y-6">
       <PageHeader
         title="Performa Instagram"
-        subtitle="Analisis capaian penayangan Reels, engagement rate, konten viral, dan pertumbuhan follower Instagram."
+        subtitle={`Analisis capaian penayangan Reels, engagement rate, konten viral, dan pertumbuhan follower Instagram.${rk ? ` Konten dinilai: tayang ${formatDate(rk.start)} – ${formatDate(rk.end)} (min. 7 hari).` : ""}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -452,14 +502,14 @@ export function InstagramDashboard({
               <thead>
                 <tr className="border-b border-line bg-sunken/60 text-xs font-extrabold uppercase tracking-wider text-muted">
                   <th className="py-3.5 px-4 w-10 text-center">#</th>
-                  <th className="py-3.5 px-4 min-w-[260px]">Konten</th>
-                  <th className="py-3.5 px-4 w-28">PIC Eksekutor</th>
-                  <th className="py-3.5 px-4 w-28 text-right">Views</th>
-                  <th className="py-3.5 px-4 w-28 text-right">Reach</th>
-                  <th className="py-3.5 px-4 w-28 text-right">Interaksi</th>
-                  <th className="py-3.5 px-4 w-24 text-right">ER %</th>
-                  <th className="py-3.5 px-4 w-24 text-center">Viral</th>
-                  <th className="py-3.5 px-4 w-24">Sumber</th>
+                  <SortTh className="py-3.5 px-4 min-w-[260px]" label="Konten" k="konten" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh className="py-3.5 px-4 w-28" label="PIC Eksekutor" k="pic" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh className="py-3.5 px-4 w-28 text-right" label="Views" k="views" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh className="py-3.5 px-4 w-28 text-right" label="Reach" k="reach" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh className="py-3.5 px-4 w-28 text-right" label="Interaksi" k="interaksi" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh className="py-3.5 px-4 w-24 text-right" label="ER %" k="er" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh className="py-3.5 px-4 w-24 text-center" label="Viral" k="viral" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh className="py-3.5 px-4 w-24" label="Sumber" k="sumber" sort={tabel.sort} onSort={tabel.toggle} />
                   <th className="py-3.5 px-4 w-32 text-center">Aksi</th>
                 </tr>
               </thead>
@@ -471,14 +521,14 @@ export function InstagramDashboard({
                     </td>
                   </tr>
                 ) : (
-                  igItems.map((item, idx) => {
+                  tabel.sorted.map((item, idx) => {
                     const m = metricsMap.get(item.id);
                     const pic = item.pic_id ? memberMap.get(item.pic_id) : null;
                     const er = m ? m.engagement_rate : 0;
                     const viral = m ? m.is_viral : false;
 
                     return (
-                      <tr key={item.id} className="hover:bg-sunken/30 transition-colors">
+                      <tr key={item.id} className={clsx("hover:bg-sunken/30 transition-colors", postInfo[item.id]?.kecualikan && "opacity-50")}>
                         <td className="py-3.5 px-4 text-center text-xs text-muted font-bold tabular-nums">
                           {idx + 1}
                         </td>
@@ -586,6 +636,7 @@ export function InstagramDashboard({
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <span className="text-[11px] font-bold text-muted uppercase">
                             {m?.sumber ?? "Manual"}
+                            {postInfo[item.id]?.kecualikan && " · dikecualikan"}
                           </span>
                         </td>
 
@@ -599,6 +650,17 @@ export function InstagramDashboard({
                             >
                               <Pencil className="size-3" />
                               {m ? "Ubah" : "Input"}
+                            </button>
+                          )}
+                          {canKecualikan && postInfo[item.id] && (
+                            <button
+                              type="button"
+                              className="btn-outline h-7 px-2.5 text-xs font-bold inline-flex items-center gap-1 cursor-pointer rounded-lg ml-1"
+                              disabled={busy === item.id}
+                              title={postInfo[item.id].kecualikan ? "Hitung lagi di KPI" : "Kecualikan dari KPI (mis. video iklan)"}
+                              onClick={() => toggleKecualikan(item.id)}
+                            >
+                              {postInfo[item.id].kecualikan ? "Hitung lagi" : "Kecualikan"}
                             </button>
                           )}
                         </td>

@@ -115,3 +115,33 @@ describe("akurasi revisi dari QC", () => {
   });
   it("tanpa karya ACC = tidak ada usulan", () => expect(usulanOtomatis(ind, base)).toBeNull());
 });
+
+import { rentangKonten } from "@/lib/periode-konten";
+
+describe("rentang konten digeser 7 hari (keputusan Owner 25 Nov 2026)", () => {
+  it("periode transisi 10 Nov – 7 Des: konten 10 – 30 Nov", () => {
+    expect(rentangKonten("2026-11-10", "2026-12-07")).toEqual({ start: "2026-11-10", end: "2026-11-30" });
+  });
+  it("periode berikutnya 8 Des – 4 Jan: konten 1 – 28 Des (bersambung, tanpa celah)", () => {
+    expect(rentangKonten("2026-12-08", "2027-01-04")).toEqual({ start: "2026-12-01", end: "2026-12-28" });
+  });
+  it("periode lama sebelum aturan: tidak digeser", () => {
+    expect(rentangKonten("2026-10-13", "2026-11-09")).toEqual({ start: "2026-10-13", end: "2026-11-09" });
+  });
+  const cm = (publish_at: string, o: Record<string, unknown> = {}) => ({ platform: "tiktok", format: "reels_video", pic_id: null, publish_at,
+    views: 150000, reach: 0, likes: 10, comments: 0, shares: 0, saves: 0, watch_time_seconds: 0, retention_rate_3s: 0, engagement_rate: 0, is_viral: true, ...o });
+  it("konten viral: konten 6 Des (umur < 7 hari) belum dihitung, yang dikecualikan tidak dihitung", () => {
+    const r = usulanOtomatis(ind("Konten viral (IG >30K, TikTok >100K views)"), {
+      ...base,
+      contentMetrics: [cm("2026-11-17T01:00:00Z"), cm("2026-12-06T01:00:00Z"), cm("2026-11-17T02:00:00Z", { kecualikan_kpi: true })],
+    });
+    expect(r?.nilai).toBe(1);
+    expect(r?.info).toContain("10 Nov");
+  });
+  it("follower tidak digeser: 5 Des tetap dihitung", () => {
+    const r = usulanOtomatis(ind("Pertumbuhan follower IG"), {
+      ...base, followers: [{ platform: "instagram", net_growth: 40, followers_count: 1, recorded_date: "2026-12-05" }],
+    });
+    expect(r?.nilai).toBe(40);
+  });
+});

@@ -2,7 +2,7 @@ import clsx from "clsx";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DailyReport, Profile, Team } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
-import { Avatar } from "@/components/avatar";
+import { RekapTable } from "./rekap-table";
 import { DisciplineGrid, TrendChart } from "@/components/charts";
 import { InsightList, KpiStrip } from "@/components/kpi-strip";
 import { visibleMembers } from "@/lib/members";
@@ -100,114 +100,16 @@ export async function RekapLaporanAdmin({ supabase, teams }: { supabase: Supabas
 
       <Panel title="Performa & Disiplin per Anggota">
         <div className="overflow-x-auto -mx-1 px-1">
-          <table className="w-full text-sm min-w-[700px] border-collapse">
-            <thead>
-              <tr className="border-b border-line text-muted text-xs uppercase tracking-wider text-left bg-sunken/40">
-                <th scope="col" className="py-3 px-3 font-semibold">Anggota</th>
-                <th scope="col" className="py-3 px-3 font-semibold">Hari Ini</th>
-                <th scope="col" className="py-3 px-3 font-semibold">No Revisi (Selesai)</th>
-                <th scope="col" className="py-3 px-3 font-semibold text-center">Output ACC</th>
-                <th scope="col" className="py-3 px-3 font-semibold">Nilai Disiplin</th>
-                <th scope="col" className="py-3 px-3 font-semibold text-right">Problem (14 Hari)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {d.stats.map((s) => {
-                const prob = problemReports.filter((r) => r.user_id === s.id).length;
-                const sent = sentToday.has(s.id);
-                const isBagus = s.discipline >= 90;
-                const isDisiplin = s.discipline >= 75;
-
-                return (
-                  <tr key={s.id} className="hover:bg-sunken/40 transition-colors">
-                    <th scope="row" className="py-3 px-3 text-left font-normal">
-                      <span className="inline-flex items-center gap-3">
-                        <Avatar name={s.nickname} url={s.avatar} size={32} className="ring-1 ring-emerald-500/30 shrink-0" />
-                        <span className="min-w-0">
-                          <span className="font-extrabold text-main block leading-tight truncate">{s.nickname}</span>
-                          <span className="text-xs text-muted truncate block">{s.job}</span>
-                        </span>
-                      </span>
-                    </th>
-
-                    <td className="py-3 px-3">
-                      {!isWorkday ? (
-                        <span className="text-xs text-muted font-medium">Libur</span>
-                      ) : sent ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                          ✓ Sudah lapor
-                        </span>
-                      ) : (
-                        <span
-                          className={clsx(
-                            "inline-flex items-center gap-1 text-xs font-bold",
-                            pastDone ? "text-merah" : "text-amber-500"
-                          )}
-                        >
-                          {pastDone ? "⚠ Lewat 16.30" : "Belum lapor"}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-3 px-3 tabular-nums">
-                      <span className="font-black text-emerald-700 dark:text-emerald-400">
-                        {s.periodDone}
-                      </span>
-                      <span className="text-xs text-muted font-medium ml-1">
-                        / {s.periodTotal || s.periodDone} to-do
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-3 tabular-nums text-center">
-                      <span className="font-black text-amber-500 dark:text-amber-400">
-                        {s.approved}
-                      </span>
-                      <span className="text-xs text-muted font-medium ml-1">
-                        / {s.outputs}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
-                          {s.discipline}%
-                        </span>
-                        <span
-                          className={clsx(
-                            "px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border",
-                            isBagus
-                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                              : isDisiplin
-                              ? "bg-kobalt-soft text-kobalt border-kobalt/30"
-                              : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                          )}
-                        >
-                          {isBagus ? "BAGUS" : isDisiplin ? "DISIPLIN" : "CUKUP"}
-                        </span>
-                      </div>
-                    </td>
-
-                    <td className="py-3 px-3 tabular-nums text-right">
-                      {prob > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-merah">
-                          ⚠ {prob} kendala
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted font-medium">Nihil</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-              {d.stats.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-muted text-xs">
-                    Belum ada anggota yang wajib lapor.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <RekapTable
+            isWorkday={isWorkday}
+            pastDone={pastDone}
+            rows={d.stats.map((s) => ({
+              id: s.id, nickname: s.nickname, avatar: s.avatar ?? null, job: s.job ?? "",
+              sent: sentToday.has(s.id), prob: problemReports.filter((r) => r.user_id === s.id).length,
+              periodDone: s.periodDone, periodTotal: s.periodTotal, approved: s.approved, outputs: s.outputs,
+              discipline: s.discipline,
+            }))}
+          />
         </div>
       </Panel>
 

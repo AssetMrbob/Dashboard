@@ -63,7 +63,7 @@ export default async function TikTokPage({
 
   cekError(itemsRes.error, "konten");
   const followers = followersRes.data ?? [];
-  const { items, metrics } = mergeSocialPosts(
+  const { items, metrics, postInfo } = mergeSocialPosts(
     itemsRes.data ?? [],
     metricsRes.data ?? [],
     postsRes.data ?? []
@@ -77,6 +77,7 @@ export default async function TikTokPage({
       periods={periods ?? []}
       currentPeriod={currentPeriod}
       items={items}
+      postInfo={postInfo}
       metrics={metrics}
       followers={followers}
     />

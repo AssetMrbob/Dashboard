@@ -19,6 +19,8 @@ const post = (over: Partial<SocialPost> = {}): SocialPost => ({
   is_viral: false,
   content_item_id: null,
   fetched_at: "2026-11-25T00:13:00Z",
+  kecualikan_kpi: false,
+  kecualikan_alasan: "",
   ...over,
 });
 
