@@ -11,7 +11,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import {
-  CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, looksLikeLink,
+  CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, looksLikeLink, cekLinkPostingan,
   type ContentItem, type ContentStatus, type Format, type Person, type Platform, type ProductionStatus, type ScriptStatus, type ThumbnailStatus,
 } from "@/lib/content";
 import { Avatar } from "@/components/avatar";
@@ -113,7 +113,7 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
   const reload = useLeaveGuard(() => Boolean(pending.current) || busy() || titleValue() !== cRef.current.title, flushAll);
 
   function setStatus(v: ContentStatus | null) {
-    if (v === "published" && !c.post_url) { setLinkErr(""); setLinkPrompt(true); return; }
+    if (v === "published" && (!c.post_url || cekLinkPostingan(c.platform, c.post_url))) { setLinkErr(""); setLinkPrompt(true); return; }
     void save({ content_status: v });
   }
 
@@ -123,6 +123,11 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
     const current = (c[field] ?? "") as string;
     if (v === current) return;
     if (v && (strict ? !isHttpUrl(v) : looksLikeLink(v) && !isHttpUrl(v))) { setErr(LINK_SALAH); return; }
+    // Konten Published: link wajib ada dan harus link postingan asli (untuk data Metricool).
+    if (field === "post_url" && c.content_status === "published") {
+      const salah = cekLinkPostingan(c.platform, v);
+      if (salah) { setErr(salah); return; }
+    }
     setErr("");
     void save(field === "post_url" ? { post_url: v || null } : { [field]: v });
   }
@@ -279,7 +284,8 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
         <form className="px-5 pb-5 pt-3 space-y-3" noValidate onSubmit={async (e) => {
           e.preventDefault();
           const v = link.trim();
-          if (!isHttpUrl(v)) { setLinkErr(v ? LINK_SALAH : "Link postingan belum diisi."); return; }
+          const salah = cekLinkPostingan(c.platform, v);
+          if (salah) { setLinkErr(salah); return; }
           setLinkErr("");
           if (await save({ post_url: v, content_status: "published" })) setLinkPrompt(false);
           else setLinkErr("Belum tersimpan. Periksa koneksi lalu coba lagi.");

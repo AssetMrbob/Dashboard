@@ -53,6 +53,25 @@ export function isHttpUrl(s: string) {
   catch { return false; }
 }
 
+/**
+ * Link postingan untuk konten Published (keputusan Owner 25 Nov 2026): harus link postingan asli
+ * supaya tersambung ke data Metricool. Instagram: /p/, /reel/, /tv/. TikTok: /video/<angka>.
+ * IG Story: link instagram.com apa pun. YouTube: link http(s) apa pun.
+ * Mengembalikan pesan salah, atau null kalau link sudah benar.
+ */
+export function cekLinkPostingan(platform: Platform, url: string): string | null {
+  const v = url.trim();
+  if (!v) return "Link postingan belum diisi.";
+  if (!isHttpUrl(v)) return "Link harus diawali https://, misalnya https://www.instagram.com/p/…";
+  if (platform === "instagram" && !/^https?:\/\/(www\.)?instagram\.com\/(p|reels?|tv)\/[A-Za-z0-9_-]+/i.test(v))
+    return "Pakai link postingan Instagram, misalnya https://www.instagram.com/p/… atau /reel/…";
+  if (platform === "ig_story" && !/^https?:\/\/(www\.)?instagram\.com\//i.test(v))
+    return "Pakai link dari instagram.com.";
+  if (platform === "tiktok" && !/^https?:\/\/(www\.|m\.)?tiktok\.com\/.*\/video\/[0-9]+/i.test(v))
+    return "Pakai link video TikTok, misalnya https://www.tiktok.com/@akun/video/123…";
+  return null;
+}
+
 /** Isian bebas yang terlihat seperti link (mis. "www…" atau "xxx://…"), untuk kolom "link atau catatan". */
 export const looksLikeLink = (s: string) => /^(www\.|[a-z][a-z0-9+.-]*:\/\/|javascript:|data:|vbscript:)/i.test(s.trim()) || /^[^\s]+\.[a-z]{2,}(\/\S*)?$/i.test(s.trim());
 

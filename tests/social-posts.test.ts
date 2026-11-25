@@ -58,3 +58,24 @@ describe("mergeSocialPosts", () => {
     expect(items[0].format).toBe("carousel");
   });
 });
+
+import { cekLinkPostingan } from "@/lib/content";
+
+describe("cekLinkPostingan (Published wajib link postingan asli)", () => {
+  it("Instagram: hanya link postingan /p/ /reel/ /tv/", () => {
+    expect(cekLinkPostingan("instagram", "https://www.instagram.com/p/DgH59HCkse4/")).toBeNull();
+    expect(cekLinkPostingan("instagram", "https://instagram.com/reel/DgCxP8HvBiN/?igsh=abc")).toBeNull();
+    expect(cekLinkPostingan("instagram", "https://drive.google.com/file/d/abc")).not.toBeNull();
+    expect(cekLinkPostingan("instagram", "https://www.instagram.com/mrbobkampunginggris/")).not.toBeNull();
+    expect(cekLinkPostingan("instagram", "")).toBe("Link postingan belum diisi.");
+  });
+  it("TikTok: hanya link /video/<angka>", () => {
+    expect(cekLinkPostingan("tiktok", "https://www.tiktok.com/@mrbob/video/7312345678901234567")).toBeNull();
+    expect(cekLinkPostingan("tiktok", "https://vt.tiktok.com/ZSabc/")).not.toBeNull();
+  });
+  it("IG Story: link instagram.com apa pun; YouTube bebas", () => {
+    expect(cekLinkPostingan("ig_story", "https://www.instagram.com/stories/mrbob/123/")).toBeNull();
+    expect(cekLinkPostingan("ig_story", "https://example.com/x")).not.toBeNull();
+    expect(cekLinkPostingan("youtube", "https://youtu.be/abc")).toBeNull();
+  });
+});
