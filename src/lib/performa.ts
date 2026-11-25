@@ -54,6 +54,8 @@ export interface Konten {
   dikecualikan: boolean;
   /** false bila angka metriknya belum diisi. */
   adaMetrik: boolean;
+  /** false bila konten belum punya link di Kalender Konten pada periode yang mewajibkannya. */
+  kpiEligible?: boolean;
   /** Nama PIC dari Kalender Konten; kosong bila belum diisi. */
   pic?: string | null;
 }

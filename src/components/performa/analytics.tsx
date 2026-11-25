@@ -141,7 +141,8 @@ export function PerformaAnalytics({
   const postPerHari = hariLewat ? konten.length / hariLewat : null;
   const bersihPerHari = r.totalBersih !== null && r.hariBersih ? r.totalBersih / r.hariBersih : null;
   const bersihPerPost = r.totalBersih !== null && konten.length ? r.totalBersih / konten.length : null;
-  const capaian = ig ? followerBersihKpi : dipakai.length ? dipakai.reduce((s, k) => s + k.likes, 0) : null;
+  const kontenKpi = dipakai.filter((k) => k.kpiEligible !== false);
+  const capaian = ig ? followerBersihKpi : kontenKpi.length ? kontenKpi.reduce((s, k) => s + k.likes, 0) : null;
   const targetKpi = ig ? targetFollower : targetLikes;
   const progres = capaian !== null && targetKpi ? Math.max(0, Math.min(100, (capaian / targetKpi) * 100)) : 0;
 
@@ -310,7 +311,7 @@ export function PerformaAnalytics({
         </div>
 
         {ig && targetFollower && <TargetFollower followers={followers} platform={platform} periode={periode} target={targetFollower} />}
-        {!ig && targetLikes && <TargetLikes konten={dipakai} rentang={rentang} today={today} target={targetLikes} />}
+        {!ig && targetLikes && <TargetLikes konten={kontenKpi} rentang={rentang} today={today} target={targetLikes} />}
         {ig && <StoryVsFollower hari={hari} />}
 
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
