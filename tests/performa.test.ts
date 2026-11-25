@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { buatInsight, judulDariCaption, perFormat, ringkasFollower, skala, susunHarian, type Konten, type SocialDaily } from "@/lib/performa";
+import {
+  bagikanPer1000,
+  buatInsight,
+  capaianPerPic,
+  judulDariCaption,
+  kumulatifVsTarget,
+  netKpi,
+  perFormat,
+  ringkasFollower,
+  skala,
+  susunHarian,
+  waktuPosting,
+  type Konten,
+  type SocialDaily,
+} from "@/lib/performa";
 import type { FollowerMetric } from "@/lib/types";
 
 const hariAkun = (metric_date: string, over: Partial<SocialDaily> = {}): SocialDaily => ({
@@ -142,5 +156,94 @@ describe("skala sumbu", () => {
   });
   it("tidak error bila min = max", () => {
     expect(skala(5, 5).tanda.length).toBeGreaterThan(1);
+  });
+});
+
+const catatan = (recorded_date: string, net_growth: number, over: Partial<FollowerMetric> = {}) =>
+  ({ platform: "instagram", recorded_date, net_growth, followers_count: 0, stories_count: null, catatan: "Metricool", ...over }) as FollowerMetric;
+
+describe("angka kosong dari Metricool", () => {
+  it("0 masuk 0 keluar tanpa total followers dianggap belum diketahui", () => {
+    const h = susun([hariAkun("2026-11-25", { gained: 0, lost: 0, views: 10 })], { followers: [catatan("2026-11-25", 0)] });
+    expect(h.at(-1)).toMatchObject({ date: "2026-11-25", gained: null, lost: null, net: null });
+  });
+  it("hari yang isinya hanya nol kosong tidak ditampilkan", () => {
+    const h = susun([hariAkun("2026-11-10", { followers: 100 }), hariAkun("2026-11-11", { gained: 0, lost: 0 })]);
+    expect(h.map((x) => x.date)).toEqual(["2026-11-10"]);
+  });
+  it("0 masuk 0 keluar tetap nol bila total followers ada", () => {
+    const h = susun([hariAkun("2026-11-10", { followers: 100, gained: 0, lost: 0 })]);
+    expect(h[0]).toMatchObject({ gained: 0, lost: 0, net: 0 });
+  });
+  it("netKpi: nol otomatis = belum diketahui, nol manual = nol", () => {
+    expect(netKpi(catatan("2026-11-24", 0))).toBeNull();
+    expect(netKpi(catatan("2026-11-24", 0, { catatan: undefined }))).toBe(0);
+    expect(netKpi(catatan("2026-11-24", -3))).toBe(-3);
+  });
+});
+
+describe("waktuPosting", () => {
+  it("mengelompokkan menurut hari dan jam WIB", () => {
+    // 10 Nov 2026 18:30 UTC = Rabu 11 Nov 01:30 WIB.
+    const sel = waktuPosting([
+      konten({ id: "a", publishAt: "2026-11-10T18:30:00Z", reach: 100 }),
+      konten({ id: "b", publishAt: "2026-11-10T19:00:00Z", reach: 300 }),
+      konten({ id: "c", publishAt: "2026-11-10T11:00:00Z", reach: 50 }),
+      konten({ id: "d", publishAt: "2026-11-10T11:00:00Z", dikecualikan: true }),
+    ]);
+    expect(sel).toContainEqual({ hari: 2, slot: 0, jumlah: 2, rata: 200 });
+    expect(sel).toContainEqual({ hari: 1, slot: 4, jumlah: 1, rata: 50 });
+    expect(sel).toHaveLength(2);
+  });
+  it("memakai views bila ada konten tanpa reach", () => {
+    const [s] = waktuPosting([konten({ reach: 0, views: 700 })]);
+    expect(s.rata).toBe(700);
+  });
+});
+
+describe("bagikanPer1000", () => {
+  it("urut dari yang terbanyak dan melewati yang tidak dihitung", () => {
+    const r = bagikanPer1000([
+      konten({ id: "rendah", reach: 1000, shares: 1, saves: 0 }),
+      konten({ id: "tinggi", reach: 1000, shares: 5, saves: 5 }),
+      konten({ id: "kosong", adaMetrik: false }),
+      konten({ id: "iklan", dikecualikan: true }),
+    ]);
+    expect(r.map((x) => [x.id, x.skor])).toEqual([["tinggi", 10], ["rendah", 1]]);
+  });
+});
+
+describe("capaianPerPic", () => {
+  it("menjumlahkan per PIC dan melewati konten tanpa PIC", () => {
+    const r = capaianPerPic([
+      konten({ pic: "Mario", views: 100, er: 5, viral: true }),
+      konten({ pic: "Mario", views: 200, er: 1 }),
+      konten({ pic: "Dewi", views: 900, er: 4 }),
+      konten({ pic: null }),
+    ]);
+    expect(r).toEqual([
+      { pic: "Dewi", jumlah: 1, views: 900, erRata: 4, lolosEr: 1, viral: 0 },
+      { pic: "Mario", jumlah: 2, views: 300, erRata: 3, lolosEr: 1, viral: 1 },
+    ]);
+  });
+});
+
+describe("kumulatifVsTarget", () => {
+  it("menjumlahkan dari awal periode, membiarkan hari kosong, target berakhir tepat", () => {
+    const k = kumulatifVsTarget({
+      platform: "instagram",
+      start: "2026-11-10",
+      end: "2026-11-13",
+      target: 990,
+      followers: [
+        catatan("2026-11-09", 500),
+        catatan("2026-11-10", 10),
+        catatan("2026-11-11", 0),
+        catatan("2026-11-12", -4),
+        catatan("2026-11-12", 99, { platform: "tiktok" }),
+      ],
+    });
+    expect(k.tercapai).toEqual([10, null, 6, null]);
+    expect(k.garis).toEqual([248, 495, 743, 990]);
   });
 });

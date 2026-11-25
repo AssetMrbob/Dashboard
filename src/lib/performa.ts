@@ -54,6 +54,8 @@ export interface Konten {
   dikecualikan: boolean;
   /** false bila angka metriknya belum diisi. */
   adaMetrik: boolean;
+  /** Nama PIC dari Kalender Konten; kosong bila belum diisi. */
+  pic?: string | null;
 }
 
 export interface Hari {
@@ -136,8 +138,10 @@ export function susunHarian({
     const d = dMap.get(date);
     const f = fMap.get(date) as (FollowerMetric & { stories_count?: number | null }) | undefined;
     const ks = kMap.get(date) ?? [];
-    const gained = angka(d?.gained);
-    const lost = angka(d?.lost);
+    // Metricool mengirim "0 masuk, 0 keluar" untuk hari yang total followernya belum ada: belum diketahui.
+    const belumDiketahui = angka(d?.followers) === null && angka(d?.gained) === 0 && angka(d?.lost) === 0;
+    const gained = belumDiketahui ? null : angka(d?.gained);
+    const lost = belumDiketahui ? null : angka(d?.lost);
     const jumlah = (ambil: (k: Konten) => number) => ks.reduce((s, k) => s + ambil(k), 0);
     return {
       date,
@@ -145,7 +149,7 @@ export function susunHarian({
       following: angka(d?.following),
       gained,
       lost,
-      net: gained !== null && lost !== null ? gained - lost : f && !nolTanpaData(f) ? f.net_growth : null,
+      net: gained !== null && lost !== null ? gained - lost : f ? netKpi(f) : null,
       views: angka(d?.views),
       reach: angka(d?.reach),
       engaged: angka(d?.accounts_engaged),
@@ -166,8 +170,12 @@ export function susunHarian({
   return hari.slice(0, n);
 }
 
-/** Catatan otomatis Metricool menulis 0 bila rincian masuk/keluar belum ada: itu "belum diketahui", bukan nol. */
-const nolTanpaData = (f: FollowerMetric) => f.net_growth === 0 && f.catatan === "Metricool";
+/**
+ * Pertumbuhan dari satu catatan follower_metrics. Catatan otomatis Metricool menulis 0 bila
+ * rincian masuk/keluar belum ada: itu "belum diketahui" (null), bukan nol.
+ */
+export const netKpi = (f: FollowerMetric): number | null =>
+  f.net_growth === 0 && f.catatan === "Metricool" ? null : f.net_growth;
 
 const adaData = (h: Hari) =>
   h.posts > 0 || [h.followers, h.gained, h.lost, h.net, h.views, h.reach, h.engaged, h.stories].some((v) => v !== null);
@@ -383,4 +391,120 @@ export function skala(min: number, max: number, garis = 4) {
   const tanda: number[] = [];
   for (let v = bawah; v <= atas + langkah / 2; v += langkah) tanda.push(Number(v.toFixed(6)));
   return { min: bawah, max: tanda[tanda.length - 1], tanda };
+}
+
+/* ---------- Grafik tambahan ---------- */
+
+export const HARI_SINGKAT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+/** Rentang jam tayang (WIB). */
+export const SLOT_JAM = [
+  { label: "00–09", dari: 0, sampai: 9 },
+  { label: "09–12", dari: 9, sampai: 12 },
+  { label: "12–15", dari: 12, sampai: 15 },
+  { label: "15–18", dari: 15, sampai: 18 },
+  { label: "18–24", dari: 18, sampai: 24 },
+];
+
+const dihitung = (konten: Konten[]) => konten.filter((k) => !k.dikecualikan && k.adaMetrik);
+
+/** Dasar pembanding: reach bila semua konten punya reach, selain itu views (tidak dicampur). */
+export function dasarKonten(konten: Konten[]): "reach" | "views" {
+  const k = dihitung(konten);
+  return k.length > 0 && k.every((x) => x.reach > 0) ? "reach" : "views";
+}
+
+export interface SelWaktu {
+  /** 0 = Senin. */
+  hari: number;
+  slot: number;
+  jumlah: number;
+  rata: number;
+}
+
+/** Rata-rata reach/views menurut hari dan jam tayang (WIB). Hanya sel yang ada kontennya. */
+export function waktuPosting(konten: Konten[]): SelWaktu[] {
+  const dasar = dasarKonten(konten);
+  const map = new Map<string, { hari: number; slot: number; nilai: number[] }>();
+  for (const k of dihitung(konten)) {
+    // Geser ke WIB (UTC+7, tanpa jam musim panas) lalu baca sebagai UTC.
+    const w = new Date(Date.parse(k.publishAt) + 7 * 3600_000);
+    const hari = (w.getUTCDay() + 6) % 7;
+    const slot = SLOT_JAM.findIndex((s) => w.getUTCHours() >= s.dari && w.getUTCHours() < s.sampai);
+    const kunci = `${hari}-${slot}`;
+    const sel = map.get(kunci) ?? { hari, slot, nilai: [] };
+    sel.nilai.push(k[dasar]);
+    map.set(kunci, sel);
+  }
+  return [...map.values()].map(({ hari, slot, nilai }) => ({
+    hari,
+    slot,
+    jumlah: nilai.length,
+    rata: Math.round(nilai.reduce((s, v) => s + v, 0) / nilai.length),
+  }));
+}
+
+/** Share + save per 1.000 reach (atau views), urut dari yang terbanyak. */
+export function bagikanPer1000(konten: Konten[]): { id: string; title: string; publishAt: string; dasar: number; skor: number }[] {
+  const dasar = dasarKonten(konten);
+  return dihitung(konten)
+    .filter((k) => k[dasar] > 0)
+    .map((k) => ({ id: k.id, title: k.title, publishAt: k.publishAt, dasar: k[dasar], skor: ((k.shares + k.saves) / k[dasar]) * 1000 }))
+    .sort((a, b) => b.skor - a.skor);
+}
+
+export interface CapaianPic {
+  pic: string;
+  jumlah: number;
+  views: number;
+  erRata: number;
+  lolosEr: number;
+  viral: number;
+}
+
+/** Capaian per PIC. Konten tanpa PIC tidak masuk. */
+export function capaianPerPic(konten: Konten[]): CapaianPic[] {
+  const map = new Map<string, Konten[]>();
+  for (const k of dihitung(konten)) {
+    if (k.pic) map.set(k.pic, [...(map.get(k.pic) ?? []), k]);
+  }
+  return [...map.entries()]
+    .map(([pic, ks]) => ({
+      pic,
+      jumlah: ks.length,
+      views: ks.reduce((s, k) => s + k.views, 0),
+      erRata: ks.reduce((s, k) => s + k.er, 0) / ks.length,
+      lolosEr: ks.filter((k) => k.er >= TARGET_ER).length,
+      viral: ks.filter((k) => k.viral).length,
+    }))
+    .sort((a, b) => b.views - a.views);
+}
+
+/**
+ * Follower bersih terkumpul (hitungan KPI) dari awal sampai akhir periode, dan garis target
+ * yang naik rata tiap hari. Hari tanpa catatan dibiarkan kosong.
+ */
+export function kumulatifVsTarget({
+  followers,
+  platform,
+  start,
+  end,
+  target,
+}: {
+  followers: FollowerMetric[];
+  platform: Jaringan;
+  start: string;
+  end: string;
+  target: number;
+}) {
+  const map = new Map(followers.filter((f) => f.platform === platform).map((f) => [f.recorded_date, netKpi(f)]));
+  const tanggal = deretTanggal(start, end);
+  let jumlah = 0;
+  const tercapai = tanggal.map((d) => {
+    const n = map.get(d);
+    if (n === null || n === undefined) return null;
+    jumlah += n;
+    return jumlah;
+  });
+  const garis = tanggal.map((_, i) => Math.round((target * (i + 1)) / tanggal.length));
+  return { tanggal, tercapai, garis };
 }

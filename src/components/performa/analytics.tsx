@@ -23,6 +23,7 @@ import {
   type SocialDaily,
 } from "@/lib/performa";
 import { angka, BatangBaris, Donat, GrafikWaktu, ringkas } from "./chart";
+import { CapaianPic, PalingDibagikan, StoryVsFollower, TargetFollower, WaktuPosting } from "./tambahan";
 import { Angka, Kartu, Kelompok, Pil } from "./ui";
 
 const plus = (n: number | null, d = 0) => (n === null ? "–" : `${n > 0 ? "+" : ""}${angka(n, d)}`);
@@ -304,6 +305,9 @@ export function PerformaAnalytics({
           </Kartu>
         </div>
 
+        <TargetFollower followers={followers} platform={platform} periode={periode} target={targetFollower} />
+        {ig && <StoryVsFollower hari={hari} />}
+
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
           <Angka nilai={plus(akhirTotal && pertamaTotal?.followers != null && akhirTotal.date > pertamaTotal.date ? akhirTotal.followers - pertamaTotal.followers : null)} nama="Followers" catatan={pertamaTotal ? `sejak ${tgl(pertamaTotal.date)}` : undefined} />
           <Angka nilai={atau(bersihPerHari, 2)} nama="Followers per hari" />
@@ -463,6 +467,10 @@ export function PerformaAnalytics({
             <Donat label="Diagram views per format konten" satuan="views" data={format.map((x) => ({ nama: x.nama, nilai: x.views, warna: WARNA_FORMAT[x.format] ?? "var(--c-abu)" }))} />
           </Kartu>
         </div>
+
+        <WaktuPosting konten={konten} />
+        <PalingDibagikan konten={konten} platform={platform} />
+        <CapaianPic konten={konten} />
       </Kelompok>
 
       {/* ============ REELS ============ */}

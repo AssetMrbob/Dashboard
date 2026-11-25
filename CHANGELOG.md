@@ -2,11 +2,17 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
-## 25 Nov 2026 — Redesign halaman Performa Instagram & TikTok (branch, menunggu SETUJU untuk produksi)
+## 25 Nov 2026 (bagian 2) — Grafik tambahan & angka kosong TikTok (branch, menunggu SETUJU untuk produksi)
+
+- **Mbak Ayu (Frontend)**: hari yang dikirim Metricool sebagai "0 masuk, 0 keluar" tanpa total follower kini dianggap belum ada datanya (sebelumnya tertulis 0 di halaman TikTok).
+- **Mbak Sekar (UI/UX Designer) + Mbak Ayu (Frontend)**: lima grafik baru: waktu posting (hari dan jam), story dibanding followers masuk (Instagram), konten paling sering dan paling jarang dibagikan/disimpan, capaian per PIC, followers terkumpul dibanding garis target.
+- Tidak ada perubahan database dan tidak ada perubahan hitungan KPI Scorecard.
+
+## 25 Nov 2026 — Redesign halaman Performa Instagram & TikTok (dirilis ke produksi, commit `add5b2b`, PR #14)
 
 - **Mbak Sekar (UI/UX Designer) + Mbak Ayu (Frontend)**: grafik selebar kartu; grafik garis followers masuk vs keluar; ringkasan angka terbaru, selisih harian, laju terhadap target, dan insight yang dihitung dari data; kontras warna dipertegas di halaman Performa; menu lompat antar bagian; daftar konten berupa kartu dengan thumbnail dan judul, judul kolom berbentuk pil yang bisa diurutkan, saringan format/status, dan pencarian.
 - **Perbaikan data**: grafik lama memakai angka karangan (rincian follower dari rumus, hari kosong diisi, teks "AI Generated" tetap) dan angka cadangan follower yang ditulis di kode. Semua dihapus; data yang belum ada ditampilkan "–".
-- **Mas Joko (Backend) + Pak Slamet (Database)**: migration `0018_performa_lengkap.sql` (hanya menambah): kolom `thumbnail_url`, `avg_watch_seconds`, `skip_rate`; tabel `social_daily` dan `social_audience` (RLS, baca saja); `ingest_metricool` versi baru yang tetap menerima bentuk lama; hak anon pada `social_post_key` dicabut. Dipasang ke **staging** saja.
+- **Mas Joko (Backend) + Pak Slamet (Database)**: migration `0018_performa_lengkap.sql` (hanya menambah): kolom `thumbnail_url`, `avg_watch_seconds`, `skip_rate`; tabel `social_daily` dan `social_audience` (RLS, baca saja); `ingest_metricool` versi baru yang tetap menerima bentuk lama; hak anon pada `social_post_key` dicabut. Dipasang ke staging lalu produksi (setelah disetujui Owner). Data follower Instagram 10–15 Nov dilengkapi di produksi.
 - **Pemeriksaan**: uji unit, cek tipe, lint, uji RLS, build; halaman uji terpisah (bukan aplikasi dengan login) diklik di lebar 360–1440px.
 
 ## 24 Nov 2026 (sore, bagian 6) — QC revisi 2 lapis, nilai revisi, penanda di pratinjau Drive

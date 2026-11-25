@@ -27,7 +27,7 @@ import { pesanError } from "@/lib/errors";
 import { CustomDropdown } from "@/components/custom-dropdown";
 import { MenuPerforma, PerformaAnalytics } from "@/components/performa/analytics";
 import { DaftarKonten, KOLOM_TIKTOK, type BarisKonten } from "@/components/performa/content-list";
-import type { AudienceRow, Konten, SocialDaily } from "@/lib/performa";
+import { netKpi, type AudienceRow, type Konten, type SocialDaily } from "@/lib/performa";
 import { isVirtualItem, type PostInfo } from "@/lib/social-posts";
 import { rentangKonten } from "@/lib/periode-konten";
 
@@ -272,13 +272,16 @@ export function TikTokDashboard({
       skipRate: postInfo[item.id]?.skipRate ?? null,
       dikecualikan: Boolean(postInfo[item.id]?.kecualikan),
       adaMetrik,
+      pic: item.pic_id ? memberMap.get(item.pic_id)?.nickname ?? null : null,
     }];
   });
 
   const followerPeriode = followers.filter(
     (f) => f.platform === "tiktok" && selectedPeriod && f.recorded_date >= selectedPeriod.start_date && f.recorded_date <= selectedPeriod.end_date
   );
-  const sejakKpi = followerPeriode.reduce<string | null>((m, f) => (!m || f.recorded_date < m ? f.recorded_date : m), null);
+  // Catatan yang pertumbuhannya belum diketahui tidak dianggap nol.
+  const followerTerhitung = followerPeriode.filter((f) => netKpi(f) !== null);
+  const sejakKpi = followerTerhitung.reduce<string | null>((m, f) => (!m || f.recorded_date < m ? f.recorded_date : m), null);
 
   // Dewi (Leader Sosmed) dan Bayu (SPV) boleh mengecualikan postingan dari KPI, mis. video iklan.
   const canKecualikan =
@@ -516,7 +519,7 @@ export function TikTokDashboard({
             </span>
           </div>
           <div className="text-[11px] text-muted font-medium">
-            Follower: {stats.latestFollowers === null ? "–" : fmt(stats.latestFollowers)} ({stats.netGrowth >= 0 ? "+" : ""}{stats.netGrowth})
+            Follower: {stats.latestFollowers === null ? "–" : fmt(stats.latestFollowers)} {followerTerhitung.length ? `(${stats.netGrowth >= 0 ? "+" : ""}${stats.netGrowth})` : ""}
           </div>
         </div>
       </section>
@@ -537,7 +540,7 @@ export function TikTokDashboard({
           rentang={rk}
           today={today}
           targetFollower={500}
-          followerBersihKpi={followerPeriode.length ? stats.netGrowth : null}
+          followerBersihKpi={followerTerhitung.length ? stats.netGrowth : null}
           sejakKpi={sejakKpi}
         />
       )}
