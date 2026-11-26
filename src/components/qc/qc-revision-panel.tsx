@@ -138,6 +138,7 @@ export function QcRevisionPanel({
             <ol className="space-y-2">
               {listAnnotations.map((ann, idx) => {
                 const isSelected = activeAnnotationId === ann.id;
+                const isPinned = ann.x >= 0 && ann.y >= 0;
                 return (
                   <li
                     key={ann.id}
@@ -150,13 +151,23 @@ export function QcRevisionPanel({
                     )}
                   >
                     <div className="flex items-start gap-2">
-                      {/* Pin index number */}
-                      <span
-                        className="size-5 shrink-0 rounded-full text-white text-[10px] font-black flex items-center justify-center shadow-xs mt-0.5"
-                        style={{ backgroundColor: ann.color || "#2563eb" }}
-                      >
-                        {idx + 1}
-                      </span>
+                      {/* Pin index number OR Footage icon */}
+                      {isPinned ? (
+                        <span
+                          className="size-5 shrink-0 rounded-full text-white text-[10px] font-black flex items-center justify-center shadow-xs mt-0.5"
+                          style={{ backgroundColor: ann.color || "#2563eb" }}
+                          title="Titik spesifik di frame"
+                        >
+                          {idx + 1}
+                        </span>
+                      ) : (
+                        <span
+                          className="size-5 shrink-0 rounded-md bg-blue-500/15 text-blue-500 text-[10px] font-black flex items-center justify-center mt-0.5"
+                          title="Catatan footage di detik ini"
+                        >
+                          🎬
+                        </span>
+                      )}
 
                       {/* Content */}
                       <div className="min-w-0 flex-1 space-y-0.5">
@@ -167,7 +178,9 @@ export function QcRevisionPanel({
                               {ann.timestampFormatted}
                             </span>
                           )}
-                          <span className="text-[10px] text-muted">{ann.author}</span>
+                          <span className="text-[10px] font-medium text-muted">
+                            {isPinned ? `Titik #${idx + 1}` : "Catatan Footage"} · {ann.author}
+                          </span>
                         </div>
                         <p className="text-main leading-relaxed break-words font-medium text-xs">
                           {ann.text}

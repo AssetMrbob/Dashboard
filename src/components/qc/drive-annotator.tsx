@@ -16,12 +16,15 @@ import {
   Volume2,
   VolumeX,
   X,
+  Plus,
+  Minus,
 } from "lucide-react";
 import {
   driveThumbnailUrl,
   extractDriveId,
   formatSeconds,
   isDirectVideoUrl,
+  parseWaktu,
   type QcAnnotation,
   type QcType,
 } from "@/lib/qc";
@@ -61,8 +64,8 @@ export function DriveAnnotator({
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Mode tools
-  const [activeTool, setActiveTool] = useState<"pointer" | "rect">("pointer");
+  // Mode: "play" (tonton/interaksi bebas) vs "pin" (tandai titik) vs "rect" (tandai kotak)
+  const [activeMode, setActiveMode] = useState<"play" | "pin" | "rect">("play");
   const [activeColor, setActiveColor] = useState(PRIMARY_COLOR);
 
   // Video playback states
@@ -70,7 +73,8 @@ export function DriveAnnotator({
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const [useIframeFallback, setUseIframeFallback] = useState(false);
+  const [isEditingTimestamp, setIsEditingTimestamp] = useState(false);
+  const [manualTimeInput, setManualTimeInput] = useState("00:00");
 
   // Draft pin / popover state (Image 3)
   const [draftPin, setDraftPin] = useState<DraftPin | null>(null);
@@ -86,18 +90,13 @@ export function DriveAnnotator({
 
   // Video source determination
   const isVideo = type === "video";
-  const driveId = extractDriveId(fileUrl);
   const directVideo = isDirectVideoUrl(fileUrl);
-  const videoSrc = directVideo
-    ? fileUrl
-    : driveId
-    ? `/api/qc/stream-video?url=${encodeURIComponent(fileUrl)}`
-    : null;
 
-  // Sync video time
+  // Sync video time for native video
   const handleTimeUpdate = () => {
     if (videoRef.current) {
       setCurrentTime(videoRef.current.currentTime);
+      setManualTimeInput(formatSeconds(Math.floor(videoRef.current.currentTime)));
     }
   };
 
@@ -119,19 +118,23 @@ export function DriveAnnotator({
   };
 
   const seekTo = (seconds: number) => {
+    const target = Math.max(0, Math.min(seconds, duration || 999999));
+    setCurrentTime(target);
+    setManualTimeInput(formatSeconds(Math.floor(target)));
     if (videoRef.current) {
-      videoRef.current.currentTime = Math.max(0, Math.min(seconds, duration || 999999));
-      setCurrentTime(videoRef.current.currentTime);
-    } else {
-      setCurrentTime(seconds);
+      videoRef.current.currentTime = target;
     }
   };
 
-  // When external requests selecting an annotation, jump video if applicable
+  const adjustTime = (delta: number) => {
+    seekTo(currentTime + delta);
+  };
+
+  // When external requests selecting an annotation, jump video
   useEffect(() => {
     if (activeAnnotationId) {
       const target = annotations.find((a) => a.id === activeAnnotationId);
-      if (target && target.timestamp !== undefined && videoRef.current) {
+      if (target && target.timestamp !== undefined) {
         seekTo(target.timestamp);
       }
     }
@@ -147,26 +150,27 @@ export function DriveAnnotator({
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (!editable) return;
-    // If clicking on existing inputs or buttons, do nothing
+    if (!editable || activeMode === "play") return;
+
+    // NEVER drop a pin if clicking on buttons, inputs, links, or draft popover
     const target = e.target as HTMLElement;
-    if (target.closest("button") || target.closest("input") || target.closest("textarea")) {
+    if (target.closest("button") || target.closest("input") || target.closest("textarea") || target.closest("a") || target.closest(".qc-interactive")) {
       return;
     }
 
     const pos = getCoordinates(e);
 
-    // If video is playing, pause on click so user can comment at this exact moment
+    // If native video is playing, pause on click so user can comment at this exact moment
     if (videoRef.current && !videoRef.current.paused) {
       videoRef.current.pause();
       setIsPlaying(false);
     }
 
-    if (activeTool === "rect") {
+    if (activeMode === "rect") {
       setDragStart(pos);
       setDragRect(null);
-    } else {
-      // Pin / Pointer tool: drop pin immediately and open inline popover (Image 3)
+    } else if (activeMode === "pin") {
+      // Pin tool: drop pin immediately and open inline popover (Image 3)
       setDraftPin({
         x: pos.x,
         y: pos.y,
@@ -177,7 +181,7 @@ export function DriveAnnotator({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!dragStart || activeTool !== "rect") return;
+    if (!dragStart || activeMode !== "rect") return;
     const pos = getCoordinates(e);
     setDragRect({
       x: Math.min(dragStart.x, pos.x),
@@ -188,7 +192,7 @@ export function DriveAnnotator({
   };
 
   const handlePointerUp = () => {
-    if (activeTool === "rect" && dragStart && dragRect) {
+    if (activeMode === "rect" && dragStart && dragRect) {
       if (dragRect.width > 2 && dragRect.height > 2) {
         setDraftPin({
           x: dragRect.x,
@@ -230,15 +234,15 @@ export function DriveAnnotator({
     setDraftText("");
   };
 
-  // Submit from bottom input bar (Image 2)
+  // Submit from bottom input bar (Image 2) - GENERAL FOOTAGE REVISION (NO PIN ON SCREEN)
   const submitBottomInput = () => {
     if (!bottomInput.trim()) return;
     const ts = isVideo ? Math.floor(currentTime) : undefined;
     const newAnnotation: QcAnnotation = {
       id: crypto.randomUUID(),
       tool: "comment",
-      x: 50,
-      y: 50,
+      x: -1, // Negative coordinate: footage/general note, NOT a dot on the screen!
+      y: -1,
       text: bottomInput.trim().slice(0, 500),
       color: activeColor,
       timestamp: ts,
@@ -266,14 +270,44 @@ export function DriveAnnotator({
     onChange([]);
   };
 
+  const handleCommitManualTime = () => {
+    const s = parseWaktu(manualTimeInput);
+    if (s !== null) {
+      seekTo(s);
+    } else {
+      setManualTimeInput(formatSeconds(Math.floor(currentTime)));
+    }
+    setIsEditingTimestamp(false);
+  };
+
   const currentFormattedTime = formatSeconds(Math.floor(currentTime));
   const currentDurationFormatted = formatSeconds(Math.floor(duration));
 
   // High-res thumbnail for images
   const imageSrc = type === "desain" ? driveThumbnailUrl(fileUrl) : null;
 
+  // FILTER PINS:
+  // 1. Never show off-screen footage comments (x < 0)
+  // 2. For video: ONLY show pins whose timestamp matches currentTime (within 1.5s), or when clicked in sidebar!
+  const visibleAnnotations = annotations.filter((a) => {
+    if (a.x < 0 || a.y < 0) return false;
+    if (!isVideo || a.timestamp === undefined) return true;
+    if (activeAnnotationId === a.id) return true;
+    return Math.abs(currentTime - a.timestamp) <= 1.5;
+  });
+
   return (
     <div className="relative flex-1 min-h-[480px] w-full flex flex-col bg-[#0b0d11] select-none overflow-hidden">
+      {/* Top Helper Hint */}
+      {editable && activeMode !== "play" && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+          <div className="px-3.5 py-1 rounded-full bg-blue-600/90 text-white font-bold text-xs shadow-lg backdrop-blur-md border border-white/20 animate-fade-in flex items-center gap-1.5">
+            <MousePointer2 className="size-3.5" />
+            <span>{activeMode === "rect" ? "Tarik kotak di area yang salah" : "Klik pada video/gambar untuk menaruh pin revisi"}</span>
+          </div>
+        </div>
+      )}
+
       {/* Canvas workspace */}
       <div
         ref={containerRef}
@@ -282,65 +316,67 @@ export function DriveAnnotator({
         onPointerUp={handlePointerUp}
         className={clsx(
           "relative flex-1 w-full h-full flex items-center justify-center overflow-hidden",
-          editable ? "cursor-crosshair" : "cursor-default"
+          activeMode !== "play" && editable ? "cursor-crosshair" : "cursor-default"
         )}
       >
-        {/* MEDIA: Video or Image or Fallback Iframe */}
-        {isVideo && videoSrc && !useIframeFallback ? (
+        {/* MEDIA: Direct Video or Image or Embed Iframe */}
+        {isVideo && directVideo ? (
           <video
             ref={videoRef}
-            src={videoSrc}
+            src={fileUrl}
             playsInline
+            controls={activeMode === "play"}
             onTimeUpdate={handleTimeUpdate}
             onLoadedMetadata={handleLoadedMetadata}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
-            onError={() => {
-              // If stream proxy fails, fallback to embed
-              setUseIframeFallback(true);
-            }}
-            className="max-h-full max-w-full object-contain pointer-events-none"
+            className="max-h-full max-w-full object-contain"
           />
-        ) : type === "desain" && imageSrc && !useIframeFallback ? (
+        ) : type === "desain" && imageSrc ? (
           <img
             src={imageSrc}
             alt="Pratinjau Desain"
             className="max-h-full max-w-full object-contain pointer-events-none"
-            onError={() => setUseIframeFallback(true)}
           />
         ) : embedUrl ? (
           <div className="relative w-full h-full">
             <iframe
               src={embedUrl}
-              title="Pratinjau Drive"
+              title="Pratinjau Karya"
               className={clsx(
                 "absolute inset-0 w-full h-full border-0",
-                editable ? "pointer-events-none" : "pointer-events-auto"
+                activeMode === "play" ? "pointer-events-auto" : "pointer-events-none"
               )}
               allow="autoplay; fullscreen"
               allowFullScreen
             />
+            {/* Transparent overlay in pin/rect mode to capture clicks above iframe */}
+            {activeMode !== "play" && editable && (
+              <div className="absolute inset-0 z-10 cursor-crosshair" />
+            )}
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center p-8 text-center text-gray-400 gap-3">
-            <p className="text-xs sm:text-sm max-w-md">
-              File ini tidak dapat disematkan langsung. Kamu bisa membuka link karya secara terpisah lalu menulis catatan koreksi di bawah.
+          <div className="flex flex-col items-center justify-center p-8 text-center text-gray-400 gap-3 z-10 qc-interactive">
+            <p className="text-xs sm:text-sm max-w-md text-gray-300">
+              File ini tidak dapat disematkan langsung (mis. folder atau akses dibatasi). Kamu bisa membuka link karya secara terpisah lalu menulis catatan koreksi di bawah.
             </p>
             <a
               href={fileUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-primary !h-9 text-xs"
+              onClick={(e) => e.stopPropagation()}
+              className="btn-primary !h-9 text-xs px-4"
             >
               <ExternalLink className="size-4" /> Buka di Tab Baru
             </a>
           </div>
         )}
 
-        {/* ANNOTATIONS OVERLAY (PINS & BOXES) */}
-        <div className="absolute inset-0 pointer-events-none">
-          {annotations.map((a, i) => {
+        {/* ANNOTATIONS OVERLAY (HANYA MUNCUL DI DETIK YANG SESUAI) */}
+        <div className="absolute inset-0 pointer-events-none z-20">
+          {visibleAnnotations.map((a) => {
             const isSelected = activeAnnotationId === a.id;
+            const fullIndex = annotations.findIndex((x) => x.id === a.id) + 1;
             return a.width && a.height ? (
               <div
                 key={a.id}
@@ -349,7 +385,7 @@ export function DriveAnnotator({
                   onSelectAnnotation?.(a);
                 }}
                 className={clsx(
-                  "absolute border-2 rounded-md transition-all pointer-events-auto cursor-pointer",
+                  "absolute border-2 rounded-md transition-all pointer-events-auto cursor-pointer animate-fade-in",
                   isSelected ? "ring-4 ring-blue-500/50 scale-[1.02]" : "hover:border-white"
                 )}
                 style={{
@@ -365,7 +401,7 @@ export function DriveAnnotator({
                   className="absolute -top-3.5 -left-3.5 size-6 rounded-full text-[11px] font-black text-white flex items-center justify-center shadow-md border border-white/20"
                   style={{ background: a.color }}
                 >
-                  {i + 1}
+                  {fullIndex}
                 </span>
                 {a.timestampFormatted && (
                   <span className="absolute -top-3.5 left-3.5 px-1.5 py-0.5 rounded-full bg-black/80 text-[10px] font-bold text-white shadow border border-white/10">
@@ -380,20 +416,20 @@ export function DriveAnnotator({
                   e.stopPropagation();
                   onSelectAnnotation?.(a);
                 }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer group"
+                className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer group animate-fade-in"
                 style={{ left: `${a.x}%`, top: `${a.y}%` }}
               >
                 <div
                   className={clsx(
-                    "size-7 rounded-full text-white text-xs font-black flex items-center justify-center shadow-xl border-2 border-white/30 transition-transform",
+                    "size-7 rounded-full text-white text-xs font-black flex items-center justify-center shadow-xl border-2 border-white/40 transition-transform",
                     isSelected ? "scale-125 ring-4 ring-blue-400/50" : "group-hover:scale-115"
                   )}
                   style={{ background: a.color }}
                 >
-                  {i + 1}
+                  {fullIndex}
                 </div>
                 {/* Hover / Active Tooltip */}
-                <div className="absolute left-1/2 -translate-x-1/2 top-8 opacity-0 group-hover:opacity-100 transition-opacity bg-black/90 backdrop-blur-md text-white text-[11px] font-medium px-2.5 py-1 rounded-xl shadow-2xl border border-white/15 whitespace-nowrap z-30 pointer-events-none">
+                <div className="absolute left-1/2 -translate-x-1/2 top-8 bg-black/95 backdrop-blur-md text-white text-[11px] font-medium px-2.5 py-1 rounded-xl shadow-2xl border border-white/20 whitespace-nowrap z-30 pointer-events-none">
                   {a.timestampFormatted && (
                     <span className="text-blue-400 font-bold mr-1.5">[{a.timestampFormatted}]</span>
                   )}
@@ -419,12 +455,12 @@ export function DriveAnnotator({
           {/* DRAFT PIN & INLINE POPOVER (REFERENSI GAMBAR 3) */}
           {draftPin && editable && (
             <div
-              className="absolute pointer-events-auto z-40"
+              className="absolute pointer-events-auto z-40 qc-interactive"
               style={{ left: `${draftPin.x}%`, top: `${draftPin.y}%` }}
             >
-              {/* Pin marker (1) */}
+              {/* Pin marker */}
               <div className="absolute -translate-x-1/2 -translate-y-1/2 size-7 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-2xl border-2 border-white">
-                {annotations.length + 1}
+                {annotations.filter((a) => a.x >= 0).length + 1}
               </div>
 
               {/* Speech bubble / Floating Inline Popover */}
@@ -487,91 +523,67 @@ export function DriveAnnotator({
             </div>
           )}
         </div>
-
-        {/* VIDEO CONTROLS BAR (IF NATIVE VIDEO IS AVAILABLE) */}
-        {isVideo && !useIframeFallback && (
-          <div className="absolute inset-x-4 bottom-24 sm:bottom-20 z-20 pointer-events-auto">
-            <div className="max-w-2xl mx-auto bg-[#16181d]/90 backdrop-blur-md border border-white/10 rounded-2xl p-2 px-3 shadow-2xl flex items-center gap-3 text-white text-xs">
-              <button
-                type="button"
-                onClick={togglePlay}
-                aria-label={isPlaying ? "Pause video" : "Play video"}
-                className="size-8 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center cursor-pointer transition-transform active:scale-95 shrink-0 shadow"
-              >
-                {isPlaying ? <Pause className="size-4 fill-white" /> : <Play className="size-4 fill-white ml-0.5" />}
-              </button>
-
-              <span className="font-bold tabular-nums text-white shrink-0 min-w-[70px]">
-                {currentFormattedTime} <span className="text-gray-400 font-normal">/ {currentDurationFormatted}</span>
-              </span>
-
-              {/* Scrubber slider */}
-              <input
-                type="range"
-                min={0}
-                max={duration || 100}
-                step={0.1}
-                value={currentTime}
-                onChange={(e) => seekTo(Number(e.target.value))}
-                className="flex-1 accent-blue-500 h-1.5 bg-white/20 rounded-lg cursor-pointer"
-              />
-
-              {/* Volume toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (videoRef.current) {
-                    videoRef.current.muted = !isMuted;
-                    setIsMuted(!isMuted);
-                  }
-                }}
-                className="text-gray-300 hover:text-white cursor-pointer"
-              >
-                {isMuted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* FLOATING TOOLBAR & BOTTOM INPUT BAR (REFERENSI GAMBAR 2) */}
-      <div className="absolute inset-x-0 bottom-4 z-30 flex flex-col items-center gap-2 pointer-events-none px-3">
-        {/* Sleek Floating Toolbar (Gambar 2) */}
+      {/* FLOATING CONTROLS & BOTTOM INPUT BAR (BEBAS DARI PENUMPUKAN UI) */}
+      <div className="absolute inset-x-0 bottom-4 z-30 flex flex-col items-center gap-2 pointer-events-none px-4">
+        {/* Sleek Unified Floating Toolbar (Gambar 2) */}
         {editable && (
-          <div className="pointer-events-auto bg-[#1a1d24]/90 backdrop-blur-md border border-white/10 rounded-full px-3 py-1.5 shadow-2xl flex items-center gap-1.5 text-white text-xs">
+          <div className="pointer-events-auto bg-[#1a1d24]/95 backdrop-blur-md border border-white/15 rounded-full px-3 py-1.5 shadow-2xl flex items-center gap-1.5 text-white text-xs qc-interactive">
             {/* Grip handle */}
             <div className="text-gray-500 px-0.5">
               <GripVertical className="size-3.5" />
             </div>
 
-            {/* Pin / Pointer tool */}
+            {/* Mode 1: Play / Tonton Bebas */}
             <button
               type="button"
-              onClick={() => setActiveTool("pointer")}
-              title="Pin / Titik koreksi (Klik di karya)"
+              onClick={() => {
+                setActiveMode("play");
+                setDraftPin(null);
+              }}
+              title="Mode Tonton (Klik untuk memutar/menjeda video secara normal)"
               className={clsx(
-                "size-8 rounded-full flex items-center justify-center transition-colors cursor-pointer",
-                activeTool === "pointer"
+                "h-7 px-3 rounded-full flex items-center gap-1.5 font-bold transition-colors cursor-pointer",
+                activeMode === "play"
                   ? "bg-blue-600 text-white shadow-md"
-                  : "text-gray-400 hover:text-white hover:bg-white/10"
+                  : "text-gray-300 hover:text-white hover:bg-white/10"
               )}
             >
-              <MousePointer2 className="size-4" />
+              <Play className="size-3.5 fill-current" />
+              <span>Tonton</span>
             </button>
 
-            {/* Rectangle tool */}
+            {/* Mode 2: Pin / Titik Koreksi */}
             <button
               type="button"
-              onClick={() => setActiveTool("rect")}
-              title="Kotak area (Tarik kotak di karya)"
+              onClick={() => setActiveMode("pin")}
+              title="Mode Tandai Titik (Klik pada video untuk menaruh pin komentar)"
               className={clsx(
-                "size-8 rounded-full flex items-center justify-center transition-colors cursor-pointer",
-                activeTool === "rect"
+                "h-7 px-3 rounded-full flex items-center gap-1.5 font-bold transition-colors cursor-pointer",
+                activeMode === "pin"
                   ? "bg-blue-600 text-white shadow-md"
-                  : "text-gray-400 hover:text-white hover:bg-white/10"
+                  : "text-gray-300 hover:text-white hover:bg-white/10"
               )}
             >
-              <Square className="size-4" />
+              <MousePointer2 className="size-3.5" />
+              <span>Tandai Titik</span>
+            </button>
+
+            {/* Mode 3: Kotak Area */}
+            <button
+              type="button"
+              onClick={() => setActiveMode("rect")}
+              title="Mode Kotak (Tarik kotak untuk menandai area)"
+              className={clsx(
+                "h-7 px-3 rounded-full flex items-center gap-1.5 font-bold transition-colors cursor-pointer",
+                activeMode === "rect"
+                  ? "bg-blue-600 text-white shadow-md"
+                  : "text-gray-300 hover:text-white hover:bg-white/10"
+              )}
+            >
+              <Square className="size-3.5" />
+              <span>Kotak</span>
             </button>
 
             {/* Separator */}
@@ -609,13 +621,13 @@ export function DriveAnnotator({
               disabled={history.length === 0}
               title="Undo koreksi terakhir"
               className={clsx(
-                "size-8 rounded-full flex items-center justify-center transition-colors",
+                "size-7 rounded-full flex items-center justify-center transition-colors",
                 history.length > 0
                   ? "text-gray-300 hover:text-white hover:bg-white/10 cursor-pointer"
                   : "text-gray-600 cursor-not-allowed"
               )}
             >
-              <Undo2 className="size-4" />
+              <Undo2 className="size-3.5" />
             </button>
 
             {/* Clear All */}
@@ -624,9 +636,9 @@ export function DriveAnnotator({
                 type="button"
                 onClick={handleClear}
                 title="Hapus semua koreksi di putaran ini"
-                className="size-8 rounded-full flex items-center justify-center text-gray-400 hover:text-rose-400 hover:bg-white/10 cursor-pointer transition-colors"
+                className="size-7 rounded-full flex items-center justify-center text-gray-400 hover:text-rose-400 hover:bg-white/10 cursor-pointer transition-colors"
               >
-                <Trash2 className="size-4" />
+                <Trash2 className="size-3.5" />
               </button>
             )}
           </div>
@@ -634,15 +646,49 @@ export function DriveAnnotator({
 
         {/* Sleek Bottom Instruction / Input Bar (Gambar 2 & 3) */}
         {editable && (
-          <div className="pointer-events-auto w-full max-w-xl bg-[#16181d]/95 backdrop-blur-md border border-white/15 rounded-full p-1.5 px-3 shadow-2xl flex items-center gap-2">
-            {/* Timestamp pill (Auto-sync saat video dipause / diputar) */}
+          <div className="pointer-events-auto w-full max-w-xl bg-[#16181d]/95 backdrop-blur-md border border-white/15 rounded-full p-1.5 px-3 shadow-2xl flex items-center gap-2 qc-interactive">
+            {/* Timestamp pill (Bisa diklik untuk ubah waktu, ada quick +/- 5s) */}
             {isVideo && (
-              <div
-                title="Timestamp saat ini (otomatis berubah saat video dipause)"
-                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 font-bold text-xs shrink-0 select-none"
-              >
-                <Clock className="size-3.5" />
-                <span>{currentFormattedTime}</span>
+              <div className="flex items-center gap-1 bg-blue-600/20 border border-blue-500/40 rounded-full px-2 py-0.5 text-blue-400 text-xs shrink-0 select-none">
+                <button
+                  type="button"
+                  onClick={() => adjustTime(-5)}
+                  title="Mundur 5 detik"
+                  className="hover:text-white cursor-pointer px-0.5 text-[10px]"
+                >
+                  -5s
+                </button>
+                <div
+                  onClick={() => setIsEditingTimestamp(true)}
+                  className="flex items-center gap-1 font-bold cursor-pointer hover:underline px-1"
+                  title="Klik untuk ubah detik"
+                >
+                  <Clock className="size-3" />
+                  {isEditingTimestamp ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={manualTimeInput}
+                      onChange={(e) => setManualTimeInput(e.target.value)}
+                      onBlur={handleCommitManualTime}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleCommitManualTime();
+                        if (e.key === "Escape") setIsEditingTimestamp(false);
+                      }}
+                      className="w-12 bg-black/60 text-white text-center rounded border border-blue-400 text-xs px-0.5 focus:outline-none"
+                    />
+                  ) : (
+                    <span>{currentFormattedTime}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => adjustTime(5)}
+                  title="Maju 5 detik"
+                  className="hover:text-white cursor-pointer px-0.5 text-[10px]"
+                >
+                  +5s
+                </button>
               </div>
             )}
 
@@ -659,8 +705,8 @@ export function DriveAnnotator({
               }}
               placeholder={
                 isVideo
-                  ? `Tulis revisi di detik ${currentFormattedTime}...`
-                  : "Ketik catatan revisi atau klik langsung di gambar..."
+                  ? `Tulis revisi footage di detik ${currentFormattedTime}...`
+                  : "Ketik catatan revisi atau aktifkan 'Tandai Titik'..."
               }
               className="flex-1 bg-transparent border-0 text-white placeholder-gray-400 text-xs sm:text-sm focus:outline-none px-2"
             />

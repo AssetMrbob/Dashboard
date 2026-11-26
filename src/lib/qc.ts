@@ -156,6 +156,23 @@ export function formatSeconds(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+export function extractYoutubeId(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    if (u.hostname === "youtu.be") return u.pathname.slice(1).split("/")[0] || null;
+    if (u.hostname === "www.youtube.com" || u.hostname === "youtube.com" || u.hostname === "m.youtube.com") {
+      const v = u.searchParams.get("v");
+      if (v) return v;
+      const m = u.pathname.match(/\/(?:embed|v|shorts)\/([A-Za-z0-9_-]{6,})/);
+      return m?.[1] || null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Ambil ID file Google Drive dari URL.
  */
@@ -163,10 +180,13 @@ export function extractDriveId(raw: string): string | null {
   try {
     const u = new URL(raw.trim());
     if (u.protocol !== "https:" || (u.hostname !== "drive.google.com" && u.hostname !== "drive.usercontent.google.com")) return null;
-    const m = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})/) ??
-      (u.pathname === "/open" || u.pathname === "/uc" ? [null, u.searchParams.get("id") ?? ""] : null);
-    const id = m?.[1];
-    return id && /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : null;
+    const fileMatch = u.pathname.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/);
+    if (fileMatch) return fileMatch[1];
+    const idParam = u.searchParams.get("id");
+    if (idParam && /^[A-Za-z0-9_-]{10,}$/.test(idParam)) {
+      return idParam;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -193,10 +213,12 @@ export function isDirectVideoUrl(raw: string): boolean {
 }
 
 /**
- * Ubah link berbagi Google Drive (file) menjadi alamat pratinjau yang boleh disematkan.
+ * Ubah link berbagi Google Drive (file) atau YouTube menjadi alamat pratinjau yang boleh disematkan.
  * Mengembalikan null untuk link lain (folder, Figma, Canva, dll): dibuka lewat tombol "Buka karya".
  */
 export function driveEmbedUrl(raw: string): string | null {
+  const ytId = extractYoutubeId(raw);
+  if (ytId) return `https://www.youtube.com/embed/${ytId}`;
   const id = extractDriveId(raw);
   return id ? `https://drive.google.com/file/d/${id}/preview` : null;
 }
