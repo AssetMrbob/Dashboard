@@ -121,4 +121,23 @@ describe("CSV Creative", () => {
     expect(isNewContent(row, { prevPeriodStart: "2026-11-19" })).toBe(false);
     expect(isWinningAd(row, { prevPeriodStart: "2026-11-19" })).toBe(false);
   });
+
+  it("mengenali tanggal upload 12 Mei untuk iklan 2 bulan dan menetapkannya sebagai konten lama", () => {
+    const csv = [
+      ADS_COLUMNS.join(","),
+      line({
+        "NAMA IKLAN": "2 bulan",
+        CAMPAIGN: "LKBI REGULER CAMPAIGN WINNING - 20/11/26 - jatim interest beda",
+        "PERIODE MULAI": "2026-11-25",
+        "PERIODE AKHIR": "2026-11-25",
+        "CTR %": "1.09",
+      }),
+    ].join("\n");
+    const row = parseAdsCreativeCsv(csv).rows[0];
+    const upload = getAdUploadDate(row);
+    expect(upload.monthYear).toBe("Mei 2025");
+    expect(upload.formatted).toBe("12 Mei 2025");
+    expect(isNewContent(row, { prevPeriodStart: "2026-11-19" })).toBe(false);
+    expect(isWinningAd(row, { prevPeriodStart: "2026-11-19" })).toBe(false);
+  });
 });

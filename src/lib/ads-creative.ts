@@ -77,6 +77,7 @@ export type ContentAgeContext = {
   olderLinkSet?: Set<string>;
   prevPeriodStart?: string;
   urlToPublishedAt?: Record<string, string>;
+  customUploadDates?: Record<string, string>;
 };
 
 export type AdUploadDate = {
@@ -84,7 +85,14 @@ export type AdUploadDate = {
   monthYear: string;
   monthKey: string;
   formatted: string;
-  source: "campaign" | "nama" | "social" | "snapshot";
+  source: "campaign" | "nama" | "social" | "manual" | "unknown";
+};
+
+// Kamus tanggal upload manual terkonfirmasi untuk materi yang tanggal aslinya tidak tertulis di nama campaign
+export const KNOWN_MANUAL_UPLOAD_DATES: Record<string, string> = {
+  "2 bulan": "2025-05-12",
+  "2-bulan": "2025-05-12",
+  "paket 2 bulan": "2025-05-12",
 };
 
 const NAMA_BULAN = [
@@ -186,7 +194,36 @@ function shiftIsoDays(iso: string, days: number): string {
 }
 
 export function getAdUploadDate(r: AdsRow, ctx?: ContentAgeContext): AdUploadDate {
-  // 1. Ekstraksi tanggal asli dari Nama Campaign (paling akurat untuk advertiser)
+  const link = (r["LINK KONTEN"] || "").trim();
+  const nama = (r["NAMA IKLAN"] || "").trim();
+  const normLink = normalizePostUrl(link);
+
+  // 1. Tanggal manual / override dari user atau kamus bawaan
+  const manualDates: Record<string, string> = {
+    ...KNOWN_MANUAL_UPLOAD_DATES,
+    ...(ctx?.customUploadDates ?? {}),
+  };
+  const customIso =
+    manualDates[nama.toLowerCase()] ||
+    (normLink ? manualDates[normLink] : undefined) ||
+    (link ? manualDates[link] : undefined);
+
+  if (customIso && /^\d{4}-\d{2}-\d{2}/.test(customIso)) {
+    const iso = customIso.slice(0, 10);
+    const [yStr, mStr, dStr] = iso.split("-");
+    const y = parseInt(yStr, 10);
+    const mon = parseInt(mStr, 10);
+    const d = parseInt(dStr, 10);
+    return {
+      isoDate: iso,
+      monthYear: `${NAMA_BULAN[mon - 1]} ${y}`,
+      monthKey: `${y}-${String(mon).padStart(2, "0")}`,
+      formatted: `${d} ${NAMA_BULAN_PENDEK[mon - 1]} ${y}`,
+      source: "manual",
+    };
+  }
+
+  // 2. Ekstraksi tanggal asli dari Nama Campaign (paling akurat untuk advertiser)
   if (r.CAMPAIGN) {
     const fromCamp = parseDateFromText(r.CAMPAIGN);
     if (fromCamp) {
@@ -194,7 +231,7 @@ export function getAdUploadDate(r: AdsRow, ctx?: ContentAgeContext): AdUploadDat
     }
   }
 
-  // 2. Ekstraksi tanggal dari Nama Iklan
+  // 3. Ekstraksi tanggal dari Nama Iklan
   if (r["NAMA IKLAN"]) {
     const fromNama = parseDateFromText(r["NAMA IKLAN"]);
     if (fromNama) {
@@ -202,9 +239,7 @@ export function getAdUploadDate(r: AdsRow, ctx?: ContentAgeContext): AdUploadDat
     }
   }
 
-  // 3. Dari tanggal publish sosmed / kalender jika tersambung
-  const link = (r["LINK KONTEN"] || "").trim();
-  const normLink = normalizePostUrl(link);
+  // 4. Dari tanggal publish sosmed / kalender jika tersambung
   if (ctx?.urlToPublishedAt) {
     const pub = ctx.urlToPublishedAt[normLink] || (link ? ctx.urlToPublishedAt[link] : undefined);
     if (pub && /^\d{4}-\d{2}-\d{2}/.test(pub)) {
@@ -223,19 +258,13 @@ export function getAdUploadDate(r: AdsRow, ctx?: ContentAgeContext): AdUploadDat
     }
   }
 
-  // 4. Fallback ke periode snapshot
-  const start = r["PERIODE MULAI"] || "2026-11-25";
-  const [yStr, mStr, dStr] = start.split("-");
-  const y = parseInt(yStr, 10) || 2026;
-  const mon = parseInt(mStr, 10) || 11;
-  const d = parseInt(dStr, 10) || 25;
-
+  // 5. Tanggal belum terdata di medsos (JANGAN pernah anggap tanggal snapshot report sebagai tanggal upload!)
   return {
-    isoDate: start,
-    monthYear: `${NAMA_BULAN[mon - 1]} ${y}`,
-    monthKey: `${y}-${String(mon).padStart(2, "0")}`,
-    formatted: `${d} ${NAMA_BULAN_PENDEK[mon - 1]} ${y}`,
-    source: "snapshot",
+    isoDate: null,
+    monthYear: "Belum Terdata",
+    monthKey: "unknown",
+    formatted: "Belum terdata di medsos",
+    source: "unknown",
   };
 }
 
@@ -262,8 +291,8 @@ export function isNewContent(r: AdsRow, ctx?: ContentAgeContext): boolean {
   const threshold =
     ctx.prevPeriodStart || (r["PERIODE MULAI"] ? shiftIsoDays(r["PERIODE MULAI"], -35) : null);
 
-  // Jika tanggal upload berasal dari teks campaign/nama atau data sosmed, bandingkan langsung:
-  if (upload.source !== "snapshot" && upload.isoDate && threshold) {
+  // Jika tanggal upload berhasil diverifikasi (dari campaign, nama, sosmed, atau manual):
+  if (upload.source !== "unknown" && upload.isoDate && threshold) {
     return upload.isoDate >= threshold;
   }
 

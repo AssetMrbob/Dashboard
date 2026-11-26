@@ -16,6 +16,7 @@ import {
   Images,
   Layers,
   MousePointerClick,
+  Pencil,
   Play,
   RotateCcw,
   Search,
@@ -298,6 +299,7 @@ function PreviewModal({
   crMember,
   edMember,
   onClose,
+  onUpdateDate,
 }: {
   ad: AdsRow;
   thumbnail: string | null;
@@ -306,7 +308,11 @@ function PreviewModal({
   crMember?: Profile;
   edMember?: Profile;
   onClose: () => void;
+  onUpdateDate?: (key: string, date: string) => void;
 }) {
+  const [editingDate, setEditingDate] = useState(false);
+  const [inputDate, setInputDate] = useState(upload.isoDate || "");
+
   const ctr = getAdCtr(ad);
   const isWin = ctr > TARGET_CTR && isNew;
   const isVideo = /video|reel/i.test(ad["FORMAT KONTEN"] || "");
@@ -356,10 +362,51 @@ function PreviewModal({
             </div>
             <h3 className="text-lg font-black text-main leading-snug pt-1">{ad["NAMA IKLAN"] || "Tanpa Nama Iklan"}</h3>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted pt-0.5">
-              <span className="inline-flex items-center gap-1 font-bold text-main">
-                <Calendar className="size-3 text-kobalt" />
-                Diupload: <strong className="text-kobalt font-black">{upload.formatted}</strong>
-              </span>
+              {!editingDate ? (
+                <span className="inline-flex items-center gap-1 font-bold text-main">
+                  <Calendar className="size-3 text-kobalt" />
+                  Diupload: <strong className="text-kobalt font-black">{upload.formatted}</strong>
+                  {onUpdateDate && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingDate(true)}
+                      className="ml-1 text-[10px] text-kobalt hover:underline cursor-pointer inline-flex items-center gap-0.5 font-bold"
+                      title="Koreksi tanggal upload asli di medsos"
+                    >
+                      <Pencil className="size-2.5" /> Ubah
+                    </button>
+                  )}
+                </span>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 bg-surface-sunken px-2 py-1 rounded-lg border border-kobalt">
+                  <span className="text-[10px] font-bold text-muted">Tanggal Upload:</span>
+                  <input
+                    type="date"
+                    value={inputDate}
+                    onChange={(e) => setInputDate(e.target.value)}
+                    className="text-xs bg-surface border border-line rounded px-1.5 py-0.5 text-main focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (inputDate && onUpdateDate) {
+                        onUpdateDate(ad["NAMA IKLAN"] || ad["LINK KONTEN"], inputDate);
+                        setEditingDate(false);
+                      }
+                    }}
+                    className="btn btn-primary text-[10px] px-2 py-0.5 font-bold"
+                  >
+                    Simpan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingDate(false)}
+                    className="btn btn-outline text-[10px] px-2 py-0.5"
+                  >
+                    Batal
+                  </button>
+                </div>
+              )}
               <span>·</span>
               <span>Iklan berjalan: <strong className="text-main">{ad["PERIODE MULAI"]}</strong></span>
               <span>·</span>
@@ -382,7 +429,7 @@ function PreviewModal({
         <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-line bg-surface-sunken flex items-center justify-center">
           {thumbnail ? (
             <Image src={thumbnail} alt="" fill sizes="600px" className="object-contain" />
-          ) : embed.url ? (
+          ) : embed.type === "instagram" && embed.url ? (
             <iframe
               src={embed.url}
               className="w-full h-full border-0 rounded-2xl"
@@ -390,17 +437,29 @@ function PreviewModal({
               allowFullScreen
             />
           ) : (
-            <div className="flex flex-col items-center gap-2 text-muted p-6 text-center">
-              {isVideo ? <Video className="size-12 text-indigo-400" /> : <Images className="size-12 text-emerald-400" />}
-              <span className="text-xs font-medium">Tonton video iklan langsung di media sosial:</span>
+            <div className="flex flex-col items-center gap-3 text-center p-6 max-w-md">
+              <div className="grid size-14 place-items-center rounded-2xl bg-kobalt-soft text-kobalt border border-kobalt/30">
+                {isVideo ? <Video className="size-7" /> : <Images className="size-7" />}
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-extrabold text-main">
+                  {embed.type === "facebook" ? "Konten Video Facebook" : "Pratinjau Media Sosial"}
+                </p>
+                <p className="text-xs text-muted">
+                  {embed.type === "facebook"
+                    ? "Facebook membatasi pemutaran langsung di dalam iframe tanpa login akun."
+                    : "Buka langsung untuk memutar video materi dan melihat tanggal postingan di aplikasi."}
+                </p>
+              </div>
               {ad["LINK KONTEN"] && (
                 <a
                   href={ad["LINK KONTEN"]}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn btn-primary text-xs mt-1 inline-flex items-center gap-1.5 font-bold"
+                  className="tap inline-flex items-center gap-2 rounded-full bg-kobalt px-5 py-2.5 text-xs font-black text-white hover:opacity-90 shadow-sm cursor-pointer"
                 >
-                  Buka Konten Video Asli <ExternalLink className="size-3.5" />
+                  <span>Buka Video Asli di {embed.type === "facebook" ? "Facebook" : "Medsos"}</span>
+                  <ExternalLink className="size-3.5" />
                 </a>
               )}
             </div>
@@ -574,13 +633,37 @@ export function CreativeDashboard({
     return s;
   }, [olderLinks]);
 
+  // Tanggal upload manual / koreksi user yang tersimpan di localStorage
+  const [customDates, setCustomDates] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const stored = localStorage.getItem("ads_custom_upload_dates");
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const handleUpdateUploadDate = (key: string, isoDate: string) => {
+    setCustomDates((prev) => {
+      const next = { ...prev, [key.trim().toLowerCase()]: isoDate };
+      try {
+        localStorage.setItem("ads_custom_upload_dates", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   const ageCtx: ContentAgeContext = useMemo(
     () => ({
       olderLinkSet,
       prevPeriodStart: prevPeriodStart ?? undefined,
       urlToPublishedAt: publishedDates,
+      customUploadDates: customDates,
     }),
-    [olderLinkSet, prevPeriodStart, publishedDates]
+    [olderLinkSet, prevPeriodStart, publishedDates, customDates]
   );
 
   // Iklan yang relevan untuk marketing: semua Ryant + Holiday dari Khabib
@@ -2067,6 +2150,7 @@ export function CreativeDashboard({
           crMember={matchMember(selectedAd.CREATOR || "", members)}
           edMember={matchMember(selectedAd.EDITOR || "", members)}
           onClose={() => setSelectedAd(null)}
+          onUpdateDate={handleUpdateUploadDate}
         />
       )}
 

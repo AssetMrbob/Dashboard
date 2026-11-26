@@ -48,7 +48,7 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
         ? supabase.from("ads_creative_snapshots").select("rows").in("id", olderMetas.map((m) => m.id))
         : Promise.resolve({ data: [] }),
       supabase.from("social_posts").select("post_url,thumbnail_url,published_at").limit(1000),
-      supabase.from("content_items").select("post_url,thumbnail_url,publish_at").not("thumbnail_url", "is", null).limit(1000),
+      supabase.from("content_items").select("post_url,thumbnail_url,publish_at").not("post_url", "is", null).limit(2000),
     ]);
 
     if (snapRes.status === "fulfilled") {

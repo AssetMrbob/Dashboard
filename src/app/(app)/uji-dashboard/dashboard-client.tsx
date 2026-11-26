@@ -24,6 +24,7 @@ import { formatTime, formatDate, formatLongDate, nowWib, REPORT_DEADLINE_MIN } f
 import { Avatar, Pill } from "@/components/avatar";
 import { TrendChart } from "@/components/charts";
 import { TeamTable } from "../team-table";
+import { TaskDasherView } from "@/components/task-dasher-view";
 
 type Props = {
   profile: { id: string; nickname: string; full_name: string; role: string; avatar_url: string | null };
@@ -52,7 +53,7 @@ export function AntiSlopDashboardClient({
   activity,
   names,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<"dashboard" | "breakdown">("dashboard");
+  const [activeTab, setActiveTab] = useState<"taskdasher" | "dashboard" | "breakdown">("taskdasher");
 
   const namesMap = new Map(names);
 
@@ -107,33 +108,69 @@ export function AntiSlopDashboardClient({
       </div>
 
       {/* 2. Switcher Tab: Tampilan vs Bedah Analisis */}
-      <div className="flex items-center gap-2 border-b border-line pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("dashboard")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 ${
-            activeTab === "dashboard"
-              ? "bg-kobalt text-white dark:text-black shadow-xs"
-              : "bg-surface hover:bg-sunken text-muted hover:text-main border border-line"
-          }`}
-        >
-          <LayoutDashboard className="size-4" />
-          <span>Tampilan Dashboard Baru</span>
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("taskdasher")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === "taskdasher"
+                ? "bg-[#2979ff] text-white shadow-sm shadow-blue-500/25 ring-2 ring-blue-400/20"
+                : "bg-surface hover:bg-sunken text-muted hover:text-main border border-line"
+            }`}
+          >
+            <Layers className="size-4" />
+            <span>Task Dasher (Fun & Colorful)</span>
+            <span className="rounded-full bg-blue-100 px-1.5 py-0.2 text-[10px] font-black text-blue-700">
+              NEW
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("breakdown")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 ${
-            activeTab === "breakdown"
-              ? "bg-kobalt text-white dark:text-black shadow-xs"
-              : "bg-surface hover:bg-sunken text-muted hover:text-main border border-line"
-          }`}
+          <button
+            type="button"
+            onClick={() => setActiveTab("dashboard")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 ${
+              activeTab === "dashboard"
+                ? "bg-kobalt text-white dark:text-black shadow-xs"
+                : "bg-surface hover:bg-sunken text-muted hover:text-main border border-line"
+            }`}
+          >
+            <LayoutDashboard className="size-4" />
+            <span>Dashboard Operasional Standar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("breakdown")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 ${
+              activeTab === "breakdown"
+                ? "bg-kobalt text-white dark:text-black shadow-xs"
+                : "bg-surface hover:bg-sunken text-muted hover:text-main border border-line"
+            }`}
+          >
+            <FileCode2 className="size-4" />
+            <span>Bedah Perbedaan (Sebelum vs Sesudah)</span>
+          </button>
+        </div>
+
+        <Link
+          href="/preview-dashboard"
+          target="_blank"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
         >
-          <FileCode2 className="size-4" />
-          <span>Bedah Perbedaan (Sebelum vs Sesudah)</span>
-        </button>
+          <span>Buka Layar Penuh (Preview)</span>
+          <ArrowUpRight className="size-3.5" />
+        </Link>
       </div>
+
+      {/* ===================================================================== */}
+      {/* TAB 0: TAMPILAN STYLE TASK DASHER                                     */}
+      {/* ===================================================================== */}
+      {activeTab === "taskdasher" && (
+        <div className="rounded-3xl overflow-hidden border border-slate-200/80 shadow-xs">
+          <TaskDasherView isStandalone={false} />
+        </div>
+      )}
 
       {/* ===================================================================== */}
       {/* TAB 1: TAMPILAN DASHBOARD ANTI-SLOP                                   */}
