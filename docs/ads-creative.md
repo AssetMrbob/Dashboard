@@ -11,7 +11,7 @@ Migrasi sudah dijalankan melalui SQL Editor pada project Supabase `creative-dash
 3. Login sebagai super admin atau leader Marketing. Buka **Performa Marketing → Creative Iklan**.
 4. Di Marketing Suite pilih rentang tanggal pada tab Creative, klik **Export CSV**, lalu impor CSV di halaman Dashboard.
 
-Anggota tim Marketing dapat membaca data. Super admin dan leader Marketing dapat mengimpor. Baris CSV disimpan bila kolom `PRODUK` bernilai **HOLIDAY, REGULER, 3 BULAN, 2 BULAN, 1 BULAN, 2 MINGGU, atau ROMBONGAN**, atau kolom `ADVERTISER` bernilai **Ryant** (tanpa membedakan huruf besar/kecil). Aturan Ryant berlaku untuk semua produknya. Produk tidak ditebak dari nama campaign. Kolom `Advertiser` dipakai untuk ringkasan per advertiser. Jika kosong, baris masuk kelompok **Belum ditentukan**. `Creator`/`Editor` dan jumlah konten yang digabung oleh Marketing Suite bisa berbeda dari jumlah link unik dalam CSV.
+Anggota tim Marketing dapat membaca data. Super admin dan leader Marketing dapat mengimpor. Baris CSV disimpan bila `ADVERTISER` adalah **Ryant** (semua produk) atau **Khabib** dengan `PRODUK` **HOLIDAY**. Thoha dan iklan Khabib untuk produk lain tidak ikut. Perbandingan tidak membedakan huruf besar/kecil. Produk tidak ditebak dari nama campaign. Kolom `Advertiser` dipakai untuk ringkasan per advertiser. `Creator`/`Editor` dan jumlah konten yang digabung oleh Marketing Suite bisa berbeda dari jumlah link unik dalam CSV.
 
 ## Sinkron otomatis
 

@@ -1,4 +1,5 @@
 import { getMe } from "@/lib/auth";
+import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import type { AdsSnapshot } from "@/lib/ads-creative";
 import { CreativeDashboard } from "./creative-dashboard";
@@ -12,10 +13,13 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
   if (profile.role !== "super_admin" && team?.slug !== "marketing") {
     return <p role="alert" className="card p-6 text-sm">Performa Creative hanya tersedia untuk tim Marketing.</p>;
   }
-  const { data: history, error: historyError } = await supabase.from("ads_creative_snapshots")
-    .select("id,period_start,period_end,row_count,imported_at")
-    .order("period_end", { ascending: false }).order("imported_at", { ascending: false })
-    .limit(30).returns<SnapshotMeta[]>();
+  const [members, { data: history, error: historyError }] = await Promise.all([
+    visibleMembers(supabase, false),
+    supabase.from("ads_creative_snapshots")
+      .select("id,period_start,period_end,row_count,imported_at")
+      .order("period_end", { ascending: false }).order("imported_at", { ascending: false })
+      .limit(30).returns<SnapshotMeta[]>(),
+  ]);
   if (historyError?.code === "42P01" || historyError?.code === "PGRST205") {
     return <p role="alert" className="card p-6 text-sm">Database Creative belum disiapkan. Jalankan migrasi 0020 sebelum mengimpor CSV.</p>;
   }
@@ -31,5 +35,5 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
     cekError(error, "snapshot Creative");
     snapshot = data;
   }
-  return <CreativeDashboard snapshot={snapshot} history={history ?? []} canImport={profile.role === "super_admin" || profile.role === "leader"} />;
+  return <CreativeDashboard snapshot={snapshot} history={history ?? []} members={members} canImport={profile.role === "super_admin" || profile.role === "leader"} />;
 }

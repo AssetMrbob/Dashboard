@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { ADS_COLUMNS, adsByAdvertiser, adsSummary, parseAdsCreativeCsv, selectMarketingAds } from "@/lib/ads-creative";
+import {
+  ADS_COLUMNS,
+  adsByAdvertiser,
+  adsByCreator,
+  adsByEditor,
+  adsByFormat,
+  adsByProduct,
+  adsInsights,
+  adsSummary,
+  parseAdsCreativeCsv,
+  selectMarketingAds,
+} from "@/lib/ads-creative";
 
 const line = (changes: Record<string, string> = {}) => {
   const row: Record<string, string> = {
     ADVERTISER: "Wahib", "LINK KONTEN": "https://facebook.com/post/1",
     "NAMA IKLAN": "Iklan A", IMPRESSION: "100", SPEND: "20000", "LINK CLICKS": "5", LEADS: "2",
+    "FORMAT KONTEN": "Video", PRODUK: "HOLIDAY", CREATOR: "Budi", EDITOR: "Andi",
+    "HOOK RATE %": "32.5", "HOLD RATE %": "14.2", "AVERAGE PLAY TIME": "5.4",
     "PERIODE MULAI": "2026-11-19", "PERIODE AKHIR": "2026-11-25", ...changes,
   };
   return ADS_COLUMNS.map((name) => `"${(row[name] ?? "").replaceAll('"', '""')}"`).join(",");
@@ -25,8 +38,43 @@ describe("CSV Creative", () => {
     expect(() => parseAdsCreativeCsv(csv)).toThrow("Periode CSV");
   });
 
-  it("memilih produk Marketing, ROMBONGAN, dan semua iklan advertiser Ryant", () => {
-    const csv = [ADS_COLUMNS.join(","), line({ PRODUK: "HOLIDAY" }), line({ PRODUK: "3 BULAN" }), line({ PRODUK: "ROMBONGAN" }), line({ ADVERTISER: "ryant", PRODUK: "JUNIORS" }), line({ PRODUK: "JUNIORS" }), line({ PRODUK: "HOLIDAY KO" }), line({ PRODUK: "" })].join("\n");
-    expect(selectMarketingAds(parseAdsCreativeCsv(csv).rows).map((r) => r.PRODUK)).toEqual(["HOLIDAY", "3 BULAN", "ROMBONGAN", "JUNIORS"]);
+  it("memilih semua Ryant dan hanya Holiday dari Khabib", () => {
+    const csv = [ADS_COLUMNS.join(","), line({ ADVERTISER: "Khabib", PRODUK: "HOLIDAY" }), line({ ADVERTISER: "Khabib", PRODUK: "ROMBONGAN" }), line({ ADVERTISER: "Thoha", PRODUK: "3 BULAN" }), line({ ADVERTISER: "ryant", PRODUK: "JUNIORS" }), line({ ADVERTISER: "RYANT", PRODUK: "ROMBONGAN" })].join("\n");
+    expect(selectMarketingAds(parseAdsCreativeCsv(csv).rows).map((r) => [r.ADVERTISER, r.PRODUK])).toEqual([["Khabib", "HOLIDAY"], ["ryant", "JUNIORS"], ["RYANT", "ROMBONGAN"]]);
+  });
+
+  it("mengelompokkan metrik per format, produk, creator, editor, dan menghasilkan insight", () => {
+    const csv = [
+      ADS_COLUMNS.join(","),
+      line({ ADVERTISER: "Ryant", "NAMA IKLAN": "Iklan Win", KETERANGAN: "Winning", SPEND: "50000", LEADS: "5", "HOOK RATE %": "40" }),
+      line({ ADVERTISER: "Ryant", "NAMA IKLAN": "Iklan 2", "FORMAT KONTEN": "Carousel", PRODUK: "REGULER", CREATOR: "Siti", EDITOR: "Doni", SPEND: "30000", LEADS: "1" }),
+      line({ ADVERTISER: "Ryant", "NAMA IKLAN": "Iklan Boros", SPEND: "150000", LEADS: "0" }),
+    ].join("\n");
+    const rows = parseAdsCreativeCsv(csv).rows;
+
+    const byFormat = adsByFormat(rows);
+    expect(byFormat.map((f) => f.format)).toContain("Video");
+    expect(byFormat.map((f) => f.format)).toContain("Carousel");
+
+    const byProduct = adsByProduct(rows);
+    expect(byProduct.map((p) => p.product)).toContain("HOLIDAY");
+    expect(byProduct.map((p) => p.product)).toContain("REGULER");
+
+    const byCreator = adsByCreator(rows);
+    expect(byCreator.map((c) => c.creator)).toContain("Budi");
+    expect(byCreator.map((c) => c.creator)).toContain("Siti");
+
+    const byEditor = adsByEditor(rows);
+    expect(byEditor.map((e) => e.editor)).toContain("Andi");
+    expect(byEditor.map((e) => e.editor)).toContain("Doni");
+
+    const summary = adsSummary(rows);
+    expect(summary.winning).toBe(1);
+    expect(summary.avgHookRate).toBeGreaterThan(0);
+
+    const insights = adsInsights(rows);
+    expect(insights.length).toBeGreaterThanOrEqual(2);
+    expect(insights.some((i) => i.nada === "baik")).toBe(true);
+    expect(insights.some((i) => i.nada === "perlu")).toBe(true);
   });
 });
