@@ -701,6 +701,21 @@ export function CreativeDashboard({
     });
   }, [marketingAds, filterPill, filterUploadMonth, filterAdv, filterFormat, filterProduct, filterText, ageCtx]);
 
+  // Akumulasi Total untuk Baris yang Sedang Terfilter
+  const filteredTotals = useMemo(() => {
+    return filteredAds.reduce(
+      (acc, r) => {
+        acc.impressions += Number(r.IMPRESSION) || 0;
+        acc.clicks += Number(r["LINK CLICKS"]) || 0;
+        acc.leads += Number(r.LEADS) || 0;
+        acc.reach += Number(r.REACH) || 0;
+        return acc;
+      },
+      { impressions: 0, clicks: 0, leads: 0, reach: 0 }
+    );
+  }, [filteredAds]);
+  const filteredAvgCtr = filteredTotals.impressions > 0 ? (filteredTotals.clicks / filteredTotals.impressions) * 100 : 0;
+
   // Sort State
   const sortGetters: SortGetters<AdsRow> = useMemo(
     () => ({
@@ -812,37 +827,55 @@ export function CreativeDashboard({
         </div>
       </div>
 
-      {/* 4 HERO METRIC CARDS (FOKUS 100% KONTEN: WINNING CTR, HOOK RATE, KLIK, KONVERSI) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 5 HERO METRIC CARDS (FOKUS 100% KONTEN: WINNING CTR, TOTAL IMPRESI, HOOK RATE, KLIK, KONVERSI) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* HERO 1: WINNING CONTENT BARU */}
-        <div className="card relative overflow-hidden p-5 sm:p-6 border-emerald-500/30 bg-emerald-500/5">
+        <div className="card relative overflow-hidden p-5 border-emerald-500/30 bg-emerald-500/5">
           <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-emerald-400 mb-2">
             <span className="flex items-center gap-1.5">
               <Flame className="size-4" />
-              Winning Content Baru
+              Winning Baru
             </span>
             <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black">CTR &gt; 1%</span>
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl sm:text-4xl font-black text-main tabular-nums">{summary.winningCtr}</span>
-            <span className="text-sm font-bold text-muted">dari {summary.newAdsCount} konten baru</span>
+            <span className="text-xs font-bold text-muted">dari {summary.newAdsCount} baru</span>
           </div>
           <p className="mt-2 text-xs text-muted">
-            <strong className="text-emerald-400 font-extrabold">{pctWinningNew}%</strong> konten baru periode ini & 1
-            periode sebelumnya mencapai target.
+            <strong className="text-emerald-400 font-extrabold">{pctWinningNew}%</strong> konten baru capai target.
             {summary.winningCtrTotal > summary.winningCtr && (
               <span className="block mt-0.5 text-[11px] text-muted">
-                (+{summary.winningCtrTotal - summary.winningCtr} konten lama stabil &gt; 1%)
+                (+{summary.winningCtrTotal - summary.winningCtr} lama stabil &gt; 1%)
               </span>
             )}
           </p>
         </div>
 
-        {/* HERO 2: RATA-RATA CTR KONTEN */}
+        {/* HERO 2: TOTAL IMPRESI KONTEN */}
+        <TileBesar
+          judul="Total Impresi"
+          nilai={formatRibuan(summary.impressions)}
+          sub={`${formatRibuan(summary.reach)} jangkauan akun unik`}
+          ikon={Eye}
+          warnaIkon="text-kobalt"
+          badge={
+            <span className="rounded-md bg-kobalt-soft px-2 py-0.5 text-[10px] font-black text-kobalt">
+              {summary.ads} Iklan
+            </span>
+          }
+          catatan={
+            <span>
+              Total tayangan seluruh materi promosi ke audiens
+            </span>
+          }
+        />
+
+        {/* HERO 3: RATA-RATA CTR KONTEN */}
         <TileBesar
           judul="Rata-rata CTR Konten"
           nilai={pct(summary.ctr)}
-          sub={`Total ${formatRibuan(summary.clicks)} klik dari ${formatRibuan(summary.impressions)} impresi`}
+          sub={`Total ${formatRibuan(summary.clicks)} klik dari ${formatRibuan(summary.impressions)} tayang`}
           ikon={Zap}
           warnaIkon="text-kobalt"
           badge={
@@ -858,36 +891,35 @@ export function CreativeDashboard({
           }
           catatan={
             <span>
-              Target winning minimal <strong className="text-main">1.00%</strong> rasio klik link per impresi
+              Target winning minimal <strong className="text-main">1.00%</strong> rasio klik link
             </span>
           }
         />
 
-        {/* HERO 3: DAYA PIKAT VIDEO (HOOK RATE 3S) */}
+        {/* HERO 4: DAYA PIKAT VIDEO (HOOK RATE 3S) */}
         <TileBesar
-          judul="Daya Pikat Hook 3 Detik"
+          judul="Daya Pikat Hook 3s"
           nilai={summary.avgHookRate > 0 ? pct(summary.avgHookRate, 1) : "–"}
-          sub={`Hold Rate: ${summary.avgHoldRate > 0 ? pct(summary.avgHoldRate, 1) : "–"} · Rata-rata tonton: ${summary.avgPlayTime > 0 ? `${summary.avgPlayTime.toFixed(1)} dtk` : "–"}`}
-          ikon={Eye}
+          sub={`Hold: ${summary.avgHoldRate > 0 ? pct(summary.avgHoldRate, 1) : "–"} · Tonton: ${summary.avgPlayTime > 0 ? `${summary.avgPlayTime.toFixed(1)}s` : "–"}`}
+          ikon={Play}
           warnaIkon="text-indigo-400"
           catatan={
             <span>
-              Total <strong className="text-main">{formatRibuan(summary.views3s)}</strong> penonton bertahan di 3 detik
-              awal
+              <strong className="text-main">{formatRibuan(summary.views3s)}</strong> penonton tahan di 3 detik awal
             </span>
           }
         />
 
-        {/* HERO 4: RESPON AUDIENS & KONVERSI */}
+        {/* HERO 5: RESPON AUDIENS & KONVERSI */}
         <TileBesar
-          judul="Respon Audiens & Konversi"
+          judul="Respon Audiens & Leads"
           nilai={`${formatRibuan(summary.leads)} Lead`}
-          sub={`${formatRibuan(summary.clicks)} klik link · ${formatRibuan(summary.reach)} akun terjangkau`}
+          sub={`${formatRibuan(summary.clicks)} klik · ${formatRibuan(summary.reach)} jangkauan`}
           ikon={MousePointerClick}
           warnaIkon="text-emerald-400"
           catatan={
             <span>
-              Rasio konversi klik-ke-lead:{" "}
+              Konversi klik-ke-lead:{" "}
               <strong className="text-main">{summary.leadRate ? pct(summary.leadRate, 1) : "–"}</strong>
             </span>
           }
@@ -1199,7 +1231,7 @@ export function CreativeDashboard({
         judul="Performa Advertiser & Produk"
         keterangan="Perbandingan produksi dan efektivitas materi Ryant vs Khabib (Holiday) dan per produk"
       >
-        {/* Ryant vs Khabib Side-by-Side */}
+        {/* Ryant vs Khabib Side-by-Side Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {advertisers.map((adv) => (
             <div key={adv.name} className="card p-5 space-y-4">
@@ -1220,7 +1252,12 @@ export function CreativeDashboard({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+                <div className="rounded-xl bg-surface-sunken p-2.5 border border-line">
+                  <span className="text-[10px] text-muted font-bold">TOTAL IMPRESI</span>
+                  <div className="text-base font-black text-kobalt mt-0.5">{formatRibuan(adv.impressions)}</div>
+                  <span className="text-[10px] text-muted">tayangan</span>
+                </div>
                 <div className="rounded-xl bg-surface-sunken p-2.5 border border-line">
                   <span className="text-[10px] text-muted font-bold">TOTAL IKLAN</span>
                   <div className="text-base font-extrabold text-main mt-0.5">{adv.ads}</div>
@@ -1255,6 +1292,81 @@ export function CreativeDashboard({
           ))}
         </div>
 
+        {/* Tabel Rekap Advertiser */}
+        <div className="card overflow-hidden">
+          <div className="p-4 border-b border-line bg-surface-sunken flex items-center justify-between">
+            <div>
+              <h3 className="font-extrabold text-sm text-main">Rekap Kinerja per Advertiser</h3>
+              <p className="text-xs text-muted">Perbandingan total impresi, winning materi, CTR dan leads antar advertiser</p>
+            </div>
+            <span className="rounded-full bg-kobalt-soft px-2.5 py-0.5 text-xs font-bold text-kobalt">
+              {advertisers.length} Advertiser
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-line bg-surface text-muted text-left font-bold">
+                  <th className="px-4 py-2.5">Advertiser</th>
+                  <th className="px-3 py-2.5 text-right">Total Iklan</th>
+                  <th className="px-3 py-2.5 text-right">Konten Baru</th>
+                  <th className="px-3 py-2.5 text-right">Winning Baru</th>
+                  <th className="px-3 py-2.5 text-right font-black text-main">Total Impresi</th>
+                  <th className="px-3 py-2.5 text-right">Rata-rata CTR</th>
+                  <th className="px-3 py-2.5 text-right">Hook 3s</th>
+                  <th className="px-3 py-2.5 text-right">Klik Link</th>
+                  <th className="px-4 py-2.5 text-right">Total Leads</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {advertisers.map((adv) => (
+                  <tr key={adv.name} className="hover:bg-surface-sunken transition-colors">
+                    <td className="px-4 py-3 font-bold text-main">{adv.name}</td>
+                    <td className="px-3 py-3 text-right text-muted">{adv.ads}</td>
+                    <td className="px-3 py-3 text-right text-main font-semibold">{adv.newAdsCount}</td>
+                    <td className="px-3 py-3 text-right font-extrabold text-emerald-400">
+                      {adv.winningCtr > 0 ? `🔥 ${adv.winningCtr}` : "0"}
+                    </td>
+                    <td className="px-3 py-3 text-right font-black text-kobalt tabular-nums">
+                      {formatRibuan(adv.impressions)}
+                    </td>
+                    <td
+                      className={clsx(
+                        "px-3 py-3 text-right font-bold tabular-nums",
+                        adv.ctr > TARGET_CTR ? "text-emerald-400" : "text-main"
+                      )}
+                    >
+                      {pct(adv.ctr)}
+                    </td>
+                    <td className="px-3 py-3 text-right text-indigo-400 tabular-nums">
+                      {adv.avgHookRate > 0 ? pct(adv.avgHookRate, 1) : "–"}
+                    </td>
+                    <td className="px-3 py-3 text-right text-muted tabular-nums">
+                      {formatRibuan(adv.clicks)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-black text-main tabular-nums">
+                      {formatRibuan(adv.leads)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-line bg-surface-sunken font-extrabold text-main">
+                  <td className="px-4 py-2.5">Total Semua Advertiser</td>
+                  <td className="px-3 py-2.5 text-right text-muted">{summary.ads}</td>
+                  <td className="px-3 py-2.5 text-right text-muted">{summary.newAdsCount}</td>
+                  <td className="px-3 py-2.5 text-right text-emerald-400">🔥 {summary.winningCtr}</td>
+                  <td className="px-3 py-2.5 text-right text-kobalt font-black">{formatRibuan(summary.impressions)}</td>
+                  <td className="px-3 py-2.5 text-right text-muted">{pct(summary.ctr)}</td>
+                  <td className="px-3 py-2.5 text-right text-indigo-400">{summary.avgHookRate > 0 ? pct(summary.avgHookRate, 1) : "–"}</td>
+                  <td className="px-3 py-2.5 text-right text-muted">{formatRibuan(summary.clicks)}</td>
+                  <td className="px-4 py-2.5 text-right text-emerald-400">{formatRibuan(summary.leads)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
         {/* Tabel Breakdown Produk */}
         <div className="card overflow-hidden">
           <div className="p-4 border-b border-line bg-surface-sunken flex items-center justify-between">
@@ -1269,6 +1381,7 @@ export function CreativeDashboard({
                   <th className="px-3 py-2.5 text-right">Total Iklan</th>
                   <th className="px-3 py-2.5 text-right">Konten Baru</th>
                   <th className="px-3 py-2.5 text-right">Winning Baru</th>
+                  <th className="px-3 py-2.5 text-right font-black text-main">Total Impresi</th>
                   <th className="px-3 py-2.5 text-right">Klik Link</th>
                   <th className="px-3 py-2.5 text-right">Rata-rata CTR</th>
                   <th className="px-3 py-2.5 text-right">Hook Rate 3s</th>
@@ -1282,6 +1395,7 @@ export function CreativeDashboard({
                     <td className="px-3 py-3 text-right text-muted">{p.ads}</td>
                     <td className="px-3 py-3 text-right text-main font-semibold">{p.newAdsCount}</td>
                     <td className="px-3 py-3 text-right font-extrabold text-emerald-400">{p.winningCtr}</td>
+                    <td className="px-3 py-3 text-right font-black text-kobalt tabular-nums">{formatRibuan(p.impressions)}</td>
                     <td className="px-3 py-3 text-right text-muted">{formatRibuan(p.clicks)}</td>
                     <td
                       className={clsx(
@@ -1298,6 +1412,19 @@ export function CreativeDashboard({
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-line bg-surface-sunken font-extrabold text-main">
+                  <td className="px-4 py-2.5">Total Semua Produk</td>
+                  <td className="px-3 py-2.5 text-right text-muted">{summary.ads}</td>
+                  <td className="px-3 py-2.5 text-right text-muted">{summary.newAdsCount}</td>
+                  <td className="px-3 py-2.5 text-right text-emerald-400">🔥 {summary.winningCtr}</td>
+                  <td className="px-3 py-2.5 text-right text-kobalt font-black">{formatRibuan(summary.impressions)}</td>
+                  <td className="px-3 py-2.5 text-right text-muted">{formatRibuan(summary.clicks)}</td>
+                  <td className="px-3 py-2.5 text-right text-muted">{pct(summary.ctr)}</td>
+                  <td className="px-3 py-2.5 text-right text-indigo-400">{summary.avgHookRate > 0 ? pct(summary.avgHookRate, 1) : "–"}</td>
+                  <td className="px-4 py-2.5 text-right text-emerald-400">{formatRibuan(summary.leads)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
@@ -1323,6 +1450,7 @@ export function CreativeDashboard({
                     <th className="px-4 py-2.5">Creator</th>
                     <th className="px-3 py-2.5 text-right">Konten</th>
                     <th className="px-3 py-2.5 text-right">Winning Baru</th>
+                    <th className="px-3 py-2.5 text-right font-black text-main">Total Impresi</th>
                     <th className="px-3 py-2.5 text-right">CTR Tertinggi</th>
                     <th className="px-3 py-2.5 text-right">Hook 3s</th>
                     <th className="px-4 py-2.5 text-right">Leads</th>
@@ -1350,6 +1478,9 @@ export function CreativeDashboard({
                         <td className="px-3 py-3 text-right font-extrabold text-emerald-400">
                           {c.winningCtr > 0 ? `🔥 ${c.winningCtr}` : "0"}
                         </td>
+                        <td className="px-3 py-3 text-right font-bold text-main tabular-nums">
+                          {formatRibuan(c.impressions)}
+                        </td>
                         <td className="px-3 py-3 text-right font-bold text-main">{pct(c.maxCtr)}</td>
                         <td className="px-3 py-3 text-right text-indigo-400">
                           {c.avgHookRate > 0 ? pct(c.avgHookRate, 1) : "–"}
@@ -1376,6 +1507,7 @@ export function CreativeDashboard({
                     <th className="px-4 py-2.5">Editor</th>
                     <th className="px-3 py-2.5 text-right">Konten</th>
                     <th className="px-3 py-2.5 text-right">Winning Baru</th>
+                    <th className="px-3 py-2.5 text-right font-black text-main">Total Impresi</th>
                     <th className="px-3 py-2.5 text-right">CTR Tertinggi</th>
                     <th className="px-3 py-2.5 text-right">Hook 3s</th>
                     <th className="px-4 py-2.5 text-right">Leads</th>
@@ -1403,6 +1535,9 @@ export function CreativeDashboard({
                         <td className="px-3 py-3 text-right font-extrabold text-emerald-400">
                           {e.winningCtr > 0 ? `🔥 ${e.winningCtr}` : "0"}
                         </td>
+                        <td className="px-3 py-3 text-right font-bold text-main tabular-nums">
+                          {formatRibuan(e.impressions)}
+                        </td>
                         <td className="px-3 py-3 text-right font-bold text-main">{pct(e.maxCtr)}</td>
                         <td className="px-3 py-3 text-right text-indigo-400">
                           {e.avgHookRate > 0 ? pct(e.avgHookRate, 1) : "–"}
@@ -1424,9 +1559,14 @@ export function CreativeDashboard({
         judul="Daftar Materi Iklan"
         keterangan={`Menampilkan ${filteredAds.length} dari ${marketingAds.length} iklan`}
         badge={
-          <span className="rounded-full bg-kobalt-soft px-2.5 py-0.5 text-xs font-bold text-kobalt">
-            {filteredAds.length} baris
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-kobalt-soft px-2.5 py-0.5 text-xs font-bold text-kobalt">
+              {filteredAds.length} baris
+            </span>
+            <span className="rounded-full bg-surface-sunken border border-line px-2.5 py-0.5 text-xs font-black text-main">
+              Total Impresi: {formatRibuan(filteredTotals.impressions)}
+            </span>
+          </div>
         }
       >
         <div className="card space-y-4 p-4 sm:p-5">
@@ -1670,10 +1810,10 @@ export function CreativeDashboard({
                   <th className="px-3 py-3 text-left">Advertiser</th>
                   <th className="px-3 py-3 text-right">CTR %</th>
                   <th className="px-3 py-3 text-right">Hook 3s</th>
-                  <th className="px-3 py-3 text-right">Hold %</th>
+                  <th className="px-3 py-3 text-right font-black text-main">Total Impresi</th>
                   <th className="px-3 py-3 text-right">Klik Link</th>
                   <th className="px-3 py-3 text-right">Leads</th>
-                  <th className="px-3 py-3 text-right">Impresi</th>
+                  <th className="px-3 py-3 text-right">Hold %</th>
                   <th className="px-3 py-3 text-right">Reach</th>
                   <th className="px-4 py-3 text-center">Pratinjau</th>
                 </tr>
@@ -1807,9 +1947,9 @@ export function CreativeDashboard({
                           {hookRate > 0 ? pct(hookRate, 1) : "–"}
                         </td>
 
-                        {/* HOLD % */}
-                        <td className="px-3 py-3 text-right text-muted tabular-nums whitespace-nowrap">
-                          {holdRate > 0 ? pct(holdRate, 1) : "–"}
+                        {/* TOTAL IMPRESI */}
+                        <td className="px-3 py-3 text-right font-black text-main tabular-nums whitespace-nowrap">
+                          {formatRibuan(impressions)}
                         </td>
 
                         {/* KLIK LINK */}
@@ -1826,9 +1966,9 @@ export function CreativeDashboard({
                           )}
                         </td>
 
-                        {/* IMPRESI */}
+                        {/* HOLD % */}
                         <td className="px-3 py-3 text-right text-muted tabular-nums whitespace-nowrap">
-                          {formatRibuan(impressions)}
+                          {holdRate > 0 ? pct(holdRate, 1) : "–"}
                         </td>
 
                         {/* REACH */}
@@ -1859,6 +1999,32 @@ export function CreativeDashboard({
                   </tr>
                 )}
               </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-line bg-surface-sunken font-extrabold text-main">
+                  <td className="px-4 py-3">
+                    <span className="text-muted font-bold">REKAP TOTAL DITAMPILKAN ({filteredAds.length} IKLAN)</span>
+                  </td>
+                  <td className="px-3 py-3 text-left">–</td>
+                  <td className="px-3 py-3 text-right font-black text-kobalt tabular-nums">
+                    {pct(filteredAvgCtr)}
+                  </td>
+                  <td className="px-3 py-3 text-right text-muted tabular-nums">–</td>
+                  <td className="px-3 py-3 text-right font-black text-kobalt tabular-nums">
+                    {formatRibuan(filteredTotals.impressions)}
+                  </td>
+                  <td className="px-3 py-3 text-right font-bold text-main tabular-nums">
+                    {formatRibuan(filteredTotals.clicks)}
+                  </td>
+                  <td className="px-3 py-3 text-right font-black text-emerald-400 tabular-nums">
+                    {formatRibuan(filteredTotals.leads)}
+                  </td>
+                  <td className="px-3 py-3 text-right text-muted tabular-nums">–</td>
+                  <td className="px-3 py-3 text-right text-muted tabular-nums">
+                    {formatRibuan(filteredTotals.reach)}
+                  </td>
+                  <td className="px-4 py-3 text-center">–</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
 
