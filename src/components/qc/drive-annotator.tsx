@@ -10,12 +10,12 @@ import {
   MousePointer,
   MessageSquarePlus,
   Play,
+  Pause,
   Square,
   Trash2,
   Undo2,
   X,
-  Plus,
-  Minus,
+  RotateCcw,
 } from "lucide-react";
 import {
   driveThumbnailUrl,
@@ -70,6 +70,8 @@ export function DriveAnnotator({
   const [currentTime, setCurrentTime] = useState(0);
   const [manualTimeInput, setManualTimeInput] = useState("00:00");
   const [isEditingTime, setIsEditingTime] = useState(false);
+  const [isIframeTimerRunning, setIsIframeTimerRunning] = useState(false);
+  const [streamError, setStreamError] = useState(false);
 
   // Draft pin / popover state (Image 3)
   const [draftPin, setDraftPin] = useState<DraftPin | null>(null);
@@ -85,7 +87,26 @@ export function DriveAnnotator({
   const [history, setHistory] = useState<QcAnnotation[][]>([]);
 
   const isVideo = type === "video";
+  const driveId = extractDriveId(fileUrl);
   const directVideo = isDirectVideoUrl(fileUrl);
+  const videoSrc = directVideo
+    ? fileUrl
+    : driveId
+    ? `/api/qc/stream-video?url=${encodeURIComponent(fileUrl)}`
+    : null;
+
+  // Iframe timer interval (auto-increments timestamp in sync with playback if in iframe mode)
+  useEffect(() => {
+    if (!isIframeTimerRunning) return;
+    const interval = setInterval(() => {
+      setCurrentTime((prev) => {
+        const next = prev + 1;
+        setManualTimeInput(formatSeconds(next));
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isIframeTimerRunning]);
 
   const seekTo = (seconds: number) => {
     const target = Math.max(0, seconds);
@@ -128,6 +149,12 @@ export function DriveAnnotator({
     }
 
     const pos = getCoordinates(e);
+
+    // Pause timer when clicking to comment
+    setIsIframeTimerRunning(false);
+    if (videoRef.current && !videoRef.current.paused) {
+      videoRef.current.pause();
+    }
 
     if (activeMode === "rect") {
       setDragStart(pos);
@@ -177,7 +204,6 @@ export function DriveAnnotator({
   const submitDraftPin = () => {
     if (!draftPin || !draftText.trim()) return;
 
-    // Determine timestamp
     let finalTimestamp = draftPin.timestamp;
     if (isVideo && draftTimeInput.trim()) {
       const parsed = parseWaktu(draftTimeInput);
@@ -205,7 +231,7 @@ export function DriveAnnotator({
     onChange([...annotations, newAnnotation]);
     setDraftPin(null);
     setDraftText("");
-    // Otomatis ganti lagi ke mode kursor (play) sesuai permintaan user
+    // Otomatis ganti lagi ke mode kursor (play)
     setActiveMode("play");
   };
 
@@ -259,13 +285,15 @@ export function DriveAnnotator({
   const imageSrc = type === "desain" ? driveThumbnailUrl(fileUrl) : null;
 
   // VISIBILITY RULE:
-  // Pins on screen only show if:
-  // 1) The user clicked that revision in the sidebar (activeAnnotationId === a.id), OR
-  // 2) Non-video (desain image where all pins are visible)
+  // 1. Never show footage comments (x < 0)
+  // 2. For video: ONLY show pins when:
+  //    - That annotation is selected in sidebar (activeAnnotationId === a.id), OR
+  //    - The video is currently at that second (Math.abs(currentTime - a.timestamp) <= 1.0)
   const visibleAnnotations = annotations.filter((a) => {
-    if (a.x < 0 || a.y < 0) return false; // footage note without coordinate
-    if (!isVideo) return true;
-    return activeAnnotationId === a.id;
+    if (a.x < 0 || a.y < 0) return false;
+    if (!isVideo || a.timestamp === undefined) return true;
+    if (activeAnnotationId === a.id) return true;
+    return Math.abs(currentTime - a.timestamp) <= 1.0;
   });
 
   return (
@@ -292,10 +320,10 @@ export function DriveAnnotator({
         )}
 
         {/* MEDIA: Video Native / Image / Embed Iframe */}
-        {isVideo && directVideo ? (
+        {isVideo && videoSrc && !streamError ? (
           <video
             ref={videoRef}
-            src={fileUrl}
+            src={videoSrc}
             playsInline
             controls={activeMode === "play"}
             onTimeUpdate={() => {
@@ -304,6 +332,7 @@ export function DriveAnnotator({
                 setManualTimeInput(formatSeconds(Math.floor(videoRef.current.currentTime)));
               }
             }}
+            onError={() => setStreamError(true)}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (
@@ -346,7 +375,7 @@ export function DriveAnnotator({
           </div>
         )}
 
-        {/* ANNOTATIONS OVERLAY (HANYA MUNCUL SAAT DIKLIK DARI SIDEBAR ATAU PADA GAMBAR) */}
+        {/* ANNOTATIONS OVERLAY */}
         <div className="absolute inset-0 pointer-events-none z-20">
           {visibleAnnotations.map((a) => {
             const isSelected = activeAnnotationId === a.id;
@@ -537,7 +566,10 @@ export function DriveAnnotator({
             {/* Mode 2: Beri Komentar (Tandai Titik) */}
             <button
               type="button"
-              onClick={() => setActiveMode("pin")}
+              onClick={() => {
+                setActiveMode("pin");
+                setIsIframeTimerRunning(false);
+              }}
               title="Mode Beri Komentar (Klik pada video untuk menaruh pin komentar)"
               className={clsx(
                 "h-7 px-3 rounded-full flex items-center gap-1.5 font-bold text-xs transition-colors cursor-pointer",
@@ -553,7 +585,10 @@ export function DriveAnnotator({
             {/* Mode 3: Kotak Area */}
             <button
               type="button"
-              onClick={() => setActiveMode("rect")}
+              onClick={() => {
+                setActiveMode("rect");
+                setIsIframeTimerRunning(false);
+              }}
               title="Mode Kotak Area"
               className={clsx(
                 "h-7 px-3 rounded-full flex items-center gap-1.5 font-bold text-xs transition-colors cursor-pointer",
@@ -621,9 +656,26 @@ export function DriveAnnotator({
 
           {/* Right: Timestamp Sync & Footage Comment Input Bar */}
           <div className="flex-1 max-w-xl w-full bg-[#1a1d24] border border-white/10 rounded-full p-1 pl-2.5 pr-1.5 shadow-md flex items-center gap-2">
-            {/* Timestamp Pill with quick +/- 5s and click-to-edit */}
+            {/* Timestamp Sync Pill */}
             {isVideo && (
               <div className="flex items-center gap-1 bg-blue-600/20 border border-blue-500/40 rounded-full px-2 py-0.5 text-blue-400 text-xs shrink-0 select-none">
+                {/* Sync Timer Toggle for Iframe: click to auto-tick along with video */}
+                {embedUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setIsIframeTimerRunning(!isIframeTimerRunning)}
+                    title={isIframeTimerRunning ? "Stop hitungan detik" : "Mulai sync detik dengan video (otomatis jalan)"}
+                    className={clsx(
+                      "size-5 rounded-full flex items-center justify-center cursor-pointer transition-colors mr-0.5",
+                      isIframeTimerRunning
+                        ? "bg-amber-500 text-black shadow animate-pulse"
+                        : "bg-blue-600 text-white hover:bg-blue-500"
+                    )}
+                  >
+                    {isIframeTimerRunning ? <Pause className="size-2.5 fill-current" /> : <Play className="size-2.5 fill-current ml-0.2" />}
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => adjustTime(-5)}
@@ -635,7 +687,7 @@ export function DriveAnnotator({
                 <div
                   onClick={() => setIsEditingTime(true)}
                   className="flex items-center gap-1 font-bold cursor-pointer hover:underline px-1"
-                  title="Klik untuk ubah detik"
+                  title="Klik untuk ubah detik langsung"
                 >
                   <Clock className="size-3" />
                   {isEditingTime ? (
@@ -663,6 +715,16 @@ export function DriveAnnotator({
                 >
                   +5s
                 </button>
+                {currentTime > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => seekTo(0)}
+                    title="Reset ke 00:00"
+                    className="hover:text-white cursor-pointer px-0.5 text-gray-400 hover:text-white ml-0.5"
+                  >
+                    <RotateCcw className="size-2.5" />
+                  </button>
+                )}
               </div>
             )}
 

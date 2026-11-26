@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractDriveId } from "@/lib/qc";
 
 export async function GET(req: NextRequest) {
   const urlParam = req.nextUrl.searchParams.get("url");
@@ -12,11 +13,9 @@ export async function GET(req: NextRequest) {
   let driveId = idParam;
 
   if (targetUrl) {
-    const driveMatch =
-      targetUrl.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
-      targetUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
-    if (driveMatch) {
-      driveId = driveMatch[1];
+    const extracted = extractDriveId(targetUrl);
+    if (extracted) {
+      driveId = extracted;
     }
   }
 
