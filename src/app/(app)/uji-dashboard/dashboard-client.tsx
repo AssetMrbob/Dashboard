@@ -18,6 +18,8 @@ import {
   Users,
   Eye,
   Info,
+  Maximize2,
+  Sparkles,
 } from "lucide-react";
 import type { MemberStat, Activity, DayPoint } from "@/lib/dashboard";
 import { formatTime, formatDate, formatLongDate, nowWib, REPORT_DEADLINE_MIN } from "@/lib/date";
@@ -83,26 +85,34 @@ export function AntiSlopDashboardClient({
     <div className="space-y-6 w-full pb-16">
       
       {/* 1. Header Kontrol & Pengantar Lab */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-2xl border border-line bg-surface">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-6 rounded-2xl border border-line bg-surface">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-kobalt-soft text-kobalt mb-2">
-            <LayoutDashboard className="size-3.5" />
-            <span>Anti-Slop Workspace Dashboard (Preview)</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-[#2979ff]/10 text-[#2979ff] mb-2">
+            <Sparkles className="size-3.5" />
+            <span>Playful Soft-Bento Style (Task Dasher)</span>
           </div>
           <h1 className="text-2xl font-black tracking-tight text-main">
-            Dashboard Anti-Slop (Versi Uji Coba)
+            Uji Coba Dashboard Kreatif (Style Task Dasher)
           </h1>
           <p className="text-sm text-muted mt-1 max-w-3xl leading-relaxed">
-            Menghilangkan pola klise <em>&quot;AI SaaS template&quot;</em> (5 kartu warna-warni pelangi, icon sparkle, dan bento box penuh ornamen). Digantikan dengan <strong>tata letak berbasis keputusan (Decision-Driven)</strong> yang tenang, terstruktur, dan memaksimalkan seluruh lebar layar desktop.
+            Sesuai referensi <strong>task-dasher.webflow.io</strong>: visual dashboard ceria, penuh warna, bento grid dinamis, dan 3 gauge melingkar yang diadaptasi khusus untuk operasional produksi tim kreatif Mr. Bob Kampung Inggris.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/preview-dashboard"
+            target="_blank"
+            className="btn-primary text-xs font-bold flex items-center gap-1.5 px-4 h-10 shadow-sm shadow-blue-500/20"
+          >
+            <Maximize2 className="size-4" />
+            <span>Buka Layar Penuh</span>
+          </Link>
           <Link
             href="/"
             className="px-4 h-10 rounded-xl border border-line bg-surface hover:bg-sunken text-main text-xs font-bold flex items-center gap-1.5 transition-colors"
           >
-            ← Buka Dashboard Asli
+            ← Dashboard Asli
           </Link>
         </div>
       </div>

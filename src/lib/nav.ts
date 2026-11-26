@@ -95,7 +95,7 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
     items: [
       { href: "/panduan", label: "Panduan KPI", icon: "book" },
       { href: "/pengaturan", label: "Pengaturan", icon: "settings" },
-      { href: "/uji-dashboard", label: "Uji Dashboard (Anti-Slop)", icon: "dashboard" },
+      { href: "/uji-dashboard", label: "Uji Dashboard (Task Dasher)", icon: "dashboard" },
       { href: "/uji-login", label: "Uji Login (Anti-Slop)", icon: "flask" },
     ],
   });

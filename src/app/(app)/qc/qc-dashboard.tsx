@@ -51,6 +51,8 @@ export function QcDashboard({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewRound, setViewRound] = useState<string | null>(null);
   const [draftAnn, setDraftAnn] = useState<QcAnnotation[]>([]);
+  const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
+  const [showPanel, setShowPanel] = useState(true);
   const [statusFilter, setStatusFilter] = useState("semua");
   const [typeFilter, setTypeFilter] = useState("semua");
   const [open, setOpen] = useState(false);
@@ -130,42 +132,80 @@ export function QcDashboard({
       )}
 
       {active && (
-        <div className="fixed inset-0 z-50 bg-[var(--surface)] text-main flex flex-col overflow-hidden">
-          <div className="h-14 px-4 sm:px-6 border-b border-line flex items-center justify-between gap-3 shrink-0">
+        <div className="fixed inset-0 z-50 bg-[#0c0e12] text-main flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="h-14 px-4 sm:px-6 border-b border-white/10 bg-[#16181d] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <button type="button" onClick={() => setActiveId(null)} className="btn-outline !h-8 px-3 text-xs shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveId(null);
+                  setSelectedAnnId(null);
+                }}
+                className="btn-outline !h-8 px-3 text-xs shrink-0 border-white/20 text-white hover:bg-white/10"
+              >
                 <X className="size-4" />
                 Tutup
               </button>
-              <h2 className="text-sm sm:text-base font-black truncate">{active.title}</h2>
-              <span className={clsx("px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0", QC_STATUS_CONFIG[active.status].badgeCls)}>
+              <h2 className="text-sm sm:text-base font-black truncate text-white">{active.title}</h2>
+              <span
+                className={clsx(
+                  "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0",
+                  QC_STATUS_CONFIG[active.status].badgeCls
+                )}
+              >
                 {QC_STATUS_CONFIG[active.status].label}
               </span>
             </div>
-          </div>
-          <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
-            <div className="flex-1 min-h-0 flex flex-col">
-              <div className="px-4 py-2 border-b border-line flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                <span><span className="text-muted">Pembuat:</span> <strong>{active.creator_name}</strong></span>
-                <span><span className="text-muted">Leader:</span> <strong>{active.target_leader_name}</strong></span>
-                <span><span className="text-muted">Tipe:</span> <strong className="capitalize">{active.type}</strong> · {active.format}</span>
-                <div className="ml-auto flex items-center gap-2">
-                  <span className="text-muted">Lihat putaran</span>
-                  <div className="w-48">
-                    <CustomDropdown
-                      value={shown?.id ?? ""}
-                      onChange={(val) => val && setViewRound(val)}
-                      options={active.rounds.map((r) => ({
-                        value: r.id,
-                        label: `Lapis ${QC_LAYER_LABEL[r.layer]} · putaran ${r.round_no}`,
-                      }))}
-                      clearable={false}
-                      size="sm"
-                      triggerClassName="!h-8 text-xs font-semibold"
-                    />
-                  </div>
-                </div>
+
+            <div className="flex items-center gap-2">
+              {/* Putaran Dropdown */}
+              <div className="w-44 sm:w-52">
+                <CustomDropdown
+                  value={shown?.id ?? ""}
+                  onChange={(val) => val && setViewRound(val)}
+                  options={active.rounds.map((r) => ({
+                    value: r.id,
+                    label: `Lapis ${QC_LAYER_LABEL[r.layer]} · Putaran ${r.round_no}`,
+                  }))}
+                  clearable={false}
+                  size="sm"
+                  triggerClassName="!h-8 text-xs font-semibold bg-[#1a1d24] border-white/15 text-white"
+                />
               </div>
+
+              {/* Toggle Panel Button */}
+              <button
+                type="button"
+                onClick={() => setShowPanel(!showPanel)}
+                className={clsx(
+                  "btn-outline !h-8 px-3 text-xs shrink-0 font-bold transition-all",
+                  showPanel
+                    ? "bg-blue-600 text-white border-blue-500 shadow-xs"
+                    : "border-white/20 text-white hover:bg-white/10"
+                )}
+              >
+                Revisi & Nilai ({(shownEditable ? draftAnn : shown?.annotations ?? []).length})
+              </button>
+            </div>
+          </div>
+
+          {/* Subheader info bar */}
+          <div className="px-4 py-2 border-b border-white/10 bg-[#12141a] flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-300">
+            <span><span className="text-gray-400">Pembuat:</span> <strong className="text-white">{active.creator_name}</strong></span>
+            <span><span className="text-gray-400">Leader:</span> <strong className="text-white">{active.target_leader_name}</strong></span>
+            <span><span className="text-gray-400">Tipe:</span> <strong className="capitalize text-white">{active.type}</strong> · {active.format}</span>
+            {active.type === "video" && (
+              <span className="ml-auto text-blue-400 font-medium hidden sm:inline">
+                💡 Tip: Pause video di detik yang salah, klik di frame untuk menandai titik revisi
+              </span>
+            )}
+          </div>
+
+          {/* Main workspace */}
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
+            {/* Center Canvas */}
+            <div className="flex-1 min-h-0 flex flex-col relative overflow-hidden bg-[#0b0d11]">
               {shown && (
                 <DriveAnnotator
                   key={shown.id}
@@ -176,26 +216,41 @@ export function QcDashboard({
                   editable={shownEditable}
                   onChange={setDraftAnn}
                   authorName={me.nickname}
+                  activeAnnotationId={selectedAnnId}
+                  onSelectAnnotation={(ann) => setSelectedAnnId(ann ? ann.id : null)}
                 />
               )}
             </div>
-            <QcRevisionPanel
-              key={active.id + active.rounds.length + active.status}
-              item={active}
-              canReview={
-                active.layer === 1
-                  ? isLeaderOrAdmin && active.creator_id !== me.id
-                  : me.role === "super_admin"
-              }
-              canForward={isLeaderOrAdmin && active.creator_id !== me.id && leaders.find((l) => l.id === active.target_leader_id)?.role !== "super_admin"}
-              annotations={draftAnn}
-              canResubmit={active.creator_id === me.id || me.role === "super_admin"}
-              onDone={(m) => {
-                setDraftAnn([]);
-                setViewRound(null); // setelah kirim ulang, nilai, atau teruskan: tampilkan putaran terbaru
-                info(m);
-              }}
-            />
+
+            {/* Right Panel: Revisions & Decision Form */}
+            {showPanel && (
+              <QcRevisionPanel
+                key={active.id + active.rounds.length + active.status + (shown?.id ?? "")}
+                item={active}
+                shownRound={shown}
+                canReview={
+                  active.layer === 1
+                    ? isLeaderOrAdmin && active.creator_id !== me.id
+                    : me.role === "super_admin"
+                }
+                canForward={
+                  isLeaderOrAdmin &&
+                  active.creator_id !== me.id &&
+                  leaders.find((l) => l.id === active.target_leader_id)?.role !== "super_admin"
+                }
+                annotations={draftAnn}
+                activeAnnotationId={selectedAnnId}
+                onSelectAnnotation={(ann) => setSelectedAnnId(ann ? ann.id : null)}
+                onDeleteAnnotation={(id) => setDraftAnn((prev) => prev.filter((a) => a.id !== id))}
+                canResubmit={active.creator_id === me.id || me.role === "super_admin"}
+                onDone={(m) => {
+                  setDraftAnn([]);
+                  setSelectedAnnId(null);
+                  setViewRound(null);
+                  info(m);
+                }}
+              />
+            )}
           </div>
         </div>
       )}

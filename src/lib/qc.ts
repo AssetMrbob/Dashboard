@@ -157,20 +157,48 @@ export function formatSeconds(sec: number): string {
 }
 
 /**
+ * Ambil ID file Google Drive dari URL.
+ */
+export function extractDriveId(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:" || (u.hostname !== "drive.google.com" && u.hostname !== "drive.usercontent.google.com")) return null;
+    const m = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})/) ??
+      (u.pathname === "/open" || u.pathname === "/uc" ? [null, u.searchParams.get("id") ?? ""] : null);
+    const id = m?.[1];
+    return id && /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Thumbnail beresolusi tinggi untuk file gambar di Google Drive.
+ */
+export function driveThumbnailUrl(raw: string): string | null {
+  const id = extractDriveId(raw);
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w2048` : null;
+}
+
+/**
+ * Cek apakah link merupakan link file video langsung (.mp4, .webm, .mov, dll).
+ */
+export function isDirectVideoUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    return /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Ubah link berbagi Google Drive (file) menjadi alamat pratinjau yang boleh disematkan.
  * Mengembalikan null untuk link lain (folder, Figma, Canva, dll): dibuka lewat tombol "Buka karya".
  */
 export function driveEmbedUrl(raw: string): string | null {
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== "https:" || u.hostname !== "drive.google.com") return null;
-    const m = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})/) ?? (u.pathname === "/open" || u.pathname === "/uc" ? [null, u.searchParams.get("id") ?? ""] : null);
-    const id = m?.[1];
-    if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
-    return `https://drive.google.com/file/d/${id}/preview`;
-  } catch {
-    return null;
-  }
+  const id = extractDriveId(raw);
+  return id ? `https://drive.google.com/file/d/${id}/preview` : null;
 }
 
 /** "1:25" atau "00:14" -> detik; format lain -> null. */
