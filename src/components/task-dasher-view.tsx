@@ -19,26 +19,26 @@ import {
   Users,
   Briefcase,
   CheckCircle2,
-  SlidersHorizontal,
   X,
-  ExternalLink,
-  ChevronDown,
   Sparkles,
   Calendar,
   MessageSquare,
-  Building2,
   FolderKanban,
   Settings,
   HelpCircle,
   Menu,
-  ShieldCheck,
   ArrowUpRight,
+  Video,
+  FileText,
+  Palette,
   TrendingUp,
-  Share2,
+  Target,
+  Flame,
+  CheckCheck,
 } from "lucide-react";
 
 // ==========================================
-// PLAYFUL AVATAR COMPONENT (CSP-SAFE & FUN)
+// AVATAR COMPONENT (CSP SAFE, PASTEL & FUN)
 // ==========================================
 
 const AVATAR_PALETTES = [
@@ -96,315 +96,257 @@ export function PlayfulAvatar({
 }
 
 // ==========================================
-// DATA TYPES & PRESETS
+// DATA MODEL - MR. BOB CREATIVE STUDIO
 // ==========================================
 
-export type TaskItem = {
+export type CreativeTask = {
   id: string;
   visualBg: string;
   visualEmoji: string;
-  designer: {
+  pic: {
     name: string;
     role: string;
   };
-  task: string;
-  category: string;
-  status: "Completed" | "On Review" | "In Queue" | "In Progress";
+  title: string;
+  channel: "TikTok" | "Instagram" | "YouTube" | "Meta Ads" | "Internal";
+  department: "Sosmed" | "Naskah" | "Desain" | "Marketing" | "Produksi" | "QC";
+  status: "In Progress" | "On Review" | "In Queue" | "Completed";
   priority: "High" | "Mid" | "Low";
-  lastUpdated: string;
+  deadline: string;
   completed?: boolean;
 };
 
-export type MilestoneItem = {
+export type ChannelMilestone = {
   id: string;
-  client: string;
-  location: string;
+  channel: string;
+  handle: string;
+  accountType: string;
   logoBg: string;
   logoEmoji: string;
   status: "In Progress" | "In Queue" | "On Review";
   priority: "High" | "Mid" | "Low";
-  completedMilestones: number;
-  totalMilestones: number;
+  completedCount: number;
+  targetCount: number;
+  metricLabel: string;
   progressPercent: number;
 };
 
-const INITIAL_TASK_DASHER_TASKS: TaskItem[] = [
+const INITIAL_CREATIVE_TASKS: CreativeTask[] = [
   {
-    id: "td-1",
-    visualBg: "bg-blue-100 text-blue-600",
-    visualEmoji: "📊",
-    designer: {
-      name: "John Doe",
-      role: "Lead Strategist",
-    },
-    task: "Market Research",
-    category: "Advertising",
-    status: "Completed",
-    priority: "High",
-    lastUpdated: "2 hours ago",
-    completed: true,
-  },
-  {
-    id: "td-2",
-    visualBg: "bg-purple-100 text-purple-600",
-    visualEmoji: "✉️",
-    designer: {
-      name: "Sarah Johnson",
-      role: "Growth Specialist",
-    },
-    task: "Email Marketing",
-    category: "Advertising",
-    status: "On Review",
-    priority: "Mid",
-    lastUpdated: "5 hours ago",
-    completed: false,
-  },
-  {
-    id: "td-3",
-    visualBg: "bg-rose-100 text-rose-600",
-    visualEmoji: "🎨",
-    designer: {
-      name: "Jessica Doe",
-      role: "Product Designer",
-    },
-    task: "Design Review",
-    category: "Branding",
-    status: "In Queue",
-    priority: "Low",
-    lastUpdated: "1 day ago",
-    completed: false,
-  },
-  {
-    id: "td-4",
-    visualBg: "bg-amber-100 text-amber-600",
-    visualEmoji: "🔍",
-    designer: {
-      name: "Mike Bay",
-      role: "UX Researcher",
-    },
-    task: "UX Analysis",
-    category: "Research",
-    status: "In Progress",
-    priority: "High",
-    lastUpdated: "2 days ago",
-    completed: false,
-  },
-  {
-    id: "td-5",
-    visualBg: "bg-emerald-100 text-emerald-600",
-    visualEmoji: "🚀",
-    designer: {
-      name: "Em Davis",
-      role: "Workshop Facilitator",
-    },
-    task: "Training Workshop",
-    category: "Enablement",
-    status: "In Queue",
-    priority: "Low",
-    lastUpdated: "4 days ago",
-    completed: false,
-  },
-  {
-    id: "td-6",
-    visualBg: "bg-indigo-100 text-indigo-600",
-    visualEmoji: "✨",
-    designer: {
-      name: "Daniel Mil",
-      role: "Brand Architect",
-    },
-    task: "Brand Identity",
-    category: "Branding",
-    status: "On Review",
-    priority: "Mid",
-    lastUpdated: "3 days ago",
-    completed: false,
-  },
-  {
-    id: "td-7",
-    visualBg: "bg-teal-100 text-teal-600",
-    visualEmoji: "📑",
-    designer: {
-      name: "Oly Sim",
-      role: "Vendor Specialist",
-    },
-    task: "Vendor Evaluation",
-    category: "Management",
-    status: "Completed",
-    priority: "Low",
-    lastUpdated: "5 days ago",
-    completed: true,
-  },
-  {
-    id: "td-8",
-    visualBg: "bg-sky-100 text-sky-600",
-    visualEmoji: "📝",
-    designer: {
-      name: "Liam Anderson",
-      role: "Copywriter",
-    },
-    task: "Content Strategy",
-    category: "Branding",
-    status: "In Progress",
-    priority: "High",
-    lastUpdated: "4 days ago",
-    completed: false,
-  },
-  {
-    id: "td-9",
-    visualBg: "bg-yellow-100 text-yellow-700",
-    visualEmoji: "👥",
-    designer: {
-      name: "David Smith",
-      role: "Customer Insights",
-    },
-    task: "Customer Research",
-    category: "Targeting",
-    status: "On Review",
-    priority: "Mid",
-    lastUpdated: "8 days ago",
-    completed: false,
-  },
-  {
-    id: "td-10",
-    visualBg: "bg-pink-100 text-pink-600",
-    visualEmoji: "💎",
-    designer: {
-      name: "Jane Doe",
-      role: "UX/UI Designer",
-    },
-    task: "Logo Design",
-    category: "Branding",
-    status: "In Queue",
-    priority: "Low",
-    lastUpdated: "8 days ago",
-    completed: false,
-  },
-];
-
-const MR_BOB_CREATIVE_TASKS: TaskItem[] = [
-  {
-    id: "bob-1",
+    id: "task-1",
     visualBg: "bg-rose-100 text-rose-600",
     visualEmoji: "🎬",
-    designer: {
-      name: "Bayu Aji",
-      role: "Creative Director",
+    pic: {
+      name: "Dimas Pratama",
+      role: "Video Editor & Motion",
     },
-    task: "Produksi Reels Edukasi Kampung Inggris",
-    category: "Sosmed",
-    status: "In Progress",
-    priority: "High",
-    lastUpdated: "1 jam lalu",
-    completed: false,
-  },
-  {
-    id: "bob-2",
-    visualBg: "bg-blue-100 text-blue-600",
-    visualEmoji: "✍️",
-    designer: {
-      name: "Rina Sasmita",
-      role: "Script Writer",
-    },
-    task: "Naskah Video Edukasi Pronunciation",
-    category: "Edukasi",
+    title: "Reels: 5 Kesalahan Fatal Grammar Pemula",
+    channel: "Instagram",
+    department: "Sosmed",
     status: "Completed",
-    priority: "Mid",
-    lastUpdated: "3 jam lalu",
+    priority: "High",
+    deadline: "Hari ini, 15:00",
     completed: true,
   },
   {
-    id: "bob-3",
-    visualBg: "bg-amber-100 text-amber-600",
-    visualEmoji: "⚡",
-    designer: {
-      name: "Dimas Pratama",
-      role: "Motion Editor",
+    id: "task-2",
+    visualBg: "bg-blue-100 text-blue-600",
+    visualEmoji: "✍️",
+    pic: {
+      name: "Rina Sasmita",
+      role: "Lead Scriptwriter",
     },
-    task: "Editing Hook TikTok Promo Batch Liburan",
-    category: "Marketing",
+    title: "Naskah Video Challenge: Ngomong English Tanpa 'Eee...'",
+    channel: "TikTok",
+    department: "Naskah",
     status: "On Review",
-    priority: "High",
-    lastUpdated: "4 jam lalu",
+    priority: "Mid",
+    deadline: "Hari ini, 16:30",
     completed: false,
   },
   {
-    id: "bob-4",
+    id: "task-3",
     visualBg: "bg-purple-100 text-purple-600",
-    visualEmoji: "📸",
-    designer: {
+    visualEmoji: "🎨",
+    pic: {
       name: "Siti Rahma",
       role: "Graphic Designer",
     },
-    task: "Thumbnail & Carousel Instagram Tips TOEFL",
-    category: "Sosmed",
+    title: "Desain Carousel IG: Panduan Speaking Lancar 1 Bulan",
+    channel: "Instagram",
+    department: "Desain",
     status: "Completed",
     priority: "Low",
-    lastUpdated: "Kemarin",
+    deadline: "Kemarin",
     completed: true,
   },
   {
-    id: "bob-5",
+    id: "task-4",
+    visualBg: "bg-amber-100 text-amber-600",
+    visualEmoji: "🎙️",
+    pic: {
+      name: "Bayu Aji",
+      role: "Creative Director",
+    },
+    title: "Shooting Podcast Edukasi Episode 14: Tips TOEFL 550+",
+    channel: "YouTube",
+    department: "Produksi",
+    status: "In Progress",
+    priority: "High",
+    deadline: "Besok, 10:00",
+    completed: false,
+  },
+  {
+    id: "task-5",
     visualBg: "bg-emerald-100 text-emerald-600",
+    visualEmoji: "🚀",
+    pic: {
+      name: "Andre Tan",
+      role: "Growth & Broadcast",
+    },
+    title: "Broadcast WhatsApp Siswa Baru: Promo Batch Liburan",
+    channel: "Internal",
+    department: "Marketing",
+    status: "In Queue",
+    priority: "Mid",
+    deadline: "2 hari lagi",
+    completed: false,
+  },
+  {
+    id: "task-6",
+    visualBg: "bg-rose-100 text-rose-600",
+    visualEmoji: "🔍",
+    pic: {
+      name: "Bayu Aji",
+      role: "QC Lead",
+    },
+    title: "Review QC Drive & Subtitle Video TikTok Batch 2",
+    channel: "TikTok",
+    department: "QC",
+    status: "On Review",
+    priority: "High",
+    deadline: "Hari ini, 17:00",
+    completed: false,
+  },
+  {
+    id: "task-7",
+    visualBg: "bg-sky-100 text-sky-600",
+    visualEmoji: "🖼️",
+    pic: {
+      name: "Siti Rahma",
+      role: "Graphic Designer",
+    },
+    title: "Thumbnail YouTube Edukasi Tips Listening Section 1",
+    channel: "YouTube",
+    department: "Desain",
+    status: "Completed",
+    priority: "Low",
+    deadline: "3 hari lalu",
+    completed: true,
+  },
+  {
+    id: "task-8",
+    visualBg: "bg-yellow-100 text-yellow-700",
     visualEmoji: "📊",
-    designer: {
+    pic: {
       name: "Fajar Wicaksono",
       role: "Performance Analyst",
     },
-    task: "Evaluasi Retensi & CTR Video Ads FB/IG",
-    category: "Analytics",
+    title: "Analisis Retensi 3 Detik Pertama Video Ads Liburan",
+    channel: "Meta Ads",
+    department: "Marketing",
+    status: "In Progress",
+    priority: "Mid",
+    deadline: "Besok, 14:00",
+    completed: false,
+  },
+  {
+    id: "task-9",
+    visualBg: "bg-indigo-100 text-indigo-600",
+    visualEmoji: "📝",
+    pic: {
+      name: "Rina Sasmita",
+      role: "Scriptwriter",
+    },
+    title: "Naskah Sketsa Komedi: Salah Paham Bule di Kampung Inggris",
+    channel: "TikTok",
+    department: "Naskah",
+    status: "In Queue",
+    priority: "Low",
+    deadline: "3 hari lagi",
+    completed: false,
+  },
+  {
+    id: "task-10",
+    visualBg: "bg-teal-100 text-teal-600",
+    visualEmoji: "⚡",
+    pic: {
+      name: "Dimas Pratama",
+      role: "Video Editor",
+    },
+    title: "Export & Distribusi Multichannel Shorts + Reels Batch 4",
+    channel: "Instagram",
+    department: "Sosmed",
     status: "In Queue",
     priority: "Mid",
-    lastUpdated: "2 hari lalu",
+    deadline: "4 hari lagi",
     completed: false,
   },
 ];
 
-const INITIAL_MILESTONES: MilestoneItem[] = [
+const INITIAL_CHANNEL_MILESTONES: ChannelMilestone[] = [
   {
-    id: "m-1",
-    client: "Apple",
-    location: "Apple Park, CA",
+    id: "ch-1",
+    channel: "TikTok Official",
+    handle: "@mrbobkampunginggris",
+    accountType: "Kanal Organik Utama",
     logoBg: "bg-slate-900 text-white",
-    logoEmoji: "🍏",
+    logoEmoji: "🎵",
+    status: "In Progress",
+    priority: "High",
+    completedCount: 18,
+    targetCount: 25,
+    metricLabel: "Video Tayang Minggu Ini",
+    progressPercent: 72,
+  },
+  {
+    id: "ch-2",
+    channel: "Instagram Reels & Feed",
+    handle: "@kampunginggrismrbob",
+    accountType: "Branding & Community",
+    logoBg: "bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 text-white",
+    logoEmoji: "📸",
     status: "In Progress",
     priority: "Mid",
-    completedMilestones: 5,
-    totalMilestones: 8,
-    progressPercent: 57,
+    completedCount: 14,
+    targetCount: 16,
+    metricLabel: "Postingan Terjadwal",
+    progressPercent: 88,
   },
   {
-    id: "m-2",
-    client: "Google",
-    location: "Mountain View, CA",
-    logoBg: "bg-white text-blue-600 border border-slate-200 shadow-xs",
-    logoEmoji: "🌐",
-    status: "In Queue",
-    priority: "Low",
-    completedMilestones: 6,
-    totalMilestones: 7,
-    progressPercent: 91,
-  },
-  {
-    id: "m-3",
-    client: "Microsoft",
-    location: "Redmond, WA",
-    logoBg: "bg-[#0082f3] text-white",
-    logoEmoji: "💻",
+    id: "ch-3",
+    channel: "YouTube Edukasi & Podcast",
+    handle: "Mr. Bob English Channel",
+    accountType: "Long-form & Trust Building",
+    logoBg: "bg-red-600 text-white",
+    logoEmoji: "▶️",
     status: "On Review",
-    priority: "High",
-    completedMilestones: 4,
-    totalMilestones: 9,
-    progressPercent: 42,
+    priority: "Low",
+    completedCount: 3,
+    targetCount: 4,
+    metricLabel: "Episode Rilis Periode Ini",
+    progressPercent: 75,
   },
 ];
 
 // ==========================================
-// CIRCULAR GAUGE COMPONENT (POLISHED)
+// CIRCULAR GAUGE COMPONENT (TASK DASHER GAUGE)
 // ==========================================
 
 function CircularProgressGauge({
   percent,
   title,
+  subtitle,
   gradientId,
   startColor,
   endColor,
@@ -413,6 +355,7 @@ function CircularProgressGauge({
 }: {
   percent: number;
   title: string;
+  subtitle?: string;
   gradientId: string;
   startColor: string;
   endColor: string;
@@ -424,7 +367,7 @@ function CircularProgressGauge({
   const radius = 72;
   const center = size / 2;
 
-  // Arc length: 240 degrees (open speedometer style)
+  // Arc 240 degrees (open speedometer style)
   const arcDegrees = 240;
   const totalLength = 2 * Math.PI * radius;
   const arcLength = (arcDegrees / 360) * totalLength;
@@ -436,8 +379,8 @@ function CircularProgressGauge({
       <div className="absolute right-5 top-5">
         <button
           type="button"
-          className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-          title="More options"
+          className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+          title="Opsi selengkapnya"
         >
           <MoreHorizontal className="h-4 w-4" />
         </button>
@@ -445,11 +388,11 @@ function CircularProgressGauge({
 
       {/* Circle Gauge Graphic */}
       <div className="relative flex items-center justify-center pt-2">
-        {/* Min / Max Labels positioned outside stroke bounds */}
-        <span className="absolute bottom-2 left-3 text-[11px] font-black tracking-wider text-slate-400">
+        {/* Min / Max Labels positioned cleanly outside stroke bounds */}
+        <span className="absolute bottom-2 left-3 text-[11px] font-black tracking-wider text-slate-400 select-none">
           0%
         </span>
-        <span className="absolute bottom-2 right-3 text-[11px] font-black tracking-wider text-slate-400">
+        <span className="absolute bottom-2 right-3 text-[11px] font-black tracking-wider text-slate-400 select-none">
           100%
         </span>
 
@@ -492,8 +435,8 @@ function CircularProgressGauge({
 
         {/* Center Text */}
         <div className="absolute flex flex-col items-center justify-center text-center">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
-            Progress
+          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+            Pencapaian
           </span>
           <div className="flex items-baseline mt-0.5">
             <span className="text-3xl font-black tracking-tight text-slate-900">
@@ -506,13 +449,16 @@ function CircularProgressGauge({
 
       {/* Bottom Title & Control */}
       <div className="mt-4 flex w-full items-center justify-between border-t border-slate-100 pt-3">
-        <h4 className="text-base font-bold text-slate-800">{title}</h4>
+        <div>
+          <h4 className="text-sm font-bold text-slate-900">{title}</h4>
+          {subtitle && <p className="text-[11px] font-medium text-slate-400">{subtitle}</p>}
+        </div>
         <div className="flex items-center gap-1.5">
           {onDecrement && (
             <button
               type="button"
               onClick={onDecrement}
-              className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-xs font-black text-slate-600 transition hover:bg-slate-200"
+              className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-xs font-black text-slate-600 transition hover:bg-slate-200 cursor-pointer"
               title="Kurang 5%"
             >
               -
@@ -522,7 +468,7 @@ function CircularProgressGauge({
             <button
               type="button"
               onClick={onIncrement}
-              className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-xs font-black text-slate-600 transition hover:bg-slate-200"
+              className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-xs font-black text-slate-600 transition hover:bg-slate-200 cursor-pointer"
               title="Tambah 5%"
             >
               +
@@ -535,33 +481,32 @@ function CircularProgressGauge({
 }
 
 // ==========================================
-// MAIN TASK DASHER DASHBOARD COMPONENT
+// MAIN CREATIVE DASHBOARD COMPONENT
 // ==========================================
 
 export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolean }) {
-  // Preset switcher
-  const [datasetMode, setDatasetMode] = useState<"taskdasher" | "mrbob">("taskdasher");
+  // Gauges State (Disiplin Laporan, Target KPI, To-Do Hari Ini)
+  const [gaugeDiscipline, setGaugeDiscipline] = useState(92);
+  const [gaugeKpi, setGaugeKpi] = useState(78);
+  const [gaugeTodo, setGaugeTodo] = useState(64);
 
-  // Gauge values state for playful interactivity
-  const [gauge1, setGauge1] = useState(38);
-  const [gauge2, setGauge2] = useState(74);
-  const [gauge3, setGauge3] = useState(56);
-
-  // Tasks state
-  const [tasks, setTasks] = useState<TaskItem[]>(INITIAL_TASK_DASHER_TASKS);
+  // Tasks & Filtering State
+  const [tasks, setTasks] = useState<CreativeTask[]>(INITIAL_CREATIVE_TASKS);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [departmentFilter, setDepartmentFilter] = useState<string>("All");
   const [priorityFilter, setPriorityFilter] = useState<string>("All");
 
-  // Milestones state
-  const [milestones, setMilestones] = useState<MilestoneItem[]>(INITIAL_MILESTONES);
+  // Milestones State
+  const [milestones] = useState<ChannelMilestone[]>(INITIAL_CHANNEL_MILESTONES);
 
   // New task modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [newTaskCategory, setNewTaskCategory] = useState("Advertising");
-  const [newTaskDesigner, setNewTaskDesigner] = useState("Jane Doe");
-  const [newTaskPriority, setNewTaskPriority] = useState<"High" | "Mid" | "Low">("Mid");
+  const [newTaskDepartment, setNewTaskDepartment] = useState<CreativeTask["department"]>("Sosmed");
+  const [newTaskChannel, setNewTaskChannel] = useState<CreativeTask["channel"]>("TikTok");
+  const [newTaskPic, setNewTaskPic] = useState("Dimas Pratama");
+  const [newTaskPriority, setNewTaskPriority] = useState<"High" | "Mid" | "Low">("High");
 
   // Mobile sidebar drawer
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -572,24 +517,6 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
-  };
-
-  // Switch datasets
-  const handleDatasetToggle = (mode: "taskdasher" | "mrbob") => {
-    setDatasetMode(mode);
-    if (mode === "taskdasher") {
-      setTasks(INITIAL_TASK_DASHER_TASKS);
-      setGauge1(38);
-      setGauge2(74);
-      setGauge3(56);
-      showToast("Beralih ke referensi Task Dasher (Webflow replica)");
-    } else {
-      setTasks(MR_BOB_CREATIVE_TASKS);
-      setGauge1(65);
-      setGauge2(88);
-      setGauge3(45);
-      showToast("Beralih ke data produksi tim Mr. Bob Kampung Inggris");
-    }
   };
 
   // Toggle task complete
@@ -604,59 +531,82 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
         return t;
       })
     );
-    showToast("Status task diperbarui!");
+    showToast("Status tugas produksi berhasil diperbarui!");
   };
 
   // Delete task
   const handleDeleteTask = (id: string) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
-    showToast("Task berhasil dihapus");
+    showToast("Tugas dihapus dari antrean");
   };
 
-  // Add task
+  // Create new task
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
 
-    const item: TaskItem = {
+    const emojiMap: Record<string, string> = {
+      Sosmed: "🎬",
+      Naskah: "✍️",
+      Desain: "🎨",
+      Marketing: "🚀",
+      Produksi: "🎙️",
+      QC: "🔍",
+    };
+
+    const bgMap: Record<string, string> = {
+      Sosmed: "bg-rose-100 text-rose-600",
+      Naskah: "bg-blue-100 text-blue-600",
+      Desain: "bg-purple-100 text-purple-600",
+      Marketing: "bg-emerald-100 text-emerald-600",
+      Produksi: "bg-amber-100 text-amber-600",
+      QC: "bg-red-100 text-red-600",
+    };
+
+    const item: CreativeTask = {
       id: `task-${Date.now()}`,
-      visualBg: "bg-blue-100 text-blue-600",
-      visualEmoji: "✨",
-      designer: {
-        name: newTaskDesigner,
-        role: "Team Contributor",
+      visualBg: bgMap[newTaskDepartment] || "bg-blue-100 text-blue-600",
+      visualEmoji: emojiMap[newTaskDepartment] || "✨",
+      pic: {
+        name: newTaskPic,
+        role: `Spesialis ${newTaskDepartment}`,
       },
-      task: newTaskTitle.trim(),
-      category: newTaskCategory,
+      title: newTaskTitle.trim(),
+      channel: newTaskChannel,
+      department: newTaskDepartment,
       status: "In Queue",
       priority: newTaskPriority,
-      lastUpdated: "Baru saja",
+      deadline: "Hari ini, 17:00",
       completed: false,
     };
 
     setTasks((prev) => [item, ...prev]);
     setIsModalOpen(false);
     setNewTaskTitle("");
-    showToast(`Task "${item.task}" berhasil ditambahkan!`);
+    showToast(`Konten "${item.title}" ditambahkan ke antrean!`);
   };
 
   // Filtered tasks
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
       const matchSearch =
-        t.task.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.designer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.category.toLowerCase().includes(searchQuery.toLowerCase());
+        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.pic.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.channel.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.department.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchStatus =
         statusFilter === "All" ? true : t.status.toLowerCase() === statusFilter.toLowerCase();
 
+      const matchDepartment =
+        departmentFilter === "All" ? true : t.department.toLowerCase() === departmentFilter.toLowerCase();
+
       const matchPriority =
         priorityFilter === "All" ? true : t.priority.toLowerCase() === priorityFilter.toLowerCase();
 
-      return matchSearch && matchStatus && matchPriority;
+      return matchSearch && matchStatus && matchDepartment && matchPriority;
     });
-  }, [tasks, searchQuery, statusFilter, priorityFilter]);
+  }, [tasks, searchQuery, statusFilter, departmentFilter, priorityFilter]);
 
   // Priority badge helper
   const renderPriorityBadge = (priority: "High" | "Mid" | "Low") => {
@@ -682,34 +632,34 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
   };
 
   // Status badge helper
-  const renderStatusPill = (status: TaskItem["status"]) => {
+  const renderStatusPill = (status: CreativeTask["status"]) => {
     switch (status) {
       case "Completed":
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
             <Check className="h-3.5 w-3.5" />
-            Completed
+            Selesai
           </span>
         );
       case "On Review":
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
             <Eye className="h-3.5 w-3.5" />
-            On Review
+            Review QC
           </span>
         );
       case "In Queue":
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
             <Clock className="h-3.5 w-3.5" />
-            In Queue
+            Antrean
           </span>
         );
       case "In Progress":
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
             <RotateCw className="h-3.5 w-3.5 animate-spin text-indigo-500" />
-            In Progress
+            Produksi
           </span>
         );
     }
@@ -732,7 +682,7 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
         </div>
       )}
 
-      {/* Top Banner for Showcase & Mode Switcher */}
+      {/* Top Banner: Studio Status & Quick Link */}
       <div className="sticky top-0 z-50 border-b border-blue-200/60 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 px-4 py-2 text-white shadow-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-xs md:text-sm">
           <div className="flex items-center gap-2 font-medium">
@@ -740,41 +690,18 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
               ★
             </span>
             <span>
-              <strong>Style Replica</strong>: Task Dasher Webflow Template • Fun, Colorful & Anti-AI Slop
+              <strong>Creative Studio</strong> Mr. Bob Kampung Inggris • Adaptasi Style Task Dasher (Fun, Vibrant, Anti-AI Slop)
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden text-white/80 sm:inline">Pilihan Dataset:</span>
-            <div className="flex rounded-full bg-black/25 p-0.5 backdrop-blur-sm">
-              <button
-                type="button"
-                onClick={() => handleDatasetToggle("taskdasher")}
-                className={clsx(
-                  "rounded-full px-3 py-1 text-xs font-bold transition",
-                  datasetMode === "taskdasher"
-                    ? "bg-white text-blue-700 shadow-sm"
-                    : "text-white/80 hover:text-white"
-                )}
-              >
-                Task Dasher Original
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDatasetToggle("mrbob")}
-                className={clsx(
-                  "rounded-full px-3 py-1 text-xs font-bold transition",
-                  datasetMode === "mrbob"
-                    ? "bg-white text-blue-700 shadow-sm"
-                    : "text-white/80 hover:text-white"
-                )}
-              >
-                Tim Mr. Bob Creative
-              </button>
-            </div>
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold text-yellow-200">
+              <Clock className="h-3 w-3" />
+              Deadline Laporan: 16:30 WIB
+            </span>
             {isStandalone && (
               <Link
                 href="/uji-dashboard"
-                className="ml-2 hidden rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white transition hover:bg-white/30 sm:inline"
+                className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white transition hover:bg-white/30"
               >
                 Ke Dashboard Internal →
               </Link>
@@ -785,7 +712,7 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
 
       <div className="flex min-h-[calc(100vh-41px)]">
         {/* ==========================================
-            SIDEBAR (Task Dasher Layout)
+            SIDEBAR (Creative Dasher Layout)
             ========================================== */}
         <aside
           className={clsx(
@@ -802,11 +729,11 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                     <Layers className="h-6 w-6" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-black tracking-tight text-slate-900">
-                      Task Dasher
+                    <h2 className="text-lg font-black tracking-tight text-slate-900 leading-none">
+                      Creative Dasher
                     </h2>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Creative Workspace
+                      Mr. Bob Kampung Inggris
                     </span>
                   </div>
                 </div>
@@ -822,103 +749,103 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
               {/* Main Navigation */}
               <div className="mt-6 space-y-1">
                 <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Main Menu
+                  Operasional Kreatif
                 </div>
 
                 <a
-                  href="#tasks"
+                  href="#overview"
                   className="flex items-center justify-between rounded-2xl bg-[#2979ff] px-4 py-3 text-sm font-bold text-white shadow-sm shadow-blue-500/25 transition"
                 >
                   <div className="flex items-center gap-3">
                     <FolderKanban className="h-4 w-4" />
-                    <span>All Tasks</span>
+                    <span>Semua Konten</span>
                   </div>
                   <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-black">
                     {tasks.length}
                   </span>
                 </a>
 
-                <a
-                  href="#timeline"
+                <Link
+                  href="/kalender"
                   className="flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
                 >
                   <div className="flex items-center gap-3">
                     <Calendar className="h-4 w-4 text-slate-400" />
-                    <span>Timeline</span>
+                    <span>Kalender Konten</span>
                   </div>
-                </a>
+                </Link>
 
-                <a
-                  href="#messages"
+                <Link
+                  href="/qc"
                   className="flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
                 >
                   <div className="flex items-center gap-3">
-                    <MessageSquare className="h-4 w-4 text-slate-400" />
-                    <span>Messages</span>
+                    <Eye className="h-4 w-4 text-slate-400" />
+                    <span>Antrean QC Drive</span>
                   </div>
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#f881a9] text-[11px] font-bold text-white">
-                    3
+                    2
                   </span>
-                </a>
+                </Link>
 
-                <a
-                  href="#projects"
+                <Link
+                  href="/target-kpi"
                   className="flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
                 >
                   <div className="flex items-center gap-3">
-                    <Briefcase className="h-4 w-4 text-slate-400" />
-                    <span>Projects</span>
+                    <Target className="h-4 w-4 text-slate-400" />
+                    <span>Target & KPI Periode</span>
                   </div>
-                </a>
+                </Link>
 
-                <a
-                  href="#notifications"
+                <Link
+                  href="/laporan"
                   className="flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
                 >
                   <div className="flex items-center gap-3">
-                    <Bell className="h-4 w-4 text-slate-400" />
-                    <span>Notifications</span>
+                    <CheckCheck className="h-4 w-4 text-slate-400" />
+                    <span>Laporan Harian</span>
                   </div>
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#f24e1e] text-[11px] font-bold text-white">
-                    8
+                    !
                   </span>
-                </a>
+                </Link>
               </div>
 
               {/* Secondary Navigation */}
               <div className="mt-8 space-y-1">
                 <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Settings & Help
+                  Tim & Pengaturan
                 </div>
 
-                <a
-                  href="#settings"
+                <Link
+                  href="/anggota"
+                  className="flex items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+                >
+                  <Users className="h-4 w-4 text-slate-400" />
+                  <span>Daftar Anggota</span>
+                </Link>
+
+                <Link
+                  href="/pengaturan"
                   className="flex items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
                 >
                   <Settings className="h-4 w-4 text-slate-400" />
-                  <span>Settings</span>
-                </a>
-
-                <a
-                  href="#help"
-                  className="flex items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
-                >
-                  <HelpCircle className="h-4 w-4 text-slate-400" />
-                  <span>Help Center</span>
-                </a>
+                  <span>Pengaturan Akun</span>
+                </Link>
               </div>
             </div>
 
-            {/* Profile Footer */}
+            {/* Profile Footer: Active Creative Director */}
             <div className="rounded-2xl border border-slate-100 bg-[#f8f9fc] p-3">
               <div className="flex items-center gap-3">
                 <div className="relative">
-                  <PlayfulAvatar name="Jane Doe" role="UX/UI Designer" size="md" />
+                  <PlayfulAvatar name="Bayu Aji" role="Creative Director" size="md" />
                   <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h5 className="truncate text-sm font-bold text-slate-900">Jane Doe</h5>
-                  <p className="truncate text-xs font-medium text-slate-500">UX/UI Designer</p>
+                  <h5 className="truncate text-sm font-bold text-slate-900">Bayu Aji</h5>
+                  <p className="truncate text-xs font-medium text-slate-500">Creative Director</p>
                 </div>
               </div>
             </div>
@@ -943,7 +870,7 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+                className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 md:hidden cursor-pointer"
               >
                 <Menu className="h-6 w-6" />
               </button>
@@ -953,12 +880,12 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                 <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Cari task, designer, atau kategori..."
+                  placeholder="Cari konten, naskah, PIC, atau channel..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full rounded-full border border-slate-200 bg-[#f8f9fc] py-2.5 pl-11 pr-12 text-sm text-slate-800 placeholder-slate-400 shadow-[0_2px_8px_rgba(0,0,0,0.02)] transition focus:border-[#2979ff] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2979ff]/15"
                 />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 border border-slate-200">
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400 border border-slate-200 select-none">
                   ⌘K
                 </span>
               </div>
@@ -966,32 +893,32 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
 
             {/* Right Profile & Team Stack */}
             <div className="flex items-center gap-4">
-              {/* Overlapping Avatar Stack with Playful SVG Initials */}
+              {/* Overlapping Avatar Stack of Creative Team */}
               <div className="hidden sm:flex items-center -space-x-2">
-                <PlayfulAvatar name="John Doe" size="sm" />
-                <PlayfulAvatar name="Sarah Johnson" size="sm" />
-                <PlayfulAvatar name="Jessica Doe" size="sm" />
-                <PlayfulAvatar name="Mike Bay" size="sm" />
+                <PlayfulAvatar name="Bayu Aji" size="sm" />
+                <PlayfulAvatar name="Rina Sasmita" size="sm" />
+                <PlayfulAvatar name="Dimas Pratama" size="sm" />
+                <PlayfulAvatar name="Siti Rahma" size="sm" />
                 <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#2979ff] text-[11px] font-black text-white shadow-xs">
-                  +8
+                  +6
                 </div>
               </div>
 
-              {/* Add Task Button */}
+              {/* Add Content/Task Button */}
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
                 className="flex items-center gap-2 rounded-full bg-[#2979ff] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-blue-500/25 transition hover:bg-blue-600 active:scale-95 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">New Task</span>
+                <span className="hidden sm:inline">Tambah Konten</span>
               </button>
 
               {/* Notification Bell */}
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => showToast("8 notifikasi baru: 3 tugas selesai, 5 dalam review")}
+                  onClick={() => showToast("Notifikasi: 2 video siap di-review QC, 1 laporan pending")}
                   className="relative rounded-full p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
                 >
                   <Bell className="h-5 w-5" />
@@ -1005,19 +932,19 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
               CONTENT CONTAINER
               ========================================== */}
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
-            {/* Page Heading & Mini Subtitle */}
+            {/* Page Heading & Status */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2.5">
                   <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
-                    Dashboard Overview
+                    Dashboard Produksi Kreatif
                   </h1>
-                  <span className="rounded-full bg-blue-100 px-3 py-0.5 text-xs font-bold text-blue-700">
-                    Live
+                  <span className="rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-700">
+                    Sprint Aktif
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-slate-500">
-                  Monitoring aktivitas sprint, progress departemen, dan milestone eksternal.
+                  Pantau ritme produksi TikTok, Instagram, YouTube, dan capaian KPI tim Mr. Bob.
                 </p>
               </div>
 
@@ -1025,22 +952,22 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                 <button
                   type="button"
                   onClick={() => {
-                    setGauge1(Math.min(100, gauge1 + 5));
-                    setGauge2(Math.min(100, gauge2 + 5));
-                    setGauge3(Math.min(100, gauge3 + 5));
-                    showToast("Simulasi progress bertambah +5%");
+                    setGaugeDiscipline(Math.min(100, gaugeDiscipline + 5));
+                    setGaugeKpi(Math.min(100, gaugeKpi + 5));
+                    setGaugeTodo(Math.min(100, gaugeTodo + 5));
+                    showToast("Simulasi capaian naik +5%");
                   }}
                   className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 cursor-pointer"
                 >
-                  Simulasi Naik +5%
+                  Simulasi +5%
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setGauge1(38);
-                    setGauge2(74);
-                    setGauge3(56);
-                    showToast("Progress dikembalikan ke default");
+                    setGaugeDiscipline(92);
+                    setGaugeKpi(78);
+                    setGaugeTodo(64);
+                    showToast("Metrik dikembalikan ke data awal");
                   }}
                   className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-500 shadow-sm transition hover:bg-slate-50 cursor-pointer"
                 >
@@ -1050,142 +977,156 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
             </div>
 
             {/* ==========================================
-                ROW 1: 3 CIRCULAR GAUGE CARDS (HERO)
+                ROW 1: 3 CIRCULAR GAUGE CARDS (REAL STUDIO METRICS)
                 ========================================== */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Gauge 1: Disiplin Laporan Harian */}
               <CircularProgressGauge
-                percent={gauge1}
-                title={datasetMode === "taskdasher" ? "UX/UI Research" : "Riset Script & Hook"}
-                gradientId="pinkGradient"
+                percent={gaugeDiscipline}
+                title="Disiplin Laporan Harian"
+                subtitle="11 dari 12 anggota tepat waktu"
+                gradientId="pinkGauge"
                 startColor="#f881a9"
                 endColor="#f24e1e"
-                onIncrement={() => setGauge1(Math.min(100, gauge1 + 5))}
-                onDecrement={() => setGauge1(Math.max(0, gauge1 - 5))}
+                onIncrement={() => setGaugeDiscipline(Math.min(100, gaugeDiscipline + 5))}
+                onDecrement={() => setGaugeDiscipline(Math.max(0, gaugeDiscipline - 5))}
               />
 
+              {/* Gauge 2: Capaian Target KPI Periode */}
               <CircularProgressGauge
-                percent={gauge2}
-                title={datasetMode === "taskdasher" ? "Brand Identity" : "Produksi Reels Edukasi"}
-                gradientId="blueGradient"
+                percent={gaugeKpi}
+                title="Target KPI Periode Ini"
+                subtitle="142 / 180 output terselesaikan"
+                gradientId="blueGauge"
                 startColor="#2979ff"
                 endColor="#669dfc"
-                onIncrement={() => setGauge2(Math.min(100, gauge2 + 5))}
-                onDecrement={() => setGauge2(Math.max(0, gauge2 - 5))}
+                onIncrement={() => setGaugeKpi(Math.min(100, gaugeKpi + 5))}
+                onDecrement={() => setGaugeKpi(Math.max(0, gaugeKpi - 5))}
               />
 
+              {/* Gauge 3: To-Do & Task Hari Ini */}
               <CircularProgressGauge
-                percent={gauge3}
-                title={datasetMode === "taskdasher" ? "Logo Design" : "Design Visual Sosmed"}
-                gradientId="yellowGradient"
+                percent={gaugeTodo}
+                title="To-Do Tuntas Hari Ini"
+                subtitle="16 dari 25 tugas beres"
+                gradientId="greenGauge"
                 startColor="#f7be4a"
                 endColor="#19ce71"
-                onIncrement={() => setGauge3(Math.min(100, gauge3 + 5))}
-                onDecrement={() => setGauge3(Math.max(0, gauge3 - 5))}
+                onIncrement={() => setGaugeTodo(Math.min(100, gaugeTodo + 5))}
+                onDecrement={() => setGaugeTodo(Math.max(0, gaugeTodo - 5))}
               />
             </div>
 
             {/* ==========================================
                 ROW 2: 2-COLUMN BENTO GRID
-                (Category Progress Pills & Priority Tasks)
+                (Department Output Progress & Priority Tasks)
                 ========================================== */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Left Bento: Category Progress (Rounded Pill Bars) */}
+              {/* Left Bento: Output per Departemen (Pills) */}
               <div className="rounded-3xl border border-[#edf0f7] bg-white p-6 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04)]">
                 <div className="flex items-center justify-between pb-4">
                   <div>
                     <h3 className="text-lg font-black tracking-tight text-slate-900">
-                      Category Progress
+                      Progres Output per Divisi
                     </h3>
                     <p className="text-xs font-medium text-slate-500">
-                      Persentase penyelesaian per departemen
+                      Realisasi vs kuota mingguan divisi kreatif
                     </p>
                   </div>
                   <button
                     type="button"
-                    className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
+                    className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"
                   >
                     <MoreHorizontal className="h-4 w-4" />
                   </button>
                 </div>
 
                 <div className="space-y-4 pt-2">
-                  {/* Item 1 - Blue */}
+                  {/* Pill 1 - Sosmed (Video Reels & TikTok) */}
                   <div className="relative overflow-hidden rounded-2xl bg-blue-50/70 p-4 transition-all hover:shadow-md">
                     <div
                       className="absolute inset-y-0 left-0 bg-blue-500/15 transition-all duration-700"
-                      style={{ width: "68%" }}
+                      style={{ width: "84%" }}
                     />
                     <div className="relative flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <PlayfulAvatar name="John Doe" size="md" />
+                        <PlayfulAvatar name="Dimas Pratama" size="md" />
                         <div>
                           <h4 className="text-sm font-bold text-slate-900">
-                            {datasetMode === "taskdasher" ? "Market Research" : "Riset Konten TikTok"}
+                            Video Reels & TikTok
                           </h4>
-                          <span className="text-xs font-semibold text-blue-600">Advertising</span>
+                          <span className="text-xs font-semibold text-blue-600">
+                            Divisi Sosmed • 21 / 25 Video
+                          </span>
                         </div>
                       </div>
-                      <span className="text-xl font-black text-[#2979ff]">68%</span>
+                      <span className="text-xl font-black text-[#2979ff]">84%</span>
                     </div>
                   </div>
 
-                  {/* Item 2 - Pink */}
+                  {/* Pill 2 - Naskah & Ide Cerita */}
                   <div className="relative overflow-hidden rounded-2xl bg-pink-50/70 p-4 transition-all hover:shadow-md">
                     <div
                       className="absolute inset-y-0 left-0 bg-pink-500/15 transition-all duration-700"
-                      style={{ width: "91%" }}
+                      style={{ width: "92%" }}
                     />
                     <div className="relative flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <PlayfulAvatar name="Sarah Johnson" size="md" />
+                        <PlayfulAvatar name="Rina Sasmita" size="md" />
                         <div>
                           <h4 className="text-sm font-bold text-slate-900">
-                            {datasetMode === "taskdasher" ? "Content Strategy" : "Strategi Batch Liburan"}
+                            Naskah & Hook Edukasi
                           </h4>
-                          <span className="text-xs font-semibold text-pink-600">Branding</span>
+                          <span className="text-xs font-semibold text-pink-600">
+                            Divisi Naskah • 28 / 30 Konsep
+                          </span>
                         </div>
                       </div>
-                      <span className="text-xl font-black text-[#f881a9]">91%</span>
+                      <span className="text-xl font-black text-[#f881a9]">92%</span>
                     </div>
                   </div>
 
-                  {/* Item 3 - Yellow */}
+                  {/* Pill 3 - Visual Desain & Thumbnail */}
                   <div className="relative overflow-hidden rounded-2xl bg-amber-50/70 p-4 transition-all hover:shadow-md">
                     <div
                       className="absolute inset-y-0 left-0 bg-amber-500/15 transition-all duration-700"
-                      style={{ width: "42%" }}
+                      style={{ width: "65%" }}
                     />
                     <div className="relative flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <PlayfulAvatar name="Mike Bay" size="md" />
+                        <PlayfulAvatar name="Siti Rahma" size="md" />
                         <div>
                           <h4 className="text-sm font-bold text-slate-900">
-                            {datasetMode === "taskdasher" ? "Vendor Evaluation" : "Review Alat Produksi"}
+                            Desain Visual & Feed IG
                           </h4>
-                          <span className="text-xs font-semibold text-amber-700">Management</span>
+                          <span className="text-xs font-semibold text-amber-700">
+                            Divisi Desain • 26 / 40 Aset
+                          </span>
                         </div>
                       </div>
-                      <span className="text-xl font-black text-[#f7be4a]">42%</span>
+                      <span className="text-xl font-black text-[#f7be4a]">65%</span>
                     </div>
                   </div>
 
-                  {/* Item 4 - Mint */}
+                  {/* Pill 4 - Marketing & Broadcast */}
                   <div className="relative overflow-hidden rounded-2xl bg-emerald-50/70 p-4 transition-all hover:shadow-md">
                     <div
                       className="absolute inset-y-0 left-0 bg-emerald-500/15 transition-all duration-700"
-                      style={{ width: "85%" }}
+                      style={{ width: "78%" }}
                     />
                     <div className="relative flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <PlayfulAvatar name="Jessica Doe" size="md" />
+                        <PlayfulAvatar name="Fajar Wicaksono" size="md" />
                         <div>
                           <h4 className="text-sm font-bold text-slate-900">
-                            {datasetMode === "taskdasher" ? "Motion Design" : "Animasi & Graphic Kit"}
+                            Campaign Ads & Promosi
                           </h4>
-                          <span className="text-xs font-semibold text-emerald-700">Creative</span>
+                          <span className="text-xs font-semibold text-emerald-700">
+                            Divisi Marketing • CTR 2.8%
+                          </span>
                         </div>
                       </div>
-                      <span className="text-xl font-black text-[#19ce71]">85%</span>
+                      <span className="text-xl font-black text-[#19ce71]">78%</span>
                     </div>
                   </div>
                 </div>
@@ -1196,15 +1137,15 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                 <div className="flex items-center justify-between pb-4">
                   <div>
                     <h3 className="text-lg font-black tracking-tight text-slate-900">
-                      Priority Tasks
+                      Tugas Prioritas & Antrean QC
                     </h3>
                     <p className="text-xs font-medium text-slate-500">
-                      Tugas aktif yang memerlukan perhatian segera
+                      Aktivitas yang butuh eksekusi dan validasi segera
                     </p>
                   </div>
                   <button
                     type="button"
-                    className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
+                    className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"
                   >
                     <MoreHorizontal className="h-4 w-4" />
                   </button>
@@ -1212,75 +1153,75 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
 
                 <div className="space-y-3.5 pt-2">
                   {/* Task 1 */}
-                  <div className="rounded-2xl border border-slate-100 p-4 transition hover:border-blue-200 hover:shadow-sm">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#2979ff]">
-                          <Mail className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-900">
-                            {datasetMode === "taskdasher" ? "Email Marketing" : "Broadcast WhatsApp Siswa Baru"}
-                          </h4>
-                          <span className="text-xs text-slate-400">Advertising</span>
-                        </div>
-                      </div>
-                      {renderPriorityBadge("Mid")}
-                    </div>
-                    {/* Horizontal Bar */}
-                    <div className="mt-3 flex items-center gap-3">
-                      <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden">
-                        <div className="h-full rounded-full bg-[#2979ff]" style={{ width: "68%" }} />
-                      </div>
-                      <span className="text-xs font-bold text-[#2979ff]">68%</span>
-                    </div>
-                  </div>
-
-                  {/* Task 2 */}
-                  <div className="rounded-2xl border border-slate-100 p-4 transition hover:border-emerald-200 hover:shadow-sm">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-[#19ce71]">
-                          <LayoutGrid className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-900">
-                            {datasetMode === "taskdasher" ? "Design Review" : "QC Desain Poster Cabang"}
-                          </h4>
-                          <span className="text-xs text-slate-400">Branding</span>
-                        </div>
-                      </div>
-                      {renderPriorityBadge("Low")}
-                    </div>
-                    <div className="mt-3 flex items-center gap-3">
-                      <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden">
-                        <div className="h-full rounded-full bg-[#19ce71]" style={{ width: "91%" }} />
-                      </div>
-                      <span className="text-xs font-bold text-[#19ce71]">91%</span>
-                    </div>
-                  </div>
-
-                  {/* Task 3 */}
                   <div className="rounded-2xl border border-slate-100 p-4 transition hover:border-rose-200 hover:shadow-sm">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-[#f24e1e]">
-                          <Users className="h-5 w-5" />
+                          <Video className="h-5 w-5" />
                         </div>
                         <div>
                           <h4 className="text-sm font-bold text-slate-900">
-                            {datasetMode === "taskdasher" ? "Customer Research" : "Wawancara Testimoni Alumni"}
+                            Editing Final Reel Batch Promo Liburan
                           </h4>
-                          <span className="text-xs text-slate-400">Targeting</span>
+                          <span className="text-xs text-slate-400">Instagram • Dimas Pratama</span>
+                        </div>
+                      </div>
+                      {renderPriorityBadge("High")}
+                    </div>
+                    {/* Horizontal Bar */}
+                    <div className="mt-3 flex items-center gap-3">
+                      <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-[#f24e1e]" style={{ width: "85%" }} />
+                      </div>
+                      <span className="text-xs font-bold text-[#f24e1e]">85%</span>
+                    </div>
+                  </div>
+
+                  {/* Task 2 */}
+                  <div className="rounded-2xl border border-slate-100 p-4 transition hover:border-amber-200 hover:shadow-sm">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-[#f7be4a]">
+                          <FileText className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold text-slate-900">
+                            Review QC Naskah Video Pronunciation
+                          </h4>
+                          <span className="text-xs text-slate-400">TikTok • Rina Sasmita</span>
+                        </div>
+                      </div>
+                      {renderPriorityBadge("Mid")}
+                    </div>
+                    <div className="mt-3 flex items-center gap-3">
+                      <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-[#f7be4a]" style={{ width: "95%" }} />
+                      </div>
+                      <span className="text-xs font-bold text-[#f7be4a]">95%</span>
+                    </div>
+                  </div>
+
+                  {/* Task 3 */}
+                  <div className="rounded-2xl border border-slate-100 p-4 transition hover:border-blue-200 hover:shadow-sm">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#2979ff]">
+                          <Target className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold text-slate-900">
+                            Validasi Lead & Budget Ads FB/IG Weekend
+                          </h4>
+                          <span className="text-xs text-slate-400">Meta Ads • Fajar Wicaksono</span>
                         </div>
                       </div>
                       {renderPriorityBadge("High")}
                     </div>
                     <div className="mt-3 flex items-center gap-3">
                       <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden">
-                        <div className="h-full rounded-full bg-[#f24e1e]" style={{ width: "42%" }} />
+                        <div className="h-full rounded-full bg-[#2979ff]" style={{ width: "45%" }} />
                       </div>
-                      <span className="text-xs font-bold text-[#f24e1e]">42%</span>
+                      <span className="text-xs font-bold text-[#2979ff]">45%</span>
                     </div>
                   </div>
                 </div>
@@ -1288,7 +1229,7 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
             </div>
 
             {/* ==========================================
-                ROW 3: PROJECTS DATA TABLE (Interactive)
+                ROW 3: PROJECTS DATA TABLE (REAL CONTENT PIPELINE)
                 ========================================== */}
             <div className="rounded-3xl border border-[#edf0f7] bg-white p-6 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04)]">
               {/* Table Controls Header */}
@@ -1296,14 +1237,14 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                 <div>
                   <div className="flex items-center gap-3">
                     <h3 className="text-xl font-black tracking-tight text-slate-900">
-                      Projects & Tasks
+                      Pipeline Konten & Tugas Produksi
                     </h3>
                     <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">
-                      {filteredTasks.length} dari {tasks.length}
+                      {filteredTasks.length} dari {tasks.length} item
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Daftar lengkap status, desainer penanggung jawab, dan level prioritas
+                    Daftar progres pembuatan konten, penanggung jawab, dan level prioritas
                   </p>
                 </div>
 
@@ -1321,9 +1262,32 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       )}
                     >
-                      {st}
+                      {st === "All"
+                        ? "Semua"
+                        : st === "In Progress"
+                        ? "Produksi"
+                        : st === "On Review"
+                        ? "Review QC"
+                        : st === "In Queue"
+                        ? "Antrean"
+                        : "Selesai"}
                     </button>
                   ))}
+
+                  {/* Department Filter */}
+                  <select
+                    value={departmentFilter}
+                    onChange={(e) => setDepartmentFilter(e.target.value)}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                  >
+                    <option value="All">Semua Divisi</option>
+                    <option value="Sosmed">Sosmed</option>
+                    <option value="Naskah">Naskah</option>
+                    <option value="Desain">Desain</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Produksi">Produksi</option>
+                    <option value="QC">QC</option>
+                  </select>
 
                   {/* Priority Select */}
                   <select
@@ -1344,21 +1308,21 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 text-[11px] font-black uppercase tracking-wider text-slate-400">
-                      <th className="pb-3 pl-2 w-10">Done</th>
-                      <th className="pb-3 w-16">Visual</th>
-                      <th className="pb-3">Designer</th>
-                      <th className="pb-3">Task</th>
-                      <th className="pb-3">Status</th>
-                      <th className="pb-3">Priority</th>
-                      <th className="pb-3">Last Updated</th>
-                      <th className="pb-3 pr-2 text-right">Actions</th>
+                      <th className="pb-3 pl-3 w-10">Beres</th>
+                      <th className="pb-3 px-3 w-16">Format</th>
+                      <th className="pb-3 px-4">Penanggung Jawab (PIC)</th>
+                      <th className="pb-3 px-4">Judul Konten & Kanal</th>
+                      <th className="pb-3 px-3">Status</th>
+                      <th className="pb-3 px-3">Prioritas</th>
+                      <th className="pb-3 px-4">Target Deadline</th>
+                      <th className="pb-3 pr-3 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredTasks.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="py-12 text-center text-sm text-slate-400">
-                          Tidak ada task yang sesuai dengan kriteria filter.
+                          Tidak ada tugas konten yang cocok dengan filter yang dipilih.
                         </td>
                       </tr>
                     ) : (
@@ -1368,7 +1332,7 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                           className="group transition-colors hover:bg-blue-50/30"
                         >
                           {/* Checkbox */}
-                          <td className="py-4 pl-2">
+                          <td className="py-4 pl-3">
                             <input
                               type="checkbox"
                               checked={t.completed || false}
@@ -1377,8 +1341,8 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                             />
                           </td>
 
-                          {/* Visual Icon Badge */}
-                          <td className="py-4">
+                          {/* Visual Format Icon */}
+                          <td className="py-4 px-3">
                             <div
                               className={clsx(
                                 "flex h-9 w-9 items-center justify-center rounded-xl text-base shadow-xs select-none",
@@ -1389,65 +1353,70 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                             </div>
                           </td>
 
-                          {/* Designer info */}
-                          <td className="py-4">
+                          {/* PIC info */}
+                          <td className="py-4 px-4">
                             <div className="flex items-center gap-3">
-                              <PlayfulAvatar name={t.designer.name} role={t.designer.role} size="md" />
+                              <PlayfulAvatar name={t.pic.name} role={t.pic.role} size="md" />
                               <div>
-                                <span className="block font-bold text-slate-900">
-                                  {t.designer.name}
+                                <span className="block font-bold text-slate-900 whitespace-nowrap">
+                                  {t.pic.name}
                                 </span>
-                                <span className="block text-[11px] text-slate-400 font-medium">
-                                  {t.designer.role}
+                                <span className="block text-[11px] text-slate-400 font-medium whitespace-nowrap">
+                                  {t.pic.role}
                                 </span>
                               </div>
                             </div>
                           </td>
 
-                          {/* Task Name & Category */}
-                          <td className="py-4">
+                          {/* Title & Channel badge */}
+                          <td className="py-4 px-4 min-w-[240px]">
                             <div>
                               <span
                                 className={clsx(
-                                  "font-bold text-slate-800 transition",
+                                  "font-bold text-slate-800 transition block",
                                   t.completed && "line-through text-slate-400"
                                 )}
                               >
-                                {t.task}
+                                {t.title}
                               </span>
-                              <span className="block text-xs font-semibold text-slate-400">
-                                {t.category}
-                              </span>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <span className="rounded-md bg-slate-100 px-1.5 py-0.2 text-[10px] font-bold text-slate-600">
+                                  {t.channel}
+                                </span>
+                                <span className="text-xs font-semibold text-slate-400">
+                                  Divisi {t.department}
+                                </span>
+                              </div>
                             </div>
                           </td>
 
                           {/* Status */}
-                          <td className="py-4">{renderStatusPill(t.status)}</td>
+                          <td className="py-4 px-3 whitespace-nowrap">{renderStatusPill(t.status)}</td>
 
                           {/* Priority */}
-                          <td className="py-4">{renderPriorityBadge(t.priority)}</td>
+                          <td className="py-4 px-3 whitespace-nowrap">{renderPriorityBadge(t.priority)}</td>
 
-                          {/* Last updated */}
-                          <td className="py-4 text-xs font-medium text-slate-500">
-                            {t.lastUpdated}
+                          {/* Deadline */}
+                          <td className="py-4 px-4 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                            {t.deadline}
                           </td>
 
                           {/* Actions */}
-                          <td className="py-4 pr-2 text-right">
-                            <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                          <td className="py-4 pr-3 text-right">
+                            <div className="flex items-center justify-end gap-1 opacity-70 group-hover:opacity-100 transition">
                               <button
                                 type="button"
                                 onClick={() => handleToggleTask(t.id)}
-                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600 cursor-pointer"
-                                title="Toggle selesai"
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600 cursor-pointer transition"
+                                title="Tandai selesai"
                               >
                                 <Check className="h-4 w-4" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteTask(t.id)}
-                                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                                title="Hapus task"
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer transition"
+                                title="Hapus tugas"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -1462,16 +1431,16 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
             </div>
 
             {/* ==========================================
-                ROW 4: CLIENT / MILESTONE CARDS (Grid 3)
+                ROW 4: KANAL MILESTONE CARDS (MR. BOB CHANNELS)
                 ========================================== */}
             <div>
               <div className="flex items-center justify-between pb-4">
                 <div>
                   <h3 className="text-xl font-black tracking-tight text-slate-900">
-                    Account & Client Milestones
+                    Pilar & Distribusi Kanal Media
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Progress eksternal berdasarkan deliverable utama
+                    Target mingguan publikasi konten di masing-masing platform Mr. Bob
                   </p>
                 </div>
               </div>
@@ -1494,9 +1463,9 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                           {m.logoEmoji}
                         </div>
                         <div>
-                          <h4 className="text-base font-black text-slate-900">{m.client}</h4>
-                          <span className="text-xs font-medium text-slate-400">
-                            {m.location}
+                          <h4 className="text-base font-black text-slate-900">{m.channel}</h4>
+                          <span className="text-xs font-semibold text-slate-400">
+                            {m.handle}
                           </span>
                         </div>
                       </div>
@@ -1522,7 +1491,7 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                             <Eye className="h-3 w-3 text-purple-600" />
                           )}
                         </span>
-                        <span className="text-xs font-bold text-slate-700">{m.status}</span>
+                        <span className="text-xs font-bold text-slate-700">{m.accountType}</span>
                       </div>
                       {renderPriorityBadge(m.priority)}
                     </div>
@@ -1530,9 +1499,9 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                     {/* Milestones count */}
                     <div className="mt-4">
                       <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                        <span>Milestones Completed:</span>
+                        <span>{m.metricLabel}:</span>
                         <span>
-                          {m.completedMilestones} / {m.totalMilestones}
+                          {m.completedCount} / {m.targetCount}
                         </span>
                       </div>
 
@@ -1563,9 +1532,9 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
 
             {/* Footer */}
             <div className="mt-12 border-t border-slate-200/80 pt-6 pb-12 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-              <p>© {new Date().getFullYear()} Task Dasher Interactive Playground • Creative Dashboard</p>
+              <p>© {new Date().getFullYear()} Creative Studio Mr. Bob Kampung Inggris • Adaptasi Style Task Dasher</p>
               <div className="flex items-center gap-4">
-                <span>Didesain dengan style Task Dasher Webflow</span>
+                <span>Playful Soft-Bento Design</span>
                 <span>•</span>
                 <span>Bebas Template AI Slop</span>
               </div>
@@ -1575,13 +1544,13 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
       </div>
 
       {/* ==========================================
-          MODAL: ADD NEW TASK
+          MODAL: ADD NEW CREATIVE TASK
           ========================================== */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <h3 className="text-lg font-black text-slate-900">Tambah Task Baru</h3>
+              <h3 className="text-lg font-black text-slate-900">Tambah Konten Baru</h3>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
@@ -1594,12 +1563,12 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
             <form onSubmit={handleCreateTask} className="mt-4 space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Judul Task
+                  Judul Konten / Topik Video
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Misal: Redesign Landing Page..."
+                  placeholder="Misal: Video TikTok: Cara Order Makanan English..."
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
                   className="mt-1.5 w-full rounded-2xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-900 focus:border-[#2979ff] focus:outline-none focus:ring-2 focus:ring-[#2979ff]/15"
@@ -1609,21 +1578,43 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Kategori
+                    Divisi
                   </label>
                   <select
-                    value={newTaskCategory}
-                    onChange={(e) => setNewTaskCategory(e.target.value)}
+                    value={newTaskDepartment}
+                    onChange={(e) =>
+                      setNewTaskDepartment(e.target.value as CreativeTask["department"])
+                    }
                     className="mt-1.5 w-full rounded-2xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer"
                   >
-                    <option value="Advertising">Advertising</option>
-                    <option value="Branding">Branding</option>
-                    <option value="Research">Research</option>
-                    <option value="Sosmed">Sosmed</option>
-                    <option value="Management">Management</option>
+                    <option value="Sosmed">Sosmed (Video)</option>
+                    <option value="Naskah">Naskah</option>
+                    <option value="Desain">Desain Visual</option>
+                    <option value="Marketing">Marketing / Ads</option>
+                    <option value="Produksi">Produksi / Shooting</option>
+                    <option value="QC">QC Review</option>
                   </select>
                 </div>
 
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Kanal Target
+                  </label>
+                  <select
+                    value={newTaskChannel}
+                    onChange={(e) => setNewTaskChannel(e.target.value as CreativeTask["channel"])}
+                    className="mt-1.5 w-full rounded-2xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                  >
+                    <option value="TikTok">TikTok</option>
+                    <option value="Instagram">Instagram Reels</option>
+                    <option value="YouTube">YouTube</option>
+                    <option value="Meta Ads">Meta Ads</option>
+                    <option value="Internal">Internal Broadcast</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
                     Prioritas
@@ -1633,23 +1624,29 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                     onChange={(e) => setNewTaskPriority(e.target.value as "High" | "Mid" | "Low")}
                     className="mt-1.5 w-full rounded-2xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer"
                   >
-                    <option value="High">High (Merah)</option>
-                    <option value="Mid">Mid (Kuning)</option>
-                    <option value="Low">Low (Hijau)</option>
+                    <option value="High">High (Mendesak / Hari Ini)</option>
+                    <option value="Mid">Mid (Reguler)</option>
+                    <option value="Low">Low (Fleksibel)</option>
                   </select>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Designer / Penanggung Jawab
-                </label>
-                <input
-                  type="text"
-                  value={newTaskDesigner}
-                  onChange={(e) => setNewTaskDesigner(e.target.value)}
-                  className="mt-1.5 w-full rounded-2xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-900 focus:outline-none"
-                />
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                    PIC (Penanggung Jawab)
+                  </label>
+                  <select
+                    value={newTaskPic}
+                    onChange={(e) => setNewTaskPic(e.target.value)}
+                    className="mt-1.5 w-full rounded-2xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                  >
+                    <option value="Dimas Pratama">Dimas Pratama (Editor)</option>
+                    <option value="Rina Sasmita">Rina Sasmita (Script)</option>
+                    <option value="Siti Rahma">Siti Rahma (Designer)</option>
+                    <option value="Bayu Aji">Bayu Aji (Director/QC)</option>
+                    <option value="Fajar Wicaksono">Fajar W. (Ads)</option>
+                    <option value="Andre Tan">Andre Tan (Growth)</option>
+                  </select>
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
@@ -1664,7 +1661,7 @@ export function TaskDasherView({ isStandalone = false }: { isStandalone?: boolea
                   type="submit"
                   className="rounded-full bg-[#2979ff] px-5 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-blue-500/20 hover:bg-blue-600 cursor-pointer"
                 >
-                  Simpan Task
+                  Simpan Konten
                 </button>
               </div>
             </form>
