@@ -63,7 +63,8 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, too
   const who = (id: string) => members.find((m) => m.id === id);
   const showOwner = members.length > 1;
 
-  const active = items.filter((p) => !p.archived);
+  const active = items.filter((p) => !p.archived).sort((a, b) =>
+    (a.deadline ?? "9999-12-31").localeCompare(b.deadline ?? "9999-12-31") || a.sort_order - b.sort_order);
   const archived = items.filter((p) => p.archived);
   // Dihitung dari state lokal, jadi angka ikut berubah saat kartu dipindah atau diubah.
   const sum = useMemo(() => projectSummary(items, today), [items, today]);
@@ -168,8 +169,9 @@ export function ProjectBoard({ initial, today, owner, members = [], canEdit, too
                           </div>
                           {p.deadline && <div className="text-[13px] mt-2">{formatDate(p.deadline, { day: "numeric", month: "long", year: "numeric" })}</div>}
                           <div className="mt-2"><DeadlineNote p={p} today={today} /></div>
-                          {(p.kind !== "lainnya" || p.approval !== "tidak_perlu") && (
+                          {(p.kind !== "lainnya" || p.approval !== "tidak_perlu" || p.request_id) && (
                             <div className="flex flex-wrap gap-1.5 mt-2">
+                              {p.request_id && <span className="inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold bg-kobalt-soft text-kobalt">Request</span>}
                               {p.kind !== "lainnya" && <span className="inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold bg-black/[.05] dark:bg-white/[.08]">{KIND_LABEL[p.kind]}</span>}
                               <ApprovalPill approval={p.approval} />
                             </div>

@@ -78,6 +78,7 @@ export type ProjectKind = "campaign" | "ide" | "iklan" | "lainnya";
 
 export interface Project {
   id: string;
+  request_id?: string | null;
   user_id: string;
   team_id: string | null;
   title: string;
@@ -113,7 +114,7 @@ export const KIND_LABEL: Record<ProjectKind, string> = {
   iklan: "Iklan",
   lainnya: "Lainnya",
 };
-export const PROJECT_FIELDS = "id,user_id,team_id,title,status,progress,kind,deadline,completed_at,target_value,actual_value,target_unit,approval,icon,archived,sort_order,updated_at";
+export const PROJECT_FIELDS = "id,request_id,user_id,team_id,title,status,progress,kind,deadline,completed_at,target_value,actual_value,target_unit,approval,icon,archived,sort_order,updated_at";
 
 export type KpiStatus = "draft" | "diajukan" | "valid" | "ditolak";
 
