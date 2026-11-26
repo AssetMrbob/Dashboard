@@ -152,8 +152,7 @@ export function DriveAnnotator({
             title="Pratinjau karya dari Google Drive"
             className="absolute inset-0 w-full h-full border-0"
             allow="autoplay; fullscreen"
-            referrerPolicy="no-referrer"
-            sandbox="allow-scripts allow-same-origin allow-presentation"
+            allowFullScreen
           />
           <div
             className={clsx("absolute inset-0 touch-none", editable && mode === "tandai" ? "cursor-crosshair" : "pointer-events-none")}
