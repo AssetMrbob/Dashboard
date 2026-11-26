@@ -46,8 +46,8 @@ const reviewSchema = z.object({
       z.object({
         id: z.string().max(64),
         tool: z.enum(["comment", "rect", "pointer", "circle", "text", "arrow"]).default("comment"),
-        x: z.number().min(0).max(100),
-        y: z.number().min(0).max(100),
+        x: z.number().min(-100).max(100),
+        y: z.number().min(-100).max(100),
         width: z.number().min(0).max(100).optional(),
         height: z.number().min(0).max(100).optional(),
         text: z.string().max(500).optional(),

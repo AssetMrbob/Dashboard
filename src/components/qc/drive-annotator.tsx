@@ -87,13 +87,7 @@ export function DriveAnnotator({
   const [history, setHistory] = useState<QcAnnotation[][]>([]);
 
   const isVideo = type === "video";
-  const driveId = extractDriveId(fileUrl);
   const directVideo = isDirectVideoUrl(fileUrl);
-  const videoSrc = directVideo
-    ? fileUrl
-    : driveId
-    ? `/api/qc/stream-video?url=${encodeURIComponent(fileUrl)}`
-    : null;
 
   // Iframe timer interval (auto-increments timestamp in sync with playback if in iframe mode)
   useEffect(() => {
@@ -319,11 +313,11 @@ export function DriveAnnotator({
           </div>
         )}
 
-        {/* MEDIA: Video Native / Image / Embed Iframe */}
-        {isVideo && videoSrc && !streamError ? (
+        {/* MEDIA: Direct Video / Image / Embed Iframe */}
+        {isVideo && directVideo ? (
           <video
             ref={videoRef}
-            src={videoSrc}
+            src={fileUrl}
             playsInline
             controls={activeMode === "play"}
             onTimeUpdate={() => {
@@ -332,7 +326,6 @@ export function DriveAnnotator({
                 setManualTimeInput(formatSeconds(Math.floor(videoRef.current.currentTime)));
               }
             }}
-            onError={() => setStreamError(true)}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (
