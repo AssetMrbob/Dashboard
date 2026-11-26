@@ -60,6 +60,25 @@ export function parseAdsCreativeCsv(input: string) {
 
 export const TARGET_CTR = 1.0;
 
+export function normalizePostUrl(url: string | null | undefined): string {
+  if (!url) return "";
+  try {
+    const raw = url.trim();
+    if (!raw.startsWith("http://") && !raw.startsWith("https://")) return raw.toLowerCase();
+    const parsed = new URL(raw);
+    const path = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.hostname.replace(/^www\./, "")}${path}`.toLowerCase();
+  } catch {
+    return (url ?? "").trim().toLowerCase().replace(/\/+$/, "");
+  }
+}
+
+export type ContentAgeContext = {
+  olderLinkSet?: Set<string>;
+  prevPeriodStart?: string;
+  urlToPublishedAt?: Record<string, string>;
+};
+
 export function getAdCtr(r: AdsRow): number {
   if (r["CTR %"] !== undefined && r["CTR %"] !== "") {
     const val = Number(r["CTR %"]);
@@ -70,11 +89,36 @@ export function getAdCtr(r: AdsRow): number {
   return impressions > 0 ? (clicks / impressions) * 100 : 0;
 }
 
-export function isWinningAd(r: AdsRow): boolean {
-  return getAdCtr(r) > TARGET_CTR;
+export function isNewContent(r: AdsRow, ctx?: ContentAgeContext): boolean {
+  if (!ctx) return true;
+  const link = (r["LINK KONTEN"] || "").trim();
+  const nama = (r["NAMA IKLAN"] || "").trim();
+  const normLink = normalizePostUrl(link);
+
+  // 1. Jika tanggal publikasi tercatat di data sosmed / kalender:
+  if (ctx.urlToPublishedAt && ctx.prevPeriodStart) {
+    const pubDate = ctx.urlToPublishedAt[normLink] || (link ? ctx.urlToPublishedAt[link] : undefined);
+    if (pubDate) {
+      const pubDateStr = pubDate.slice(0, 10);
+      return pubDateStr >= ctx.prevPeriodStart;
+    }
+  }
+
+  // 2. Jika link atau nama iklan sudah pernah ada di snapshot 2 periode lalu atau lebih lama:
+  if (ctx.olderLinkSet && ctx.olderLinkSet.size > 0) {
+    if (normLink && ctx.olderLinkSet.has(normLink)) return false;
+    if (link && ctx.olderLinkSet.has(link)) return false;
+    if (nama && ctx.olderLinkSet.has(nama)) return false;
+  }
+
+  return true;
 }
 
-export function adsSummary(rows: AdsRow[]) {
+export function isWinningAd(r: AdsRow, ctx?: ContentAgeContext): boolean {
+  return getAdCtr(r) > TARGET_CTR && isNewContent(r, ctx);
+}
+
+export function adsSummary(rows: AdsRow[], ctx?: ContentAgeContext) {
   const sum = (key: keyof AdsRow) => rows.reduce((n, r) => n + (Number(r[key]) || 0), 0);
   const impressions = sum("IMPRESSION");
   const reach = sum("REACH");
@@ -101,11 +145,18 @@ export function adsSummary(rows: AdsRow[]) {
     : 0;
 
   const winning = rows.filter((r) => r.KETERANGAN.trim().toLocaleLowerCase("id-ID") === "winning").length;
-  const winningCtr = rows.filter(isWinningAd).length;
+  // Winning CTR: dihitung HANYA untuk konten baru yang diupload antara periode ini atau satu periode sebelumnya
+  const winningCtr = rows.filter((r) => isWinningAd(r, ctx)).length;
+  // Total semua konten dengan CTR > 1% (termasuk konten lama / evergreen)
+  const winningCtrTotal = rows.filter((r) => getAdCtr(r) > TARGET_CTR).length;
+  const newAdsCount = rows.filter((r) => isNewContent(r, ctx)).length;
+  const evergreenAdsCount = rows.length - newAdsCount;
   const active = rows.filter((r) => r.STATUS.trim().toLocaleUpperCase("id-ID") === "ACTIVE").length;
 
   return {
     ads: rows.length,
+    newAdsCount,
+    evergreenAdsCount,
     links: links.size,
     impressions,
     reach,
@@ -115,6 +166,7 @@ export function adsSummary(rows: AdsRow[]) {
     thruplays,
     views3s,
     ctr: impressions ? (clicks / impressions) * 100 : 0,
+    leadRate: clicks ? (leads / clicks) * 100 : 0,
     cpl: leads ? spend / leads : null,
     cpm: impressions ? (spend / impressions) * 1000 : 0,
     cpc: clicks ? spend / clicks : null,
@@ -123,32 +175,35 @@ export function adsSummary(rows: AdsRow[]) {
     avgPlayTime,
     winning,
     winningCtr,
+    winningCtrTotal,
     active,
   };
 }
 
-export function adsByAdvertiser(rows: AdsRow[]) {
+export function adsByAdvertiser(rows: AdsRow[], ctx?: ContentAgeContext) {
   const groups = new Map<string, AdsRow[]>();
   for (const row of rows) {
     const key = row.ADVERTISER.trim() || "Belum ditentukan";
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
-  const totalSpend = rows.reduce((n, r) => n + (Number(r.SPEND) || 0), 0);
+  const totalClicks = rows.reduce((n, r) => n + (Number(r["LINK CLICKS"]) || 0), 0);
   const totalLeads = rows.reduce((n, r) => n + (Number(r.LEADS) || 0), 0);
+  const totalSpend = rows.reduce((n, r) => n + (Number(r.SPEND) || 0), 0);
 
   return [...groups].map(([name, ads]) => {
-    const s = adsSummary(ads);
+    const s = adsSummary(ads, ctx);
     return {
       name,
       ...s,
       winning: ads.filter((r) => r.KETERANGAN.toLocaleLowerCase("id-ID") === "winning").length,
-      spendShare: totalSpend > 0 ? (s.spend / totalSpend) * 100 : 0,
+      clickShare: totalClicks > 0 ? (s.clicks / totalClicks) * 100 : 0,
       leadShare: totalLeads > 0 ? (s.leads / totalLeads) * 100 : 0,
+      spendShare: totalSpend > 0 ? (s.spend / totalSpend) * 100 : 0,
     };
-  }).sort((a, b) => b.spend - a.spend);
+  }).sort((a, b) => b.winningCtr - a.winningCtr || b.leads - a.leads || b.clicks - a.clicks);
 }
 
-export function adsByFormat(rows: AdsRow[]) {
+export function adsByFormat(rows: AdsRow[], ctx?: ContentAgeContext) {
   const groups = new Map<string, AdsRow[]>();
   for (const row of rows) {
     const key = row["FORMAT KONTEN"].trim() || "Lainnya";
@@ -156,11 +211,11 @@ export function adsByFormat(rows: AdsRow[]) {
   }
   return [...groups].map(([format, ads]) => ({
     format,
-    ...adsSummary(ads),
-  })).sort((a, b) => b.spend - a.spend);
+    ...adsSummary(ads, ctx),
+  })).sort((a, b) => b.winningCtr - a.winningCtr || b.clicks - a.clicks || b.impressions - a.impressions);
 }
 
-export function adsByProduct(rows: AdsRow[]) {
+export function adsByProduct(rows: AdsRow[], ctx?: ContentAgeContext) {
   const groups = new Map<string, AdsRow[]>();
   for (const row of rows) {
     const key = row.PRODUK.trim() || "Lainnya";
@@ -168,42 +223,42 @@ export function adsByProduct(rows: AdsRow[]) {
   }
   return [...groups].map(([product, ads]) => ({
     product,
-    ...adsSummary(ads),
-  })).sort((a, b) => b.spend - a.spend);
+    ...adsSummary(ads, ctx),
+  })).sort((a, b) => b.winningCtr - a.winningCtr || b.leads - a.leads || b.clicks - a.clicks);
 }
 
-export function adsByCreator(rows: AdsRow[]) {
+export function adsByCreator(rows: AdsRow[], ctx?: ContentAgeContext) {
   const groups = new Map<string, AdsRow[]>();
   for (const row of rows) {
     const key = row.CREATOR.trim() || "Tanpa Creator";
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups].map(([creator, ads]) => {
-    const summary = adsSummary(ads);
+    const summary = adsSummary(ads, ctx);
     const maxCtr = ads.reduce((max, r) => Math.max(max, getAdCtr(r)), 0);
     return {
       creator,
       ...summary,
       maxCtr,
     };
-  }).sort((a, b) => b.winningCtr - a.winningCtr || b.leads - a.leads || b.spend - a.spend);
+  }).sort((a, b) => b.winningCtr - a.winningCtr || b.maxCtr - a.maxCtr || b.leads - a.leads || b.clicks - a.clicks);
 }
 
-export function adsByEditor(rows: AdsRow[]) {
+export function adsByEditor(rows: AdsRow[], ctx?: ContentAgeContext) {
   const groups = new Map<string, AdsRow[]>();
   for (const row of rows) {
     const key = row.EDITOR.trim() || "Tanpa Editor";
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups].map(([editor, ads]) => {
-    const summary = adsSummary(ads);
+    const summary = adsSummary(ads, ctx);
     const maxCtr = ads.reduce((max, r) => Math.max(max, getAdCtr(r)), 0);
     return {
       editor,
       ...summary,
       maxCtr,
     };
-  }).sort((a, b) => b.winningCtr - a.winningCtr || b.leads - a.leads || b.spend - a.spend);
+  }).sort((a, b) => b.winningCtr - a.winningCtr || b.maxCtr - a.maxCtr || b.leads - a.leads || b.clicks - a.clicks);
 }
 
 export type AdInsight = {
@@ -212,84 +267,78 @@ export type AdInsight = {
   nada: "baik" | "peluang" | "perlu" | "pantau";
 };
 
-export function adsInsights(rows: AdsRow[]): AdInsight[] {
+export function adsInsights(rows: AdsRow[], ctx?: ContentAgeContext): AdInsight[] {
   const insights: AdInsight[] = [];
   if (!rows.length) return insights;
 
-  const totalSpend = rows.reduce((n, r) => n + (Number(r.SPEND) || 0), 0);
-  const totalLeads = rows.reduce((n, r) => n + (Number(r.LEADS) || 0), 0);
-  const avgCpl = totalLeads ? totalSpend / totalLeads : 0;
-  const idr = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+  // 1. Winning Content Baru (CTR > 1%) - Target Utama
+  const newAds = rows.filter((r) => isNewContent(r, ctx));
+  const winningNewAds = rows.filter((r) => isWinningAd(r, ctx));
+  const olderWinningAds = rows.filter((r) => getAdCtr(r) > TARGET_CTR && !isNewContent(r, ctx));
 
-  // 1. Winning Content (CTR > 1%) - Target Utama
-  const winningCtrAds = rows.filter(isWinningAd);
-  if (winningCtrAds.length > 0) {
-    const topCtrAd = [...winningCtrAds].sort((a, b) => getAdCtr(b) - getAdCtr(a))[0];
+  if (winningNewAds.length > 0) {
+    const topCtrAd = [...winningNewAds].sort((a, b) => getAdCtr(b) - getAdCtr(a))[0];
     const topCtr = getAdCtr(topCtrAd);
+    const pctWinning = newAds.length > 0 ? ((winningNewAds.length / newAds.length) * 100).toFixed(1) : "0";
     insights.push({
-      judul: `${winningCtrAds.length} Konten Winning (CTR > 1%)`,
-      isi: `${winningCtrAds.length} dari ${rows.length} iklan (${((winningCtrAds.length / rows.length) * 100).toFixed(1)}%) mencapai target winning (CTR > 1%). CTR tertinggi dipegang "${topCtrAd["NAMA IKLAN"] || "Iklan"}" dengan CTR ${topCtr.toFixed(2)}%.`,
+      judul: `${winningNewAds.length} Konten Baru Winning (CTR > 1%)`,
+      isi: `${winningNewAds.length} dari ${newAds.length} konten baru (${pctWinning}%) mencapai target winning (CTR > 1%). CTR tertinggi dipegang "${topCtrAd["NAMA IKLAN"] || "Iklan"}" (${topCtr.toFixed(2)}%).${olderWinningAds.length > 0 ? ` Selain itu ada ${olderWinningAds.length} konten lama yang tetap stabil di atas 1%.` : ""}`,
       nada: "baik",
     });
   } else {
     insights.push({
-      judul: "Belum ada konten mencapai CTR > 1%",
-      isi: "Belum ada iklan dengan CTR > 1% dalam periode ini. Evaluasi copywriting judul, visual thumbnail, atau target audience untuk meningkatkan rasio klik.",
+      judul: "Belum ada konten baru mencapai CTR > 1%",
+      isi: `Dari ${newAds.length} konten baru dalam periode ini dan 1 periode sebelumnya, belum ada yang mencapai target CTR > 1%. Evaluasi copywriting judul, visual thumbnail, atau 3 detik awal video.`,
       nada: "perlu",
     });
   }
 
-  // 2. Winning Ad Paling Efisien berdasarkan CPL
-  const winningAds = rows.filter(
-    (r) => (isWinningAd(r) || r.KETERANGAN.trim().toLocaleLowerCase("id-ID") === "winning") && (Number(r.LEADS) || 0) > 0
-  );
-  if (winningAds.length > 0) {
-    const bestWinning = [...winningAds].sort((a, b) => {
-      const cplA = (Number(a.SPEND) || 0) / (Number(a.LEADS) || 1);
-      const cplB = (Number(b.SPEND) || 0) / (Number(b.LEADS) || 1);
-      return cplA - cplB || (Number(b.LEADS) || 0) - (Number(a.LEADS) || 0);
-    })[0];
-    const leads = Number(bestWinning.LEADS) || 0;
-    const spend = Number(bestWinning.SPEND) || 0;
-    const cpl = Math.round(spend / leads);
-    insights.push({
-      judul: "Creative winning paling efisien",
-      isi: `"${bestWinning["NAMA IKLAN"] || "Iklan"}" (${bestWinning.PRODUK}) menghasilkan ${leads} lead dengan CPL hemat ${idr(cpl)} (CTR ${getAdCtr(bestWinning).toFixed(2)}%).`,
-      nada: "baik",
-    });
-  }
-
-  // 3. Daya Tarik Hook Rate
+  // 2. Daya Tarik Hook 3 Detik (Video Retention)
   const videoAds = rows.filter((r) => (Number(r["HOOK RATE %"]) || 0) > 0 && (Number(r.IMPRESSION) || 0) >= 100);
   if (videoAds.length > 0) {
     const topHook = [...videoAds].sort((a, b) => (Number(b["HOOK RATE %"]) || 0) - (Number(a["HOOK RATE %"]) || 0))[0];
     const hook = Number(topHook["HOOK RATE %"]) || 0;
     insights.push({
       judul: "Hook 3 detik terkuat",
-      isi: `"${topHook["NAMA IKLAN"] || "Iklan"}" memiliki hook rate 3s ${hook.toFixed(1)}% dari ${new Intl.NumberFormat("id-ID").format(Number(topHook.IMPRESSION) || 0)} impresi. Pola pembuka video ini sangat efektif menarik audiens.`,
+      isi: `"${topHook["NAMA IKLAN"] || "Iklan"}" memiliki hook rate 3s tertinggi yaitu ${hook.toFixed(1)}%. Pembuka video ini sangat efektif menghentikan scroll audiens. Gunakan pola hook serupa untuk batch konten berikutnya.`,
       nada: "peluang",
     });
   }
 
-  // 4. Peringatan CPL Tinggi atau Tanpa Lead
-  const zeroLeadHighSpend = rows.filter((r) => (Number(r.SPEND) || 0) > 100000 && (Number(r.LEADS) || 0) === 0);
-  if (zeroLeadHighSpend.length > 0) {
-    const totalWasted = zeroLeadHighSpend.reduce((s, r) => s + (Number(r.SPEND) || 0), 0);
+  // 3. Konversi Konten (Click-to-Lead Rate)
+  const adsWithClicks = rows.filter((r) => (Number(r["LINK CLICKS"]) || 0) >= 10 && (Number(r.LEADS) || 0) > 0);
+  if (adsWithClicks.length > 0) {
+    const topConverter = [...adsWithClicks].sort((a, b) => {
+      const rateA = ((Number(a.LEADS) || 0) / (Number(a["LINK CLICKS"]) || 1)) * 100;
+      const rateB = ((Number(b.LEADS) || 0) / (Number(b["LINK CLICKS"]) || 1)) * 100;
+      return rateB - rateA;
+    })[0];
+    const convRate = (((Number(topConverter.LEADS) || 0) / (Number(topConverter["LINK CLICKS"]) || 1)) * 100).toFixed(1);
     insights.push({
-      judul: `${zeroLeadHighSpend.length} iklan tanpa lead`,
-      isi: `Ada ${zeroLeadHighSpend.length} iklan dengan total belanja ${idr(totalWasted)} belum menghasilkan lead sama sekali. Perlu penyesuaian materi hook, offer, atau pausing iklan.`,
-      nada: "perlu",
+      judul: "Konten paling relevan (Konversi Tinggi)",
+      isi: `"${topConverter["NAMA IKLAN"] || "Iklan"}" menghasilkan ${topConverter.LEADS} lead dari ${topConverter["LINK CLICKS"]} klik (${convRate}% konversi klik-ke-lead). Pesan penawaran pada materi iklan ini sangat selaras dengan minat audiens.`,
+      nada: "baik",
     });
   }
 
-  // 5. Sebaran Advertiser
-  const advertisers = adsByAdvertiser(rows);
-  if (advertisers.length > 0) {
-    const topAdv = advertisers[0];
+  // 4. Performa Berdasarkan Format Konten
+  const formats = adsByFormat(rows, ctx);
+  if (formats.length > 1) {
+    const topFormat = [...formats].sort((a, b) => b.ctr - a.ctr)[0];
     insights.push({
-      judul: `Kontributor utama: ${topAdv.name}`,
-      isi: `${topAdv.name} menyumbang ${topAdv.leads} lead (${topAdv.leadShare.toFixed(1)}% dari total) dengan belanja ${idr(topAdv.spend)}.`,
+      judul: `Format paling menarik: ${topFormat.format}`,
+      isi: `Format ${topFormat.format} menghasilkan rata-rata CTR tertinggi sebesar ${topFormat.ctr.toFixed(2)}% dari total ${topFormat.ads} materi iklan (${topFormat.clicks} klik link).`,
       nada: "pantau",
+    });
+  }
+
+  // 5. Evaluasi Konten Tanpa Lead / CTA Lemah
+  const zeroLeadAds = rows.filter((r) => (Number(r.LEADS) || 0) === 0);
+  if (zeroLeadAds.length > 0) {
+    insights.push({
+      judul: `${zeroLeadAds.length} konten belum menghasilkan lead`,
+      isi: `Ada ${zeroLeadAds.length} materi iklan yang belum menghasilkan lead sama sekali. Evaluasi hook pembuka, kejelasan penawaran (offer), atau arahkan call-to-action (CTA) yang lebih spesifik.`,
+      nada: "perlu",
     });
   }
 

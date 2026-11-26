@@ -77,4 +77,26 @@ describe("CSV Creative", () => {
     expect(insights.some((i) => i.nada === "baik")).toBe(true);
     expect(insights.some((i) => i.nada === "perlu")).toBe(true);
   });
+
+  it("menerapkan aturan winning content hanya untuk konten baru (periode ini / 1 periode sebelumnya)", () => {
+    const csv = [
+      ADS_COLUMNS.join(","),
+      line({ "NAMA IKLAN": "Iklan Baru Win", "LINK KONTEN": "https://instagram.com/reel/new1", IMPRESSION: "100", "LINK CLICKS": "3" }), // CTR 3%
+      line({ "NAMA IKLAN": "Iklan Lama High CTR", "LINK KONTEN": "https://instagram.com/reel/old1", IMPRESSION: "100", "LINK CLICKS": "4" }), // CTR 4%
+      line({ "NAMA IKLAN": "Iklan Baru Low CTR", "LINK KONTEN": "https://instagram.com/reel/new2", IMPRESSION: "100", "LINK CLICKS": "0" }), // CTR 0%
+    ].join("\n");
+    const rows = parseAdsCreativeCsv(csv).rows;
+
+    // olderLinkSet mencatat link yang sudah ada di snapshot 2 periode lalu atau lebih lama
+    const olderLinkSet = new Set(["instagram.com/reel/old1"]);
+
+    const summary = adsSummary(rows, { olderLinkSet });
+    expect(summary.ads).toBe(3);
+    expect(summary.newAdsCount).toBe(2);
+    expect(summary.evergreenAdsCount).toBe(1);
+    // Hanya Iklan Baru Win yang dihitung winning (karena Iklan Lama High CTR bukan konten baru)
+    expect(summary.winningCtr).toBe(1);
+    // Total semua iklan dengan CTR > 1% adalah 2
+    expect(summary.winningCtrTotal).toBe(2);
+  });
 });
