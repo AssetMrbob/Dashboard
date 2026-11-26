@@ -44,6 +44,7 @@ export function QcRevisionPanel({
   activeAnnotationId,
   onSelectAnnotation,
   onDeleteAnnotation,
+  onSelectRound,
 }: {
   item: QcItem;
   shownRound?: QcRound | null;
@@ -55,6 +56,7 @@ export function QcRevisionPanel({
   activeAnnotationId?: string | null;
   onSelectAnnotation?: (ann: QcAnnotation | null) => void;
   onDeleteAnnotation?: (id: string) => void;
+  onSelectRound?: (roundId: string) => void;
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -102,16 +104,31 @@ export function QcRevisionPanel({
   return (
     <aside className="w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-line bg-[var(--surface)] flex flex-col h-full overflow-hidden text-xs">
       {/* Panel Header */}
-      <div className="p-3.5 border-b border-line flex items-center justify-between gap-2 shrink-0 bg-[var(--surface)]">
+      <div className="p-3 border-b border-line flex items-center justify-between gap-2 shrink-0 bg-[var(--surface)]">
         <div>
           <h3 className="font-black text-sm text-main">Daftar Revisi & Penilaian</h3>
           <p className="text-[11px] text-muted">
             Lapis {lapisLabel} · {jumlahRevisi === 0 ? "Belum ada revisi" : `${jumlahRevisi}x revisi`}
           </p>
         </div>
-        <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold text-xs border border-blue-500/20">
-          {listAnnotations.length} Catatan
-        </span>
+        <div className="flex items-center gap-1.5">
+          {item.rounds.length > 1 && (
+            <select
+              value={shownRound?.id ?? ""}
+              onChange={(e) => onSelectRound?.(e.target.value)}
+              className="rounded-lg border border-line bg-surface text-main text-[10px] font-bold px-2 py-1 focus:outline-none"
+            >
+              {item.rounds.map((r) => (
+                <option key={r.id} value={r.id}>
+                  Putaran {r.round_no} ({QC_LAYER_LABEL[r.layer]})
+                </option>
+              ))}
+            </select>
+          )}
+          <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold text-xs border border-blue-500/20">
+            {listAnnotations.length}
+          </span>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
