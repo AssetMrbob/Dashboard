@@ -75,11 +75,14 @@ function matchMember(name: string, members: Profile[]): Profile | undefined {
 
 function getAdThumbnail(r: AdsRow, thumbnails: Record<string, string>): string | null {
   const link = (r["LINK KONTEN"] || "").trim();
-  if (!link) return null;
+  const nama = (r["NAMA IKLAN"] || "").trim().toLowerCase();
   const norm = normalizePostUrl(link);
-  if (thumbnails[norm]) return thumbnails[norm];
-  if (thumbnails[link]) return thumbnails[link];
+  if (thumbnails[nama]) return thumbnails[nama];
+  if (norm && thumbnails[norm]) return thumbnails[norm];
+  if (link && thumbnails[link]) return thumbnails[link];
   if (/\.(jpeg|jpg|png|webp|avif)($|\?)/i.test(link)) return link;
+  const ytMatch = link.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+  if (ytMatch) return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
   return null;
 }
 
@@ -252,7 +255,7 @@ function Kelompok({
   );
 }
 
-function getEmbedInfo(link: string | null | undefined): { type: "instagram" | "facebook" | "tiktok" | "other"; url: string | null } {
+function getEmbedInfo(link: string | null | undefined): { type: "instagram" | "facebook" | "tiktok" | "youtube" | "other"; url: string | null } {
   if (!link) return { type: "other", url: null };
   const raw = link.trim();
 
@@ -262,6 +265,24 @@ function getEmbedInfo(link: string | null | undefined): { type: "instagram" | "f
     return {
       type: "instagram",
       url: `https://www.instagram.com/p/${igMatch[1]}/embed/`,
+    };
+  }
+
+  // YouTube / Shorts
+  const ytMatch = raw.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+  if (ytMatch) {
+    return {
+      type: "youtube",
+      url: `https://www.youtube.com/embed/${ytMatch[1]}`,
+    };
+  }
+
+  // TikTok: /video/ID
+  const ttMatch = raw.match(/tiktok\.com\/.*\/video\/([0-9]+)/i);
+  if (ttMatch) {
+    return {
+      type: "tiktok",
+      url: `https://www.tiktok.com/embed/v2/${ttMatch[1]}`,
     };
   }
 
@@ -279,15 +300,6 @@ function getEmbedInfo(link: string | null | undefined): { type: "instagram" | "f
     };
   }
 
-  // TikTok: /video/ID
-  const ttMatch = raw.match(/tiktok\.com\/.*\/video\/([0-9]+)/i);
-  if (ttMatch) {
-    return {
-      type: "tiktok",
-      url: `https://www.tiktok.com/embed/v2/${ttMatch[1]}`,
-    };
-  }
-
   return { type: "other", url: null };
 }
 
@@ -300,6 +312,7 @@ function PreviewModal({
   edMember,
   onClose,
   onUpdateDate,
+  onUpdateThumbnail,
 }: {
   ad: AdsRow;
   thumbnail: string | null;
@@ -309,9 +322,12 @@ function PreviewModal({
   edMember?: Profile;
   onClose: () => void;
   onUpdateDate?: (key: string, date: string) => void;
+  onUpdateThumbnail?: (key: string, url: string | null) => void;
 }) {
   const [editingDate, setEditingDate] = useState(false);
   const [inputDate, setInputDate] = useState(upload.isoDate || "");
+  const [editingThumb, setEditingThumb] = useState(false);
+  const [inputThumb, setInputThumb] = useState(thumbnail || "");
 
   const ctr = getAdCtr(ad);
   const isWin = ctr > TARGET_CTR && isNew;
@@ -426,44 +442,119 @@ function PreviewModal({
         </div>
 
         {/* Media / Visual Box */}
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-line bg-surface-sunken flex items-center justify-center">
-          {thumbnail ? (
-            <Image src={thumbnail} alt="" fill sizes="600px" className="object-contain" />
-          ) : embed.type === "instagram" && embed.url ? (
-            <iframe
-              src={embed.url}
-              className="w-full h-full border-0 rounded-2xl"
-              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-              allowFullScreen
-            />
-          ) : (
-            <div className="flex flex-col items-center gap-3 text-center p-6 max-w-md">
-              <div className="grid size-14 place-items-center rounded-2xl bg-kobalt-soft text-kobalt border border-kobalt/30">
-                {isVideo ? <Video className="size-7" /> : <Images className="size-7" />}
+        <div className="space-y-2">
+          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-line bg-surface-sunken flex items-center justify-center">
+            {thumbnail ? (
+              <Image src={thumbnail} alt="" fill sizes="600px" className="object-contain" />
+            ) : (embed.type === "instagram" || embed.type === "tiktok" || embed.type === "youtube") && embed.url ? (
+              <iframe
+                src={embed.url}
+                className="w-full h-full border-0 rounded-2xl"
+                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-3 text-center p-6 max-w-md">
+                <div className="grid size-14 place-items-center rounded-2xl bg-kobalt-soft text-kobalt border border-kobalt/30">
+                  {isVideo ? <Video className="size-7" /> : <Images className="size-7" />}
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-extrabold text-main">
+                    {embed.type === "facebook" ? "Konten Video Facebook" : "Pratinjau Media Sosial"}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {embed.type === "facebook"
+                      ? "Facebook membatasi pemutaran langsung di dalam iframe tanpa login akun."
+                      : "Pratinjau visual langsung tidak ada di CSV export bawaan Ads Manager."}
+                  </p>
+                </div>
+                {ad["LINK KONTEN"] && (
+                  <a
+                    href={ad["LINK KONTEN"]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="tap inline-flex items-center gap-2 rounded-full bg-kobalt px-5 py-2.5 text-xs font-black text-white hover:opacity-90 shadow-sm cursor-pointer"
+                  >
+                    <span>Buka Video Asli di {embed.type === "facebook" ? "Facebook" : "Medsos"}</span>
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                )}
               </div>
-              <div className="space-y-1">
-                <p className="text-sm font-extrabold text-main">
-                  {embed.type === "facebook" ? "Konten Video Facebook" : "Pratinjau Media Sosial"}
-                </p>
-                <p className="text-xs text-muted">
-                  {embed.type === "facebook"
-                    ? "Facebook membatasi pemutaran langsung di dalam iframe tanpa login akun."
-                    : "Buka langsung untuk memutar video materi dan melihat tanggal postingan di aplikasi."}
-                </p>
+            )}
+          </div>
+
+          {/* Pengaturan Thumbnail Kustom & Link Sumber */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+            {ad["LINK KONTEN"] ? (
+              <a
+                href={ad["LINK KONTEN"]}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-muted hover:text-kobalt font-semibold transition-colors"
+              >
+                <ExternalLink className="size-3.5" />
+                <span>Link Asli Konten Iklan</span>
+              </a>
+            ) : <span />}
+
+            {onUpdateThumbnail && (
+              <div>
+                {!editingThumb ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInputThumb(thumbnail || "");
+                      setEditingThumb(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-muted hover:text-kobalt font-bold cursor-pointer transition-colors"
+                  >
+                    <Images className="size-3.5 text-kobalt" />
+                    <span>{thumbnail ? "Ganti Thumbnail" : "+ Pasang URL Thumbnail"}</span>
+                  </button>
+                ) : (
+                  <div className="inline-flex flex-wrap items-center gap-1.5 bg-surface-sunken p-1.5 rounded-xl border border-line">
+                    <input
+                      type="url"
+                      placeholder="https://... URL gambar thumbnail (jpg/png)"
+                      value={inputThumb}
+                      onChange={(e) => setInputThumb(e.target.value)}
+                      className="text-xs bg-surface border border-line rounded-lg px-2 py-1 text-main w-60 sm:w-72 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onUpdateThumbnail(ad["NAMA IKLAN"] || ad["LINK KONTEN"], inputThumb.trim() || null);
+                        setEditingThumb(false);
+                      }}
+                      className="btn btn-primary text-xs px-2.5 py-1 font-bold"
+                    >
+                      Simpan
+                    </button>
+                    {thumbnail && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateThumbnail(ad["NAMA IKLAN"] || ad["LINK KONTEN"], null);
+                          setInputThumb("");
+                          setEditingThumb(false);
+                        }}
+                        className="btn btn-danger text-xs px-2 py-1"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setEditingThumb(false)}
+                      className="btn btn-outline text-xs px-2 py-1"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                )}
               </div>
-              {ad["LINK KONTEN"] && (
-                <a
-                  href={ad["LINK KONTEN"]}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="tap inline-flex items-center gap-2 rounded-full bg-kobalt px-5 py-2.5 text-xs font-black text-white hover:opacity-90 shadow-sm cursor-pointer"
-                >
-                  <span>Buka Video Asli di {embed.type === "facebook" ? "Facebook" : "Medsos"}</span>
-                  <ExternalLink className="size-3.5" />
-                </a>
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Metrik Konten Grid */}
@@ -655,6 +746,39 @@ export function CreativeDashboard({
       return next;
     });
   };
+
+  // Thumbnail kustom yang tersimpan di localStorage
+  const [customThumbnails, setCustomThumbnails] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const stored = localStorage.getItem("ads_custom_thumbnails");
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const handleUpdateThumbnail = (key: string, url: string | null) => {
+    setCustomThumbnails((prev) => {
+      const next = { ...prev };
+      const k = key.trim().toLowerCase();
+      if (!url) {
+        delete next[k];
+      } else {
+        next[k] = url.trim();
+      }
+      try {
+        localStorage.setItem("ads_custom_thumbnails", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const mergedThumbnails = useMemo(() => {
+    return { ...thumbnails, ...customThumbnails };
+  }, [thumbnails, customThumbnails]);
 
   const ageCtx: ContentAgeContext = useMemo(
     () => ({
@@ -1243,7 +1367,7 @@ export function CreativeDashboard({
                 </thead>
                 <tbody className="divide-y divide-line">
                   {topHookVideos.map((v, idx) => {
-                    const thumb = getAdThumbnail(v, thumbnails);
+                    const thumb = getAdThumbnail(v, mergedThumbnails);
                     const isNew = isNewContent(v, ageCtx);
                     const ctr = getAdCtr(v);
                     const isWin = ctr > TARGET_CTR && isNew;
@@ -1904,7 +2028,7 @@ export function CreativeDashboard({
               <tbody className="divide-y divide-line">
                 {pagedAds.length > 0 ? (
                   pagedAds.map((r, idx) => {
-                    const thumb = getAdThumbnail(r, thumbnails);
+                    const thumb = getAdThumbnail(r, mergedThumbnails);
                     const upload = getAdUploadDate(r, ageCtx);
                     const isNew = isNewContent(r, ageCtx);
                     const ctr = getAdCtr(r);
@@ -2144,13 +2268,14 @@ export function CreativeDashboard({
       {selectedAd && (
         <PreviewModal
           ad={selectedAd}
-          thumbnail={getAdThumbnail(selectedAd, thumbnails)}
+          thumbnail={getAdThumbnail(selectedAd, mergedThumbnails)}
           isNew={isNewContent(selectedAd, ageCtx)}
           upload={getAdUploadDate(selectedAd, ageCtx)}
           crMember={matchMember(selectedAd.CREATOR || "", members)}
           edMember={matchMember(selectedAd.EDITOR || "", members)}
           onClose={() => setSelectedAd(null)}
           onUpdateDate={handleUpdateUploadDate}
+          onUpdateThumbnail={handleUpdateThumbnail}
         />
       )}
 
