@@ -119,12 +119,13 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
             {saving === "saving" && <><Loader2 className="size-3.5 animate-spin" aria-hidden />Menyimpan</>}
             {saving === "saved" && <><Check className="size-3.5 text-hijau" aria-hidden />Tersimpan</>}
           </span>
-          {canEdit && <button className="btn-ghost px-2 hover:text-merah" onClick={remove} disabled={deleting} title="Hapus project" aria-label="Hapus project"><Trash2 className="size-4" /></button>}
+          {canEdit && !p.request_id && <button className="btn-ghost px-2 hover:text-merah" onClick={remove} disabled={deleting} title="Hapus project" aria-label="Hapus project"><Trash2 className="size-4" /></button>}
         </div>
       </div>
 
       {conflict && <ConflictBanner onReload={reload} />}
       <StatusMessage message={error || msg} onClose={() => { setError(""); setMsg(""); }} className="mb-4" />
+      {p.request_id && <Link href={`/request?r=${p.request_id}`} className="mb-4 inline-flex items-center rounded-lg bg-kobalt-soft px-3 py-2 text-xs font-bold text-kobalt">Lihat brief request lengkap</Link>}
 
       {/* Ikon + judul */}
       <div className="relative">

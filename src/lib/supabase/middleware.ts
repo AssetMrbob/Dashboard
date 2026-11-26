@@ -6,8 +6,9 @@ export async function updateSession(request: NextRequest) {
   const isPreview = request.nextUrl.pathname.startsWith("/uji-login-fullscreen") ||
                     request.nextUrl.pathname.startsWith("/uji-dashboard-preview") ||
                     request.nextUrl.pathname.startsWith("/preview-dashboard");
+  const isPublicRequest = request.nextUrl.pathname === "/form-request" || request.nextUrl.pathname === "/tracking-request" || request.nextUrl.pathname === "/api/public-request";
 
-  if (isPreview) {
+  if (isPreview || isPublicRequest) {
     return NextResponse.next({ request });
   }
 
@@ -33,7 +34,7 @@ export async function updateSession(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user && !isLogin) {
+  if (!user && !isLogin && !isPublicRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

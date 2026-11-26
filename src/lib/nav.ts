@@ -32,6 +32,7 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
     items: [
       { href: "/target-kpi", label: "Target KPI", icon: "target" },
       { href: "/target-mingguan", label: "Target Mingguan", icon: "flag" },
+      { href: "/request", label: "Request Marketing", icon: "calendar" },
     ],
   });
 
