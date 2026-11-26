@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import clsx from "clsx";
+import { createClient } from "@/lib/supabase/client";
 import {
   ArrowDown,
   ArrowUp,
@@ -962,18 +963,15 @@ export function CreativeDashboard({
     setCsvStatus(null);
     try {
       const parsed = parseAdsCreativeCsv(csvText);
-      const res = await fetch("/api/ads-creative/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          period_start: parsed.start,
-          period_end: parsed.end,
-          rows: parsed.rows,
-        }),
+      const rows = selectMarketingAds(parsed.rows);
+      if (rows.length === 0) throw new Error("CSV belum berisi iklan Ryant atau iklan Holiday dari Khabib.");
+      const { data, error } = await createClient().rpc("ingest_ads_creative", {
+        p_start: parsed.start,
+        p_end: parsed.end,
+        p_rows: rows,
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal mengimpor CSV");
-      setCsvStatus(`Sukses mengimpor ${json.count} baris iklan!`);
+      if (error) throw error;
+      setCsvStatus(`Sukses mengimpor ${data ?? rows.length} baris iklan!`);
       setTimeout(() => {
         window.location.reload();
       }, 1000);
@@ -2297,9 +2295,31 @@ export function CreativeDashboard({
               Unduh CSV dari tab <strong>Creative</strong> di Marketing Suite (hanya iklan Ryant dan Khabib Holiday yang
               akan disimpan ke snapshot performa).
             </p>
+            <label className="block text-xs font-semibold text-main">
+              Pilih file CSV
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="mt-1 block w-full rounded-xl border border-control bg-surface p-2 text-xs text-main"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 5_000_000) {
+                    setCsvStatus("CSV terlalu besar (maksimal 5 MB).");
+                    return;
+                  }
+                  try {
+                    setCsvText(await file.text());
+                    setCsvStatus(null);
+                  } catch {
+                    setCsvStatus("File CSV tidak bisa dibaca.");
+                  }
+                }}
+              />
+            </label>
             <textarea
               rows={8}
-              placeholder="Tempelkan seluruh teks CSV di sini (termasuk baris header)..."
+              placeholder="Atau tempelkan seluruh teks CSV di sini (termasuk baris header)..."
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               className="w-full rounded-xl border border-control bg-surface p-3 font-mono text-xs text-main placeholder:text-muted focus:border-kobalt focus:outline-none"
