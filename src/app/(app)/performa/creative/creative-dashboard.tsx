@@ -36,12 +36,14 @@ import {
   adsInsights,
   adsSummary,
   getAdCtr,
+  getAdUploadDate,
   isNewContent,
   isWinningAd,
   normalizePostUrl,
   parseAdsCreativeCsv,
   selectMarketingAds,
   TARGET_CTR,
+  type AdUploadDate,
   type AdsRow,
   type AdsSnapshot,
   type ContentAgeContext,
@@ -249,10 +251,50 @@ function Kelompok({
   );
 }
 
+function getEmbedInfo(link: string | null | undefined): { type: "instagram" | "facebook" | "tiktok" | "other"; url: string | null } {
+  if (!link) return { type: "other", url: null };
+  const raw = link.trim();
+
+  // Instagram: /p/CODE/ or /reel/CODE/ or /tv/CODE/
+  const igMatch = raw.match(/instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+  if (igMatch) {
+    return {
+      type: "instagram",
+      url: `https://www.instagram.com/p/${igMatch[1]}/embed/`,
+    };
+  }
+
+  // Facebook Video / Watch / Post
+  if (raw.includes("facebook.com") || raw.includes("fb.watch")) {
+    if (raw.includes("/videos/") || raw.includes("/reel/") || raw.includes("fb.watch") || raw.includes("watch/?v=") || raw.includes("watch?v=")) {
+      return {
+        type: "facebook",
+        url: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(raw)}&show_text=false`,
+      };
+    }
+    return {
+      type: "facebook",
+      url: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(raw)}&show_text=false`,
+    };
+  }
+
+  // TikTok: /video/ID
+  const ttMatch = raw.match(/tiktok\.com\/.*\/video\/([0-9]+)/i);
+  if (ttMatch) {
+    return {
+      type: "tiktok",
+      url: `https://www.tiktok.com/embed/v2/${ttMatch[1]}`,
+    };
+  }
+
+  return { type: "other", url: null };
+}
+
 function PreviewModal({
   ad,
   thumbnail,
   isNew,
+  upload,
   crMember,
   edMember,
   onClose,
@@ -260,6 +302,7 @@ function PreviewModal({
   ad: AdsRow;
   thumbnail: string | null;
   isNew: boolean;
+  upload: AdUploadDate;
   crMember?: Profile;
   edMember?: Profile;
   onClose: () => void;
@@ -276,6 +319,7 @@ function PreviewModal({
   const hookRate = Number(ad["HOOK RATE %"]) || 0;
   const holdRate = Number(ad["HOLD RATE %"]) || 0;
   const playTime = Number(ad["AVERAGE PLAY TIME"]) || 0;
+  const embed = getEmbedInfo(ad["LINK KONTEN"]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -296,6 +340,10 @@ function PreviewModal({
                 <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 text-xs font-extrabold">
                   <Flame className="size-3.5" /> Winning Baru
                 </span>
+              ) : ctr > TARGET_CTR && !isNew ? (
+                <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 px-2.5 py-1 text-xs font-bold">
+                  <RotateCcw className="size-3.5" /> Konten Lama (CTR {pct(ctr)})
+                </span>
               ) : isNew ? (
                 <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 px-2.5 py-1 text-xs font-bold">
                   <Sparkles className="size-3.5" /> Konten Baru
@@ -307,7 +355,19 @@ function PreviewModal({
               )}
             </div>
             <h3 className="text-lg font-black text-main leading-snug pt-1">{ad["NAMA IKLAN"] || "Tanpa Nama Iklan"}</h3>
-            {ad.CAMPAIGN && <p className="text-xs text-muted">Campaign: {ad.CAMPAIGN}</p>}
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted pt-0.5">
+              <span className="inline-flex items-center gap-1 font-bold text-main">
+                <Calendar className="size-3 text-kobalt" />
+                Diupload: <strong className="text-kobalt font-black">{upload.formatted}</strong>
+              </span>
+              <span>·</span>
+              <span>Iklan berjalan: <strong className="text-main">{ad["PERIODE MULAI"]}</strong></span>
+              <span>·</span>
+              <span className={isNew ? "text-indigo-400 font-bold" : "text-amber-400 font-bold"}>
+                {isNew ? "✨ Materi Baru" : `🔄 Materi Lama (Dibuat ${upload.monthYear})`}
+              </span>
+            </div>
+            {ad.CAMPAIGN && <p className="text-[11px] text-muted line-clamp-1">Campaign: {ad.CAMPAIGN}</p>}
           </div>
           <button
             type="button"
@@ -322,18 +382,25 @@ function PreviewModal({
         <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-line bg-surface-sunken flex items-center justify-center">
           {thumbnail ? (
             <Image src={thumbnail} alt="" fill sizes="600px" className="object-contain" />
+          ) : embed.url ? (
+            <iframe
+              src={embed.url}
+              className="w-full h-full border-0 rounded-2xl"
+              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              allowFullScreen
+            />
           ) : (
             <div className="flex flex-col items-center gap-2 text-muted p-6 text-center">
               {isVideo ? <Video className="size-12 text-indigo-400" /> : <Images className="size-12 text-emerald-400" />}
-              <span className="text-xs font-medium">Pratinjau visual langsung tidak tersedia di CSV.</span>
+              <span className="text-xs font-medium">Tonton video iklan langsung di media sosial:</span>
               {ad["LINK KONTEN"] && (
                 <a
                   href={ad["LINK KONTEN"]}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn btn-outline text-xs mt-1 inline-flex items-center gap-1.5"
+                  className="btn btn-primary text-xs mt-1 inline-flex items-center gap-1.5 font-bold"
                 >
-                  Buka Konten di {isVideo ? "Instagram / TikTok" : "Medsos"} <ExternalLink className="size-3.5" />
+                  Buka Konten Video Asli <ExternalLink className="size-3.5" />
                 </a>
               )}
             </div>
@@ -578,12 +645,25 @@ export function CreativeDashboard({
   const [filterAdv, setFilterAdv] = useState("SEMUA");
   const [filterFormat, setFilterFormat] = useState("SEMUA");
   const [filterProduct, setFilterProduct] = useState("SEMUA");
+  const [filterUploadMonth, setFilterUploadMonth] = useState("SEMUA");
   const [filterPill, setFilterPill] = useState<
     "semua" | "winning-baru" | "konten-baru" | "semua-winning" | "konten-lama" | "aktif" | "ada-lead"
   >("winning-baru");
 
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  // Daftar semua bulan upload konten yang ditemukan dari teks campaign/nama
+  const uploadMonths = useMemo(() => {
+    const counts = new Map<string, { label: string; key: string; count: number }>();
+    for (const r of marketingAds) {
+      const u = getAdUploadDate(r, ageCtx);
+      const curr = counts.get(u.monthKey) ?? { label: u.monthYear, key: u.monthKey, count: 0 };
+      curr.count += 1;
+      counts.set(u.monthKey, curr);
+    }
+    return [...counts.values()].sort((a, b) => b.key.localeCompare(a.key));
+  }, [marketingAds, ageCtx]);
 
   const filteredAds = useMemo(() => {
     return marketingAds.filter((r) => {
@@ -597,6 +677,12 @@ export function CreativeDashboard({
       if (filterPill === "konten-lama" && isNew) return false;
       if (filterPill === "aktif" && r.STATUS.trim().toUpperCase() !== "ACTIVE") return false;
       if (filterPill === "ada-lead" && !(Number(r.LEADS) > 0)) return false;
+
+      // Filter Utama: Bulan Upload Konten (bukan waktu diiklankan)
+      if (filterUploadMonth !== "SEMUA") {
+        const u = getAdUploadDate(r, ageCtx);
+        if (u.monthKey !== filterUploadMonth && u.monthYear !== filterUploadMonth) return false;
+      }
 
       if (filterAdv !== "SEMUA" && r.ADVERTISER.trim().toUpperCase() !== filterAdv) return false;
       if (filterFormat !== "SEMUA" && (r["FORMAT KONTEN"] || "Lainnya").trim() !== filterFormat) return false;
@@ -613,7 +699,7 @@ export function CreativeDashboard({
 
       return true;
     });
-  }, [marketingAds, filterPill, filterAdv, filterFormat, filterProduct, filterText, ageCtx]);
+  }, [marketingAds, filterPill, filterUploadMonth, filterAdv, filterFormat, filterProduct, filterText, ageCtx]);
 
   // Sort State
   const sortGetters: SortGetters<AdsRow> = useMemo(
@@ -1512,6 +1598,24 @@ export function CreativeDashboard({
 
             {/* Dropdown Filters */}
             <div className="ml-auto flex flex-wrap items-center gap-2">
+              {/* FILTER UTAMA: BULAN UPLOAD KONTEN */}
+              <select
+                value={filterUploadMonth}
+                onChange={(e) => {
+                  setFilterUploadMonth(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-full border border-kobalt bg-kobalt-soft/40 px-3 py-1 text-xs font-black text-kobalt shadow-xs focus:outline-none cursor-pointer"
+                title="Filter utama: waktu konten dibuat/diupload (bukan waktu diiklankan)"
+              >
+                <option value="SEMUA">📅 Semua Waktu Upload</option>
+                {uploadMonths.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    📅 Upload {m.label} ({m.count})
+                  </option>
+                ))}
+              </select>
+
               <select
                 value={filterFormat}
                 onChange={(e) => {
@@ -1578,6 +1682,7 @@ export function CreativeDashboard({
                 {pagedAds.length > 0 ? (
                   pagedAds.map((r, idx) => {
                     const thumb = getAdThumbnail(r, thumbnails);
+                    const upload = getAdUploadDate(r, ageCtx);
                     const isNew = isNewContent(r, ageCtx);
                     const ctr = getAdCtr(r);
                     const isWin = ctr > TARGET_CTR && isNew;
@@ -1613,13 +1718,17 @@ export function CreativeDashboard({
                                   <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-1.5 py-0.5 text-[10px] font-black">
                                     <Flame className="size-3" /> Winning Baru
                                   </span>
+                                ) : ctr > TARGET_CTR && !isNew ? (
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold">
+                                    <RotateCcw className="size-3" /> Lama (CTR {pct(ctr)})
+                                  </span>
                                 ) : isNew ? (
                                   <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 px-1.5 py-0.5 text-[10px] font-bold">
-                                    ✨ Baru
+                                    ✨ Baru ({upload.monthYear.split(" ")[0]})
                                   </span>
                                 ) : (
                                   <span className="rounded-md bg-surface-sunken text-muted border border-line px-1.5 py-0.5 text-[10px]">
-                                    🔄 Lama
+                                    🔄 Lama ({upload.monthYear.split(" ")[0]})
                                   </span>
                                 )}
                                 <span className="rounded-md bg-surface-sunken px-1.5 py-0.5 font-bold text-main border border-line text-[10px]">
@@ -1638,6 +1747,11 @@ export function CreativeDashboard({
                               </button>
 
                               <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                                <span className="inline-flex items-center gap-1 font-medium text-main">
+                                  <Calendar className="size-3 text-kobalt" />
+                                  <span>Diupload: <strong className="text-kobalt font-bold">{upload.formatted}</strong></span>
+                                </span>
+                                <span>·</span>
                                 {r.CREATOR && (
                                   <span>
                                     Cr: <strong className="text-main">{r.CREATOR}</strong>
@@ -1783,6 +1897,7 @@ export function CreativeDashboard({
           ad={selectedAd}
           thumbnail={getAdThumbnail(selectedAd, thumbnails)}
           isNew={isNewContent(selectedAd, ageCtx)}
+          upload={getAdUploadDate(selectedAd, ageCtx)}
           crMember={matchMember(selectedAd.CREATOR || "", members)}
           edMember={matchMember(selectedAd.EDITOR || "", members)}
           onClose={() => setSelectedAd(null)}

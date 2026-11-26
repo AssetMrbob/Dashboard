@@ -8,6 +8,9 @@ import {
   adsByProduct,
   adsInsights,
   adsSummary,
+  getAdUploadDate,
+  isNewContent,
+  isWinningAd,
   parseAdsCreativeCsv,
   selectMarketingAds,
 } from "@/lib/ads-creative";
@@ -98,5 +101,24 @@ describe("CSV Creative", () => {
     expect(summary.winningCtr).toBe(1);
     // Total semua iklan dengan CTR > 1% adalah 2
     expect(summary.winningCtrTotal).toBe(2);
+  });
+
+  it("mendeteksi tanggal upload dari nama campaign (seperti April) dan menetapkannya sebagai konten lama", () => {
+    const csv = [
+      ADS_COLUMNS.join(","),
+      line({
+        "NAMA IKLAN": "holiday 32 copy",
+        CAMPAIGN: "2025/9/29, 2025/4/21 HOLIDAY - sales",
+        "PERIODE MULAI": "2026-11-25",
+        "PERIODE AKHIR": "2026-11-25",
+        "CTR %": "1.50",
+      }),
+    ].join("\n");
+    const row = parseAdsCreativeCsv(csv).rows[0];
+    const upload = getAdUploadDate(row);
+    expect(upload.monthYear).toBe("April 2025");
+    expect(upload.formatted).toBe("21 Apr 2025");
+    expect(isNewContent(row, { prevPeriodStart: "2026-11-19" })).toBe(false);
+    expect(isWinningAd(row, { prevPeriodStart: "2026-11-19" })).toBe(false);
   });
 });

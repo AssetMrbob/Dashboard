@@ -79,6 +79,166 @@ export type ContentAgeContext = {
   urlToPublishedAt?: Record<string, string>;
 };
 
+export type AdUploadDate = {
+  isoDate: string | null;
+  monthYear: string;
+  monthKey: string;
+  formatted: string;
+  source: "campaign" | "nama" | "social" | "snapshot";
+};
+
+const NAMA_BULAN = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+
+const NAMA_BULAN_PENDEK = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Ags", "Sep", "Okt", "Nov", "Des",
+];
+
+export function parseDateFromText(text: string): { isoDate: string; monthYear: string; monthKey: string; formatted: string } | null {
+  if (!text) return null;
+
+  // 1. Pola YYYY/M/D atau YYYY-M-D atau YYYY.M.D (misal: "2025/9/29, 2025/4/21 HOLIDAY")
+  const ymdMatches = [...text.matchAll(/\b(202[3-9])[/._-](0?[1-9]|1[0-2])[/._-](0?[1-9]|[12]\d|3[01])\b/g)];
+  if (ymdMatches.length > 0) {
+    // Jika ada beberapa tanggal (misal tanggal campaign & tanggal materi), ambil tanggal TERAWAL (kapan konten dibuat/diupload pertama kali)
+    const dates = ymdMatches.map((m) => {
+      const y = parseInt(m[1], 10);
+      const mon = parseInt(m[2], 10);
+      const d = parseInt(m[3], 10);
+      const iso = `${y}-${String(mon).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      return {
+        y, mon, d, iso,
+        time: new Date(Date.UTC(y, mon - 1, d)).getTime(),
+        monthYear: `${NAMA_BULAN[mon - 1]} ${y}`,
+        monthKey: `${y}-${String(mon).padStart(2, "0")}`,
+        formatted: `${d} ${NAMA_BULAN_PENDEK[mon - 1]} ${y}`,
+      };
+    }).sort((a, b) => a.time - b.time);
+
+    return {
+      isoDate: dates[0].iso,
+      monthYear: dates[0].monthYear,
+      monthKey: dates[0].monthKey,
+      formatted: dates[0].formatted,
+    };
+  }
+
+  // 2. Pola D/M/YYYY atau D-M-YYYY (misal: "21/04/2025")
+  const dmyMatches = [...text.matchAll(/\b(0?[1-9]|[12]\d|3[01])[/._-](0?[1-9]|1[0-2])[/._-](202[3-9])\b/g)];
+  if (dmyMatches.length > 0) {
+    const dates = dmyMatches.map((m) => {
+      const d = parseInt(m[1], 10);
+      const mon = parseInt(m[2], 10);
+      const y = parseInt(m[3], 10);
+      const iso = `${y}-${String(mon).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      return {
+        y, mon, d, iso,
+        time: new Date(Date.UTC(y, mon - 1, d)).getTime(),
+        monthYear: `${NAMA_BULAN[mon - 1]} ${y}`,
+        monthKey: `${y}-${String(mon).padStart(2, "0")}`,
+        formatted: `${d} ${NAMA_BULAN_PENDEK[mon - 1]} ${y}`,
+      };
+    }).sort((a, b) => a.time - b.time);
+
+    return {
+      isoDate: dates[0].iso,
+      monthYear: dates[0].monthYear,
+      monthKey: dates[0].monthKey,
+      formatted: dates[0].formatted,
+    };
+  }
+
+  // 3. Pola nama bulan Indonesia (misal: "21 April 2025", "April 2025", "19 Nov 2026")
+  const idMonths: Record<string, number> = {
+    jan: 1, januari: 1, feb: 2, februari: 2, mar: 3, maret: 3, apr: 4, april: 4,
+    mei: 5, may: 5, jun: 6, juni: 6, jul: 7, juli: 7, ags: 8, agust: 8, agustus: 8, aug: 8,
+    sep: 9, sept: 9, september: 9, okt: 10, oktober: 10, oct: 10,
+    nov: 11, november: 11, des: 12, desember: 12, dec: 12,
+  };
+  const mMatch = text.match(/\b(?:(\d{1,2})\s+)?(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|mei|jun|jul|ags|sep|okt|nov|des)\s+(202[3-9])\b/i);
+  if (mMatch) {
+    const d = mMatch[1] ? parseInt(mMatch[1], 10) : 1;
+    const mon = idMonths[mMatch[2].toLowerCase()] || 1;
+    const y = parseInt(mMatch[3], 10);
+    const iso = `${y}-${String(mon).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    return {
+      isoDate: iso,
+      monthYear: `${NAMA_BULAN[mon - 1]} ${y}`,
+      monthKey: `${y}-${String(mon).padStart(2, "0")}`,
+      formatted: mMatch[1] ? `${d} ${NAMA_BULAN_PENDEK[mon - 1]} ${y}` : `${NAMA_BULAN[mon - 1]} ${y}`,
+    };
+  }
+
+  return null;
+}
+
+function shiftIsoDays(iso: string, days: number): string {
+  try {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  } catch {
+    return iso;
+  }
+}
+
+export function getAdUploadDate(r: AdsRow, ctx?: ContentAgeContext): AdUploadDate {
+  // 1. Ekstraksi tanggal asli dari Nama Campaign (paling akurat untuk advertiser)
+  if (r.CAMPAIGN) {
+    const fromCamp = parseDateFromText(r.CAMPAIGN);
+    if (fromCamp) {
+      return { ...fromCamp, source: "campaign" };
+    }
+  }
+
+  // 2. Ekstraksi tanggal dari Nama Iklan
+  if (r["NAMA IKLAN"]) {
+    const fromNama = parseDateFromText(r["NAMA IKLAN"]);
+    if (fromNama) {
+      return { ...fromNama, source: "nama" };
+    }
+  }
+
+  // 3. Dari tanggal publish sosmed / kalender jika tersambung
+  const link = (r["LINK KONTEN"] || "").trim();
+  const normLink = normalizePostUrl(link);
+  if (ctx?.urlToPublishedAt) {
+    const pub = ctx.urlToPublishedAt[normLink] || (link ? ctx.urlToPublishedAt[link] : undefined);
+    if (pub && /^\d{4}-\d{2}-\d{2}/.test(pub)) {
+      const iso = pub.slice(0, 10);
+      const [yStr, mStr, dStr] = iso.split("-");
+      const y = parseInt(yStr, 10);
+      const mon = parseInt(mStr, 10);
+      const d = parseInt(dStr, 10);
+      return {
+        isoDate: iso,
+        monthYear: `${NAMA_BULAN[mon - 1]} ${y}`,
+        monthKey: `${y}-${String(mon).padStart(2, "0")}`,
+        formatted: `${d} ${NAMA_BULAN_PENDEK[mon - 1]} ${y}`,
+        source: "social",
+      };
+    }
+  }
+
+  // 4. Fallback ke periode snapshot
+  const start = r["PERIODE MULAI"] || "2026-11-25";
+  const [yStr, mStr, dStr] = start.split("-");
+  const y = parseInt(yStr, 10) || 2026;
+  const mon = parseInt(mStr, 10) || 11;
+  const d = parseInt(dStr, 10) || 25;
+
+  return {
+    isoDate: start,
+    monthYear: `${NAMA_BULAN[mon - 1]} ${y}`,
+    monthKey: `${y}-${String(mon).padStart(2, "0")}`,
+    formatted: `${d} ${NAMA_BULAN_PENDEK[mon - 1]} ${y}`,
+    source: "snapshot",
+  };
+}
+
 export function getAdCtr(r: AdsRow): number {
   if (r["CTR %"] !== undefined && r["CTR %"] !== "") {
     const val = Number(r["CTR %"]);
@@ -95,13 +255,16 @@ export function isNewContent(r: AdsRow, ctx?: ContentAgeContext): boolean {
   const nama = (r["NAMA IKLAN"] || "").trim();
   const normLink = normalizePostUrl(link);
 
-  // 1. Jika tanggal publikasi tercatat di data sosmed / kalender:
-  if (ctx.urlToPublishedAt && ctx.prevPeriodStart) {
-    const pubDate = ctx.urlToPublishedAt[normLink] || (link ? ctx.urlToPublishedAt[link] : undefined);
-    if (pubDate) {
-      const pubDateStr = pubDate.slice(0, 10);
-      return pubDateStr >= ctx.prevPeriodStart;
-    }
+  // 1. Periksa tanggal upload konten (kapan konten dibuat/diupload pertama kali):
+  const upload = getAdUploadDate(r, ctx);
+
+  // Ambang batas tanggal baru: 1 periode sebelumnya (atau 35 hari sebelum periode mulai)
+  const threshold =
+    ctx.prevPeriodStart || (r["PERIODE MULAI"] ? shiftIsoDays(r["PERIODE MULAI"], -35) : null);
+
+  // Jika tanggal upload berasal dari teks campaign/nama atau data sosmed, bandingkan langsung:
+  if (upload.source !== "snapshot" && upload.isoDate && threshold) {
+    return upload.isoDate >= threshold;
   }
 
   // 2. Jika link atau nama iklan sudah pernah ada di snapshot 2 periode lalu atau lebih lama:
