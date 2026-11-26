@@ -67,7 +67,7 @@ function NavLink({ it, path, onNavigate, exact = false }: { it: NavItem; path: s
 function NavBranch({ it, path, onNavigate }: { it: NavItem; path: string; onNavigate?: () => void }) {
   const id = useId();
   const active = isActive(it.href, path);
-  const [open, setOpen] = useState(active);
+  const [open, setOpen] = useState(true);
   return (
     <li>
       <div className={clsx("flex items-center rounded-xl", active && "bg-kobalt-soft text-kobalt")}>
@@ -90,8 +90,7 @@ function NavBranch({ it, path, onNavigate }: { it: NavItem; path: string; onNavi
 
 function NavGroupBlock({ group, path, onNavigate }: { group: NavGroup; path: string; onNavigate?: () => void }) {
   const id = useId();
-  const active = group.items.some((it) => isActive(it.href, path) || it.children?.some((child) => isActive(child.href, path)));
-  const [open, setOpen] = useState(active);
+  const [open, setOpen] = useState(true);
   return (
     <div>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={id}
@@ -114,9 +113,7 @@ function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () =
   // Menu yang belum dibangun dikumpulkan di satu grup "Segera hadir" (BLUEPRINT bagian 7 tetap lengkap).
   const ready = groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.soon) })).filter((g) => g.items.length);
   const soon = groups.flatMap((g) => g.items.filter((i) => i.soon));
-  const onSoonPage = soon.some((i) => isActive(i.href, path));
-  const [soonOpen, setSoonOpen] = useState(onSoonPage);
-  useEffect(() => { if (onSoonPage) setSoonOpen(true); }, [onSoonPage]);
+  const [soonOpen, setSoonOpen] = useState(true);
 
   return (
     <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
