@@ -87,7 +87,14 @@ export function DriveAnnotator({
   const [history, setHistory] = useState<QcAnnotation[][]>([]);
 
   const isVideo = type === "video";
+  const driveId = extractDriveId(fileUrl);
   const directVideo = isDirectVideoUrl(fileUrl);
+  const videoSrc = directVideo
+    ? fileUrl
+    : driveId
+    ? `/api/qc/stream-video?url=${encodeURIComponent(fileUrl)}`
+    : null;
+  const [useIframeMode, setUseIframeMode] = useState(false);
 
   // Iframe timer interval (auto-increments timestamp in sync with playback if in iframe mode)
   useEffect(() => {
@@ -314,11 +321,12 @@ export function DriveAnnotator({
         )}
 
         {/* MEDIA: Direct Video / Image / Embed Iframe */}
-        {isVideo && directVideo ? (
+        {isVideo && videoSrc && !useIframeMode ? (
           <video
             ref={videoRef}
-            src={fileUrl}
+            src={videoSrc}
             playsInline
+            preload="metadata"
             controls={activeMode === "play"}
             onTimeUpdate={() => {
               if (videoRef.current) {
@@ -326,6 +334,7 @@ export function DriveAnnotator({
                 setManualTimeInput(formatSeconds(Math.floor(videoRef.current.currentTime)));
               }
             }}
+            onError={() => setUseIframeMode(true)}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (
@@ -644,6 +653,20 @@ export function DriveAnnotator({
               >
                 <Trash2 className="size-3.5" />
               </button>
+            )}
+
+            {isVideo && driveId && (
+              <>
+                <div className="h-4 w-px bg-white/15 mx-1" />
+                <button
+                  type="button"
+                  onClick={() => setUseIframeMode(!useIframeMode)}
+                  title={useIframeMode ? "Beralih ke Pemutar Auto-Sync" : "Beralih ke Pemutar Google Drive"}
+                  className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-blue-400 hover:text-white hover:bg-white/10 flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  {useIframeMode ? "⚡ Mode Auto-Sync" : "🌐 Mode Drive"}
+                </button>
+              </>
             )}
           </div>
 

@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
     const responseHeaders = new Headers();
     responseHeaders.set("Content-Type", contentType.includes("video") ? contentType : "video/mp4");
     responseHeaders.set("Accept-Ranges", "bytes");
-    responseHeaders.set("Cache-Control", "public, max-age=3600");
+    responseHeaders.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
 
     const contentRange = res.headers.get("content-range");
     if (contentRange) responseHeaders.set("Content-Range", contentRange);
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
     if (contentLength) responseHeaders.set("Content-Length", contentLength);
 
     return new NextResponse(res.body, {
-      status: res.status,
+      status: contentRange || res.status === 206 ? 206 : res.status,
       headers: responseHeaders,
     });
   } catch (err) {
