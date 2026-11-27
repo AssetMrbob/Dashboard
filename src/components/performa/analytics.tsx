@@ -59,7 +59,7 @@ export function MenuPerforma({ platform }: { platform: Jaringan }) {
   return (
     <nav aria-label="Lompat ke bagian" className="sticky top-[calc(3.5rem+var(--banner-h,0rem))] z-20 lg:top-[var(--banner-h,0rem)] -mx-1 flex gap-2 overflow-x-auto bg-app px-1 py-2">
       {menu.map(([id, nama]) => (
-        <a key={id} href={`#${id}`} className="tap inline-flex shrink-0 items-center rounded-full border border-control bg-surface px-4 py-1.5 text-[13px] font-bold text-main hover:border-kobalt hover:text-kobalt">
+        <a key={id} href={`#${id}`} className="tap inline-flex shrink-0 items-center rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted hover:border-kobalt hover:text-kobalt">
           {nama}
         </a>
       ))}
@@ -234,14 +234,16 @@ export function PerformaAnalytics({
           </TileBesar>
         </div>
 
-        <Kartu judul="Yang perlu kamu tahu" keterangan="Dihitung otomatis dari data yang tampil di halaman ini.">
+        <Kartu judul="Temuan pendukung" keterangan="Catatan otomatis dari metrik dan target periode ini.">
           {insight.length ? (
-            <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <ul className="divide-y divide-line">
               {insight.map((i) => (
-                <li key={i.judul} className="rounded-2xl border border-line bg-sunken p-4 space-y-1.5">
-                  <div className="text-xs font-extrabold" style={{ color: NADA[i.nada].warna }}>{NADA[i.nada].teks}</div>
-                  <div className="text-[15px] font-extrabold leading-snug text-main">{i.judul}</div>
-                  <p className="text-[13px] leading-relaxed text-muted">{i.isi}</p>
+                <li key={i.judul} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="text-[10px] font-extrabold" style={{ color: NADA[i.nada].warna }}>{NADA[i.nada].teks}</span>
+                    <strong className="text-[13px] font-bold leading-snug text-main">{i.judul}</strong>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">{i.isi}</p>
                 </li>
               ))}
             </ul>
@@ -250,8 +252,9 @@ export function PerformaAnalytics({
           )}
         </Kartu>
 
-        <Kartu judul={`Kesimpulan kinerja ${ig ? "Instagram" : "TikTok"} periode ini`}>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <details className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+          <summary className="cursor-pointer text-sm font-bold text-main">Metrik turunan periode ini</summary>
+          <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Angka nilai={plus(r.totalBersih)} nama="Follower bersih" catatan={r.totalBersih === null ? "Belum ada data" : `${r.hariBersih} hari data · ${plus(bersihPerHari, 1)} per hari`} />
             <Angka nilai={atau(bersihPerPost, 2)} nama="Follower per konten" catatan={`Dari ${angka(konten.length)} konten`} />
             <Angka nilai={atau(postPerHari === null ? null : postPerHari * 7, 1)} nama="Konten per minggu" catatan={postPerHari === null ? undefined : `${angka(postPerHari, 2)} per hari`} />
@@ -261,7 +264,7 @@ export function PerformaAnalytics({
               <Angka nilai={angka(viral)} nama="Konten viral" catatan="≥ 100.000 views" />
             )}
           </div>
-        </Kartu>
+        </details>
       </Kelompok>
 
       {/* ============ FOLLOWERS ============ */}
@@ -563,10 +566,10 @@ export function PerformaAnalytics({
 
 function TileBesar({ garis, judul, nilai, children }: { garis: string; judul: string; nilai: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="rounded-3xl border border-line bg-surface p-5 min-w-0" style={{ borderTop: `5px solid ${garis}` }}>
+    <div className="rounded-2xl border border-line bg-surface p-4 min-w-0" style={{ borderTop: `2px solid ${garis}` }}>
       <div className="text-[13px] font-bold text-muted">{judul}</div>
-      <div className="my-2 text-4xl font-extrabold leading-tight text-main tabular-nums">{nilai}</div>
-      <div className="text-[13px] text-muted">{children}</div>
+      <div className="my-2 text-2xl font-extrabold leading-tight text-main tabular-nums">{nilai}</div>
+      <div className="text-xs text-muted">{children}</div>
     </div>
   );
 }

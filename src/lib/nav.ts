@@ -48,8 +48,6 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
     groups.push({
       label: "Sosmed",
       items: [
-        { href: "/performa-clean", label: "Sosmed Clean (Nexus)", icon: "sparkles" },
-        { href: "/performa/overview", label: "Ringkasan Sosmed", icon: "dashboard" },
         ...(["instagram", "tiktok"] as const).map((platform) => ({
           href: `/performa/${platform}`,
           label: platform === "instagram" ? "Instagram" : "TikTok",
