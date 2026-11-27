@@ -197,7 +197,7 @@ function StatCardTarget({
       {/* 3. Presentase Target & Subtext */}
       <div className="space-y-1">
         {pctTarget !== undefined && pctTarget !== null && (
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div>
             <span
               className={clsx(
                 "inline-flex items-center text-[11px] font-extrabold px-2 py-0.5 rounded-md border tabular-nums",
@@ -211,11 +211,6 @@ function StatCardTarget({
             >
               {pctTarget}% target
             </span>
-            {targetLabel && (
-              <span className="text-[10px] text-muted truncate">
-                {targetLabel}
-              </span>
-            )}
           </div>
         )}
         {subtext && <div className="text-[11px] text-muted leading-tight">{subtext}</div>}
@@ -1403,14 +1398,13 @@ export function PerformaCleanView({
             <StatCardTarget
               label="Engagement rate"
               value={avgER === 0 ? "–" : `${angka(avgER, 2)}%`}
-              subtext={totalReach > 0 ? "Interaksi ÷ reach" : "Interaksi ÷ views"}
               pctTarget={Math.round((avgER / TARGET_ER) * 100)}
               targetLabel="Target 3%"
             />
             <StatCardTarget
               label="Interaksi"
               value={angka(totalInteraksi)}
-              subtext={`${angka(totalInteraksi / Math.max(1, dipakai.length), 1)} per konten`}
+              subtext={`${angka(totalInteraksi / Math.max(1, dipakai.length), 1)} / konten`}
               pctTarget={Math.round((totalInteraksi / Math.max(1, totalViews * 0.03)) * 100)}
               targetLabel="Pace 3% views"
             />
@@ -1429,7 +1423,6 @@ export function PerformaCleanView({
             <StatCardTarget
               label="Konten dihitung"
               value={angka(dipakai.length)}
-              subtext={`${platformItems.length} terdaftar`}
               pctTarget={Math.round((dipakai.length / Math.max(1, Math.ceil(periodDays / 2))) * 100)}
               targetLabel="Target Jadwal"
             />
@@ -1603,7 +1596,7 @@ export function PerformaCleanView({
             <StatCardTarget
               label="Followers bersih"
               value={plus(r.totalBersih)}
-              subtext={`${r.hariBersih} hari data · ${plus(r.totalBersih !== null && r.hariBersih ? r.totalBersih / r.hariBersih : null, 1)} per hari`}
+              subtext={r.totalBersih !== null && r.hariBersih ? `${plus(r.totalBersih / r.hariBersih, 1)} / hari` : undefined}
               pctTarget={targetPct}
               targetLabel="Target Periode"
             />
