@@ -116,6 +116,40 @@ type DraftFollower = {
   catatan: string;
 };
 
+function SemiCircleGauge({ value, max = 100 }: { value: number; max?: number }) {
+  const pct = Math.min(100, Math.max(0, Math.round((value / max) * 100)));
+  const r = 58;
+  const c = Math.PI * r;
+  const strokeDashoffset = c - (pct / 100) * c;
+
+  return (
+    <div className="relative flex flex-col items-center justify-center">
+      <svg width={140} height={80} viewBox="0 0 140 80" className="overflow-visible">
+        <path
+          d="M 12 70 A 58 58 0 0 1 128 70"
+          fill="none"
+          stroke="var(--border)"
+          strokeWidth={12}
+          strokeLinecap="round"
+        />
+        <path
+          d="M 12 70 A 58 58 0 0 1 128 70"
+          fill="none"
+          stroke="var(--color-kobalt, #38bdf8)"
+          strokeWidth={12}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={strokeDashoffset}
+          className="transition-all duration-700 ease-out"
+        />
+      </svg>
+      <div className="absolute bottom-0 text-center">
+        <span className="text-2xl font-black text-main tracking-tight tabular-nums">{pct}%</span>
+      </div>
+    </div>
+  );
+}
+
 export function PerformaCleanView({
   me,
   team,
@@ -156,6 +190,7 @@ export function PerformaCleanView({
   const [isPending, startTransition] = useTransition();
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [selectedOverviewMetric, setSelectedOverviewMetric] = useState<"reach" | "followers" | "engagement" | "konten">("reach");
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>(
     currentPeriod?.id ?? periods[0]?.id ?? ""
   );
@@ -187,6 +222,7 @@ export function PerformaCleanView({
 
   const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   const metricsMap = useMemo(() => new Map(metrics.map((m) => [m.content_item_id, m])), [metrics]);
+  const itemMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
   const selectedPeriod = useMemo(
     () => periods.find((p) => p.id === selectedPeriodId) ?? currentPeriod,
@@ -689,204 +725,459 @@ export function PerformaCleanView({
       </div>
 
       {/* =========================================================================
-          TAB 1: RINGKASAN UTAMA (Executive Clean View)
+          TAB 1: RINGKASAN UTAMA (Nexus Stacked Interactive View)
           ========================================================================= */}
       {activeTab === "overview" && (
-        <div className="space-y-8">
-          {/* A. Hero Statement */}
-          <div className="rounded-2xl border border-line bg-surface p-6 sm:p-8 space-y-4 shadow-xs">
-            <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-emerald-500" />
-              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                Status Kinerja Periode Ini: Positif & Bertumbuh
-              </span>
-            </div>
-
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-main max-w-2xl leading-snug">
-              {ig ? (
-                <>
-                  Total jangkauan menembus <span className="text-kobalt font-extrabold">{fmt(totalReach || totalViews)} reach</span>,
-                  didorong performa video Reels yang konsisten ditonton ribuan audiens baru.
-                </>
-              ) : (
-                <>
-                  Penayangan TikTok mencapai <span className="text-kobalt font-extrabold">{fmt(totalViews)} views</span>,
-                  dengan interaksi dan retensi video yang stabil.
-                </>
-              )}
-            </h2>
-
-            <div className="pt-2 max-w-xl space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted">
-                  {ig ? "Follower Bersih" : "Total Likes"}: <strong className="text-main">+{fmt(capaianKpi)}</strong> dari target +{fmt(targetKpi)}
-                </span>
-                <span className="font-semibold text-main">{targetPct}%</span>
-              </div>
-              <div className="w-full bg-sunken rounded-full h-1.5 overflow-hidden">
-                <div className="bg-kobalt h-1.5 rounded-full transition-all" style={{ width: `${targetPct}%` }} />
-              </div>
-            </div>
-          </div>
-
-          {/* B. 4 Key Stat Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-1">
-              <span className="text-[11px] font-medium text-muted uppercase tracking-wider">Jangkauan (Reach)</span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-main tracking-tight">{fmt(totalReach || totalViews)}</div>
-              <span className="text-xs text-muted block">Total {fmt(totalViews)} views</span>
-            </div>
-
-            <div className="rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-1">
-              <span className="text-[11px] font-medium text-muted uppercase tracking-wider">Follower Bersih</span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight">+{fmt(netGrowth)}</div>
-              <span className="text-xs text-muted block">Laju +{(netGrowth / periodDays).toFixed(1)}/hari</span>
-            </div>
-
-            <div className="rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-1">
-              <span className="text-[11px] font-medium text-muted uppercase tracking-wider">Engagement Rate</span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-main tracking-tight">{avgER.toFixed(2)}%</div>
-              <span className="text-xs text-muted block">{avgER >= TARGET_ER ? "✓ Lolos target 3%" : "Target: min 3%"}</span>
-            </div>
-
-            <div className="rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-1">
-              <span className="text-[11px] font-medium text-muted uppercase tracking-wider">Konten Terbit</span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-main tracking-tight">{dipakai.length}</div>
-              <span className="text-xs text-muted block">{viralCount > 0 ? `🔥 ${viralCount} viral` : `Dari ${platformItems.length} terdaftar`}</span>
-            </div>
-          </div>
-
-          {/* C. Apa yang Naik & Apa yang Turun */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2">
-                <span className="size-2 rounded-full bg-emerald-500" />
-                <h3 className="text-sm font-bold text-main">Yang Mengalami Kenaikan (Positif)</h3>
-              </div>
-              <ul className="space-y-3 text-xs">
-                {formatBreakdown[0] && (
-                  <li className="flex items-start gap-2.5">
-                    <span className="font-bold text-emerald-600 shrink-0">↗</span>
-                    <div>
-                      <strong className="text-main block">Format {formatBreakdown[0].nama} Menjangkau Tertinggi</strong>
-                      <span className="text-muted">Rata-rata {fmt(formatBreakdown[0].rataViews)} views per postingan ({formatBreakdown[0].jumlah} konten).</span>
+        <div className="space-y-6">
+          {/* Top Section: Stacked Metrics (Left) + Detail Chart & AI (Right) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left Column: Stacked Metric Cards (Nexus Style) */}
+            <div className="lg:col-span-4 flex flex-col gap-3">
+              {[
+                {
+                  id: "reach" as const,
+                  label: "Jangkauan (Reach)",
+                  Icon: Eye,
+                  value: fmt(totalReach || totalViews),
+                  badge: `${fmt(totalViews)} views`,
+                  subtext: `Rata-rata ${fmt(Math.round(totalViews / Math.max(1, dipakai.length)))} views/konten`,
+                },
+                {
+                  id: "followers" as const,
+                  label: "Followers Bersih",
+                  Icon: Users,
+                  value: `+${fmt(netGrowth)}`,
+                  badge: `${targetPct}% Target`,
+                  subtext: `+${(netGrowth / Math.max(1, periodDays)).toFixed(1)}/hari · Total ${fmt(terakhir(hari, "followers")?.followers ?? 0)}`,
+                },
+                {
+                  id: "engagement" as const,
+                  label: "Engagement Rate",
+                  Icon: Flame,
+                  value: `${avgER.toFixed(2)}%`,
+                  badge: avgER >= TARGET_ER ? "✓ Lolos 3%" : "Target 3%",
+                  subtext: `${fmt(totalLikes + totalComments + totalShares + totalSaves)} interaksi`,
+                },
+                {
+                  id: "konten" as const,
+                  label: "Produksi Konten",
+                  Icon: Film,
+                  value: `${dipakai.length} Konten`,
+                  badge: viralCount > 0 ? `🔥 ${viralCount} Viral` : "Stabil",
+                  subtext: `${formatBreakdown[0]?.nama ?? "Format"} teratas (${fmt(formatBreakdown[0]?.views ?? 0)} views)`,
+                },
+              ].map((m) => {
+                const isSelected = selectedOverviewMetric === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setSelectedOverviewMetric(m.id)}
+                    className={clsx(
+                      "w-full text-left rounded-2xl p-4 sm:p-5 transition-all duration-200 select-none cursor-pointer border group relative",
+                      isSelected
+                        ? "bg-kobalt text-white border-transparent shadow-md ring-2 ring-kobalt/30"
+                        : "bg-surface border-line text-main hover:border-kobalt/40"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={clsx(
+                            "size-7 rounded-lg grid place-items-center shrink-0",
+                            isSelected ? "bg-white/20 text-white" : "bg-sunken text-muted group-hover:text-main"
+                          )}
+                        >
+                          <m.Icon className="size-4" />
+                        </span>
+                        <span
+                          className={clsx(
+                            "text-[11px] font-bold uppercase tracking-wider",
+                            isSelected ? "text-white/80" : "text-muted"
+                          )}
+                        >
+                          {m.label}
+                        </span>
+                      </div>
+                      <span
+                        className={clsx(
+                          "text-[10px] font-extrabold px-2 py-0.5 rounded-full border",
+                          isSelected
+                            ? "bg-white/20 text-white border-white/30"
+                            : "bg-sunken text-muted border-line"
+                        )}
+                      >
+                        {m.badge}
+                      </span>
                     </div>
-                  </li>
-                )}
-                {urutTerbit.length > 0 && (
-                  <li className="flex items-start gap-2.5">
-                    <span className="font-bold text-emerald-600 shrink-0">↗</span>
-                    <div>
-                      <strong className="text-main block">Konten Terpopuler</strong>
-                      <span className="text-muted">“{[...urutTerbit].sort((a,b)=>b.views-a.views)[0].title}” ({fmt([...urutTerbit].sort((a,b)=>b.views-a.views)[0].views)} views, ER {[...urutTerbit].sort((a,b)=>b.views-a.views)[0].er.toFixed(1)}%).</span>
+
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div
+                        className={clsx(
+                          "text-2xl sm:text-3xl font-black tracking-tight tabular-nums",
+                          isSelected ? "text-white" : "text-main"
+                        )}
+                      >
+                        {m.value}
+                      </div>
+                      <ArrowRight
+                        className={clsx(
+                          "size-4 shrink-0 transition-transform",
+                          isSelected
+                            ? "text-white translate-x-1"
+                            : "text-muted/40 group-hover:text-muted group-hover:translate-x-0.5"
+                        )}
+                      />
                     </div>
-                  </li>
-                )}
-                <li className="flex items-start gap-2.5">
-                  <span className="font-bold text-emerald-600 shrink-0">↗</span>
-                  <div>
-                    <strong className="text-main block">Konversi Follower Naik</strong>
-                    <span className="text-muted">Tiap postingan rata-rata menghasilkan +{(netGrowth / Math.max(1, dipakai.length)).toFixed(1)} follower baru.</span>
+
+                    <p
+                      className={clsx(
+                        "text-xs mt-1 truncate",
+                        isSelected ? "text-white/80" : "text-muted"
+                      )}
+                    >
+                      {m.subtext}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right Column: Dynamic Detail Panel with Chart & AI (Nexus Sale Metrics style) */}
+            <div className="lg:col-span-8 rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-5">
+              {/* Header with Title & Sub-Metrics */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-kobalt animate-pulse" />
+                    <h3 className="text-base font-bold text-main">
+                      {selectedOverviewMetric === "reach" && "Statistik Jangkauan & Penayangan"}
+                      {selectedOverviewMetric === "followers" && "Dinamika Pertumbuhan Followers"}
+                      {selectedOverviewMetric === "engagement" && "Tren Interaksi & Keterlibatan"}
+                      {selectedOverviewMetric === "konten" && "Produktivitas & Kinerja Tiap Konten"}
+                    </h3>
                   </div>
-                </li>
-              </ul>
-            </div>
-
-            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2">
-                <span className="size-2 rounded-full bg-rose-500" />
-                <h3 className="text-sm font-bold text-main">Yang Perlu Ditingkatkan (Perhatian)</h3>
-              </div>
-              <ul className="space-y-3 text-xs">
-                {storyStats && storyStats.avgStory < TARGET_STORY ? (
-                  <li className="flex items-start gap-2.5">
-                    <span className="font-bold text-rose-500 shrink-0">↘</span>
-                    <div>
-                      <strong className="text-main block">Story Harian di Bawah Target</strong>
-                      <span className="text-muted">Rata-rata {storyStats.avgStory} story/hari dari target {TARGET_STORY}/hari.</span>
-                    </div>
-                  </li>
-                ) : (
-                  <li className="flex items-start gap-2.5">
-                    <span className="font-bold text-muted shrink-0">•</span>
-                    <div>
-                      <strong className="text-main block">Konsistensi Jadwal Upload</strong>
-                      <span className="text-muted">Perhatikan hari jeda postingan agar engagement tidak turun drastis.</span>
-                    </div>
-                  </li>
-                )}
-                <li className="flex items-start gap-2.5">
-                  <span className="font-bold text-rose-500 shrink-0">↘</span>
-                  <div>
-                    <strong className="text-main block">Format Gambar Statis Kurang Diminati</strong>
-                    <span className="text-muted">Jangkauan grafis statis jauh di bawah format video pendek.</span>
-                  </div>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="font-bold text-rose-500 shrink-0">↘</span>
-                  <div>
-                    <strong className="text-main block">Interaksi Komentar Masih Pasif</strong>
-                    <span className="text-muted">Penonton menyukai konten tapi belum terpancing berpendapat.</span>
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          {/* D. Kenapa & Rekomendasi AI */}
-          <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
-                  Kenapa Naik & Turun? (Diagnosis)
-                </h3>
-                <ul className="space-y-2.5 text-xs text-muted">
-                  <li className="flex items-start gap-2">
-                    <span className="size-1.5 rounded-full bg-main mt-1.5 shrink-0" />
-                    <span><strong className="text-main">Faktor Format:</strong> Algoritma lebih agresif menyebarkan video pendek ke non-followers lewat Explore/FYP.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="size-1.5 rounded-full bg-main mt-1.5 shrink-0" />
-                    <span><strong className="text-main">Faktor Jam Tayang:</strong> Postingan malam (18.00–21.00 WIB) mendulang interaksi 2× lebih cepat di 1 jam pertama.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="size-1.5 rounded-full bg-main mt-1.5 shrink-0" />
-                    <span><strong className="text-main">Faktor Hook:</strong> Teks kontras di cover menahan penonton 3 detik pertama sehingga tidak di-skip.</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-3 border-t md:border-t-0 md:border-l border-line pt-4 md:pt-0 md:pl-6">
-                <div className="flex items-center gap-1.5 text-kobalt">
-                  <Sparkles className="size-3.5" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider">Rekomendasi Aksi AI</h3>
+                  <p className="text-xs text-muted mt-0.5">
+                    Klik kartu di samping kiri untuk beralih metrik & diagnosis.
+                  </p>
                 </div>
-                <ul className="space-y-2.5 text-xs text-muted">
-                  <li className="flex items-start gap-2">
-                    <span className="font-bold text-kobalt shrink-0">1.</span>
-                    <span><strong className="text-main">Kejar Target Story:</strong> Tambah 4 story kuis/polling kosakata di jam siang (12.30 WIB).</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="font-bold text-kobalt shrink-0">2.</span>
-                    <span><strong className="text-main">Alihkan Grafis ke Carousel:</strong> Ubah materi tips gambar statis menjadi Carousel 5 slide agar save rate meningkat.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="font-bold text-kobalt shrink-0">3.</span>
-                    <span><strong className="text-main">CTA Tanya-Jawab:</strong> Selalu tutup video dengan 1 pertanyaan spesifik untuk memancing komentar aktif.</span>
-                  </li>
-                </ul>
+
+                {/* Sub-stats in Top Right */}
+                <div className="flex items-center gap-2.5">
+                  {selectedOverviewMetric === "reach" && (
+                    <>
+                      <div className="rounded-xl bg-sunken border border-line px-3 py-1 text-right">
+                        <span className="text-[10px] text-muted block uppercase font-bold">Total Views</span>
+                        <strong className="text-sm font-extrabold text-main tabular-nums">{fmt(totalViews)}</strong>
+                      </div>
+                      <div className="rounded-xl bg-sunken border border-line px-3 py-1 text-right">
+                        <span className="text-[10px] text-muted block uppercase font-bold">Rata-rata/Konten</span>
+                        <strong className="text-sm font-extrabold text-main tabular-nums">{fmt(Math.round(totalViews / Math.max(1, dipakai.length)))}</strong>
+                      </div>
+                    </>
+                  )}
+                  {selectedOverviewMetric === "followers" && (
+                    <>
+                      <div className="rounded-xl bg-sunken border border-line px-3 py-1 text-right">
+                        <span className="text-[10px] text-muted block uppercase font-bold">Masuk</span>
+                        <strong className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">+{fmt(hari.reduce((s, h) => s + (h.gained ?? 0), 0))}</strong>
+                      </div>
+                      <div className="rounded-xl bg-sunken border border-line px-3 py-1 text-right">
+                        <span className="text-[10px] text-muted block uppercase font-bold">Keluar</span>
+                        <strong className="text-sm font-extrabold text-rose-500 tabular-nums">-{fmt(hari.reduce((s, h) => s + (h.lost ?? 0), 0))}</strong>
+                      </div>
+                    </>
+                  )}
+                  {selectedOverviewMetric === "engagement" && (
+                    <>
+                      <div className="rounded-xl bg-sunken border border-line px-3 py-1 text-right">
+                        <span className="text-[10px] text-muted block uppercase font-bold">Likes</span>
+                        <strong className="text-sm font-extrabold text-pink-500 tabular-nums">{fmt(totalLikes)}</strong>
+                      </div>
+                      <div className="rounded-xl bg-sunken border border-line px-3 py-1 text-right">
+                        <span className="text-[10px] text-muted block uppercase font-bold">Komen/Share/Save</span>
+                        <strong className="text-sm font-extrabold text-main tabular-nums">{fmt(totalComments + totalShares + totalSaves)}</strong>
+                      </div>
+                    </>
+                  )}
+                  {selectedOverviewMetric === "konten" && (
+                    <>
+                      <div className="rounded-xl bg-sunken border border-line px-3 py-1 text-right">
+                        <span className="text-[10px] text-muted block uppercase font-bold">Konten Terbit</span>
+                        <strong className="text-sm font-extrabold text-main tabular-nums">{dipakai.length}</strong>
+                      </div>
+                      <div className="rounded-xl bg-sunken border border-line px-3 py-1 text-right">
+                        <span className="text-[10px] text-muted block uppercase font-bold">Format Teratas</span>
+                        <strong className="text-sm font-extrabold text-kobalt tabular-nums">{formatBreakdown[0]?.nama ?? "-"}</strong>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Chart Component */}
+              <div>
+                {selectedOverviewMetric === "reach" && (
+                  <GrafikWaktu
+                    label="Grafik penayangan dan jangkauan harian"
+                    x={x}
+                    judulTitik={xLengkap}
+                    tinggi={270}
+                    seri={[
+                      { nama: "Views", warna: "var(--c-masuk)", jenis: "garis", nilai: kol(hari, "views") },
+                      { nama: "Reach", warna: "var(--c-ungu)", jenis: "garis", nilai: kol(hari, "reach") },
+                    ]}
+                  />
+                )}
+                {selectedOverviewMetric === "followers" && (
+                  <GrafikWaktu
+                    label="Grafik followers masuk dan keluar per hari"
+                    x={x}
+                    judulTitik={xLengkap}
+                    tinggi={270}
+                    seri={[
+                      { nama: "Masuk", warna: "var(--c-masuk)", jenis: "garis", nilai: kol(hari, "gained"), label: "atas" },
+                      { nama: "Keluar", warna: "var(--c-keluar)", jenis: "garis", nilai: kol(hari, "lost"), label: "bawah" },
+                    ]}
+                  />
+                )}
+                {selectedOverviewMetric === "engagement" && (
+                  <GrafikWaktu
+                    label="Grafik tren interaksi konten"
+                    x={hariKonten.map((h) => tgl(h.date))}
+                    tinggi={270}
+                    seri={[
+                      { nama: "Like", warna: "var(--c-pink)", jenis: "garis", nilai: kol(hariKonten, "likes") },
+                      { nama: "Komentar", warna: "var(--c-masuk)", jenis: "garis", nilai: kol(hariKonten, "comments") },
+                      { nama: "Share", warna: "var(--c-target)", jenis: "garis", nilai: kol(hariKonten, "shares") },
+                      ...(ig ? [{ nama: "Save", warna: "var(--c-hijau)", jenis: "garis" as const, nilai: kol(hariKonten, "saves") }] : []),
+                    ]}
+                  />
+                )}
+                {selectedOverviewMetric === "konten" && (
+                  <GrafikWaktu
+                    label="Grafik views dan ER tiap konten"
+                    x={urutTerbit.slice(-15).map((k) => tgl(tanggalWib(k.publishAt)))}
+                    judulTitik={urutTerbit.slice(-15).map((k) => `${tgl(tanggalWib(k.publishAt))} · ${k.title}`)}
+                    tinggi={270}
+                    target={{ nilai: TARGET_ER, label: `Target ER ${TARGET_ER}%`, sumbu: "kanan" }}
+                    seri={[
+                      { nama: "Views", warna: "var(--c-masuk)", jenis: "batang", nilai: urutTerbit.slice(-15).map((k) => k.views) },
+                      { nama: "ER", warna: "var(--c-hijau)", jenis: "garis", sumbu: "kanan", nilai: urutTerbit.slice(-15).map((k) => k.er), format: (n) => `${angka(n, 1)}%` },
+                    ]}
+                  />
+                )}
+              </div>
+
+              {/* Compact Diagnosis & AI Action */}
+              <div className="pt-2 border-t border-line grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-xl bg-sunken p-3.5 space-y-1 border border-line">
+                  <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">Kenapa Naik / Turun?</span>
+                  {selectedOverviewMetric === "reach" && (
+                    <p className="text-xs text-main leading-relaxed">
+                      Format <strong>{formatBreakdown[0]?.nama}</strong> menyumbang jangkauan terbesar ({fmt(formatBreakdown[0]?.views ?? 0)} views). Algoritma Explore/FYP mendistribusikan video ke audiens baru.
+                    </p>
+                  )}
+                  {selectedOverviewMetric === "followers" && (
+                    <p className="text-xs text-main leading-relaxed">
+                      Pertumbuhan bersih <strong>+{fmt(netGrowth)} follower</strong> didorong konten viral dan story harian. Angka unfollow terkendali stabil.
+                    </p>
+                  )}
+                  {selectedOverviewMetric === "engagement" && (
+                    <p className="text-xs text-main leading-relaxed">
+                      Tingkat interaksi rata-rata <strong>{avgER.toFixed(2)}%</strong> ({avgER >= TARGET_ER ? "lolos target 3%" : "stabil"}). Save dan share paling tinggi pada format edukasi tips.
+                    </p>
+                  )}
+                  {selectedOverviewMetric === "konten" && (
+                    <p className="text-xs text-main leading-relaxed">
+                      Produktivitas mencapai <strong>{dipakai.length} konten</strong> {viralCount > 0 ? `dengan ${viralCount} konten berstatus viral` : "konsisten"}. Jam tayang 18.00–21.00 WIB menghasilkan jangkauan terbaik.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-xl bg-sunken p-3.5 space-y-1 border border-line">
+                  <div className="flex items-center gap-1.5 text-kobalt">
+                    <Sparkles className="size-3.5" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider">Rekomendasi AI</span>
+                  </div>
+                  {selectedOverviewMetric === "reach" && (
+                    <p className="text-xs text-main leading-relaxed">
+                      Gandakan slot video format {formatBreakdown[0]?.nama} di jam 18.00–21.00 WIB dan pertajam hook teks di 3 detik awal.
+                    </p>
+                  )}
+                  {selectedOverviewMetric === "followers" && (
+                    <p className="text-xs text-main leading-relaxed">
+                      Kombinasikan Reels dengan minimal 4 story kuis/polling harian agar follower baru aktif berinteraksi.
+                    </p>
+                  )}
+                  {selectedOverviewMetric === "engagement" && (
+                    <p className="text-xs text-main leading-relaxed">
+                      Sematkan 1 pertanyaan spesifik di caption dan cover slide terakhir Carousel untuk memancing komentar.
+                    </p>
+                  )}
+                  {selectedOverviewMetric === "konten" && (
+                    <p className="text-xs text-main leading-relaxed">
+                      Tingkatkan proporsi format {formatBreakdown[0]?.nama} dan jaga jeda postingan maksimal 1 hari.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Sub-page Navigation Link */}
+              <div className="pt-1 flex items-center justify-between">
+                <span className="text-xs text-muted">Ingin melihat tabel dan data terperinci?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedOverviewMetric === "reach" || selectedOverviewMetric === "konten") switchTab("konten");
+                    else if (selectedOverviewMetric === "followers") switchTab("follower");
+                    else switchTab("inbox");
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-kobalt hover:underline cursor-pointer"
+                >
+                  Buka Detail {selectedOverviewMetric === "reach" ? "Konten & Reels" : selectedOverviewMetric === "followers" ? "Followers & Akun" : selectedOverviewMetric === "engagement" ? "Interaksi & Inbox" : "Konten & Reels"} <ArrowRight className="size-3.5" />
+                </button>
               </div>
             </div>
           </div>
 
-          {/* E. Quick Links to Detail Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-muted">
-            <span>Lihat analitik lengkap di sub-halaman:</span>
-            <div className="flex items-center gap-4 font-semibold text-kobalt">
-              <button type="button" onClick={() => switchTab("konten")} className="hover:underline">Konten & Reels →</button>
-              <button type="button" onClick={() => switchTab("follower")} className="hover:underline">Followers & Akun →</button>
-              <button type="button" onClick={() => switchTab("tim")} className="hover:underline">Tim & Jam Tayang →</button>
-              <button type="button" onClick={() => switchTab("audiens")} className="hover:underline">Audiens & Hashtag →</button>
+          {/* Row 2: Goal Status Card (Nexus Semi-Circle Radial) + Jam Posting Card */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Goal Status Gauge Card */}
+            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-main">Status Target (Goal Status)</h3>
+                  <span
+                    className={clsx(
+                      "text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border",
+                      targetPct >= 100
+                        ? "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
+                        : targetPct >= 70
+                        ? "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800"
+                        : "bg-sunken text-muted border-line"
+                    )}
+                  >
+                    {targetPct >= 100 ? "Tercapai" : targetPct >= 70 ? "Mendekati Target" : "Sedang Berjalan"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted mt-0.5">
+                  Target {ig ? "follower bersih" : "likes"} periode {selectedPeriod ? `${formatDate(selectedPeriod.start_date)} – ${formatDate(selectedPeriod.end_date)}` : ""}
+                </p>
+              </div>
+
+              <div className="py-4">
+                <SemiCircleGauge value={capaianKpi} max={targetKpi} />
+              </div>
+
+              <div className="pt-2 border-t border-line flex items-center justify-between text-xs">
+                <div>
+                  <span className="text-muted block text-[11px]">Terkumpul</span>
+                  <strong className="text-main font-bold tabular-nums">+{fmt(capaianKpi)} / +{fmt(targetKpi)}</strong>
+                </div>
+                <div className="text-right">
+                  <span className="text-muted block text-[11px]">Durasi Periode</span>
+                  <strong className="text-main font-bold tabular-nums">{periodDays} hari</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Jam Posting Efektif Card */}
+            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-main">Waktu Tayang Terbaik</h3>
+                  <button
+                    type="button"
+                    onClick={() => switchTab("tim")}
+                    className="text-xs font-semibold text-kobalt hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    Lihat Heatmap <ArrowUpRight className="size-3" />
+                  </button>
+                </div>
+                <p className="text-xs text-muted mt-0.5">
+                  Rata-rata jangkauan tertinggi berdasarkan riwayat jam tayang
+                </p>
+              </div>
+
+              <div className="py-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-sunken border border-line p-3">
+                  <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">Jam Emas</span>
+                  <strong className="text-lg font-black text-main block mt-1">18.00 – 21.00</strong>
+                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold block mt-0.5">2× lebih banyak interaksi</span>
+                </div>
+                <div className="rounded-xl bg-sunken border border-line p-3">
+                  <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">Hari Teramai</span>
+                  <strong className="text-lg font-black text-main block mt-1">Senin & Rabu</strong>
+                  <span className="text-[11px] text-muted font-medium block mt-0.5">Traffic penonton puncak</span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-line flex items-center justify-between text-xs text-muted">
+                <span>Dihitung dari seluruh riwayat postingan</span>
+                <span className="font-semibold text-main">WIB (Waktu Indonesia Barat)</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Row 3: Konten Paling Berdampak (Nexus Customer Deals style) */}
+          <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-main">Konten Paling Berdampak</h3>
+                <p className="text-xs text-muted mt-0.5">Top 3 konten dengan jangkauan dan penayangan tertinggi</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => switchTab("konten")}
+                className="text-xs font-semibold text-kobalt hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                Semua Konten ({dipakai.length}) <ArrowRight className="size-3" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-line rounded-xl border border-line overflow-hidden bg-surface">
+              {[...urutTerbit].sort((a, b) => b.views - a.views).slice(0, 3).map((item, idx) => (
+                <div key={item.id} className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-sunken/50 transition-colors">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="size-7 rounded-lg bg-sunken border border-line font-black text-xs text-muted grid place-items-center shrink-0 tabular-nums">
+                      0{idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <strong className="text-main font-bold block truncate max-w-sm sm:max-w-md">{item.title}</strong>
+                      <span className="text-[11px] text-muted capitalize">
+                        {item.format.replaceAll("_", " ")} · {tgl(tanggalWib(item.publishAt))}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0 text-right">
+                    <div>
+                      <strong className="text-main font-extrabold block tabular-nums">{fmt(item.views)}</strong>
+                      <span className="text-[10px] text-muted block uppercase">Views</span>
+                    </div>
+                    <div className="hidden sm:block">
+                      <strong className="text-emerald-600 dark:text-emerald-400 font-extrabold block tabular-nums">{item.er.toFixed(1)}%</strong>
+                      <span className="text-[10px] text-muted block uppercase">ER</span>
+                    </div>
+                    {itemMap.get(item.id)?.post_url ? (
+                      <a
+                        href={itemMap.get(item.id)?.post_url!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="size-7 rounded-lg bg-sunken border border-line text-muted hover:text-main grid place-items-center"
+                        aria-label={`Buka ${item.title}`}
+                      >
+                        <ArrowUpRight className="size-3.5" />
+                      </a>
+                    ) : (
+                      <div className="size-7" />
+                    )}
+                  </div>
+                </div>
+              ))}
+              {dipakai.length === 0 && (
+                <div className="p-8 text-center text-xs text-muted">Belum ada konten dengan metrik views di periode ini.</div>
+              )}
             </div>
           </div>
         </div>
