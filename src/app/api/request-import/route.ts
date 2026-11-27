@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     const batch = await Promise.all(stale.slice(i, i + 5).map(async (item) => {
       const row = known.get(item.external_id)!;
       const { data, error } = await supabase.from("marketing_requests").update({
-        status: item.status, legacy_pic_name: item.legacy_pic_name,
+        status: item.status, legacy_pic_name: item.legacy_pic_name, received_on: item.received_on,
         result_url: item.result_url,
         ...(item.created_at ? { created_at: item.created_at } : {}),
       }).eq("id", row.id).eq("status", "antrian").eq("review_status", "menunggu")

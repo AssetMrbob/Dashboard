@@ -65,6 +65,7 @@ export function legacyRequests(csv: string) {
         result_url: /^https?:\/\//i.test(r[15] ?? "") ? r[15].trim() : "",
         legacy_pic_name: r[13]?.trim() || "",
         requested_deadline: legacyDate(r[9] ?? ""),
+        received_on: sourceDate,
         created_at: sourceDate ? `${sourceDate}T00:00:00+07:00` : new Date().toISOString(),
         review_status: "menunggu",
         review_note: `Impor dari tracking lama. Status sheet: ${r[14]?.trim() || "kosong"}. ${r[16]?.trim() || ""}`.trim(),

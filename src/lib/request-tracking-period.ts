@@ -17,7 +17,7 @@ export function trackingPeriodOptions(rows: RequestTracking[], today: string) {
   const previous = previousDate.toISOString().slice(0, 7);
   const months = new Set([current, previous]);
   for (const row of rows) {
-    const entered = trackingMonth(row.created_at);
+    const entered = row.received_on?.slice(0, 7) ?? null;
     const completed = trackingMonth(row.completed_at);
     if (entered) months.add(entered);
     if (completed) months.add(completed);
@@ -32,5 +32,5 @@ export function trackingPeriodOptions(rows: RequestTracking[], today: string) {
 export function matchesTrackingPeriod(row: RequestTracking, period: string, kind: TrackingDateKind): boolean {
   if (kind === "selesai" && row.status !== "selesai") return false;
   if (period === "semua") return true;
-  return trackingMonth(kind === "masuk" ? row.created_at : row.completed_at) === period;
+  return (kind === "masuk" ? row.received_on?.slice(0, 7) : trackingMonth(row.completed_at)) === period;
 }
