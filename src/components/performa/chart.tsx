@@ -110,7 +110,7 @@ export function GrafikWaktu({
   };
 
   const teksKiri = kiri.tanda.map((v) => fmtSumbu("kiri", v));
-  const pL = Math.max(...teksKiri.map((t) => t.length)) * 7 + 12;
+  const pL = Math.max(0, ...teksKiri.map((t) => t.length)) * 7 + 12;
   const pR = kanan ? 46 : 12;
   const pT = 22;
   const pB = 28;

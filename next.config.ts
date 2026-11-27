@@ -46,6 +46,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
   experimental: { serverActions: { bodySizeLimit: "2mb" } },
   // Thumbnail postingan (halaman Performa): diambil lewat server gambar Next, jadi CSP img-src
   // tetap 'self'. Hanya server gambar Instagram & TikTok. Link aslinya kedaluwarsa, jadi

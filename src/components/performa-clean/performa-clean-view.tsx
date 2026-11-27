@@ -86,9 +86,22 @@ const atau = (n: number | null, d = 0) =>
 const tanggalWib = (iso: string) =>
   new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
-const tgl = (d: string) => formatDate(d);
-const hariTgl = (d: string) =>
-  formatDate(d, { weekday: "short", day: "numeric", month: "short" });
+const tgl = (d?: string | null) => {
+  if (!d || d.length < 4) return "–";
+  try {
+    return formatDate(d);
+  } catch {
+    return d;
+  }
+};
+const hariTgl = (d?: string | null) => {
+  if (!d || d.length < 4) return "–";
+  try {
+    return formatDate(d, { weekday: "short", day: "numeric", month: "short" });
+  } catch {
+    return d;
+  }
+};
 
 const WARNA_FORMAT: Record<string, string> = {
   carousel: "var(--color-kobalt)",
@@ -117,10 +130,12 @@ type DraftFollower = {
 };
 
 function SemiCircleGauge({ value, max = 100 }: { value: number; max?: number }) {
-  const pct = Math.min(100, Math.max(0, Math.round((value / max) * 100)));
+  const safeMax = max > 0 ? max : 1;
+  const rawPct = Math.round((Number(value || 0) / safeMax) * 100);
+  const pct = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, rawPct)) : 0;
   const r = 58;
   const c = Math.PI * r;
-  const strokeDashoffset = c - (pct / 100) * c;
+  const strokeDashoffset = Number.isFinite(pct) ? c - (pct / 100) * c : c;
 
   return (
     <div className="relative flex flex-col items-center justify-center">
@@ -370,20 +385,15 @@ export function PerformaCleanView({
 
   const viralCount = useMemo(() => dipakai.filter((k) => k.viral).length, [dipakai]);
 
-  const periodDays = useMemo(
-    () =>
-      selectedPeriod
-        ? Math.max(
-            1,
-            Math.round(
-              (new Date(selectedPeriod.end_date).getTime() -
-                new Date(selectedPeriod.start_date).getTime()) /
-                (1000 * 60 * 60 * 24)
-            ) + 1
-          )
-        : 28,
-    [selectedPeriod]
-  );
+  const periodDays = useMemo(() => {
+    if (!selectedPeriod?.start_date || !selectedPeriod?.end_date) return 28;
+    const diff = Math.round(
+      (new Date(selectedPeriod.end_date).getTime() -
+        new Date(selectedPeriod.start_date).getTime()) /
+        (1000 * 60 * 60 * 24)
+    ) + 1;
+    return Number.isFinite(diff) && diff > 0 ? diff : 28;
+  }, [selectedPeriod]);
 
   const targetKpi = ig ? targetFollower : targetLikes;
   const capaianKpi = ig ? netGrowth : totalLikes;
