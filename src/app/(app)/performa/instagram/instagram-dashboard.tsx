@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import clsx from "clsx";
 import {
   Eye,
@@ -11,6 +12,8 @@ import {
   Plus,
   Pencil,
   X,
+  Sparkles,
+  ArrowRight,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ContentMetrics, FollowerMetric, Period, Profile, Team } from "@/lib/types";
@@ -428,6 +431,29 @@ export function InstagramDashboard({
         }
       />
 
+      {/* Banner Rebranding Nexus Clean */}
+      <div className="rounded-2xl border border-kobalt/30 bg-gradient-to-r from-kobalt/10 via-surface to-kobalt-soft/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex size-6 items-center justify-center rounded-lg bg-kobalt text-white">
+              <Sparkles className="size-3.5" />
+            </span>
+            <span className="text-xs font-black uppercase tracking-wider text-kobalt">
+              Tampilan Baru Tersedia (Rebranding Nexus Clean)
+            </span>
+          </div>
+          <p className="text-xs text-muted">
+            Tampilan eksekutif yang lebih ringkas, fokus pada pesan utama, analisis apa yang naik/turun, penyebabnya, dan rekomendasi AI tanpa beban informasi berlebih.
+          </p>
+        </div>
+        <Link
+          href="/performa-clean?platform=instagram"
+          className="tap inline-flex items-center gap-1.5 rounded-xl bg-kobalt px-4 py-2 text-xs font-bold text-white hover:bg-kobalt/90 transition-all shadow-xs shrink-0"
+        >
+          Buka Tampilan Clean (Nexus)
+          <ArrowRight className="size-3.5" />
+        </Link>
+      </div>
 
       {/* 1. RINGKASAN METRIK HERO: 4 KARTU PROPORSIAL */}
       <section aria-label="Ringkasan performa" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
