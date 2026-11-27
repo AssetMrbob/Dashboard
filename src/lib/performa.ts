@@ -58,6 +58,8 @@ export interface Konten {
   kpiEligible?: boolean;
   /** Nama PIC dari Kalender Konten; kosong bila belum diisi. */
   pic?: string | null;
+  url?: string | null;
+  thumb?: string | null;
 }
 
 export interface Hari {
@@ -428,10 +430,27 @@ export function waktuPosting(konten: Konten[]): SelWaktu[] {
   const dasar = dasarKonten(konten);
   const map = new Map<string, { hari: number; slot: number; nilai: number[] }>();
   for (const k of dihitung(konten)) {
-    // Geser ke WIB (UTC+7, tanpa jam musim panas) lalu baca sebagai UTC.
-    const w = new Date(Date.parse(k.publishAt) + 7 * 3600_000);
-    const hari = (w.getUTCDay() + 6) % 7;
-    const slot = SLOT_JAM.findIndex((s) => w.getUTCHours() >= s.dari && w.getUTCHours() < s.sampai);
+    if (!k.publishAt) continue;
+    const date = new Date(k.publishAt);
+    if (Number.isNaN(date.getTime())) continue;
+
+    // Baca waktu murni dalam WIB (Asia/Jakarta)
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Jakarta",
+      hour: "numeric",
+      hourCycle: "h23",
+      weekday: "short",
+    });
+    const parts = formatter.formatToParts(date);
+    const hourVal = parts.find((p) => p.type === "hour")?.value;
+    const hour = hourVal !== undefined ? parseInt(hourVal, 10) : date.getHours();
+    const weekdayVal = parts.find((p) => p.type === "weekday")?.value ?? "Mon";
+    const dayMap: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+    const hari = dayMap[weekdayVal] ?? ((date.getUTCDay() + 6) % 7);
+
+    const slot = SLOT_JAM.findIndex((s) => hour >= s.dari && hour < s.sampai);
+    if (slot === -1) continue;
+
     const kunci = `${hari}-${slot}`;
     const sel = map.get(kunci) ?? { hari, slot, nilai: [] };
     sel.nilai.push(k[dasar]);
@@ -446,11 +465,29 @@ export function waktuPosting(konten: Konten[]): SelWaktu[] {
 }
 
 /** Share + save per 1.000 reach (atau views), urut dari yang terbanyak. */
-export function bagikanPer1000(konten: Konten[]): { id: string; title: string; publishAt: string; dasar: number; skor: number }[] {
+export function bagikanPer1000(konten: Konten[]): {
+  id: string;
+  title: string;
+  publishAt: string;
+  dasar: number;
+  skor: number;
+  url?: string | null;
+  thumb?: string | null;
+  format?: string;
+}[] {
   const dasar = dasarKonten(konten);
   return dihitung(konten)
     .filter((k) => k[dasar] > 0)
-    .map((k) => ({ id: k.id, title: k.title, publishAt: k.publishAt, dasar: k[dasar], skor: ((k.shares + k.saves) / k[dasar]) * 1000 }))
+    .map((k) => ({
+      id: k.id,
+      title: k.title,
+      publishAt: k.publishAt,
+      dasar: k[dasar],
+      skor: ((k.shares + k.saves) / k[dasar]) * 1000,
+      url: k.url,
+      thumb: k.thumb,
+      format: k.format,
+    }))
     .sort((a, b) => b.skor - a.skor);
 }
 

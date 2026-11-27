@@ -91,8 +91,8 @@ function PilUrut({ label, k, sort, onSort, className }: { label: string; k: stri
       aria-pressed={aktif}
       aria-label={`Urutkan menurut ${label}${aktif ? (sort!.dir === "asc" ? ", sekarang dari kecil ke besar" : ", sekarang dari besar ke kecil") : ""}`}
       className={clsx(
-        "tap inline-flex h-9 items-center justify-center gap-1 rounded-full border px-2.5 text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors",
-        aktif ? "border-kobalt bg-kobalt text-white dark:text-black" : "border-control bg-surface text-main hover:border-kobalt hover:text-kobalt",
+        "tap inline-flex h-8 items-center justify-center gap-1.5 px-3 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors",
+        aktif ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken",
         className
       )}
     >
@@ -168,11 +168,6 @@ export function DaftarKonten({
 
   // Lebar kolom sama untuk judul pil dan isi kartu supaya angkanya sejajar.
   const grid = { "--kolom": `minmax(220px,1fr) 64px repeat(${kolom.length}, minmax(60px,76px)) 112px` } as React.CSSProperties;
-  const pilihan = (aktif: boolean) =>
-    clsx(
-      "tap inline-flex h-9 items-center rounded-full border px-3.5 text-xs font-extrabold cursor-pointer whitespace-nowrap",
-      aktif ? "border-kobalt bg-kobalt text-white dark:text-black" : "border-control bg-surface text-main hover:border-kobalt"
-    );
 
   return (
     <section id="daftar" aria-label={judul} className={clsx("@container scroll-mt-40 lg:scroll-mt-24 space-y-3 transition-opacity", sibuk && "opacity-60")} style={grid}>
@@ -181,20 +176,66 @@ export function DaftarKonten({
         {judul} ({tersaring.length === baris.length ? baris.length : `${tersaring.length} dari ${baris.length}`})
       </h2>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Saring format" className="flex flex-wrap gap-2">
-          <button type="button" className={pilihan(format === "semua")} aria-pressed={format === "semua"} onClick={() => setFormat("semua")}>Semua</button>
+      <div className="flex flex-wrap items-center gap-3">
+        {/* Saring Format: Connected Boxy Group */}
+        <div role="group" aria-label="Saring format" className="inline-flex items-center rounded-xl border border-line bg-surface divide-x divide-line text-xs overflow-hidden shadow-xs">
+          <button
+            type="button"
+            className={clsx(
+              "tap h-8 px-3 font-semibold transition-colors cursor-pointer whitespace-nowrap",
+              format === "semua" ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken"
+            )}
+            aria-pressed={format === "semua"}
+            onClick={() => setFormat("semua")}
+          >
+            Semua
+          </button>
           {formats.length > 1 &&
             formats.map(([v, label]) => (
-              <button key={v} type="button" className={pilihan(format === v)} aria-pressed={format === v} onClick={() => setFormat(v)}>{label}</button>
+              <button
+                key={v}
+                type="button"
+                className={clsx(
+                  "tap h-8 px-3 font-semibold transition-colors cursor-pointer whitespace-nowrap",
+                  format === v ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken"
+                )}
+                aria-pressed={format === v}
+                onClick={() => setFormat(v)}
+              >
+                {label}
+              </button>
             ))}
         </div>
-        <span aria-hidden className="hidden h-6 w-px bg-line sm:block" />
-        <div role="group" aria-label="Saring status" className="flex flex-wrap gap-2">
+
+        {/* Saring Status: Connected Boxy Group "Semua | ER | Viral | Dikecualikan" */}
+        <div role="group" aria-label="Saring status" className="inline-flex items-center rounded-xl border border-line bg-surface divide-x divide-line text-xs overflow-hidden shadow-xs">
+          <button
+            type="button"
+            className={clsx(
+              "tap h-8 px-3 font-semibold transition-colors cursor-pointer whitespace-nowrap",
+              saring === "semua" ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken"
+            )}
+            aria-pressed={saring === "semua"}
+            onClick={() => setSaring("semua")}
+          >
+            Semua
+          </button>
           {([["er", `ER ≥ ${TARGET_ER}%`], ["viral", "Viral"], ["dikecualikan", "Dikecualikan"]] as const).map(([v, label]) => (
-            <button key={v} type="button" className={pilihan(saring === v)} aria-pressed={saring === v} onClick={() => setSaring((s) => (s === v ? "semua" : v))}>{label}</button>
+            <button
+              key={v}
+              type="button"
+              className={clsx(
+                "tap h-8 px-3 font-semibold transition-colors cursor-pointer whitespace-nowrap",
+                saring === v ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken"
+              )}
+              aria-pressed={saring === v}
+              onClick={() => setSaring((s) => (s === v ? "semua" : v))}
+            >
+              {label}
+            </button>
           ))}
         </div>
+
         <label className="relative ml-auto w-full sm:w-60">
           <span className="sr-only">Cari judul atau PIC</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -204,14 +245,16 @@ export function DaftarKonten({
 
       <div role="group" aria-label="Urutkan" className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold text-muted">Urutkan:</span>
-        {urut("tanggal", "Tanggal")}
-        {urut("interaksi", "Interaksi")}
-        {urut("viral", "Viral")}
-        {urut("sumber", "Sumber")}
+        <div className="inline-flex items-center rounded-xl border border-line bg-surface divide-x divide-line text-xs overflow-hidden shadow-xs">
+          {urut("tanggal", "Tanggal")}
+          {urut("interaksi", "Interaksi")}
+          {urut("viral", "Viral")}
+          {urut("sumber", "Sumber")}
+        </div>
       </div>
 
-      {/* Judul kolom berbentuk pil: layar lebar sejajar dengan angka, layar sempit digeser. */}
-      <div className="flex gap-2 overflow-x-auto py-1 @min-[1000px]:grid @min-[1000px]:grid-cols-[var(--kolom)] @min-[1000px]:overflow-visible @min-[1000px]:rounded-full @min-[1000px]:border @min-[1000px]:border-line @min-[1000px]:bg-sunken @min-[1000px]:px-3 @min-[1000px]:py-2">
+      {/* Judul kolom: layar lebar sejajar dengan angka, layar sempit digeser. */}
+      <div className="flex gap-2 overflow-x-auto py-1 @min-[1000px]:grid @min-[1000px]:grid-cols-[var(--kolom)] @min-[1000px]:overflow-visible @min-[1000px]:rounded-2xl @min-[1000px]:border @min-[1000px]:border-line @min-[1000px]:bg-sunken @min-[1000px]:px-3 @min-[1000px]:py-2">
         {urut("konten", "Konten", "shrink-0 @min-[1000px]:justify-self-start")}
         {urut("pic", "PIC", "shrink-0")}
         {kolom.map((k) => urut(k.key, k.label, "shrink-0 @min-[1000px]:px-1"))}
