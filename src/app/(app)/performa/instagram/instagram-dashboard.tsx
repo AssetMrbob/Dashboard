@@ -2,7 +2,6 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import clsx from "clsx";
 import {
   Eye,
@@ -12,8 +11,6 @@ import {
   Plus,
   Pencil,
   X,
-  Sparkles,
-  ArrowRight,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ContentMetrics, FollowerMetric, Period, Profile, Team } from "@/lib/types";
@@ -29,6 +26,8 @@ import { StatusMessage } from "@/components/status-message";
 import { pesanError } from "@/lib/errors";
 import { CustomDropdown } from "@/components/custom-dropdown";
 import { MenuPerforma, PerformaAnalytics } from "@/components/performa/analytics";
+import { PrimaryInsight } from "@/components/performa/primary-insight";
+import { socialPulse } from "@/lib/social-pulse";
 import { DaftarKonten, KOLOM_IG, type BarisKonten } from "@/components/performa/content-list";
 import { netKpi, type AudienceRow, type Konten, type SocialDaily } from "@/lib/performa";
 import { isVirtualItem, type PostInfo } from "@/lib/social-posts";
@@ -431,43 +430,21 @@ export function InstagramDashboard({
         }
       />
 
-      {/* Banner Rebranding Nexus Clean */}
-      <div className="rounded-2xl border border-kobalt/30 bg-gradient-to-r from-kobalt/10 via-surface to-kobalt-soft/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex size-6 items-center justify-center rounded-lg bg-kobalt text-white">
-              <Sparkles className="size-3.5" />
-            </span>
-            <span className="text-xs font-black uppercase tracking-wider text-kobalt">
-              Tampilan Baru Tersedia (Rebranding Nexus Clean)
-            </span>
-          </div>
-          <p className="text-xs text-muted">
-            Tampilan eksekutif yang lebih ringkas, fokus pada pesan utama, analisis apa yang naik/turun, penyebabnya, dan rekomendasi AI tanpa beban informasi berlebih.
-          </p>
-        </div>
-        <Link
-          href="/performa-clean?platform=instagram"
-          className="tap inline-flex items-center gap-1.5 rounded-xl bg-kobalt px-4 py-2 text-xs font-bold text-white hover:bg-kobalt/90 transition-all shadow-xs shrink-0"
-        >
-          Buka Tampilan Clean (Nexus)
-          <ArrowRight className="size-3.5" />
-        </Link>
-      </div>
+      {rk && <PrimaryInsight pulse={socialPulse({ platform: "instagram", items, metrics, postInfo, daily, accountStart: selectedPeriod?.start_date, accountEnd: selectedPeriod?.end_date, start: rk.start, end: rk.end, today })} />}
 
-      {/* 1. RINGKASAN METRIK HERO: 4 KARTU PROPORSIAL */}
-      <section aria-label="Ringkasan performa" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Empat KPI cepat; analisis rinci tersedia di bawah. */}
+      <section aria-label="Ringkasan performa" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Total Views */}
-        <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+        <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-muted">
             <div className="flex items-center gap-1.5">
-              <Eye className="size-4 text-kobalt" />
+              <Eye className="size-3.5 text-kobalt" />
               <span>Views Instagram</span>
             </div>
             <span className="text-[10px] text-muted font-bold">Total</span>
           </div>
-          <div className="flex items-baseline gap-1.5 my-2">
-            <span className="text-4xl sm:text-5xl lg:text-3xl xl:text-5xl font-black text-main tabular-nums leading-none">
+          <div className="flex items-baseline gap-1.5 my-1.5">
+            <span className="text-2xl sm:text-[28px] font-black text-main tabular-nums leading-none">
               {fmt(stats.totalViews)}
             </span>
           </div>
@@ -477,18 +454,18 @@ export function InstagramDashboard({
         </div>
 
         {/* Avg ER */}
-        <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+        <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-muted">
             <div className="flex items-center gap-1.5">
-              <TrendingUp className="size-4 text-emerald-700 dark:text-emerald-400" />
+              <TrendingUp className="size-3.5 text-emerald-700 dark:text-emerald-400" />
               <span>Rata-rata ER</span>
             </div>
             <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">Target ≥4%</span>
           </div>
-          <div className="flex items-baseline gap-1 my-2">
+          <div className="flex items-baseline gap-1 my-1.5">
             <span
               className={clsx(
-                "text-4xl sm:text-5xl lg:text-3xl xl:text-5xl font-black tabular-nums leading-none",
+                "text-2xl sm:text-[28px] font-black tabular-nums leading-none",
                 stats.avgER >= 4
                   ? "text-emerald-700 dark:text-emerald-400"
                   : stats.avgER >= 2
@@ -498,7 +475,7 @@ export function InstagramDashboard({
             >
               {fmt(stats.avgER, 1)}
             </span>
-            <span className="text-2xl sm:text-3xl font-black text-muted">%</span>
+            <span className="text-lg font-bold text-muted">%</span>
           </div>
           <div className="text-[11px] text-muted font-medium">
             KPI Dewi & Mario (ER ≥ 4%)
@@ -506,19 +483,19 @@ export function InstagramDashboard({
         </div>
 
         {/* Konten Viral */}
-        <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+        <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-muted">
             <div className="flex items-center gap-1.5">
-              <Flame className="size-4 text-rose-500" />
+              <Flame className="size-3.5 text-rose-500" />
               <span>Konten Viral IG</span>
             </div>
             <span className="text-[10px] text-rose-500 font-bold">≥30K Views</span>
           </div>
-          <div className="flex items-baseline gap-1.5 my-2">
-            <span className="text-4xl sm:text-5xl lg:text-3xl xl:text-5xl font-black text-rose-500 tabular-nums leading-none">
+          <div className="flex items-baseline gap-1.5 my-1.5">
+            <span className="text-2xl sm:text-[28px] font-black text-rose-500 tabular-nums leading-none">
               {stats.viralCount}
             </span>
-            <span className="text-lg sm:text-xl font-bold text-muted">konten</span>
+            <span className="text-sm font-semibold text-muted">konten</span>
           </div>
           <div className="text-[11px] text-muted font-medium">
             Target periode: min. 6 konten
@@ -526,16 +503,16 @@ export function InstagramDashboard({
         </div>
 
         {/* Follower IG */}
-        <div className="card p-5 sm:p-6 rounded-3xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
+        <div className="card p-4 rounded-2xl border border-line bg-[var(--surface)] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-muted">
             <div className="flex items-center gap-1.5">
-              <Users className="size-4 text-amber-500" />
+              <Users className="size-3.5 text-amber-500" />
               <span>Follower Instagram</span>
             </div>
             <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">{followerTerhitung.length ? `${stats.netGrowth >= 0 ? "+" : ""}${stats.netGrowth}` : "–"}</span>
           </div>
-          <div className="flex items-baseline gap-1.5 my-2">
-            <span className="text-4xl sm:text-5xl lg:text-3xl xl:text-5xl font-black text-main tabular-nums leading-none">
+          <div className="flex items-baseline gap-1.5 my-1.5">
+            <span className="text-2xl sm:text-[28px] font-black text-main tabular-nums leading-none">
               {stats.latestFollowers === null ? "–" : fmt(stats.latestFollowers)}
             </span>
           </div>
