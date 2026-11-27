@@ -11,9 +11,9 @@
 ## Pindah dari form dan sheet lama
 
 - Form baru langsung menulis ke Supabase. URL WordPress `https://formrbob.my.id/request/` tetap berdiri sendiri sampai pemilik situs mengarahkan tautannya ke `/form-request` pada domain dashboard.
-- Leader bisa menekan **Ambil antrean sheet lama** di dashboard. Aksi ini membaca tab `LIST REQ 2026` dan mengambil item yang belum berstatus `DONE`, sekali per nomor baris. Item lama yang sudah pernah diimpor tidak ditimpa.
-- Semua item impor mulai dari antrean dan perlu crosscheck ulang karena sheet lama tidak menyimpan tanggal penjadwalan yang dapat dipercaya. Status asal disimpan dalam catatan review. Riwayat `DONE` di sheet lama tetap berada di sheet, tidak digandakan sebagai request baru.
-- Jalankan migrasi `0022_marketing_requests.sql` sebelum membuka halaman request atau membagikan link form/tracking.
+- Leader bisa menekan **Sinkronkan sheet lama** di dashboard. Aksi ini membaca tab `LIST REQ 2026` dan mengambil seluruh riwayat sekali per nomor baris. `DONE` menjadi Selesai, `RUNNING` dan `PROSES ACC` menjadi Sedang dikerjakan, sedangkan status kosong menjadi Antrean. Status asli tetap dicatat di brief internal.
+- Sinkronisasi berikutnya hanya memperbarui item impor yang belum diulas atau dijadwalkan leader. Tanggal sumber dan nama PIC lama dipertahankan; kalender tetap kosong untuk item lama karena sheet tidak menyimpan tanggal jadwal yang dapat dipercaya.
+- Jalankan migrasi `0022_marketing_requests.sql` dan `20261126234057_legacy_request_history.sql` sebelum membuka halaman request atau membagikan link form/tracking.
 
 ## Akses dan data
 

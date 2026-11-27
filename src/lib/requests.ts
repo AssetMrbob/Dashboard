@@ -18,6 +18,9 @@ export interface MarketingRequest {
   reference_url: string;
   reference_file_url: string;
   result_url: string;
+  legacy_pic_name: string;
+  external_source: string | null;
+  external_id: string | null;
   requested_deadline: string | null;
   scheduled_date: string | null;
   pic_id: string | null;

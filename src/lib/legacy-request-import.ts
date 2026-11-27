@@ -17,7 +17,12 @@ export function parseCsv(csv: string): string[][] {
   return rows;
 }
 
-const months: Record<string, number> = { januari: 1, februari: 2, maret: 3, april: 4, mei: 5, juni: 6, juli: 7, agustus: 8, september: 9, oktober: 10, november: 11, desember: 12 };
+const months: Record<string, number> = {
+  januari: 1, jan: 1, februari: 2, feb: 2, maret: 3, mar: 3,
+  april: 4, apr: 4, mei: 5, juni: 6, jun: 6, juli: 7, jul: 7,
+  agustus: 8, agu: 8, agt: 8, september: 9, sep: 9,
+  oktober: 10, okt: 10, november: 11, nov: 11, desember: 12, des: 12,
+};
 export function legacyDate(value: string): string | null {
   const text = value.trim();
   const numeric = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
@@ -31,30 +36,39 @@ export function legacyDate(value: string): string | null {
   return date.toISOString().slice(0, 10);
 }
 
-export function legacyOpenRequests(csv: string) {
+export function legacyRequests(csv: string) {
   const rows = parseCsv(csv);
   const header = rows.findIndex((r) => r[0]?.trim() === "No" && r[7]?.trim() === "Subject");
   if (header < 0) throw new Error("Header sheet tidak ditemukan");
   return rows.slice(header + 1)
-    .filter((r) => /^\d+$/.test(r[0]?.trim() ?? "") && r[7]?.trim() && r[14]?.trim().toUpperCase() !== "DONE")
-    .map((r) => ({
-      external_source: "sheet_2026", external_id: r[0].trim(),
-      requester_id: null,
-      requester_name: r[2]?.trim() || "Pemohon sheet lama",
-      requester_email: r[4]?.trim() || "",
-      requester_phone: r[3]?.trim() || "",
-      division: r[5]?.trim() || "Belum diketahui",
-      title: r[7].trim().slice(0, 200),
-      brief: (r[10]?.trim() || r[7].trim()).slice(0, 10000),
-      request_type: r[6]?.trim() || "",
-      priority: /very urgent/i.test(r[8] ?? "") ? "mendesak" : /urgent/i.test(r[8] ?? "") ? "tinggi" : "normal",
-      quantity: r[11]?.trim() || "",
-      deliverable: r[6]?.trim() || "",
-      purpose: "",
-      reference_url: /^https?:\/\//i.test(r[12] ?? "") ? r[12].trim() : "",
-      requested_deadline: legacyDate(r[9] ?? ""),
-      review_status: "menunggu",
-      review_note: `Impor dari tracking lama. Status sheet: ${r[14]?.trim() || "kosong"}. ${r[16]?.trim() || ""}`.trim(),
-      status: "antrian",
-    }));
+    .filter((r) => /^\d+$/.test(r[0]?.trim() ?? "") && r[7]?.trim())
+    .map((r) => {
+      const oldStatus = r[14]?.trim().toUpperCase() ?? "";
+      const status = oldStatus === "DONE" ? "selesai" :
+        oldStatus === "RUNNING" || oldStatus === "PROSES ACC" ? "dikerjakan" : "antrian";
+      const sourceDate = legacyDate(r[1] ?? "");
+      return {
+        external_source: "sheet_2026", external_id: r[0].trim(),
+        requester_id: null,
+        requester_name: r[2]?.trim() || "Pemohon sheet lama",
+        requester_email: r[4]?.trim() || "",
+        requester_phone: r[3]?.trim() || "",
+        division: r[5]?.trim() || "Belum diketahui",
+        title: r[7].trim().slice(0, 200),
+        brief: (r[10]?.trim() || r[7].trim()).slice(0, 10000),
+        request_type: r[6]?.trim() || "",
+        priority: /very urgent/i.test(r[8] ?? "") ? "mendesak" : /urgent/i.test(r[8] ?? "") ? "tinggi" : "normal",
+        quantity: r[11]?.trim() || "",
+        deliverable: r[6]?.trim() || "",
+        purpose: "",
+        reference_url: /^https?:\/\//i.test(r[12] ?? "") ? r[12].trim() : "",
+        result_url: /^https?:\/\//i.test(r[15] ?? "") ? r[15].trim() : "",
+        legacy_pic_name: r[13]?.trim() || "",
+        requested_deadline: legacyDate(r[9] ?? ""),
+        ...(sourceDate ? { created_at: `${sourceDate}T00:00:00+07:00` } : {}),
+        review_status: "menunggu",
+        review_note: `Impor dari tracking lama. Status sheet: ${r[14]?.trim() || "kosong"}. ${r[16]?.trim() || ""}`.trim(),
+        status,
+      };
+    });
 }

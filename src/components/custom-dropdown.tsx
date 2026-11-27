@@ -27,6 +27,8 @@ type Props = {
   renderTrigger?: (selected: DropdownOption | undefined, isOpen: boolean) => React.ReactNode;
   align?: "left" | "right";
   size?: "sm" | "md";
+  ariaLabel?: string;
+  inlineMenu?: boolean;
 };
 
 export function CustomDropdown({
@@ -45,6 +47,8 @@ export function CustomDropdown({
   renderTrigger,
   align = "left",
   size = "md",
+  ariaLabel,
+  inlineMenu = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -52,7 +56,8 @@ export function CustomDropdown({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
 
-  const selected = options.find((o) => o.value === value);
+  const selected = options.find((o) => o.value === value) ??
+    (allowCustom && value ? { value, label: value } : undefined);
 
   // Tutup dropdown saat klik di luar
   useEffect(() => {
@@ -125,6 +130,7 @@ export function CustomDropdown({
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-controls={listboxId}
+          aria-label={ariaLabel}
           className={clsx(
             "w-full flex items-center justify-between gap-1.5 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
             size === "sm" ? "h-8 px-2 text-xs" : "h-9 px-2.5 text-xs sm:text-sm",
@@ -156,7 +162,8 @@ export function CustomDropdown({
           id={listboxId}
           role="listbox"
           className={clsx(
-            "absolute z-50 mt-1 min-w-[200px] w-full max-w-xs rounded-xl border border-line bg-surface p-1.5 shadow-xl animate-in fade-in-0 zoom-in-95",
+            "z-50 mt-1 min-w-[200px] w-full max-w-xs rounded-xl border border-line bg-surface p-1.5 shadow-xl animate-in fade-in-0 zoom-in-95",
+            inlineMenu ? "relative" : "absolute",
             align === "right" ? "right-0" : "left-0"
           )}
         >
