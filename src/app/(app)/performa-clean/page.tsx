@@ -102,23 +102,25 @@ export default async function PerformaCleanPage({
   const inboxData = (inboxRes.data ?? []) as InboxItem[];
 
   return (
-    <PerformaCleanView
-      me={profile}
-      team={team}
-      members={members}
-      teams={teams}
-      periods={periods ?? []}
-      currentPeriod={currentPeriod}
-      platform={platform}
-      initialTab={sp.tab ?? "overview"}
-      items={items}
-      postInfo={postInfo}
-      metrics={metrics}
-      followers={followers}
-      daily={akun.daily}
-      audience={akun.audience}
-      inbox={inboxData}
-      today={todayWib()}
-    />
+    <main className="performa min-h-screen">
+      <PerformaCleanView
+        me={profile}
+        team={team}
+        members={members}
+        teams={teams}
+        periods={periods ?? []}
+        currentPeriod={currentPeriod}
+        platform={platform}
+        initialTab={sp.tab ?? "overview"}
+        items={items}
+        postInfo={postInfo}
+        metrics={metrics}
+        followers={followers}
+        daily={akun.daily}
+        audience={akun.audience}
+        inbox={inboxData}
+        today={todayWib()}
+      />
+    </main>
   );
 }

@@ -587,7 +587,7 @@ export function PerformaCleanView({
   }
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto pb-16">
+    <div className="performa space-y-8 max-w-6xl mx-auto pb-16">
       {/* =========================================================================
           1. HEADER & CONTROLS
           ========================================================================= */}

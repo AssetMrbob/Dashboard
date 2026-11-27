@@ -39,7 +39,7 @@ export function TargetFollower({ followers, platform, periode, target }: {
           x={k.tanggal.map((d) => formatDate(d))}
           seri={[
             { nama: "Terkumpul", warna: "var(--c-masuk)", jenis: "garis", nilai: k.tercapai },
-            { nama: "Target", warna: "var(--c-target)", jenis: "garis", nilai: k.garis },
+            { nama: "Target", warna: "var(--c-target)", jenis: "garis", nilai: k.garis, putus: true },
           ]}
         />
       ) : (
@@ -72,7 +72,7 @@ export function TargetLikes({ konten, rentang, today, target }: {
           x={tanggal.map((d) => formatDate(d))}
           seri={[
             { nama: "Terkumpul", warna: "var(--c-masuk)", jenis: "garis", nilai: tercapai },
-            { nama: "Target", warna: "var(--c-target)", jenis: "garis", nilai: tanggal.map((_, i) => Math.round(target * (i + 1) / tanggal.length)) },
+            { nama: "Target", warna: "var(--c-target)", jenis: "garis", nilai: tanggal.map((_, i) => Math.round(target * (i + 1) / tanggal.length)), putus: true },
           ]}
         />
       ) : (

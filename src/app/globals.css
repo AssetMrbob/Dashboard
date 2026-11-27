@@ -47,6 +47,16 @@
   --glass-strong: rgb(255 255 255 / .82);
   --glass-border: rgb(15 27 45 / .10);
   --glass-shadow: 0 8px 30px rgb(15 27 45 / .07);
+
+  /* Variabel Grafik & Performa Global (Light Mode) */
+  --c-masuk: #0959a8;
+  --c-keluar: #a64200;
+  --c-hijau: #05603a;
+  --c-bahaya: #a8142f;
+  --c-target: #7a4d00;
+  --c-ungu: #5b25a8;
+  --c-pink: #a3175a;
+  --c-abu: #6b788f;
 }
 .dark {
   --bg: #000000;
@@ -55,25 +65,35 @@
   --border: #22262e;
   --border-control: #626a78;   /* 3.85:1 di hitam */
   --text: #f1f3f6;
-  --muted: #9198a3;
+  --muted: #cbd5e1;
   --sidebar: #000000;
   --glass: rgb(255 255 255 / .08);
   --glass-strong: rgb(255 255 255 / .13);
   --glass-border: rgb(255 255 255 / .16);
   --glass-shadow: 0 8px 32px rgb(0 0 0 / .4);
-  --color-kobalt: #4da3ff;
+  --color-kobalt: #38bdf8;
   --color-kobalt-soft: #0d2440;
   --color-kunyit: #f4c04d;
   --color-kunyit-soft: #3a2d0e;
   --color-kunyit-text: #f4c04d;
-  --color-hijau: #3ccf8e;
+  --color-hijau: #34d399;
   --color-hijau-soft: #12342a;
-  --color-merah: #ff7a7a;
+  --color-merah: #f87171;
   --color-merah-soft: #3d1c22;
   --color-sosmed: #38bdf8;
   --color-sosmed-soft: #0c2d44;
   --color-marketing: #93b8ec;
   --color-marketing-soft: #1a2c48;
+
+  /* Variabel Grafik & Performa Global (Dark Mode - High Contrast WCAG AAA) */
+  --c-masuk: #38bdf8;
+  --c-keluar: #fb923c;
+  --c-hijau: #34d399;
+  --c-bahaya: #f87171;
+  --c-target: #fbbf24;
+  --c-ungu: #c084fc;
+  --c-pink: #f472b6;
+  --c-abu: #94a3b8;
 }
 
 @utility bg-app { background-color: var(--bg); }
@@ -294,16 +314,16 @@ dialog.app-dialog::backdrop { background: rgb(0 0 0 / .4); }
   --border: #323946;
   --border-control: #717b8c;
   --text: #f7f9fc;
-  --muted: #c2c9d6;
-  --color-kobalt: #5cadff;
-  --c-masuk: #5cadff;
-  --c-keluar: #ff9f45;
-  --c-hijau: #3ddc97;
-  --c-bahaya: #ff8095;
-  --c-target: #ffc933;
-  --c-ungu: #c4a7ff;
-  --c-pink: #ff8cc6;
-  --c-abu: #8b94a5;
+  --muted: #cbd5e1;
+  --color-kobalt: #38bdf8;
+  --c-masuk: #38bdf8;
+  --c-keluar: #fb923c;
+  --c-hijau: #34d399;
+  --c-bahaya: #f87171;
+  --c-target: #fbbf24;
+  --c-ungu: #c084fc;
+  --c-pink: #f472b6;
+  --c-abu: #94a3b8;
 }
 html:has(.performa) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html:has(.performa) { scroll-behavior: auto; } }

@@ -25,6 +25,8 @@ export interface Seri {
   format?: (n: number) => string;
   /** Tulis angka di tiap titik bila ruangnya cukup. */
   label?: "atas" | "bawah";
+  /** Garis putus-putus (mis. garis target/acuan). */
+  putus?: boolean;
 }
 
 function useLebar<T extends HTMLElement>() {
@@ -135,19 +137,29 @@ export function GrafikWaktu({
   return (
     <div className="space-y-2">
       <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-main">
-        {seri.map((s) => (
-          <li key={s.nama} className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className={clsx("inline-block", s.jenis === "garis" ? "h-1 w-4 rounded-full" : "size-3 rounded-[3px]")}
-              style={{ background: s.warna }}
-            />
-            {s.nama}
-          </li>
-        ))}
+        {seri.map((s) => {
+          const w = s.warna || "var(--c-masuk, #38bdf8)";
+          return (
+            <li key={s.nama} className="flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className={clsx(
+                  "inline-block",
+                  s.jenis === "garis"
+                    ? s.putus
+                      ? "w-4 border-t-2 border-dashed"
+                      : "h-1 w-4 rounded-full"
+                    : "size-3 rounded-[3px]"
+                )}
+                style={s.putus ? { borderColor: w } : { background: w }}
+              />
+              {s.nama}
+            </li>
+          );
+        })}
         {target && (
-          <li className="flex items-center gap-1.5" style={{ color: "var(--c-target)" }}>
-            <span aria-hidden className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: "var(--c-target)" }} />
+          <li className="flex items-center gap-1.5" style={{ color: "var(--c-target, #fbbf24)" }}>
+            <span aria-hidden className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: "var(--c-target, #fbbf24)" }} />
             {target.label}
           </li>
         )}
@@ -180,14 +192,14 @@ export function GrafikWaktu({
           >
             {kiri.tanda.map((v, i) => (
               <g key={v}>
-                <line x1={pL} x2={W - pR} y1={cy(v)} y2={cy(v)} stroke="var(--border)" strokeWidth={v === 0 ? 2 : 1} />
-                <text x={pL - 8} y={cy(v) + 4} textAnchor="end" fontSize={11} fontWeight={600} fill="var(--muted)" className="tabular-nums">
+                <line x1={pL} x2={W - pR} y1={cy(v)} y2={cy(v)} stroke="var(--border)" strokeWidth={v === 0 ? 2 : 1} strokeOpacity={v === 0 ? 0.9 : 0.6} />
+                <text x={pL - 8} y={cy(v) + 4} textAnchor="end" fontSize={11} fontWeight={600} fill="var(--muted)" className="tabular-nums select-none">
                   {teksKiri[i]}
                 </text>
               </g>
             ))}
             {kanan?.tanda.map((v) => (
-              <text key={v} x={W - pR + 6} y={cy(v, "kanan") + 4} fontSize={11} fontWeight={700} fill={seri.find((s) => s.sumbu === "kanan")?.warna} className="tabular-nums">
+              <text key={v} x={W - pR + 6} y={cy(v, "kanan") + 4} fontSize={11} fontWeight={700} fill={seri.find((s) => s.sumbu === "kanan")?.warna || "var(--c-ungu, #c084fc)"} className="tabular-nums select-none">
                 {fmtSumbu("kanan", v)}
               </text>
             ))}
@@ -196,30 +208,32 @@ export function GrafikWaktu({
               <rect x={pL + lebarKolom * aktif} y={pT} width={lebarKolom} height={h} fill="var(--text)" opacity={0.07} />
             )}
 
-            {batang.map((s, j) =>
-              s.nilai.map((v, i) => {
+            {batang.map((s, j) => {
+              const w = s.warna || "var(--c-masuk, #38bdf8)";
+              return s.nilai.map((v, i) => {
                 if (v === null) return null;
                 const x0 = cx(i) - (lebarBatang * batang.length) / 2 + j * lebarBatang;
                 const y = cy(v, s.sumbu);
                 const dasar = cy(0, s.sumbu);
                 return (
                   <g key={`${s.nama}-${i}`}>
-                    <rect x={x0 + 1} y={Math.min(y, dasar)} width={Math.max(2, lebarBatang - 2)} height={v === 0 ? 0 : Math.max(2, Math.abs(dasar - y))} rx={3} fill={s.warna} />
+                    <rect x={x0 + 1} y={Math.min(y, dasar)} width={Math.max(2, lebarBatang - 2)} height={v === 0 ? 0 : Math.max(2, Math.abs(dasar - y))} rx={3} fill={w} />
                     {s.label && tampilLabel && v > 0 && (
                       <text x={x0 + lebarBatang / 2} y={y - 5} textAnchor="middle" fontSize={11} fontWeight={800} fill="var(--text)">{ringkas(v)}</text>
                     )}
                   </g>
                 );
-              })
-            )}
+              });
+            })}
 
             {target && (
-              <line x1={pL} x2={W - pR} y1={cy(target.nilai, target.sumbu)} y2={cy(target.nilai, target.sumbu)} stroke="var(--c-target)" strokeWidth={2} strokeDasharray="6 5" />
+              <line x1={pL} x2={W - pR} y1={cy(target.nilai, target.sumbu)} y2={cy(target.nilai, target.sumbu)} stroke="var(--c-target, #fbbf24)" strokeWidth={2} strokeDasharray="6 5" />
             )}
 
             {seri
               .filter((s) => s.jenis === "garis")
               .map((s) => {
+                const w = s.warna || "var(--c-masuk, #38bdf8)";
                 let d = "";
                 let putus = true;
                 s.nilai.forEach((v, i) => {
@@ -229,11 +243,19 @@ export function GrafikWaktu({
                 });
                 return (
                   <g key={s.nama}>
-                    <path d={d} fill="none" stroke={s.warna} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={w}
+                      strokeWidth={3}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      strokeDasharray={s.putus ? "6 5" : undefined}
+                    />
                     {s.nilai.map((v, i) =>
                       v === null ? null : (
                         <g key={i}>
-                          <circle cx={cx(i)} cy={cy(v, s.sumbu)} r={aktif === i ? 6 : 4} fill={s.warna} stroke="var(--surface)" strokeWidth={2} />
+                          <circle cx={cx(i)} cy={cy(v, s.sumbu)} r={aktif === i ? 6 : 4} fill={w} stroke="var(--surface)" strokeWidth={2} />
                           {s.label && tampilLabel && (
                             <text
                               x={cx(i)}
@@ -241,7 +263,7 @@ export function GrafikWaktu({
                               textAnchor="middle"
                               fontSize={11}
                               fontWeight={800}
-                              fill={s.warna}
+                              fill={w}
                               stroke="var(--surface)"
                               strokeWidth={3}
                               paintOrder="stroke"
@@ -259,7 +281,7 @@ export function GrafikWaktu({
 
             {x.map((t, i) =>
               (n - 1 - i) % setiap === 0 ? (
-                <text key={i} x={cx(i)} y={H - 8} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--muted)">
+                <text key={i} x={cx(i)} y={H - 8} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--muted)" className="select-none">
                   {t}
                 </text>
               ) : null
