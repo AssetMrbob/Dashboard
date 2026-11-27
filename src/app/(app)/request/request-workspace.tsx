@@ -13,6 +13,7 @@ import { Dialog } from "@/components/dialog";
 import { StatusMessage } from "@/components/status-message";
 import { CustomDropdown } from "@/components/custom-dropdown";
 import { BrandDatePicker } from "@/components/brand-date-picker";
+import { matchesTrackingPeriod, trackingMonth, trackingPeriodOptions, type TrackingDateKind } from "@/lib/request-tracking-period";
 import type { Profile } from "@/lib/types";
 import { REQUEST_STATUS_LABEL, REVIEW_STATUS_LABEL, type MarketingRequest, type RequestStatus, type RequestTracking, type ReviewStatus } from "@/lib/requests";
 
@@ -41,15 +42,25 @@ export function RequestWorkspace({ me, isMarketing, canManage, initialRequestId,
   const [division, setDivision] = useState("semua");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("semua");
+  const focused = tracking.find((r) => r.id === initialRequestId);
+  const [trackingPeriod, setTrackingPeriod] = useState(trackingMonth(focused?.created_at ?? null) ?? today.slice(0, 7));
+  const [trackingDateKind, setTrackingDateKind] = useState<TrackingDateKind>("masuk");
+  const [trackingVisibleCount, setTrackingVisibleCount] = useState(25);
   const [dropDate, setDropDate] = useState<string | null>(null);
   const [planPic, setPlanPic] = useState("");
   const [reviewNote, setReviewNote] = useState("");
 
   const selected = requests.find((r) => r.id === selectedId) ?? null;
+  const trackingPeriods = trackingPeriodOptions(tracking, today);
   const divisions = [...new Set(tracking.map((r) => r.division))].sort((a, b) => a.localeCompare(b, "id"));
-  const divisionRows = tracking.filter((r) => (division === "semua" || r.division === division) &&
+  const trackingCalendarRows = tracking.filter((r) => (division === "semua" || r.division === division) &&
     (!query || `${r.title} ${r.division} ${r.pic_name ?? ""}`.toLowerCase().includes(query.toLowerCase())));
-  const filtered = divisionRows.filter((r) => statusFilter === "semua" || r.status === statusFilter);
+  const divisionRows = trackingCalendarRows.filter((r) => matchesTrackingPeriod(r, trackingPeriod, trackingDateKind));
+  const filtered = divisionRows.filter((r) => statusFilter === "semua" || r.status === statusFilter)
+    .sort((a, b) => (trackingDateKind === "selesai" ? b.completed_at ?? b.created_at : b.created_at)
+      .localeCompare(trackingDateKind === "selesai" ? a.completed_at ?? a.created_at : a.created_at));
+  const trackingScheduled = trackingCalendarRows.filter((r) => statusFilter === "semua" || r.status === statusFilter);
+  const undatedCompleted = trackingCalendarRows.filter((r) => r.status === "selesai" && !r.completed_at).length;
   const queue = [...requests].filter((r) => r.status === "antrian").sort((a, b) =>
     (a.requested_deadline ?? "9999").localeCompare(b.requested_deadline ?? "9999") || a.created_at.localeCompare(b.created_at));
   const scheduled = requests.filter((r) => r.scheduled_date);
@@ -64,6 +75,14 @@ export function RequestWorkspace({ me, isMarketing, canManage, initialRequestId,
   const refresh = () => start(() => router.refresh());
   const person = (id: string | null) => members.find((m) => m.id === id)?.nickname ??
     tracking.find((t) => requests.find((r) => r.id === t.id)?.pic_id === id)?.pic_name ?? "Belum ada PIC";
+  const changeTrackingKind = (value: string | null) => {
+    const next = value === "selesai" ? "selesai" : "masuk";
+    setTrackingDateKind(next); if (next === "selesai") setStatusFilter("selesai"); setTrackingVisibleCount(25);
+  };
+  const changeTrackingStatus = (value: string | null) => {
+    const next = value ?? "semua";
+    setStatusFilter(next); if (next !== "selesai") setTrackingDateKind("masuk"); setTrackingVisibleCount(25);
+  };
 
   async function syncLegacy() {
     if (!canManage || busy) return;
@@ -162,15 +181,18 @@ export function RequestWorkspace({ me, isMarketing, canManage, initialRequestId,
     </div>}
 
     {tab === "tracking" && <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3"><label className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted" /><input className={clsx(input, "pl-9")} placeholder="Cari request" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Cari request" /></label>
-        <CustomDropdown ariaLabel="Filter divisi" value={division} onChange={(v) => setDivision(v ?? "semua")} options={[{ value: "semua", label: "Semua divisi" }, ...divisions.map((d) => ({ value: d, label: d }))]} clearable={false} triggerClassName="!h-10" />
-        <CustomDropdown ariaLabel="Filter status" value={statusFilter} onChange={(v) => setStatusFilter(v ?? "semua")} options={[{ value: "semua", label: "Semua status" }, ...STATUS.map((s) => ({ value: s, label: REQUEST_STATUS_LABEL[s] }))]} clearable={false} triggerClassName="!h-10" /></div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><label className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted" /><input className={clsx(input, "pl-9")} placeholder="Cari request" value={query} onChange={(e) => { setQuery(e.target.value); setTrackingVisibleCount(25); }} aria-label="Cari request" /></label>
+        <CustomDropdown ariaLabel="Filter divisi" value={division} onChange={(v) => { setDivision(v ?? "semua"); setTrackingVisibleCount(25); }} options={[{ value: "semua", label: "Semua divisi" }, ...divisions.map((d) => ({ value: d, label: d }))]} clearable={false} triggerClassName="!h-10" />
+        <CustomDropdown ariaLabel="Filter status" value={statusFilter} onChange={changeTrackingStatus} options={[{ value: "semua", label: "Semua status" }, ...STATUS.map((s) => ({ value: s, label: REQUEST_STATUS_LABEL[s] }))]} clearable={false} triggerClassName="!h-10" />
+        <CustomDropdown ariaLabel="Jenis tanggal" value={trackingDateKind} onChange={changeTrackingKind} options={[{ value: "masuk", label: "Tanggal masuk" }, { value: "selesai", label: "Tanggal selesai" }]} clearable={false} triggerClassName="!h-10" />
+        <CustomDropdown ariaLabel="Filter bulan" value={trackingPeriod} onChange={(v) => { setTrackingPeriod(v ?? today.slice(0, 7)); setTrackingVisibleCount(25); }} options={trackingPeriods} clearable={false} triggerClassName="!h-10" /></div>
+      <p className="text-xs text-muted">{trackingDateKind === "masuk" ? "Menampilkan request berdasarkan tanggal masuk." : `Menampilkan request selesai berdasarkan tanggal selesai.${undatedCompleted ? ` ${undatedCompleted} arsip lama belum punya tanggal selesai; lihat lewat Semua waktu atau Tanggal masuk.` : ""}`} Kalender di bawah tetap mengikuti bulan jadwal.</p>
       <div className="grid gap-2 sm:grid-cols-5">{STATUS.map((s) => <div key={s} className="card p-3"><div className="text-xs text-muted">{REQUEST_STATUS_LABEL[s]}</div><div className="text-2xl font-black">{divisionRows.filter((r) => r.status === s).length}</div></div>)}</div>
-      <div className="card overflow-x-auto"><table className="w-full min-w-[680px] text-sm"><thead className="bg-sunken text-left text-xs text-muted"><tr><th className="p-3">Request</th><th className="p-3">Divisi</th><th className="p-3">Jadwal</th><th className="p-3">PIC</th><th className="p-3">Deadline</th><th className="p-3">Status</th></tr></thead><tbody>{filtered.map((r) => <tr key={r.id} className="border-t border-line"><td className="p-3 font-semibold">{r.title}</td><td className="p-3">{r.division}</td><td className="p-3">{r.scheduled_date ? formatDate(r.scheduled_date) : "—"}</td><td className="p-3">{r.pic_name ?? "—"}</td><td className="p-3">{r.requested_deadline ? formatDate(r.requested_deadline) : "—"}</td><td className="p-3"><span className={clsx("rounded-full px-2 py-1 text-xs font-bold", badge[r.status])}>{REQUEST_STATUS_LABEL[r.status]}</span></td></tr>)}</tbody></table>{!filtered.length && <div className="p-8 text-center text-sm text-muted">Tidak ada request sesuai filter.</div>}</div>
+      <div className="card overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="bg-sunken text-left text-xs text-muted"><tr><th className="p-3">Request</th><th className="p-3">Divisi</th><th className="p-3">Masuk</th><th className="p-3">Jadwal</th><th className="p-3">PIC</th><th className="p-3">Deadline</th><th className="p-3">Selesai</th><th className="p-3">Status</th></tr></thead><tbody>{filtered.slice(0, trackingVisibleCount).map((r) => <tr key={r.id} className="border-t border-line"><td className="p-3 font-semibold">{r.title}</td><td className="p-3">{r.division}</td><td className="p-3">{formatDate(r.created_at)}</td><td className="p-3">{r.scheduled_date ? formatDate(r.scheduled_date) : "—"}</td><td className="p-3">{r.pic_name ?? "—"}</td><td className="p-3">{r.requested_deadline ? formatDate(r.requested_deadline) : "—"}</td><td className="p-3 text-xs">{r.status === "selesai" ? r.completed_at ? formatDate(r.completed_at) : "Belum tercatat" : "—"}</td><td className="p-3"><span className={clsx("rounded-full px-2 py-1 text-xs font-bold", badge[r.status])}>{REQUEST_STATUS_LABEL[r.status]}</span></td></tr>)}</tbody></table>{!filtered.length && <div className="p-8 text-center text-sm text-muted">Tidak ada request sesuai filter.</div>}{filtered.length > trackingVisibleCount && <div className="border-t border-line p-3 text-center"><button className="btn-outline text-xs" onClick={() => setTrackingVisibleCount((n) => n + 25)}>Tampilkan 25 lagi · {filtered.length - trackingVisibleCount} tersisa</button></div>}</div>
       <div className="card p-4"><div className="flex flex-wrap items-center gap-2 mb-3"><h3 className="font-bold text-sm mr-auto">Kalender yang dijadwalkan Ilham</h3><button className="btn-ghost size-8 p-0" onClick={() => shiftMonth(-1)} aria-label="Bulan sebelumnya"><ChevronLeft className="size-4" /></button><strong className="min-w-32 text-center text-xs capitalize">{monthLabel}</strong><button className="btn-ghost size-8 p-0" onClick={() => shiftMonth(1)} aria-label="Bulan berikutnya"><ChevronRight className="size-4" /></button></div>
-        <div className="grid gap-2 md:hidden">{filtered.filter((r) => r.scheduled_date?.startsWith(month)).sort((a,b) => (a.scheduled_date ?? "").localeCompare(b.scheduled_date ?? "")).map((r) => <div key={r.id} className="rounded-lg bg-sunken p-3 text-sm"><div className="font-bold">{r.title}</div><div className="text-xs text-muted mt-1">{formatDate(r.scheduled_date!)} · {r.pic_name ?? "—"} · {r.division}</div></div>)}</div>
-        <div className="hidden md:grid grid-cols-7 border border-line rounded-lg overflow-hidden">{DAYS.map((d) => <div key={d} className="bg-sunken px-2 py-2 text-xs font-bold text-muted">{d}</div>)}{days.map((d, i) => <div key={d} className={clsx("min-h-24 border-t border-line p-1.5", i % 7 !== 6 && "border-r", !d.startsWith(month) && "bg-sunken/50")}><div className={clsx("text-xs font-bold", d === today ? "text-kobalt" : "text-muted")}>{Number(d.slice(8))}</div>{filtered.filter((r) => r.scheduled_date === d).map((r) => <div key={r.id} className={clsx("mt-1 rounded p-1 text-[11px]", badge[r.status])}><div className="font-bold line-clamp-2">{r.title}</div><div className="truncate">{r.pic_name ?? "—"}</div></div>)}</div>)}</div>
-        {!filtered.some((r) => r.scheduled_date?.startsWith(month)) && <p className="text-sm text-muted mt-3">Belum ada jadwal untuk filter ini pada {monthLabel}.</p>}
+        <div className="grid gap-2 md:hidden">{trackingScheduled.filter((r) => r.scheduled_date?.startsWith(month)).sort((a,b) => (a.scheduled_date ?? "").localeCompare(b.scheduled_date ?? "")).map((r) => <div key={r.id} className="rounded-lg bg-sunken p-3 text-sm"><div className="font-bold">{r.title}</div><div className="text-xs text-muted mt-1">{formatDate(r.scheduled_date!)} · {r.pic_name ?? "—"} · {r.division}</div></div>)}</div>
+        <div className="hidden md:grid grid-cols-7 border border-line rounded-lg overflow-hidden">{DAYS.map((d) => <div key={d} className="bg-sunken px-2 py-2 text-xs font-bold text-muted">{d}</div>)}{days.map((d, i) => <div key={d} className={clsx("min-h-24 border-t border-line p-1.5", i % 7 !== 6 && "border-r", !d.startsWith(month) && "bg-sunken/50")}><div className={clsx("text-xs font-bold", d === today ? "text-kobalt" : "text-muted")}>{Number(d.slice(8))}</div>{trackingScheduled.filter((r) => r.scheduled_date === d).map((r) => <div key={r.id} className={clsx("mt-1 rounded p-1 text-[11px]", badge[r.status])}><div className="font-bold line-clamp-2">{r.title}</div><div className="truncate">{r.pic_name ?? "—"}</div></div>)}</div>)}</div>
+        {!trackingScheduled.some((r) => r.scheduled_date?.startsWith(month)) && <p className="text-sm text-muted mt-3">Belum ada jadwal untuk filter ini pada {monthLabel}.</p>}
       </div>
     </div>}
 

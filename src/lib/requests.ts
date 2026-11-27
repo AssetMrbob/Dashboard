@@ -31,6 +31,7 @@ export interface MarketingRequest {
   reviewed_at: string | null;
   created_at: string;
   updated_at: string;
+  completed_at: string | null;
 }
 
 export interface RequestTracking {
@@ -44,6 +45,7 @@ export interface RequestTracking {
   pic_name: string | null;
   created_at: string;
   updated_at: string;
+  completed_at: string | null;
 }
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
