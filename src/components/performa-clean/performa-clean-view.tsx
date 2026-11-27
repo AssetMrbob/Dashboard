@@ -183,29 +183,43 @@ function StatCardTarget({
   color?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-3.5 sm:p-4 min-w-0 flex flex-col justify-between shadow-xs">
-      <div className="flex items-center justify-between gap-1 mb-1.5">
-        <span className="text-xs font-bold text-muted truncate">{label}</span>
-        {pctTarget !== undefined && pctTarget !== null && (
-          <span
-            className={clsx(
-              "text-[10px] font-extrabold px-1.5 py-0.5 rounded-full border tabular-nums shrink-0",
-              pctTarget >= 100
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                : pctTarget >= 70
-                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                : "bg-sunken text-muted border-line"
-            )}
-            title={targetLabel ? `Target: ${targetLabel}` : undefined}
-          >
-            {pctTarget}% target
-          </span>
-        )}
+    <div className="rounded-2xl border border-line bg-surface p-3.5 sm:p-4 min-w-0 flex flex-col justify-between gap-2 shadow-xs">
+      {/* 1. Judul: Baris penuh, tidak tertutup atau terpotong */}
+      <div className="text-xs font-bold text-muted leading-snug">
+        {label}
       </div>
+
+      {/* 2. Angka Utama */}
       <div className="text-2xl sm:text-[28px] leading-tight font-black text-main tabular-nums break-words" style={color ? { color } : undefined}>
         {value}
       </div>
-      {subtext && <div className="mt-1.5 text-xs text-muted leading-tight">{subtext}</div>}
+
+      {/* 3. Presentase Target & Subtext */}
+      <div className="space-y-1">
+        {pctTarget !== undefined && pctTarget !== null && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span
+              className={clsx(
+                "inline-flex items-center text-[11px] font-extrabold px-2 py-0.5 rounded-md border tabular-nums",
+                pctTarget >= 100
+                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                  : pctTarget >= 70
+                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                  : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
+              )}
+              title={targetLabel ? `Target: ${targetLabel}` : undefined}
+            >
+              {pctTarget}% target
+            </span>
+            {targetLabel && (
+              <span className="text-[10px] text-muted truncate">
+                {targetLabel}
+              </span>
+            )}
+          </div>
+        )}
+        {subtext && <div className="text-[11px] text-muted leading-tight">{subtext}</div>}
+      </div>
     </div>
   );
 }
@@ -900,8 +914,8 @@ export function PerformaCleanView({
                     className={clsx(
                       "flex-1 flex flex-col justify-between w-full text-left rounded-2xl p-4 sm:p-5 transition-all duration-200 select-none cursor-pointer border group relative shadow-xs",
                       isSelected
-                        ? "bg-blue-600 text-white border-blue-400 shadow-xl shadow-blue-900/30 ring-2 ring-blue-500/40"
-                        : "bg-surface border-line text-main hover:border-blue-500/40"
+                        ? "bg-emerald-600 text-white border-2 border-emerald-400 shadow-xl shadow-emerald-950/40 ring-2 ring-emerald-500/40"
+                        : "bg-surface border-line text-main hover:border-emerald-500/40"
                     )}
                   >
                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -917,7 +931,7 @@ export function PerformaCleanView({
                         <span
                           className={clsx(
                             "text-[11px] font-bold uppercase tracking-wider",
-                            isSelected ? "text-blue-100 font-extrabold" : "text-muted"
+                            isSelected ? "text-emerald-100 font-extrabold" : "text-muted"
                           )}
                         >
                           {m.label}
@@ -957,7 +971,7 @@ export function PerformaCleanView({
                     <p
                       className={clsx(
                         "text-xs mt-1 truncate",
-                        isSelected ? "text-blue-100 font-medium" : "text-muted"
+                        isSelected ? "text-emerald-100 font-medium" : "text-muted"
                       )}
                     >
                       {m.subtext}
@@ -973,7 +987,7 @@ export function PerformaCleanView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="size-2 rounded-full bg-kobalt animate-pulse" />
+                    <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
                     <h3 className="text-base font-bold text-main">
                       {selectedOverviewMetric === "reach" && "Statistik Jangkauan & Penayangan"}
                       {selectedOverviewMetric === "followers" && "Dinamika Pertumbuhan Followers"}

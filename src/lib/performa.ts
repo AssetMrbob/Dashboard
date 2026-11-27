@@ -443,10 +443,21 @@ export function waktuPosting(konten: Konten[]): SelWaktu[] {
     });
     const parts = formatter.formatToParts(date);
     const hourVal = parts.find((p) => p.type === "hour")?.value;
-    const hour = hourVal !== undefined ? parseInt(hourVal, 10) : date.getHours();
+    let hour = hourVal !== undefined ? parseInt(hourVal, 10) : date.getHours();
     const weekdayVal = parts.find((p) => p.type === "weekday")?.value ?? "Mon";
     const dayMap: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
-    const hari = dayMap[weekdayVal] ?? ((date.getUTCDay() + 6) % 7);
+    let hari = dayMap[weekdayVal] ?? ((date.getUTCDay() + 6) % 7);
+
+    // Metricool raw API mengembalikan timestamp UTC ("YYYYMMDDHHMMSS") yang pada ingest disimpan langsung
+    // dengan suffix "+07:00" tanpa menggeser 7 jam. Jika string tidak berakhiran "Z" (yaitu berasal dari ingest
+    // bertanda +07:00 atau lokal), geser +7 jam agar mencerminkan waktu posting WIB riil (malam).
+    const isUtcZ = k.publishAt.endsWith("Z");
+    if (!isUtcZ) {
+      if (hour + 7 >= 24) {
+        hari = (hari + 1) % 7;
+      }
+      hour = (hour + 7) % 24;
+    }
 
     const slot = SLOT_JAM.findIndex((s) => hour >= s.dari && hour < s.sampai);
     if (slot === -1) continue;

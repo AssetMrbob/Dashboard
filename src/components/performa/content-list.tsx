@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Image from "next/image";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, ChevronsUpDown, ExternalLink, Flame, Images, Search, Video } from "lucide-react";
@@ -91,13 +91,15 @@ function PilUrut({ label, k, sort, onSort, className }: { label: string; k: stri
       aria-pressed={aktif}
       aria-label={`Urutkan menurut ${label}${aktif ? (sort!.dir === "asc" ? ", sekarang dari kecil ke besar" : ", sekarang dari besar ke kecil") : ""}`}
       className={clsx(
-        "tap inline-flex h-8 items-center justify-center gap-1.5 px-3 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors",
-        aktif ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken",
+        "tap inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors py-0.5",
+        aktif
+          ? "text-emerald-400 font-extrabold underline decoration-emerald-400 decoration-2 underline-offset-4"
+          : "text-muted hover:text-main",
         className
       )}
     >
       {label}
-      <Ikon className={clsx("size-3 shrink-0", !aktif && "opacity-50")} aria-hidden />
+      <Ikon className={clsx("size-3 shrink-0", !aktif ? "opacity-40" : "text-emerald-400")} aria-hidden />
     </button>
   );
 }
@@ -176,64 +178,82 @@ export function DaftarKonten({
         {judul} ({tersaring.length === baris.length ? baris.length : `${tersaring.length} dari ${baris.length}`})
       </h2>
 
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Saring Format: Connected Boxy Group */}
-        <div role="group" aria-label="Saring format" className="inline-flex items-center rounded-xl border border-line bg-surface divide-x divide-line text-xs overflow-hidden shadow-xs">
-          <button
-            type="button"
-            className={clsx(
-              "tap h-8 px-3 font-semibold transition-colors cursor-pointer whitespace-nowrap",
-              format === "semua" ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken"
-            )}
-            aria-pressed={format === "semua"}
-            onClick={() => setFormat("semua")}
-          >
-            Semua
-          </button>
-          {formats.length > 1 &&
-            formats.map(([v, label]) => (
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+          {/* Saring Format: hanya tampil jika lebih dari 1 jenis format */}
+          {formats.length > 1 && (
+            <div role="group" aria-label="Saring format" className="flex items-center gap-1.5 text-muted">
+              <span className="font-bold text-main">Format:</span>
               <button
-                key={v}
                 type="button"
                 className={clsx(
-                  "tap h-8 px-3 font-semibold transition-colors cursor-pointer whitespace-nowrap",
-                  format === v ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken"
+                  "tap cursor-pointer transition-colors py-0.5",
+                  format === "semua"
+                    ? "text-emerald-400 font-extrabold underline decoration-emerald-400 decoration-2 underline-offset-4"
+                    : "text-muted hover:text-main"
                 )}
-                aria-pressed={format === v}
-                onClick={() => setFormat(v)}
+                aria-pressed={format === "semua"}
+                onClick={() => setFormat("semua")}
               >
-                {label}
+                Semua
               </button>
-            ))}
-        </div>
+              {formats.map(([v, label]) => (
+                <React.Fragment key={v}>
+                  <span className="text-line select-none">|</span>
+                  <button
+                    type="button"
+                    className={clsx(
+                      "tap cursor-pointer transition-colors py-0.5",
+                      format === v
+                        ? "text-emerald-400 font-extrabold underline decoration-emerald-400 decoration-2 underline-offset-4"
+                        : "text-muted hover:text-main"
+                    )}
+                    aria-pressed={format === v}
+                    onClick={() => setFormat(v)}
+                  >
+                    {label}
+                  </button>
+                </React.Fragment>
+              ))}
+              <span className="text-line select-none mx-1">·</span>
+            </div>
+          )}
 
-        {/* Saring Status: Connected Boxy Group "Semua | ER | Viral | Dikecualikan" */}
-        <div role="group" aria-label="Saring status" className="inline-flex items-center rounded-xl border border-line bg-surface divide-x divide-line text-xs overflow-hidden shadow-xs">
-          <button
-            type="button"
-            className={clsx(
-              "tap h-8 px-3 font-semibold transition-colors cursor-pointer whitespace-nowrap",
-              saring === "semua" ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken"
-            )}
-            aria-pressed={saring === "semua"}
-            onClick={() => setSaring("semua")}
-          >
-            Semua
-          </button>
-          {([["er", `ER ≥ ${TARGET_ER}%`], ["viral", "Viral"], ["dikecualikan", "Dikecualikan"]] as const).map(([v, label]) => (
+          {/* Saring Status: Plain Text with | Divider */}
+          <div role="group" aria-label="Saring status" className="flex items-center gap-1.5 text-muted">
+            <span className="font-bold text-main">Filter:</span>
             <button
-              key={v}
               type="button"
               className={clsx(
-                "tap h-8 px-3 font-semibold transition-colors cursor-pointer whitespace-nowrap",
-                saring === v ? "bg-kobalt text-white font-bold" : "text-muted hover:text-main hover:bg-sunken"
+                "tap cursor-pointer transition-colors py-0.5",
+                saring === "semua"
+                  ? "text-emerald-400 font-extrabold underline decoration-emerald-400 decoration-2 underline-offset-4"
+                  : "text-muted hover:text-main"
               )}
-              aria-pressed={saring === v}
-              onClick={() => setSaring((s) => (s === v ? "semua" : v))}
+              aria-pressed={saring === "semua"}
+              onClick={() => setSaring("semua")}
             >
-              {label}
+              Semua
             </button>
-          ))}
+            {([["er", `ER ≥ ${TARGET_ER}%`], ["viral", "Viral"], ["dikecualikan", "Dikecualikan"]] as const).map(([v, label]) => (
+              <React.Fragment key={v}>
+                <span className="text-line select-none">|</span>
+                <button
+                  type="button"
+                  className={clsx(
+                    "tap cursor-pointer transition-colors py-0.5",
+                    saring === v
+                      ? "text-emerald-400 font-extrabold underline decoration-emerald-400 decoration-2 underline-offset-4"
+                      : "text-muted hover:text-main"
+                  )}
+                  aria-pressed={saring === v}
+                  onClick={() => setSaring((s) => (s === v ? "semua" : v))}
+                >
+                  {label}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
         </div>
 
         <label className="relative ml-auto w-full sm:w-60">
@@ -243,14 +263,15 @@ export function DaftarKonten({
         </label>
       </div>
 
-      <div role="group" aria-label="Urutkan" className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-bold text-muted">Urutkan:</span>
-        <div className="inline-flex items-center rounded-xl border border-line bg-surface divide-x divide-line text-xs overflow-hidden shadow-xs">
-          {urut("tanggal", "Tanggal")}
-          {urut("interaksi", "Interaksi")}
-          {urut("viral", "Viral")}
-          {urut("sumber", "Sumber")}
-        </div>
+      <div role="group" aria-label="Urutkan" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <span className="font-bold text-main">Urutkan:</span>
+        {urut("tanggal", "Tanggal")}
+        <span className="text-line select-none">|</span>
+        {urut("interaksi", "Interaksi")}
+        <span className="text-line select-none">|</span>
+        {urut("viral", "Viral")}
+        <span className="text-line select-none">|</span>
+        {urut("sumber", "Sumber")}
       </div>
 
       {/* Judul kolom: layar lebar sejajar dengan angka, layar sempit digeser. */}

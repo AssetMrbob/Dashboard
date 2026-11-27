@@ -29,7 +29,7 @@ LANGKAH:
 4. TikTok (kalau terhubung):
    a. Video: ["TKPO02","TKPO03","TKPO07","TKPO11","TKPO08","TKPO09","TKPO10","TKPO05","TKPO04"] = waktu, url, views, reach, likes, comments, shares, caption, thumbnail; saves = 0; reach null jadi 0; kind = "video".
    b. Akun harian: ["TKEV07","TKEV16","TKEV17"] = followers, gained, lost; kolom terakhir = tanggal.
-5. Ubah waktu "YYYYMMDDHHMMSS" menjadi "YYYY-MM-DDTHH:MM:SS+07:00". Angka "164088.0" jadi 164088. Nilai null: JANGAN dikirim kuncinya (kecuali reach TikTok = 0). Buang bagian "?..." dari url postingan saja. Link thumbnail disalin UTUH persis (termasuk bagian "?..."); kalau tidak yakin tersalin utuh, jangan kirim.
+5. Waktu dari Metricool adalah UTC ("YYYYMMDDHHMMSS"). Ubah menjadi "YYYY-MM-DDTHH:MM:SSZ" (format UTC ISO dengan akhiran Z) agar database dan zona waktu Asia/Jakarta (WIB) mengonversi jam tayang secara tepat (+7 jam). Angka "164088.0" jadi 164088. Nilai null: JANGAN dikirim kuncinya (kecuali reach TikTok = 0). Buang bagian "?..." dari url postingan saja. Link thumbnail disalin UTUH persis (termasuk bagian "?..."); kalau tidak yakin tersalin utuh, jangan kirim.
    Caption: kirim hanya baris pertama yang berisi, maksimal 200 huruf, dengan tanda kutip dan garis miring terbalik di-escape sesuai aturan JSON.
 6. Susun JSON:
    {"posts":[{"platform":"instagram"|"tiktok","kind":"feed"|"reel"|"video","url":"...","published_at":"...","caption":"...","thumbnail":"...","watch_seconds":0,"skip_rate":0,"views":0,"reach":0,"likes":0,"comments":0,"shares":0,"saves":0}],

@@ -199,6 +199,13 @@ describe("waktuPosting", () => {
     const [s] = waktuPosting([konten({ reach: 0, views: 700 })]);
     expect(s.rata).toBe(700);
   });
+  it("menggeser +7 jam untuk timestamp hasil ingest Metricool dengan offset +07:00", () => {
+    // 13:00 UTC disimpan sebagai 13:00+07:00 -> waktu riil WIB adalah 20:00 (slot 4: 18-24 Malam)
+    const [s] = waktuPosting([konten({ publishAt: "2026-11-10T13:00:00+07:00", reach: 500 })]);
+    expect(s.hari).toBe(1); // Selasa
+    expect(s.slot).toBe(4); // 18-24 Malam
+    expect(s.rata).toBe(500);
+  });
 });
 
 describe("bagikanPer1000", () => {
