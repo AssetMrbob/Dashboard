@@ -4,7 +4,7 @@ import { todayWib } from "@/lib/date";
 import { formatLongDate } from "@/lib/date";
 import { loadTodoV3 } from "@/lib/todo-v3-loader";
 import { TodoV3Board } from "@/components/spv3/todo-v3-board";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppShell } from "@/components/spv3/app-shell";
 import "@/components/spv3/theme.css";
 
 export const metadata = { title: "To-do V3 — Pratinjau Phase 07A" };
@@ -50,13 +50,8 @@ export default async function TodoV3PreviewPage({
   const isOwn = data.me.id === data.target.id;
 
   return (
-    <TooltipProvider>
-      <div
-        data-spv3={isDark ? "dark" : "light"}
-        className="min-h-screen bg-[var(--s3-canvas)] text-[var(--s3-text)]"
-        style={{ fontFamily: "var(--font-geist-sans, sans-serif)" }}
-      >
-        <div className="max-w-6xl mx-auto px-4 py-8 sm:px-6">
+    <AppShell role={profile.role} activeHref="/todo" initialTheme={isDark ? "dark" : "light"}>
+        <div className="w-full max-w-6xl mx-auto py-5">
 
           {/* ── Page Header ──────────────────────────────────────────────── */}
           <div className="mb-6">
@@ -107,7 +102,6 @@ export default async function TodoV3PreviewPage({
             isLive={true}
           />
         </div>
-      </div>
-    </TooltipProvider>
+    </AppShell>
   );
 }

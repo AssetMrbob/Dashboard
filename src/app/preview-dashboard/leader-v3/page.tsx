@@ -148,13 +148,6 @@ export default async function LeaderV3Page({
     <LeaderDashboard
       initialData={fixtureData}
       initialTheme={initialTheme}
-      onSwitchFixtureTeam={(slug) => {
-        if (typeof window !== "undefined") {
-          const url = new URL(window.location.href);
-          url.searchParams.set("tim", slug);
-          window.location.href = url.toString();
-        }
-      }}
     />
   );
 }

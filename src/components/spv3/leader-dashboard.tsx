@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -23,18 +24,16 @@ import type { MemberStat } from "./stats";
 export interface LeaderDashboardProps {
   initialData: LeaderDashboardData;
   initialTheme?: "light" | "dark";
-  onSwitchFixtureTeam?: (slug: "sosmed" | "marketing") => void;
 }
 
 function LeaderDashboardInner({
   data,
   initialTheme = "light",
-  onSwitchFixtureTeam,
 }: {
   data: LeaderDashboardData;
   initialTheme?: "light" | "dark";
-  onSwitchFixtureTeam?: (slug: "sosmed" | "marketing") => void;
 }) {
+  const router = useRouter();
   const detail = useDetail();
   const reduce = useReducedMotion();
   const [filterStatus, setFilterStatus] = React.useState<"all" | "missing" | "low_disc">("all");
@@ -50,6 +49,12 @@ function LeaderDashboardInner({
   }, [members, filterStatus]);
 
   const sectionAnim = reduce ? {} : { variants: fadeUp };
+  const switchFixtureTeam = (slug: "sosmed" | "marketing") => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", "fixture");
+    url.searchParams.set("tim", slug);
+    router.push(`${url.pathname}${url.search}`);
+  };
 
   const periodLabel = data.period
     ? `Periode ${dayLabel(data.period.start_date, { day: "numeric", month: "short" })} – ${dayLabel(
@@ -71,11 +76,11 @@ function LeaderDashboardInner({
             <span>
               <strong>MODE CONTOH LEADER TIM:</strong> Menampilkan antarmuka operasional khusus Tim {team.name}.
             </span>
-            {onSwitchFixtureTeam && (
+            {isFixture && (
               <div className="inline-flex rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-0.5 text-[11px]">
                 <button
                   type="button"
-                  onClick={() => onSwitchFixtureTeam("sosmed")}
+                  onClick={() => switchFixtureTeam("sosmed")}
                   className={cn(
                     "rounded-md px-2.5 py-0.5 font-semibold transition-colors cursor-pointer",
                     fixtureTeamSlug === "sosmed"
@@ -87,7 +92,7 @@ function LeaderDashboardInner({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSwitchFixtureTeam("marketing")}
+                  onClick={() => switchFixtureTeam("marketing")}
                   className={cn(
                     "rounded-md px-2.5 py-0.5 font-semibold transition-colors cursor-pointer",
                     fixtureTeamSlug === "marketing"
@@ -123,7 +128,7 @@ function LeaderDashboardInner({
 
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-[var(--s3-nested)] px-3 py-1 text-[12px] font-semibold text-[var(--s3-muted)]">
-              WIB {data.nowTime}
+              {data.nowTime}
             </span>
           </div>
         </motion.header>
@@ -448,7 +453,6 @@ function LeaderDashboardInner({
 export function LeaderDashboard({
   initialData,
   initialTheme = "light",
-  onSwitchFixtureTeam,
 }: LeaderDashboardProps) {
   // Bentuk adapter value untuk SpvDataProvider agar modal SPV yang sudah ada dapat dikonsumsi langsung
   const contextValue: SpvDataContextValue = React.useMemo(() => {
@@ -490,7 +494,6 @@ export function LeaderDashboard({
         <LeaderDashboardInner
           data={initialData}
           initialTheme={initialTheme}
-          onSwitchFixtureTeam={onSwitchFixtureTeam}
         />
       </DetailProvider>
     </SpvDataProvider>

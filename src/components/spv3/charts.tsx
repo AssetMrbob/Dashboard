@@ -23,7 +23,7 @@ export function SmoothAreaChart({
   const reduce = useReducedMotion();
   const id = React.useId().replace(/:/g, "");
   const lastTouch = React.useRef<number | null>(null);
-  const config: ChartConfig = { [yKey]: { label, color: "var(--s3-brand)" } };
+  const config: ChartConfig = { [yKey]: { label, color: "var(--s3-chart)" } };
   return (
     <div role="img" aria-label={ariaLabel}>
       <ChartContainer config={config} style={{ height }} className={onPointClick ? "[&_.recharts-surface]:cursor-pointer" : undefined}>
@@ -42,8 +42,8 @@ export function SmoothAreaChart({
         >
           <defs>
             <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--s3-brand)" stopOpacity={0.26} />
-              <stop offset="100%" stopColor="var(--s3-brand)" stopOpacity={0} />
+              <stop offset="0%" stopColor="var(--s3-chart)" stopOpacity={0.26} />
+              <stop offset="100%" stopColor="var(--s3-chart)" stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} strokeDasharray="0" />
@@ -58,7 +58,7 @@ export function SmoothAreaChart({
             )}
           />
           <Area
-            dataKey={yKey} type="monotone" stroke="var(--s3-brand)" strokeWidth={3} fill={`url(#fill-${id})`}
+            dataKey={yKey} type="monotone" stroke="var(--s3-chart)" strokeWidth={3} fill={`url(#fill-${id})`}
             dot={false} activeDot={{ r: 6, fill: "var(--s3-action)", stroke: "var(--s3-card)", strokeWidth: 3 }}
             isAnimationActive={!reduce} animationDuration={DUR.chart} animationEasing="ease-out"
           />

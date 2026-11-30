@@ -153,13 +153,6 @@ export default async function StaffV3Page({
     <StaffDashboard
       initialData={fixtureData}
       initialTheme={initialTheme}
-      onSwitchFixtureMember={(id) => {
-        if (typeof window !== "undefined") {
-          const url = new URL(window.location.href);
-          url.searchParams.set("u", id);
-          window.location.href = url.toString();
-        }
-      }}
     />
   );
 }

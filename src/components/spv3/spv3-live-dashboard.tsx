@@ -2,34 +2,12 @@
 
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
-import {
-  BadgeCheck,
-  BookOpen,
-  CalendarDays,
-  ChartNoAxesCombined,
-  ClipboardList,
-  Ellipsis,
-  FileText,
-  Flag,
-  House,
-  ListTodo,
-  Moon,
-  Send,
-  Settings,
-  ShieldCheck,
-  Sun,
-  Target,
-  Trophy,
-  Users,
-} from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
-import type { SpvDashboardData, SpvMemberStat } from "@/lib/spv-live-types";
+import type { SpvDashboardData } from "@/lib/spv-live-types";
 import { SpvDataProvider } from "./data-context";
 import { CircularProgress } from "./circular-progress";
 import { Sparkline } from "./sparkline";
@@ -40,99 +18,24 @@ import { ReportingTimeline } from "./reporting-timeline";
 import { DisciplineComparison } from "./discipline-comparison";
 import { OptionSelect } from "./filters";
 import { MobileBottomNav } from "./mobile-bottom-nav";
+import { DesktopRail } from "./desktop-rail";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { fadeUp, stagger } from "./motion";
 import { dayLabel, hhmm, disciplineLabel } from "./stats";
 
-/* Navigasi Rail Desktop */
-const NAV_MAIN = [
-  { href: "/", label: "Dashboard Tim", icon: House },
-  { href: "/todo", label: "To-do", icon: ListTodo },
-  { href: "/laporan", label: "Laporan Tim", icon: Send },
-  { href: "/target-kpi", label: "Target KPI", icon: Target },
-  { href: "/kalender", label: "Kalender Konten", icon: CalendarDays },
-  { href: "/qc", label: "Quality Control", icon: ShieldCheck },
-  { href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined },
-  { href: "/anggota", label: "Anggota", icon: Users },
-  { href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck },
-  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-];
-
-const NAV_MORE = [
-  { href: "/target-mingguan", label: "Target Mingguan", icon: Flag },
-  { href: "/request", label: "Request Marketing", icon: ClipboardList },
-  { href: "/naskah", label: "Buat Naskah", icon: FileText },
-  { href: "/validasi", label: "Validasi KPI", icon: BadgeCheck },
-  { href: "/panduan", label: "Panduan KPI", icon: BookOpen },
-  { href: "/pengaturan", label: "Pengaturan", icon: Settings },
-];
-
 function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; onNav: (label: string) => void }) {
-  const item =
-    "s3-focus grid size-11 shrink-0 place-items-center rounded-[14px] transition-colors duration-150 cursor-pointer";
   return (
-    <nav
-      aria-label="Menu utama"
-      className="s3-surface z-20 hidden shrink-0 gap-1 p-2 md:sticky md:top-4 md:flex md:flex-col md:self-start"
-    >
-      {NAV_MAIN.map((n, i) => (
-        <Tooltip key={n.href}>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label={n.label}
-              aria-current={i === 0 ? "page" : undefined}
-              onClick={() => i && onNav(n.label)}
-              className={cn(
-                item,
-                i === 0
-                  ? "bg-[var(--s3-action)] text-[var(--s3-on-action)]"
-                  : "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"
-              )}
-            >
-              <n.icon className="size-5" strokeWidth={1.8} aria-hidden />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right">{n.label}</TooltipContent>
-        </Tooltip>
-      ))}
-      <Popover>
-        <PopoverTrigger
-          className={cn(item, "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]")}
-          aria-label="Menu lainnya"
-        >
-          <Ellipsis className="size-5" aria-hidden />
-        </PopoverTrigger>
-        <PopoverContent side="right" className="w-[220px]">
-          {NAV_MORE.map((n) => (
-            <button
-              key={n.href}
-              type="button"
-              onClick={() => onNav(n.label)}
-              className="s3-focus flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium hover:bg-[var(--s3-nested)]"
-            >
-              <n.icon className="size-4 text-[var(--s3-muted)]" aria-hidden />
-              {n.label}
-            </button>
-          ))}
-        </PopoverContent>
-      </Popover>
-      <span className="md:mt-auto" />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onTheme}
-            aria-label={dark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
-            className={cn(item, "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]")}
-          >
-            {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="right">{dark ? "Mode terang" : "Mode gelap"}</TooltipContent>
-      </Tooltip>
-    </nav>
+    <div className="hidden w-[62px] shrink-0 md:block">
+      <DesktopRail
+        role="super_admin"
+        compactInset
+        activeHref="/"
+        dark={dark}
+        onTheme={onTheme}
+        onNav={(item) => { if (item.href !== "/") onNav(item.label); }}
+      />
+    </div>
   );
 }
 

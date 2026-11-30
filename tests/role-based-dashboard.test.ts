@@ -69,7 +69,7 @@ describe("PHASE 08: ROLE-BASED DASHBOARD (LEADER & STAFF)", () => {
       const leaderData = loadLeaderFixture("sosmed");
       // leaderData hanya memiliki team tunggal, bukan daftar cross-team comparison
       expect(leaderData.team.slug).toBe("sosmed");
-      expect((leaderData as Record<string, unknown>).teamSummaries).toBeUndefined();
+      expect("teamSummaries" in leaderData).toBe(false);
     });
 
     it("Wawasan deterministik Leader hanya menganalisis fakta tim yang bersangkutan", () => {

@@ -26,7 +26,7 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { DesktopRail, type NavItemDef } from "./desktop-rail";
+import { DesktopRail, getRoleNavItems, type NavItemDef } from "./desktop-rail";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import type { Role } from "@/lib/types";
 
@@ -62,13 +62,30 @@ export function AppShell({
   const handleNav = React.useCallback(
     (item: NavItemDef | string) => {
       const label = typeof item === "string" ? item : item.label;
-      const href = typeof item === "string" ? undefined : item.href;
-      const previewHref = typeof item === "string" ? undefined : item.previewHref;
 
       if (label === "Lainnya") {
         setMoreOpen(true);
         return;
       }
+
+      const mobileHref: Record<string, string> = {
+        Beranda: "/",
+        "Dashboard Saya": "/",
+        "Dashboard Tim": "/",
+        "To-do": "/todo",
+        Laporan: "/laporan",
+        "Laporan Harian": "/laporan",
+        "Laporan Tim": "/laporan",
+        Kalender: "/kalender",
+        "Kalender Konten": "/kalender",
+        Target: "/target-kpi",
+        "Target KPI": "/target-kpi",
+      };
+      const navItem = typeof item === "string"
+        ? getRoleNavItems(role, teamSlug).mainItems.find((entry) => entry.href === mobileHref[item])
+        : item;
+      const href = navItem?.href;
+      const previewHref = navItem?.previewHref;
 
       // Jika ada previewHref khusus dan kita berada dalam mode preview
       if (isPreview && previewHref) {
@@ -90,7 +107,7 @@ export function AppShell({
         setNavNotice(`Navigasi ke "${label}" (dalam pengembangan)`);
       }
     },
-    [isPreview, router]
+    [isPreview, role, router, teamSlug]
   );
 
   const isMember = role === "member";
@@ -150,14 +167,16 @@ export function AppShell({
         {banner}
 
         <div className="mx-auto flex max-w-[1360px] gap-4 p-3 md:p-6 max-md:flex-col pb-24 md:pb-6">
-          <DesktopRail
-            role={role}
-            teamSlug={teamSlug}
-            activeHref={activeHref}
-            dark={dark}
-            onTheme={toggleTheme}
-            onNav={handleNav}
-          />
+          <div className="hidden w-[62px] shrink-0 md:block">
+            <DesktopRail
+              role={role}
+              teamSlug={teamSlug}
+              activeHref={activeHref}
+              dark={dark}
+              onTheme={toggleTheme}
+              onNav={handleNav}
+            />
+          </div>
 
           <main className="flex min-w-0 flex-1 flex-col gap-4">
             {children}

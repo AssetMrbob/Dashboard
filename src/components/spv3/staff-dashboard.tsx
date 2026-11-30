@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import {
   AlertCircle,
@@ -36,14 +37,13 @@ import { grade } from "@/lib/skor";
 export interface StaffDashboardProps {
   initialData: StaffDashboardData;
   initialTheme?: "light" | "dark";
-  onSwitchFixtureMember?: (memberId: string) => void;
 }
 
 export function StaffDashboard({
   initialData,
   initialTheme = "light",
-  onSwitchFixtureMember,
 }: StaffDashboardProps) {
+  const router = useRouter();
   const reduce = useReducedMotion();
   const [data, setData] = React.useState<StaffDashboardData>(initialData);
 
@@ -74,6 +74,12 @@ export function StaffDashboard({
   } = data;
 
   const sectionAnim = reduce ? {} : { variants: fadeUp };
+  const switchFixtureMember = (memberId: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", "fixture");
+    url.searchParams.set("u", memberId);
+    router.push(`${url.pathname}${url.search}`);
+  };
 
   // Hitung grade resmi skor KPI
   const kpiGrade = summary.overallKpiScore !== null ? grade(summary.overallKpiScore) : null;
@@ -104,11 +110,11 @@ export function StaffDashboard({
               <strong>MODE CONTOH RUANG KERJA STAF:</strong> Menampilkan simulasi dashboard produktivitas pribadi untuk{" "}
               <strong>{profile.nickname}</strong> ({profile.job_title}).
             </span>
-            {onSwitchFixtureMember && (
+            {isFixture && (
               <div className="inline-flex rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-0.5 text-[11px]">
                 <button
                   type="button"
-                  onClick={() => onSwitchFixtureMember("m-a")}
+                  onClick={() => switchFixtureMember("m-a")}
                   className={cn(
                     "rounded-md px-2 py-0.5 font-semibold transition-colors cursor-pointer",
                     fixtureMemberId === "m-a"
@@ -120,7 +126,7 @@ export function StaffDashboard({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSwitchFixtureMember("m-b")}
+                  onClick={() => switchFixtureMember("m-b")}
                   className={cn(
                     "rounded-md px-2 py-0.5 font-semibold transition-colors cursor-pointer",
                     fixtureMemberId === "m-b"
@@ -132,7 +138,7 @@ export function StaffDashboard({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSwitchFixtureMember("m-c")}
+                  onClick={() => switchFixtureMember("m-c")}
                   className={cn(
                     "rounded-md px-2 py-0.5 font-semibold transition-colors cursor-pointer",
                     fixtureMemberId === "m-c"
@@ -144,7 +150,7 @@ export function StaffDashboard({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSwitchFixtureMember("m-f")}
+                  onClick={() => switchFixtureMember("m-f")}
                   className={cn(
                     "rounded-md px-2 py-0.5 font-semibold transition-colors cursor-pointer",
                     fixtureMemberId === "m-f"
@@ -184,7 +190,7 @@ export function StaffDashboard({
 
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-[var(--s3-nested)] px-3 py-1 text-[12px] font-semibold text-[var(--s3-muted)]">
-              WIB {nowTime}
+              {nowTime}
             </span>
           </div>
         </motion.header>

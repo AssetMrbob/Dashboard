@@ -15,6 +15,7 @@ export function DesktopRail({
   teamSlug,
   activeHref = "/",
   dark,
+  compactInset = false,
   onTheme,
   onNav,
 }: {
@@ -22,6 +23,7 @@ export function DesktopRail({
   teamSlug?: string;
   activeHref?: string;
   dark: boolean;
+  compactInset?: boolean;
   onTheme: () => void;
   onNav?: (item: NavItemDef) => void;
 }) {
@@ -36,8 +38,14 @@ export function DesktopRail({
   return (
     <nav
       aria-label="Menu utama"
-      className="s3-surface z-20 hidden shrink-0 gap-1 p-2 md:sticky md:top-4 md:flex md:flex-col md:self-start"
+      className={cn(
+        "s3-surface fixed top-4 bottom-4 z-20 hidden h-[calc(100dvh-32px)] w-[62px] flex-col p-2 md:flex",
+        compactInset
+          ? "md:left-[max(16px,calc((100vw-1360px)/2+16px))]"
+          : "md:left-[max(24px,calc((100vw-1360px)/2+24px))]"
+      )}
     >
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
       {mainItems.map((n) => {
         const isActive = activeHref === n.href || (n.previewHref && activeHref === n.previewHref);
         const Icon = n.icon;
@@ -88,8 +96,7 @@ export function DesktopRail({
           })}
         </PopoverContent>
       </Popover>
-
-      <span className="md:mt-auto" />
+      </div>
 
       <Tooltip>
         <TooltipTrigger asChild>
