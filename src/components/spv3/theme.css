@@ -1,0 +1,88 @@
+/* =====================================================================
+   Token tema SPV v3 (Creative Marketing Dashboard)
+   Satu sumber warna untuk semua komponen shadcn/ui kustom di prototipe ini.
+   Dipasang lewat atribut di <html data-spv3="light|dark"> supaya isi yang
+   dirender lewat portal (Dialog, Select, Popover, Tooltip) ikut mendapat token.
+   ===================================================================== */
+[data-spv3] {
+  --s3-canvas: #f3f5f6;
+  --s3-card: #ffffff;
+  --s3-nested: #f5f7f8;
+  --s3-border: #e8ecef;
+  --s3-text: #18181b;
+  --s3-muted: #71717a;
+  --s3-action: #08778d;
+  --s3-action-hover: #076579;
+  --s3-on-action: #ffffff;
+  --s3-brand: #08afcb;
+  --s3-brand-2: #5ccfe0;
+  --s3-brand-3: #a6e6ef;
+  --s3-brand-4: #d4f3f8;
+  --s3-soft: #e6f7fa;
+  --s3-track: #e3eef1;
+  --s3-warn: #b45309;
+  --s3-warn-soft: #fdf0dc;
+  --s3-warn-fill: #f2b65c;
+  --s3-bad: #b42318;
+  --s3-bad-soft: #fdecea;
+  --s3-ok: #15803d;
+  --s3-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 6px 18px -8px rgb(24 24 27 / 0.12);
+  --s3-shadow-hover: 0 2px 4px rgb(24 24 27 / 0.05), 0 14px 30px -12px rgb(8 119 141 / 0.28);
+  --s3-overlay: rgb(15 18 20 / 0.45);
+  --s3-radius: 20px;
+  --s3-radius-sm: 14px;
+  color-scheme: light;
+}
+[data-spv3="dark"] {
+  --s3-canvas: #121416;
+  --s3-card: #1d2024;
+  --s3-nested: #25292e;
+  --s3-border: #2c3035;
+  --s3-text: #f4f4f5;
+  --s3-muted: #a6aab4;
+  --s3-action: #67d6e8;
+  --s3-action-hover: #8fe2ef;
+  --s3-on-action: #0b1a1d;
+  --s3-brand: #08afcb;
+  --s3-brand-2: #3fb8cc;
+  --s3-brand-3: #2a7f8e;
+  --s3-brand-4: #1f4f58;
+  --s3-soft: rgb(8 175 203 / 0.16);
+  --s3-track: #2e3338;
+  --s3-warn: #f5b754;
+  --s3-warn-soft: rgb(245 183 84 / 0.14);
+  --s3-warn-fill: #c98a2b;
+  --s3-bad: #f08a7e;
+  --s3-bad-soft: rgb(240 138 126 / 0.14);
+  --s3-ok: #5be08c;
+  --s3-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 20px -12px rgb(0 0 0 / 0.6);
+  --s3-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 16px 32px -14px rgb(0 0 0 / 0.7);
+  --s3-overlay: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+/* Permukaan dasar (dipakai Card dan komponen lain, jangan diulang di tempat lain) */
+.s3-surface {
+  background: var(--s3-card);
+  border: 1px solid var(--s3-border);
+  border-radius: var(--s3-radius);
+  box-shadow: var(--s3-shadow);
+  color: var(--s3-text);
+}
+.s3-nested {
+  background: var(--s3-nested);
+  border: 1px solid var(--s3-border);
+  border-radius: var(--s3-radius-sm);
+}
+.s3-focus:focus-visible {
+  outline: 3px solid var(--s3-brand);
+  outline-offset: 2px;
+}
+.s3-tnum { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-spv3] *, [data-spv3] *::before, [data-spv3] *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
