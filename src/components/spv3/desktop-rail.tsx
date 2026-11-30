@@ -1,0 +1,109 @@
+"use client";
+
+import * as React from "react";
+import { Ellipsis, Sun, Moon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { Role } from "@/lib/types";
+import { getRoleNavItems, type NavItemDef } from "@/lib/role-nav";
+
+export { getRoleNavItems, type NavItemDef };
+
+export function DesktopRail({
+  role = "super_admin",
+  teamSlug,
+  activeHref = "/",
+  dark,
+  onTheme,
+  onNav,
+}: {
+  role?: Role;
+  teamSlug?: string;
+  activeHref?: string;
+  dark: boolean;
+  onTheme: () => void;
+  onNav?: (item: NavItemDef) => void;
+}) {
+  const { mainItems, moreItems } = React.useMemo(
+    () => getRoleNavItems(role, teamSlug),
+    [role, teamSlug]
+  );
+
+  const itemClass =
+    "s3-focus grid size-11 shrink-0 place-items-center rounded-[14px] transition-colors duration-150 cursor-pointer";
+
+  return (
+    <nav
+      aria-label="Menu utama"
+      className="s3-surface z-20 hidden shrink-0 gap-1 p-2 md:sticky md:top-4 md:flex md:flex-col md:self-start"
+    >
+      {mainItems.map((n) => {
+        const isActive = activeHref === n.href || (n.previewHref && activeHref === n.previewHref);
+        const Icon = n.icon;
+        return (
+          <Tooltip key={n.href}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={n.label}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => onNav?.(n)}
+                className={cn(
+                  itemClass,
+                  isActive
+                    ? "bg-[var(--s3-action)] text-[var(--s3-on-action)]"
+                    : "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"
+                )}
+              >
+                <Icon className="size-5" strokeWidth={1.8} aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{n.label}</TooltipContent>
+          </Tooltip>
+        );
+      })}
+
+      <Popover>
+        <PopoverTrigger
+          className={cn(itemClass, "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]")}
+          aria-label="Menu lainnya"
+        >
+          <Ellipsis className="size-5" aria-hidden />
+        </PopoverTrigger>
+        <PopoverContent side="right" className="w-[220px] p-1.5">
+          {moreItems.map((n) => {
+            const MoreIcon = n.icon;
+            return (
+              <button
+                key={n.href}
+                type="button"
+                onClick={() => onNav?.(n)}
+                className="s3-focus flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-[var(--s3-text)] hover:bg-[var(--s3-nested)]"
+              >
+                <MoreIcon className="size-4 text-[var(--s3-muted)]" aria-hidden />
+                <span>{n.label}</span>
+              </button>
+            );
+          })}
+        </PopoverContent>
+      </Popover>
+
+      <span className="md:mt-auto" />
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={onTheme}
+            aria-label={dark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+            className={cn(itemClass, "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]")}
+          >
+            {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right">{dark ? "Mode terang" : "Mode gelap"}</TooltipContent>
+      </Tooltip>
+    </nav>
+  );
+}

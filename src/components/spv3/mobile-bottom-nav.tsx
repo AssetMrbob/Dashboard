@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { House, ListTodo, Send, CalendarDays, Ellipsis, type LucideIcon } from "lucide-react";
+import { House, ListTodo, Send, CalendarDays, Target, Ellipsis, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Role } from "@/lib/types";
 
 export type NavItem = {
   label: string;
@@ -13,20 +14,32 @@ export type NavItem = {
 
 export function MobileBottomNav({
   activeTab = "Beranda",
+  role = "super_admin",
   onNav,
   onOpenMore,
 }: {
   activeTab?: string;
+  role?: Role;
   onNav?: (label: string) => void;
   onOpenMore?: () => void;
 }) {
-  const items: NavItem[] = [
-    { label: "Beranda", icon: House, active: activeTab === "Beranda", onClick: () => onNav?.("Beranda") },
-    { label: "To-do", icon: ListTodo, active: activeTab === "To-do", onClick: () => onNav?.("To-do") },
-    { label: "Laporan", icon: Send, active: activeTab === "Laporan Tim", onClick: () => onNav?.("Laporan Tim") },
-    { label: "Kalender", icon: CalendarDays, active: activeTab === "Kalender Konten", onClick: () => onNav?.("Kalender Konten") },
-    { label: "Lainnya", icon: Ellipsis, active: activeTab === "Lainnya", onClick: () => onOpenMore?.() },
-  ];
+  const isMember = role === "member";
+
+  const items: NavItem[] = isMember
+    ? [
+        { label: "Beranda", icon: House, active: activeTab === "Beranda" || activeTab === "Dashboard Saya", onClick: () => onNav?.("Dashboard Saya") },
+        { label: "To-do", icon: ListTodo, active: activeTab === "To-do", onClick: () => onNav?.("To-do") },
+        { label: "Laporan", icon: Send, active: activeTab === "Laporan Harian" || activeTab === "Laporan", onClick: () => onNav?.("Laporan Harian") },
+        { label: "Target", icon: Target, active: activeTab === "Target KPI" || activeTab === "Target", onClick: () => onNav?.("Target KPI") },
+        { label: "Lainnya", icon: Ellipsis, active: activeTab === "Lainnya", onClick: () => onOpenMore?.() },
+      ]
+    : [
+        { label: "Beranda", icon: House, active: activeTab === "Beranda" || activeTab === "Dashboard Tim", onClick: () => onNav?.("Dashboard Tim") },
+        { label: "To-do", icon: ListTodo, active: activeTab === "To-do", onClick: () => onNav?.("To-do") },
+        { label: "Laporan", icon: Send, active: activeTab === "Laporan Tim" || activeTab === "Laporan", onClick: () => onNav?.("Laporan Tim") },
+        { label: "Kalender", icon: CalendarDays, active: activeTab === "Kalender Konten" || activeTab === "Kalender", onClick: () => onNav?.("Kalender Konten") },
+        { label: "Lainnya", icon: Ellipsis, active: activeTab === "Lainnya", onClick: () => onOpenMore?.() },
+      ];
 
   return (
     <nav

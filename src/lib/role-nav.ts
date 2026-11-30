@@ -1,0 +1,98 @@
+import {
+  House,
+  ListTodo,
+  Send,
+  Target,
+  CalendarDays,
+  ShieldCheck,
+  ChartNoAxesCombined,
+  Users,
+  BadgeCheck,
+  Trophy,
+  Flag,
+  ClipboardList,
+  FileText,
+  BookOpen,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
+import type { Role } from "@/lib/types";
+
+export type NavItemDef = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  previewHref?: string;
+  roles?: Role[];
+  teams?: ("sosmed" | "marketing")[];
+};
+
+export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string) {
+  const isMember = role === "member";
+  const isLeader = role === "leader";
+  const isSosmed = !teamSlug || teamSlug === "sosmed";
+
+  const mainItems: NavItemDef[] = [
+    {
+      href: "/",
+      label: isMember ? "Dashboard Saya" : "Dashboard Tim",
+      icon: House,
+      previewHref: isMember
+        ? "/preview-dashboard/staff-v3"
+        : isLeader
+        ? "/preview-dashboard/leader-v3"
+        : "/preview-dashboard/spv-v3",
+    },
+    {
+      href: "/todo",
+      label: "To-do",
+      icon: ListTodo,
+      previewHref: "/preview-dashboard/todo-v3",
+    },
+    {
+      href: "/laporan",
+      label: isMember ? "Laporan Harian" : "Laporan Tim",
+      icon: Send,
+    },
+    {
+      href: "/target-kpi",
+      label: "Target KPI",
+      icon: Target,
+    },
+  ];
+
+  if (!isMember) {
+    if (isSosmed) {
+      mainItems.push({ href: "/kalender", label: "Kalender Konten", icon: CalendarDays });
+    }
+    mainItems.push({ href: "/qc", label: "Quality Control", icon: ShieldCheck });
+    if (isSosmed) {
+      mainItems.push({ href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined });
+    }
+    mainItems.push({ href: "/anggota", label: "Anggota", icon: Users });
+    mainItems.push({ href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck });
+  } else {
+    mainItems.push({ href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck });
+    mainItems.push({ href: "/leaderboard", label: "Leaderboard", icon: Trophy });
+    if (isSosmed) {
+      mainItems.push({ href: "/kalender", label: "Kalender Konten", icon: CalendarDays });
+    }
+    mainItems.push({ href: "/qc", label: "Quality Control", icon: ShieldCheck });
+  }
+
+  const moreItems: NavItemDef[] = [
+    { href: "/target-mingguan", label: "Target Mingguan", icon: Flag },
+    { href: "/request", label: "Request Marketing", icon: ClipboardList },
+    { href: "/naskah", label: "Buat Naskah", icon: FileText },
+  ];
+
+  if (!isMember) {
+    moreItems.push({ href: "/validasi", label: "Validasi KPI", icon: BadgeCheck });
+    moreItems.push({ href: "/leaderboard", label: "Leaderboard", icon: Trophy });
+  }
+
+  moreItems.push({ href: "/panduan", label: "Panduan KPI", icon: BookOpen });
+  moreItems.push({ href: "/pengaturan", label: "Pengaturan", icon: Settings });
+
+  return { mainItems, moreItems };
+}
