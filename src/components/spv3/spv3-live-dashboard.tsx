@@ -26,16 +26,13 @@ import { dayLabel, hhmm, disciplineLabel } from "./stats";
 
 function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; onNav: (label: string) => void }) {
   return (
-    <div className="hidden w-[62px] shrink-0 md:block">
       <DesktopRail
         role="super_admin"
-        compactInset
         activeHref="/"
         dark={dark}
         onTheme={onTheme}
         onNav={(item) => { if (item.href !== "/") onNav(item.label); }}
       />
-    </div>
   );
 }
 
@@ -105,7 +102,7 @@ function LiveOverview({
     : `Bulan Berjalan`;
 
   return (
-    <div className="mx-auto flex max-w-[1360px] gap-4 max-md:flex-col">
+    <div className="s3-shell-layout s3-shell-layout--standalone">
       <Rail dark={dark} onTheme={onTheme} onNav={(l) => setNotice(l)} />
       <motion.main initial="hidden" animate="show" variants={stagger} className="flex min-w-0 flex-1 flex-col gap-4">
         {/* 1. Header Judul & Status Live */}
@@ -118,7 +115,7 @@ function LiveOverview({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action)]">
+            <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action-text)]">
               DATA AKTUAL (LIVE)
             </span>
           </div>
@@ -249,7 +246,7 @@ function LiveOverview({
             suffix="%"
             onOpen={() => open({ kind: "discipline" })}
             indicator={
-              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action)]">
+              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action-text)]">
                 {disciplineLabel(activeSummary.discipline)}
               </span>
             }
@@ -552,7 +549,7 @@ export function Spv3LiveDashboard({
         >
           <div
             data-spv3={dark ? "dark" : "light"}
-            className="min-h-dvh bg-[var(--s3-canvas)] p-3 font-sans text-[var(--s3-text)] transition-colors duration-200 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-4 md:p-4 [padding-left:max(0.75rem,env(safe-area-inset-left))] [padding-right:max(0.75rem,env(safe-area-inset-right))]"
+            className="min-h-dvh bg-[var(--s3-canvas)] p-3 font-sans text-[var(--s3-text)] transition-colors duration-200 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-0"
           >
             <LiveOverview data={data} dark={dark} onTheme={() => setDark((d) => !d)} />
             <DetailHost />

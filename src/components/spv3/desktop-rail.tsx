@@ -15,7 +15,6 @@ export function DesktopRail({
   teamSlug,
   activeHref = "/",
   dark,
-  compactInset = false,
   onTheme,
   onNav,
 }: {
@@ -23,7 +22,6 @@ export function DesktopRail({
   teamSlug?: string;
   activeHref?: string;
   dark: boolean;
-  compactInset?: boolean;
   onTheme: () => void;
   onNav?: (item: NavItemDef) => void;
 }) {
@@ -38,12 +36,7 @@ export function DesktopRail({
   return (
     <nav
       aria-label="Menu utama"
-      className={cn(
-        "s3-surface fixed top-4 bottom-4 z-20 hidden h-[calc(100dvh-32px)] w-[62px] flex-col p-2 md:flex",
-        compactInset
-          ? "md:left-[max(16px,calc((100vw-1360px)/2+16px))]"
-          : "md:left-[max(24px,calc((100vw-1360px)/2+24px))]"
-      )}
+      className="s3-surface s3-desktop-rail z-20 hidden flex-col p-2 md:flex"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
       {mainItems.map((n) => {

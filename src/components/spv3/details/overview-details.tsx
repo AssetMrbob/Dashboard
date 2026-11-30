@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { MEMBERS, REPORTS, TEAMS, TODAY, TODOS, type FxTodo } from "../fixtures";
-import { ALL, OUTPUTS, IDEAS, PENDING, STATS, TEAM_SUMMARY, dayLabel, hhmm, minutesLate, trend } from "../stats";
+import { ALL, IDEAS, PENDING, STATS, TEAM_SUMMARY, dayLabel, hhmm, minutesLate, trend } from "../stats";
+import { OUTPUT_SEGMENTS, outputSlices } from "../output-slices";
 import { pendingWaitHours } from "../insights";
 import { SmoothAreaChart, SimpleBarChart, DonutChart } from "../charts";
 import { CircularProgress } from "../circular-progress";
@@ -29,14 +30,14 @@ export function MemberLink({ id }: { id: string }) {
   const m = spv?.members.find((x) => x.id === id);
   const name = m?.nickname ?? "?";
   return (
-    <button type="button" onClick={() => open({ kind: "member", id })} className="s3-focus flex cursor-pointer items-center gap-2 rounded-lg text-left font-semibold hover:text-[var(--s3-action)]">
+    <button type="button" onClick={() => open({ kind: "member", id })} className="s3-focus flex cursor-pointer items-center gap-2 rounded-lg text-left font-semibold hover:text-[var(--s3-action-text)]">
       <Avatar name={name} size={26} />{name}
     </button>
   );
 }
 
 function TodoStatus({ t }: { t: FxTodo }) {
-  if (t.done) return <span className="flex items-center gap-1.5"><Check className="size-4 text-[var(--s3-action)]" aria-hidden />Selesai</span>;
+  if (t.done) return <span className="flex items-center gap-1.5"><Check className="size-4 text-[var(--s3-action-text)]" aria-hidden />Selesai</span>;
   if (t.progress > 0) return <span className="flex items-center gap-1.5"><Circle className="size-4 text-[var(--s3-brand)]" aria-hidden />Berjalan</span>;
   return <span className="flex items-center gap-1.5 text-[var(--s3-muted)]"><Circle className="size-4" aria-hidden />Belum mulai</span>;
 }
@@ -210,15 +211,6 @@ export function DisciplineDetail() {
 }
 
 /* ---------- Komposisi output ---------- */
-const OUT_SEG = [
-  { key: "disetujui", label: "Di-ACC", color: "var(--s3-action)" },
-  { key: "menunggu", label: "Menunggu ACC", color: "var(--s3-brand)" },
-  { key: "ditolak", label: "Ditolak", color: "var(--s3-brand-3)" },
-  { key: "tidak_perlu", label: "Tanpa ACC", color: "var(--s3-brand-4)" },
-] as const;
-export function outputSlices() {
-  return OUT_SEG.map((s) => ({ ...s, value: OUTPUTS.filter((o) => o.approval === s.key).length }));
-}
 const QC_LABEL: Record<string, string> = { acc: "QC ACC", revisi: "Revisi", menunggu: "Menunggu QC", ditolak: "Ditolak QC" };
 const JENIS: Record<string, string> = { no_revisi: "tanpa revisi", minor: "revisi minor", major: "revisi mayor" };
 
@@ -233,7 +225,7 @@ export function OutputTable({ rows }: { rows: FxTodo[] }) {
           <TableCell>{o.output_type}</TableCell>
           <TableCell><MemberLink id={o.user_id} /></TableCell>
           <TableCell className="s3-tnum whitespace-nowrap">{short(o.date)}</TableCell>
-          <TableCell><Pill tone={o.approval === "disetujui" ? "brand" : o.approval === "menunggu" ? "warn" : o.approval === "ditolak" ? "bad" : "neutral"}>{OUT_SEG.find((s) => s.key === o.approval)?.label}</Pill></TableCell>
+          <TableCell><Pill tone={o.approval === "disetujui" ? "brand" : o.approval === "menunggu" ? "warn" : o.approval === "ditolak" ? "bad" : "neutral"}>{OUTPUT_SEGMENTS.find((s) => s.key === o.approval)?.label}</Pill></TableCell>
           <TableCell className="whitespace-nowrap">{o.qc ? <>{QC_LABEL[o.qc.status]}{o.qc.jenis ? <span className="text-[var(--s3-muted)]"> · {JENIS[o.qc.jenis]}</span> : null}</> : <span className="text-[var(--s3-muted)]">Tidak lewat QC</span>}</TableCell>
         </TableRow>
       ))}</TableBody>

@@ -69,6 +69,7 @@ export type TodoV3BoardProps = {
   projects: Project[];
   focusApproval: boolean;
   isLive?: boolean;
+  fixturePreview?: boolean;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,7 +77,7 @@ export type TodoV3BoardProps = {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TAGS = [
-  "bg-[var(--s3-brand-4)] text-[var(--s3-action)]",
+  "bg-[var(--s3-brand-4)] text-[var(--s3-action-text)]",
   "bg-[color-mix(in_srgb,var(--s3-ok)_12%,transparent)] text-[var(--s3-ok)]",
   "bg-[color-mix(in_srgb,var(--s3-warn)_12%,transparent)] text-[var(--s3-warn)]",
   "bg-[var(--s3-nested)] text-[var(--s3-muted)] border border-[var(--s3-border)]",
@@ -180,7 +181,7 @@ function MetricCards({ todos, date, today }: { todos: Todo[]; date: string; toda
               "text-xs font-black px-2 py-0.5 rounded-full s3-tnum shrink-0",
               pct === 100
                 ? "bg-[color-mix(in_srgb,var(--s3-ok)_15%,transparent)] text-[var(--s3-ok)]"
-                : "bg-[var(--s3-brand-4)] text-[var(--s3-action)]"
+                : "bg-[var(--s3-brand-4)] text-[var(--s3-action-text)]"
             )}
           >
             {pct}%
@@ -244,7 +245,7 @@ function DoneBox({
         className={cn(
           "size-5 md:size-[18px] rounded-[5px] border grid place-items-center transition-colors",
           t.done
-            ? "bg-[var(--s3-action)] border-[var(--s3-action)] text-white"
+            ? "bg-[var(--s3-action)] border-[var(--s3-action)] text-[var(--s3-on-action)]"
             : "border-[var(--s3-muted)] group-hover/c:border-[var(--s3-action)]",
           !canEdit && "opacity-50"
         )}
@@ -362,7 +363,7 @@ function DateNav({
     cn(
       "inline-flex items-center gap-2 h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
       on
-        ? "bg-[var(--s3-card)] text-[var(--s3-action)] shadow-sm font-black"
+        ? "bg-[var(--s3-card)] text-[var(--s3-action-text)] shadow-sm font-black"
         : "text-[var(--s3-muted)] hover:text-[var(--s3-text)] hover:bg-[color-mix(in_srgb,var(--s3-text)_5%,transparent)]"
     );
 
@@ -378,7 +379,7 @@ function DateNav({
           <BadgeCheck
             className={cn(
               "size-4",
-              tab === "today" ? "text-[var(--s3-action)]" : "text-[var(--s3-muted)]"
+              tab === "today" ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"
             )}
           />
           Hari Ini
@@ -391,7 +392,7 @@ function DateNav({
           <ArrowRightCircle
             className={cn(
               "size-4",
-              tab === "tomorrow" ? "text-[var(--s3-action)]" : "text-[var(--s3-muted)]"
+              tab === "tomorrow" ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"
             )}
           />
           Besok
@@ -400,7 +401,7 @@ function DateNav({
           <CalendarRange
             className={cn(
               "size-4",
-              tab === "other" ? "text-[var(--s3-action)]" : "text-[var(--s3-muted)]"
+              tab === "other" ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"
             )}
           />
           {tab === "other"
@@ -423,7 +424,7 @@ function DateNav({
         className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-bold border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)] text-[var(--s3-muted)] hover:text-[var(--s3-text)] transition-colors cursor-pointer"
         title="Buka Arsip Kalender To-Do"
       >
-        <Calendar className="size-4 text-[var(--s3-action)]" />
+        <Calendar className="size-4 text-[var(--s3-action-text)]" />
         Arsip Kalender
       </button>
 
@@ -465,6 +466,7 @@ export function TodoV3Board({
   projects: _projects,
   focusApproval,
   isLive = false,
+  fixturePreview = false,
 }: TodoV3BoardProps) {
   const router = useRouter();
   const [todos, setTodos] = useState(initial);
@@ -609,11 +611,13 @@ export function TodoV3Board({
     <div className="space-y-4">
       {/* ── Read-only banner ────────────────────────────────────────────── */}
       {isLive && (
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action)]">
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action-text)]">
           <Lock className="size-4 shrink-0" />
           <span className="font-semibold">Mode Pratinjau Read-Only</span>
           <span className="text-[var(--s3-muted)] font-normal ml-1">
-            — Data langsung dari sistem operasional. Aksi tulis dinonaktifkan.
+            {fixturePreview
+              ? "— Data contoh terisolasi. Aksi tulis dinonaktifkan."
+              : "— Data langsung dari sistem operasional. Aksi tulis dinonaktifkan."}
           </span>
         </div>
       )}
@@ -625,7 +629,7 @@ export function TodoV3Board({
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action)]"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action-text)]"
           >
             <Info className="size-4 shrink-0" />
             <span>{notice}</span>
@@ -657,7 +661,7 @@ export function TodoV3Board({
               className={cn(
                 "flex items-center gap-2 h-9 pl-1.5 pr-3.5 rounded-full border text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shrink-0",
                 m.id === target.id
-                  ? "border-[var(--s3-action)] bg-[var(--s3-brand-4)] text-[var(--s3-action)] font-bold shadow-sm"
+                  ? "border-[var(--s3-action)] bg-[var(--s3-brand-4)] text-[var(--s3-action-text)] font-bold shadow-sm"
                   : "border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-muted)] hover:text-[var(--s3-text)] hover:bg-[var(--s3-nested)]"
               )}
             >
@@ -680,7 +684,7 @@ export function TodoV3Board({
         />
         {canEdit && (
           <button
-            className="inline-flex items-center gap-2 h-9 px-4 rounded-xl text-xs font-bold bg-[var(--s3-action)] text-white hover:bg-[var(--s3-action-hover)] transition-colors shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-2 h-9 px-4 rounded-xl text-xs font-bold bg-[var(--s3-action)] text-[var(--s3-on-action)] hover:bg-[var(--s3-action-hover)] transition-colors shadow-sm cursor-pointer"
             onClick={() => {
               setShowNew(true);
               setTimeout(() => newRef.current?.focus(), 0);
@@ -744,7 +748,7 @@ export function TodoV3Board({
                 className="flex-1 h-11 px-3 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-brand)] transition-all"
               />
               <button
-                className="h-11 px-4 rounded-xl bg-[var(--s3-action)] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                className="h-11 px-4 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] text-sm font-bold disabled:opacity-50 cursor-pointer"
                 disabled={adding || !draft.trim()}
               >
                 {adding ? "…" : "Tambah"}

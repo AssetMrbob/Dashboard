@@ -72,7 +72,7 @@ export function ReportDetail({ userId, date }: { userId: string; date: string })
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {done.map((t, i) => (
                 <li key={i} className="s3-nested flex items-center gap-2.5 px-3.5 py-2.5 text-[13px]">
-                  <Check className="size-4 text-[var(--s3-action)]" aria-hidden />
+                  <Check className="size-4 text-[var(--s3-action-text)]" aria-hidden />
                   <span className="flex-1">{t.title}</span>
                   {t.output_type ? <Pill>{t.output_type}</Pill> : null}
                 </li>

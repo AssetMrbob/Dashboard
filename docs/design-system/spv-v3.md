@@ -6,6 +6,8 @@
 > Katalog Komponen: `/dev/design-system` (khusus lingkungan pengembangan)<br />
 > Visual Baseline: `docs/design-system/baseline/` (Commit Hash: `691412861c1349bdac2fbc55275ebb3f879303c6`)
 
+> **Addendum Phase 08B (menunggu persetujuan visual akhir):** Pemilik menetapkan warna brand kanonikal `#13C4E9`. Tata letak, komponen, dan jenis grafik yang telah disetujui tetap berlaku. Token dan rail bersama di bawah ini mencerminkan kandidat terbaru untuk tinjauan visual.
+
 ---
 
 ## 01. Hierarki Otoritas Desain (Design Authority Hierarchy)
@@ -51,9 +53,12 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen
 | `--s3-border` | `#E8ECEF` | `#2C3035` | Garis tepi / border |
 | `--s3-text` | `#18181B` | `#F4F4F5` | Tipografi teks primer |
 | `--s3-muted` | `#71717A` | `#A6AAB4` | Tipografi teks sekunder / deskripsi |
-| `--s3-action` | `#08778D` | `#67D6E8` | Aksen aksi utama, tab/nav aktif, tautan |
-| `--s3-brand` | `#08AFCB` | `#08AFCB` | Turkish Blue identitas, cincin progres, garis grafik |
-| `--s3-brand-2..4` | Turunan cyan/biru | Turunan cyan/biru | Multi-kategori segmen grafik donut |
+| `--s3-action` / `--s3-brand` / `--s3-chart` | `#13C4E9` | `#13C4E9` | Brand utama, permukaan aksi aktif, cincin progres, garis dan isi grafik |
+| `--s3-action-text` | `#006D82` | `#63D9F1` | Teks tautan dan aksen yang kontras terhadap permukaan |
+| `--s3-on-action` | `#06313B` | `#062C36` | Teks/ikon di atas permukaan biru terang |
+| `--s3-action-hover` / `--s3-action-pressed` | `#0DB0D2` / `#079ABA` | `#54D3EE` / `#0DB0D2` | Turunan interaksi dari brand utama |
+| `--s3-soft` / `--s3-brand-border` | `#E5F9FD` / `#9BE8F6` | Biru transparan / `#317E9A` | Permukaan dan garis seleksi lembut |
+| `--s3-brand-2..4` | Turunan biru terang | Turunan biru gelap | Multi-kategori segmen grafik donut |
 | `--s3-warn` / `-fill` | Amber (`#B45309`) | Amber terang (`#F5B754`) | Status terlambat, to-do menunggu ACC |
 | `--s3-bad` / `-soft` | Merah tenang (`#B42318`) | Merah lembut (`#F08A7E`) | Belum lapor, ditolak QC |
 | `--s3-ok` | Hijau (`#15803D`) | Hijau terang (`#5BE08C`) | Status valid, laporan tepat waktu |
@@ -63,6 +68,7 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen
 - `.s3-nested`: Latar `--s3-nested`, border `--s3-border`, radius `--s3-radius-sm` (14px).
 - `.s3-focus`: Reset outline pada pointer click, cincin fokus keyboard terstandarisasi (`:focus-visible` 2px solid `--s3-brand`, offset 2px).
 - `.s3-tnum`: Tipografi tabular (`font-variant-numeric: tabular-nums`).
+- `.s3-shell-layout` dan `.s3-desktop-rail`: Rail tetap berjarak 24px dari tepi kiri/atas/bawah, lebar 62px, dengan offset konten `24px + 62px + 24px = 110px` pada desktop. Keduanya memakai token ukuran yang sama sehingga tidak saling tumpang tindih.
 
 ---
 

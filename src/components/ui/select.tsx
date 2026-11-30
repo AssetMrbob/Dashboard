@@ -51,7 +51,7 @@ export function SelectItem({ className, children, ...props }: React.ComponentPro
     <SelectPrimitive.Item
       className={cn(
         "relative flex min-h-10 cursor-pointer select-none items-center justify-between gap-3 rounded-[10px] px-2.5 text-[13px] font-medium outline-none",
-        "data-[highlighted]:bg-[var(--s3-nested)] data-[state=checked]:bg-[var(--s3-soft)] data-[state=checked]:text-[var(--s3-action)] data-[disabled]:opacity-50",
+        "data-[highlighted]:bg-[var(--s3-nested)] data-[state=checked]:bg-[var(--s3-soft)] data-[state=checked]:text-[var(--s3-action-text)] data-[disabled]:opacity-50",
         className
       )}
       {...props}

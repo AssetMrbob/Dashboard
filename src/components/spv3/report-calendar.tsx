@@ -47,7 +47,7 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
               <button key={d} role="columnheader" type="button" data-r={-1} data-c={c} disabled={future} onClick={() => onDay(d)}
                 aria-label={`Laporan semua anggota ${dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}`}
                 className={cn("s3-focus flex h-11 w-[52px] shrink-0 flex-col items-center justify-center rounded-lg text-[11px] leading-tight text-[var(--s3-muted)]",
-                  !future && "cursor-pointer hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]", d === TODAY && "font-bold text-[var(--s3-action)]")}>
+                  !future && "cursor-pointer hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]", d === TODAY && "font-bold text-[var(--s3-action-text)]")}>
                 <span>{dayLabel(d, { weekday: "short" })}</span>
                 <span className="s3-tnum text-[13px]">{dayLabel(d, { day: "numeric" })}</span>
               </button>
@@ -71,7 +71,7 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
                   className={cn(
                     "s3-focus s3-tnum grid h-9 w-[52px] shrink-0 place-items-center rounded-lg text-[12px] font-semibold transition-transform duration-150",
                     !future && "cursor-pointer hover:scale-[1.06]",
-                    st === "tepat" && "bg-[var(--s3-soft)] text-[var(--s3-action)]",
+                    st === "tepat" && "bg-[var(--s3-soft)] text-[var(--s3-action-text)]",
                     st === "telat" && "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]",
                     (st === "kosong" || st === "hari-ini") && "border-[1.5px] border-dashed border-[var(--s3-bad)] text-[var(--s3-bad)]",
                     future && "bg-[var(--s3-nested)] text-transparent",

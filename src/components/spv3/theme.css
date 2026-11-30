@@ -5,22 +5,28 @@
    dirender lewat portal (Dialog, Select, Popover, Tooltip) ikut mendapat token.
    ===================================================================== */
 [data-spv3] {
+  --s3-rail-edge: 24px;
+  --s3-rail-width: 62px;
+  --s3-rail-gap: 24px;
   --s3-canvas: #f3f5f6;
   --s3-card: #ffffff;
   --s3-nested: #f5f7f8;
   --s3-border: #e8ecef;
   --s3-text: #18181b;
   --s3-muted: #71717a;
-  --s3-action: #007dae;
-  --s3-action-hover: #006991;
-  --s3-on-action: #ffffff;
-  --s3-brand: #009bd6;
-  --s3-chart: #00aeef;
-  --s3-brand-2: #55c7ea;
-  --s3-brand-3: #a8e5f5;
-  --s3-brand-4: #d8f2fa;
-  --s3-soft: #e5f6fc;
-  --s3-track: #dceef6;
+  --s3-action: #13c4e9;
+  --s3-action-hover: #0db0d2;
+  --s3-action-pressed: #079aba;
+  --s3-action-text: #006d82;
+  --s3-on-action: #06313b;
+  --s3-brand: #13c4e9;
+  --s3-chart: #13c4e9;
+  --s3-brand-2: #54d3ee;
+  --s3-brand-3: #9be8f6;
+  --s3-brand-4: #d9f6fc;
+  --s3-soft: #e5f9fd;
+  --s3-brand-border: #9be8f6;
+  --s3-track: #def2f7;
   --s3-warn: #b45309;
   --s3-warn-soft: #fdf0dc;
   --s3-warn-fill: #f2b65c;
@@ -28,7 +34,7 @@
   --s3-bad-soft: #fdecea;
   --s3-ok: #15803d;
   --s3-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 6px 18px -8px rgb(24 24 27 / 0.12);
-  --s3-shadow-hover: 0 2px 4px rgb(24 24 27 / 0.05), 0 14px 30px -12px rgb(0 125 174 / 0.28);
+  --s3-shadow-hover: 0 2px 4px rgb(24 24 27 / 0.05), 0 14px 30px -12px rgb(19 196 233 / 0.28);
   --s3-overlay: rgb(15 18 20 / 0.45);
   --s3-radius: 20px;
   --s3-radius-sm: 14px;
@@ -41,15 +47,18 @@
   --s3-border: #2c3035;
   --s3-text: #f4f4f5;
   --s3-muted: #a6aab4;
-  --s3-action: #55cbf5;
-  --s3-action-hover: #83daf8;
-  --s3-on-action: #09212c;
-  --s3-brand: #55cbf5;
-  --s3-chart: #55cbf5;
-  --s3-brand-2: #329bc9;
-  --s3-brand-3: #246b91;
-  --s3-brand-4: #193f58;
-  --s3-soft: rgb(85 203 245 / 0.16);
+  --s3-action: #13c4e9;
+  --s3-action-hover: #54d3ee;
+  --s3-action-pressed: #0db0d2;
+  --s3-action-text: #63d9f1;
+  --s3-on-action: #062c36;
+  --s3-brand: #13c4e9;
+  --s3-chart: #13c4e9;
+  --s3-brand-2: #4bb4d1;
+  --s3-brand-3: #317e9a;
+  --s3-brand-4: #1d4b60;
+  --s3-soft: rgb(19 196 233 / 0.16);
+  --s3-brand-border: #317e9a;
   --s3-track: #2e3338;
   --s3-warn: #f5b754;
   --s3-warn-soft: rgb(245 183 84 / 0.14);
@@ -87,6 +96,35 @@
   outline-offset: 2px;
 }
 .s3-tnum { font-variant-numeric: tabular-nums; }
+
+/* Rail dan konten memakai ukuran yang sama pada semua preview. */
+.s3-desktop-rail {
+  position: fixed;
+  top: var(--s3-rail-edge);
+  bottom: var(--s3-rail-edge);
+  left: var(--s3-rail-edge);
+  width: var(--s3-rail-width);
+  height: calc(100dvh - 2 * var(--s3-rail-edge));
+}
+.s3-shell-layout {
+  width: 100%;
+  padding: 12px 12px calc(5.5rem + env(safe-area-inset-bottom));
+}
+.s3-shell-layout--standalone {
+  padding: 0;
+}
+.s3-shell-layout > main {
+  width: 100%;
+  max-width: 1360px;
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .s3-shell-layout,
+  .s3-shell-layout--standalone {
+    padding: var(--s3-rail-edge) var(--s3-rail-edge) var(--s3-rail-edge)
+      calc(var(--s3-rail-edge) + var(--s3-rail-width) + var(--s3-rail-gap));
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   [data-spv3] *, [data-spv3] *::before, [data-spv3] *::after {

@@ -105,7 +105,7 @@ export function StaffDashboard({
       isPreview={true}
       banner={
         isFixture ? (
-          <div className="border-b border-[var(--s3-border)] bg-[var(--s3-soft)] px-4 py-2 text-center text-[12px] font-medium text-[var(--s3-action)] flex items-center justify-center gap-3 flex-wrap">
+          <div className="border-b border-[var(--s3-border)] bg-[var(--s3-soft)] px-4 py-2 text-center text-[12px] font-medium text-[var(--s3-action-text)] flex items-center justify-center gap-3 flex-wrap">
             <span>
               <strong>MODE CONTOH RUANG KERJA STAF:</strong> Menampilkan simulasi dashboard produktivitas pribadi untuk{" "}
               <strong>{profile.nickname}</strong> ({profile.job_title}).
@@ -173,7 +173,7 @@ export function StaffDashboard({
             <Avatar name={profile.nickname} src={profile.avatar_url} size={46} />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[12px] font-bold text-[var(--s3-action)]">
+                <span className="text-[12px] font-bold text-[var(--s3-action-text)]">
                   {profile.job_title || "Anggota Tim"}
                 </span>
                 <span className="text-[12px] text-[var(--s3-muted)]">•</span>
@@ -215,7 +215,7 @@ export function StaffDashboard({
                     ? "bg-[var(--s3-ok-soft)] text-[var(--s3-ok)]"
                     : isPastDeadline
                     ? "bg-[var(--s3-bad-soft)] text-[var(--s3-bad)]"
-                    : "bg-[var(--s3-soft)] text-[var(--s3-action)]"
+                    : "bg-[var(--s3-soft)] text-[var(--s3-action-text)]"
                 )}
               >
                 {todayReport ? (
@@ -245,7 +245,7 @@ export function StaffDashboard({
                           : "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]"
                         : isPastDeadline
                         ? "bg-[var(--s3-bad-soft)] text-[var(--s3-bad)]"
-                        : "bg-[var(--s3-soft)] text-[var(--s3-action)]"
+                        : "bg-[var(--s3-soft)] text-[var(--s3-action-text)]"
                     )}
                   >
                     {todayReport
@@ -311,7 +311,7 @@ export function StaffDashboard({
             total={summary.periodTotal}
             onOpen={() => {}}
             indicator={
-              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action)]">
+              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action-text)]">
                 {summary.periodTotal
                   ? Math.round((summary.periodDone / summary.periodTotal) * 100)
                   : 0}
@@ -326,7 +326,7 @@ export function StaffDashboard({
             suffix="%"
             onOpen={() => {}}
             indicator={
-              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action)]">
+              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action-text)]">
                 {disciplineLabel(summary.discipline)}
               </span>
             }
@@ -445,7 +445,7 @@ export function StaffDashboard({
 
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--s3-muted)]">
                         {todo.output_type && (
-                          <span className="rounded-md bg-[var(--s3-soft)] px-1.5 py-0.5 font-semibold text-[var(--s3-action)]">
+                          <span className="rounded-md bg-[var(--s3-soft)] px-1.5 py-0.5 font-semibold text-[var(--s3-action-text)]">
                             {todo.output_type}
                           </span>
                         )}
@@ -548,7 +548,7 @@ export function StaffDashboard({
                           ? "bg-[var(--s3-ok-soft)] text-[var(--s3-ok)]"
                           : kpi.status === "kurang"
                           ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]"
-                          : "bg-[var(--s3-soft)] text-[var(--s3-action)]"
+                          : "bg-[var(--s3-soft)] text-[var(--s3-action-text)]"
                       )}
                     >
                       {kpi.status === "tercapai"
@@ -673,7 +673,7 @@ export function StaffDashboard({
                       "rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0",
                       item.deadline === today
                         ? "bg-[var(--s3-bad-soft)] text-[var(--s3-bad)]"
-                        : "bg-[var(--s3-soft)] text-[var(--s3-action)]"
+                        : "bg-[var(--s3-soft)] text-[var(--s3-action-text)]"
                     )}
                   >
                     {item.deadline === today ? "Hari Ini" : item.deadline}
@@ -703,7 +703,7 @@ export function StaffDashboard({
                     Kepatuhan jam kirim laporan harian ({summary.onTimeReports} tepat dari {summary.expectedReports} hari kerja)
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--s3-action)]">
+                <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--s3-action-text)]">
                   {summary.discipline}% Disiplin
                 </span>
               </div>
@@ -729,7 +729,7 @@ export function StaffDashboard({
                           : status === "kosong"
                           ? "bg-[var(--s3-bad-soft)] border-[color-mix(in_srgb,var(--s3-bad)_30%,transparent)] text-[var(--s3-bad)]"
                           : status === "hari-ini"
-                          ? "bg-[var(--s3-soft)] border-[var(--s3-action)] text-[var(--s3-action)]"
+                          ? "bg-[var(--s3-soft)] border-[var(--s3-action)] text-[var(--s3-action-text)]"
                           : "bg-[var(--s3-nested)] border-[var(--s3-border)] text-[var(--s3-muted)] opacity-60"
                       )}
                     >

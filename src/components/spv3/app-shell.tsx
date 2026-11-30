@@ -54,6 +54,12 @@ export function AppShell({
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [navNotice, setNavNotice] = React.useState<string | null>(null);
 
+  React.useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.spv3 = theme;
+    return () => { delete root.dataset.spv3; };
+  }, [theme]);
+
   const dark = theme === "dark";
   const toggleTheme = React.useCallback(() => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
@@ -166,17 +172,15 @@ export function AppShell({
       >
         {banner}
 
-        <div className="mx-auto flex max-w-[1360px] gap-4 p-3 md:p-6 max-md:flex-col pb-24 md:pb-6">
-          <div className="hidden w-[62px] shrink-0 md:block">
-            <DesktopRail
-              role={role}
-              teamSlug={teamSlug}
-              activeHref={activeHref}
-              dark={dark}
-              onTheme={toggleTheme}
-              onNav={handleNav}
-            />
-          </div>
+        <div className="s3-shell-layout">
+          <DesktopRail
+            role={role}
+            teamSlug={teamSlug}
+            activeHref={activeHref}
+            dark={dark}
+            onTheme={toggleTheme}
+            onNav={handleNav}
+          />
 
           <main className="flex min-w-0 flex-1 flex-col gap-4">
             {children}
@@ -227,7 +231,7 @@ export function AppShell({
                           }}
                           className="s3-focus flex items-center gap-3 rounded-[14px] bg-[var(--s3-nested)] p-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)] cursor-pointer"
                         >
-                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action)] shadow-sm">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action-text)] shadow-sm">
                             <ItemIcon className="size-4" aria-hidden />
                           </span>
                           <span className="min-w-0 flex-1">
@@ -255,7 +259,7 @@ export function AppShell({
                   className="s3-focus flex w-full items-center justify-between rounded-[14px] bg-[var(--s3-nested)] p-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)] cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action)] shadow-sm">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action-text)] shadow-sm">
                       {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
                     </span>
                     <div>
@@ -267,7 +271,7 @@ export function AppShell({
                       </span>
                     </div>
                   </div>
-                  <span className="rounded-lg bg-[var(--s3-card)] px-3 py-1 text-[12px] font-bold text-[var(--s3-action)] shadow-sm">
+                  <span className="rounded-lg bg-[var(--s3-card)] px-3 py-1 text-[12px] font-bold text-[var(--s3-action-text)] shadow-sm">
                     Ganti ke {dark ? "Terang" : "Gelap"}
                   </span>
                 </button>
@@ -286,7 +290,7 @@ export function AppShell({
           >
             <div className="flex flex-col gap-4">
               <div className="flex items-start gap-3 rounded-xl bg-[var(--s3-soft)] p-3 text-[13px] leading-relaxed text-[var(--s3-text)]">
-                <Info className="mt-0.5 size-5 shrink-0 text-[var(--s3-action)]" />
+                <Info className="mt-0.5 size-5 shrink-0 text-[var(--s3-action-text)]" />
                 <div className="whitespace-pre-line">{navNotice}</div>
               </div>
               <div className="flex justify-end gap-2">

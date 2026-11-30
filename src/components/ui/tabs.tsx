@@ -19,7 +19,7 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
     <TabsPrimitive.Trigger
       className={cn(
         "s3-focus h-10 shrink-0 rounded-[10px] px-4 text-[13px] font-semibold text-[var(--s3-muted)] transition-colors duration-150 cursor-pointer",
-        "hover:text-[var(--s3-text)] data-[state=active]:bg-[var(--s3-card)] data-[state=active]:text-[var(--s3-action)] data-[state=active]:shadow-[var(--s3-shadow)]",
+        "hover:text-[var(--s3-text)] data-[state=active]:bg-[var(--s3-card)] data-[state=active]:text-[var(--s3-action-text)] data-[state=active]:shadow-[var(--s3-shadow)]",
         className
       )}
       {...props}

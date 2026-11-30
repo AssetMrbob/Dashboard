@@ -76,7 +76,7 @@ export default async function StaffV3Page({
             className="flex min-h-dvh flex-col items-center justify-center bg-[var(--s3-canvas)] p-4 text-[var(--s3-text)]"
           >
             <div className="s3-surface flex max-w-[520px] flex-col items-center gap-4 rounded-[20px] p-8 text-center shadow-lg border border-[var(--s3-border)]">
-              <div className="grid size-14 place-items-center rounded-2xl bg-[var(--s3-soft)] text-[var(--s3-action)]">
+              <div className="grid size-14 place-items-center rounded-2xl bg-[var(--s3-soft)] text-[var(--s3-action-text)]">
                 <ShieldCheck className="size-8" aria-hidden />
               </div>
               <div>

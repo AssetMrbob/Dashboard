@@ -4,7 +4,7 @@ import { Lightbulb } from "lucide-react";
 import { OUTPUTS, dayLabel, trend } from "../stats";
 import { INSIGHTS } from "../insights";
 import { SmoothAreaChart, DonutChart } from "../charts";
-import { outputSlices } from "./overview-details";
+import { outputSlices } from "../output-slices";
 import { Section, StatGrid, TwoCol, Stack } from "../kit";
 import { useDetail } from "../detail-context";
 import { ReportingTimeline } from "../reporting-timeline";
@@ -94,7 +94,7 @@ export function InsightDetail({ id }: { id: string }) {
       {/* 1. Header Informasi & Metadata Analisis */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] pb-3.5">
         <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--s3-muted)]">
-          <span className="rounded-md bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11.5px] font-bold uppercase tracking-wider text-[var(--s3-action)]">
+          <span className="rounded-md bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11.5px] font-bold uppercase tracking-wider text-[var(--s3-action-text)]">
             {ins.category}
           </span>
           <span>·</span>
@@ -168,7 +168,7 @@ export function InsightDetail({ id }: { id: string }) {
         <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
           {ins.actions.map((a, i) => (
             <li key={a} className="s3-nested flex items-start gap-3.5 px-4 py-3 text-[13.5px]">
-              <Lightbulb className="mt-0.5 size-4 shrink-0 text-[var(--s3-action)]" aria-hidden />
+              <Lightbulb className="mt-0.5 size-4 shrink-0 text-[var(--s3-action-text)]" aria-hidden />
               <span><strong className="mr-1.5">{i + 1}.</strong>{a}</span>
             </li>
           ))}
@@ -183,7 +183,7 @@ export function InsightDetail({ id }: { id: string }) {
             <span><strong>Waktu Dianalisis:</strong> {new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(ins.generatedAt))} WIB</span>
             <span><strong>Cakupan:</strong> {dayLabel(ins.coverage.from, { day: "numeric", month: "short" })} – {dayLabel(ins.coverage.to, { day: "numeric", month: "short" })} · {ins.coverage.members} anggota</span>
           </div>
-          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isLive ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-[var(--s3-soft)] text-[var(--s3-action)]"}`}>
+          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isLive ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-[var(--s3-soft)] text-[var(--s3-action-text)]"}`}>
             {isLive ? "Data Riil Terverifikasi" : "Simulasi Prototipe"}
           </span>
         </div>

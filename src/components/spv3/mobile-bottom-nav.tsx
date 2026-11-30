@@ -62,7 +62,7 @@ export function MobileBottomNav({
           className={cn(
             "s3-focus flex flex-1 flex-col items-center justify-center gap-1 py-1 min-h-[48px] rounded-xl transition-colors cursor-pointer",
             it.active
-              ? "text-[var(--s3-action)] font-semibold"
+              ? "text-[var(--s3-action-text)] font-semibold"
               : "text-[var(--s3-muted)] hover:text-[var(--s3-text)] hover:bg-[var(--s3-nested)]"
           )}
         >

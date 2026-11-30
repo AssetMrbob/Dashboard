@@ -43,12 +43,12 @@ export function MemberPicker({
           <CommandList>
             <CommandEmpty>Tidak ditemukan.</CommandEmpty>
             <CommandItem value={allLabel} onSelect={() => { onChange(null); setOpen(false); }}>
-              {allLabel}{value === null ? <Check className="size-4 text-[var(--s3-action)]" aria-hidden /> : null}
+              {allLabel}{value === null ? <Check className="size-4 text-[var(--s3-action-text)]" aria-hidden /> : null}
             </CommandItem>
             {list.map((m) => (
               <CommandItem key={m.id} value={`${m.nickname} ${m.job_title}`} onSelect={() => { onChange(m.id); setOpen(false); }}>
                 <span>{m.nickname}<span className="block text-[11px] text-[var(--s3-muted)]">{m.job_title}</span></span>
-                {value === m.id ? <Check className="size-4 text-[var(--s3-action)]" aria-hidden /> : null}
+                {value === m.id ? <Check className="size-4 text-[var(--s3-action-text)]" aria-hidden /> : null}
               </CommandItem>
             ))}
           </CommandList>

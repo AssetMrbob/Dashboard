@@ -28,7 +28,7 @@ export function DisciplineComparison({
           <h4 className="m-0 text-[13px] font-bold text-[var(--s3-text)]">Perbandingan Disiplin vs Benchmark Tim</h4>
           <p className="m-0 text-[11.5px] text-[var(--s3-muted)]">Skor dihitung dari akumulasi laporan tepat waktu &divide; hari wajib periode berjalan</p>
         </div>
-        <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--s3-action)]">
+        <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--s3-action-text)]">
           Benchmark Tim: {benchmark}%
         </span>
       </div>
@@ -44,7 +44,7 @@ export function DisciplineComparison({
                     <button
                       type="button"
                       onClick={() => onSelectMember(it.id!)}
-                      className="s3-focus font-semibold text-[var(--s3-text)] hover:text-[var(--s3-action)] cursor-pointer"
+                      className="s3-focus font-semibold text-[var(--s3-text)] hover:text-[var(--s3-action-text)] cursor-pointer"
                     >
                       {it.name}
                     </button>
@@ -56,7 +56,7 @@ export function DisciplineComparison({
                       Rata-rata Tim
                     </span>
                   ) : (
-                    <span className={cn("text-[11px] font-medium", isBelow ? "text-[var(--s3-bad)]" : "text-[var(--s3-action)]")}>
+                    <span className={cn("text-[11px] font-medium", isBelow ? "text-[var(--s3-bad)]" : "text-[var(--s3-action-text)]")}>
                       {isBelow ? `-${benchmark - it.value} pp dari rata-rata` : `+${it.value - benchmark} pp di atas rata-rata`}
                     </span>
                   )}

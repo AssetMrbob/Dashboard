@@ -95,7 +95,7 @@ export function ReportingTimeline({
                         scope="col"
                         className={cn(
                           "px-1.5 py-2.5 text-center font-medium",
-                          isToday && "bg-[var(--s3-soft)] text-[var(--s3-action)] font-bold"
+                          isToday && "bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-bold"
                         )}
                       >
                         {onSelectDate ? (
@@ -103,9 +103,9 @@ export function ReportingTimeline({
                             type="button"
                             onClick={() => onSelectDate(d)}
                             title={`Lihat seluruh laporan tim pada ${dayLabel(d, { dateStyle: "medium" })}`}
-                            className="s3-focus group inline-flex flex-col items-center rounded-md px-1 py-0.5 transition-colors hover:text-[var(--s3-action)] cursor-pointer"
+                            className="s3-focus group inline-flex flex-col items-center rounded-md px-1 py-0.5 transition-colors hover:text-[var(--s3-action-text)] cursor-pointer"
                           >
-                            <span className="text-[10px] text-[var(--s3-muted)] group-hover:text-[var(--s3-action)]">
+                            <span className="text-[10px] text-[var(--s3-muted)] group-hover:text-[var(--s3-action-text)]">
                               {dayLabel(d, { weekday: "narrow" })}
                             </span>
                             <span className="s3-tnum text-[11px] font-semibold">{dayLabel(d, { day: "numeric" })}</span>
@@ -144,7 +144,7 @@ export function ReportingTimeline({
                             className={cn(
                               "s3-focus s3-tnum mx-auto flex h-9 w-[44px] items-center justify-center rounded-lg text-[11.5px] transition-transform",
                               hasReport ? "cursor-pointer hover:scale-105" : "cursor-default opacity-85",
-                              cell.status === "tepat" && "bg-[var(--s3-soft)] text-[var(--s3-action)] font-semibold",
+                              cell.status === "tepat" && "bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-semibold",
                               cell.status === "telat" && "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)] font-bold",
                               cell.status === "kosong" && "bg-[var(--s3-bad-soft)] text-[var(--s3-bad)] font-bold",
                               cell.status === "hari_ini_belum" && "border border-dashed border-[var(--s3-bad)] bg-[var(--s3-bad-soft)]/40 text-[var(--s3-bad)] font-bold",
@@ -178,7 +178,7 @@ export function ReportingTimeline({
                                   <span className="block text-[10.5px] text-[var(--s3-muted)] mt-0.5">{cell.delayText}</span>
                                 ) : null}
                                 {hasReport ? (
-                                  <span className="mt-1 block text-[10.5px] text-[var(--s3-action)] font-medium">
+                                  <span className="mt-1 block text-[10.5px] text-[var(--s3-action-text)] font-medium">
                                     Klik untuk membuka laporan
                                   </span>
                                 ) : (

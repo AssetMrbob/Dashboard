@@ -23,7 +23,7 @@ import { Pill } from "@/components/spv3/kit";
 import { STATS, TEAM_SUMMARY, OUTPUTS, trend, dayLabel } from "@/components/spv3/stats";
 import { INSIGHTS } from "@/components/spv3/insights";
 import { MobileBottomNav } from "@/components/spv3/mobile-bottom-nav";
-import { outputSlices } from "@/components/spv3/details/overview-details";
+import { outputSlices } from "@/components/spv3/output-slices";
 
 function DesignSystemContent() {
   const [theme, setTheme] = React.useState<"light" | "dark">("light");
@@ -53,7 +53,7 @@ function DesignSystemContent() {
       <header className="sticky top-0 z-40 border-b border-[var(--s3-border)] bg-[var(--s3-card)]/90 backdrop-blur-md px-6 py-4">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-[var(--s3-brand)] text-white shadow-sm">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-[var(--s3-brand)] text-[var(--s3-on-action)] shadow-sm">
               <Layers className="size-5" />
             </div>
             <div>
@@ -61,7 +61,7 @@ function DesignSystemContent() {
                 <h1 className="text-[17px] font-bold tracking-tight text-[var(--s3-text)]">
                   Creative Marketing SPV v3
                 </h1>
-                <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--s3-action)]">
+                <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--s3-action-text)]">
                   Design System Lock (v3.0.0)
                 </span>
               </div>
@@ -106,7 +106,7 @@ function DesignSystemContent() {
         <div className="s3-surface mb-10 rounded-[20px] p-6 sm:p-8 border border-[var(--s3-border)] bg-[var(--s3-card)]">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="max-w-2xl">
-              <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-[var(--s3-action)]">
+              <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-[var(--s3-action-text)]">
                 <ShieldCheck className="size-4" />
                 <span>Otoritas Desain Permanen Terkunci</span>
               </div>
@@ -114,7 +114,7 @@ function DesignSystemContent() {
                 Katalog Komponen & Panduan Arsitektur UI
               </h2>
               <p className="mt-2 text-[14px] leading-relaxed text-[var(--s3-muted)]">
-                Seluruh elemen visual dashboard dibangun berbasis <strong>shadcn/ui</strong> dengan token Turkish Blue (<code>#08AFCB</code>), Recharts, Motion, Lucide Icons, dan Tailwind CSS. Desain ini telah disetujui owner dan menjadi standar absolut pengembangan selanjutnya.
+                Seluruh elemen visual dashboard dibangun berbasis <strong>shadcn/ui</strong> dengan token Turkish Blue (<code>#13C4E9</code>), Recharts, Motion, Lucide Icons, dan Tailwind CSS. Penyempurnaan warna Phase 08B menunggu persetujuan visual akhir owner.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-[12px]">
@@ -135,7 +135,7 @@ function DesignSystemContent() {
           <div className="mb-5 flex items-center justify-between border-b border-[var(--s3-border)] pb-3">
             <div>
               <h3 className="text-[18px] font-bold tracking-tight text-[var(--s3-text)] flex items-center gap-2">
-                <Palette className="size-5 text-[var(--s3-action)]" />
+                <Palette className="size-5 text-[var(--s3-action-text)]" />
                 <span>1. Desain Token & Palet Warna</span>
               </h3>
               <p className="text-[12.5px] text-[var(--s3-muted)]">Sistem token sentral yang didefinisikan di theme.css dan terpasang via data-spv3</p>
@@ -144,19 +144,19 @@ function DesignSystemContent() {
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             <div className="s3-surface rounded-xl p-3 border border-[var(--s3-border)]">
-              <div className="h-14 w-full rounded-lg bg-[#08afcb]" />
+              <div className="h-14 w-full rounded-lg bg-[var(--s3-brand)]" />
               <div className="mt-2">
                 <span className="block text-[12px] font-bold text-[var(--s3-text)]">Brand Primary</span>
-                <code className="text-[11px] text-[var(--s3-muted)]">#08afcb</code>
+                <code className="text-[11px] text-[var(--s3-muted)]">#13c4e9</code>
                 <span className="block text-[10.5px] text-[var(--s3-muted)]">--s3-brand</span>
               </div>
             </div>
 
             <div className="s3-surface rounded-xl p-3 border border-[var(--s3-border)]">
-              <div className="h-14 w-full rounded-lg bg-[#08778d]" />
+              <div className="h-14 w-full rounded-lg bg-[var(--s3-action)]" />
               <div className="mt-2">
                 <span className="block text-[12px] font-bold text-[var(--s3-text)]">Action / CTA</span>
-                <code className="text-[11px] text-[var(--s3-muted)]">#08778d</code>
+                <code className="text-[11px] text-[var(--s3-muted)]">#13c4e9</code>
                 <span className="block text-[10.5px] text-[var(--s3-muted)]">--s3-action</span>
               </div>
             </div>
@@ -204,7 +204,7 @@ function DesignSystemContent() {
           <div className="mb-5 flex items-center justify-between border-b border-[var(--s3-border)] pb-3">
             <div>
               <h3 className="text-[18px] font-bold tracking-tight text-[var(--s3-text)] flex items-center gap-2">
-                <Layout className="size-5 text-[var(--s3-action)]" />
+                <Layout className="size-5 text-[var(--s3-action-text)]" />
                 <span>2. Lima Kartu Metrik Utama (MetricCard)</span>
               </h3>
               <p className="text-[12.5px] text-[var(--s3-muted)]">
@@ -237,7 +237,7 @@ function DesignSystemContent() {
             <MetricCard
               label="Output selesai"
               value={65}
-              indicator={<span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--s3-action)]">48 di-ACC</span>}
+              indicator={<span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--s3-action-text)]">48 di-ACC</span>}
               onOpen={() => open({ kind: "output" })}
             />
             <MetricCard
@@ -255,7 +255,7 @@ function DesignSystemContent() {
           <div className="mb-5 flex items-center justify-between border-b border-[var(--s3-border)] pb-3">
             <div>
               <h3 className="text-[18px] font-bold tracking-tight text-[var(--s3-text)] flex items-center gap-2">
-                <BarChart3 className="size-5 text-[var(--s3-action)]" />
+                <BarChart3 className="size-5 text-[var(--s3-action-text)]" />
                 <span>3. Visualisasi Grafik & Bukti Analitis</span>
               </h3>
               <p className="text-[12.5px] text-[var(--s3-muted)]">SmoothAreaChart, DonutChart, ReportingTimeline, dan DisciplineComparison</p>
@@ -332,7 +332,7 @@ function DesignSystemContent() {
           <div className="mb-5 flex items-center justify-between border-b border-[var(--s3-border)] pb-3">
             <div>
               <h3 className="text-[18px] font-bold tracking-tight text-[var(--s3-text)] flex items-center gap-2">
-                <Layers className="size-5 text-[var(--s3-action)]" />
+                <Layers className="size-5 text-[var(--s3-action-text)]" />
                 <span>4. Kartu Spesialis (Member, Team, Insight)</span>
               </h3>
               <p className="text-[12.5px] text-[var(--s3-muted)]">Kartu interaktif dengan elevation lift on hover</p>
@@ -370,7 +370,7 @@ function DesignSystemContent() {
           <div className="mb-5 flex items-center justify-between border-b border-[var(--s3-border)] pb-3">
             <div>
               <h3 className="text-[18px] font-bold tracking-tight text-[var(--s3-text)] flex items-center gap-2">
-                <Sliders className="size-5 text-[var(--s3-action)]" />
+                <Sliders className="size-5 text-[var(--s3-action-text)]" />
                 <span>5. Kontrol Interaktif & Komponen Form</span>
               </h3>
               <p className="text-[12.5px] text-[var(--s3-muted)]">Buttons, Input, Select, Tabs, Tooltip, Avatar, Badges/Pills</p>
@@ -424,7 +424,7 @@ function DesignSystemContent() {
                 <Input placeholder="Cari to-do, anggota, atau output..." />
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button type="button" className="text-[12px] font-semibold text-[var(--s3-action)] hover:underline cursor-pointer">
+                    <button type="button" className="text-[12px] font-semibold text-[var(--s3-action-text)] hover:underline cursor-pointer">
                       Arahkan kursor untuk info tooltip
                     </button>
                   </TooltipTrigger>
@@ -470,7 +470,7 @@ function DesignSystemContent() {
           <div className="mb-5 flex items-center justify-between border-b border-[var(--s3-border)] pb-3">
             <div>
               <h3 className="text-[18px] font-bold tracking-tight text-[var(--s3-text)] flex items-center gap-2">
-                <Sparkles className="size-5 text-[var(--s3-action)]" />
+                <Sparkles className="size-5 text-[var(--s3-action-text)]" />
                 <span>6. Sistem Dialog Analitis Terpusat (DetailHost)</span>
               </h3>
               <p className="text-[12.5px] text-[var(--s3-muted)]">Satu modal untuk seluruh rute detail analitis dengan riwayat tumpukan dan animasi halus</p>

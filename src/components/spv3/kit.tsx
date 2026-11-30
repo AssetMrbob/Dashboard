@@ -33,10 +33,10 @@ export function StatGrid({ items }: { items: { label: string; value: React.React
 export function Pill({ tone = "neutral", children }: { tone?: "neutral" | "brand" | "warn" | "bad" | "ok"; children: React.ReactNode }) {
   const map = {
     neutral: "bg-[var(--s3-nested)] text-[var(--s3-muted)]",
-    brand: "bg-[var(--s3-soft)] text-[var(--s3-action)]",
+    brand: "bg-[var(--s3-soft)] text-[var(--s3-action-text)]",
     warn: "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]",
     bad: "bg-[var(--s3-bad-soft)] text-[var(--s3-bad)]",
-    ok: "bg-[var(--s3-soft)] text-[var(--s3-action)]",
+    ok: "bg-[var(--s3-soft)] text-[var(--s3-action-text)]",
   } as const;
   return <span className={cn("inline-flex h-6 items-center whitespace-nowrap rounded-md px-2 text-[12px] font-semibold", map[tone])}>{children}</span>;
 }

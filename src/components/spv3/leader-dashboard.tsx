@@ -72,7 +72,7 @@ function LeaderDashboardInner({
       isPreview={true}
       banner={
         isFixture ? (
-          <div className="border-b border-[var(--s3-border)] bg-[var(--s3-soft)] px-4 py-2 text-center text-[12px] font-medium text-[var(--s3-action)] flex items-center justify-center gap-3 flex-wrap">
+          <div className="border-b border-[var(--s3-border)] bg-[var(--s3-soft)] px-4 py-2 text-center text-[12px] font-medium text-[var(--s3-action-text)] flex items-center justify-center gap-3 flex-wrap">
             <span>
               <strong>MODE CONTOH LEADER TIM:</strong> Menampilkan antarmuka operasional khusus Tim {team.name}.
             </span>
@@ -113,7 +113,7 @@ function LeaderDashboardInner({
         <motion.header {...sectionAnim} className="flex flex-wrap items-center justify-between gap-3 px-1">
           <div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--s3-action)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--s3-action-text)]">
                 <Users className="size-3" /> Tim {team.name}
               </span>
               <span className="text-[12px] text-[var(--s3-muted)]">
@@ -227,7 +227,7 @@ function LeaderDashboardInner({
             suffix="%"
             onOpen={() => detail.open({ kind: "discipline" })}
             indicator={
-              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action)]">
+              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action-text)]">
                 {disciplineLabel(summary.discipline)}
               </span>
             }
@@ -276,7 +276,7 @@ function LeaderDashboardInner({
                   To-do tuntas per hari kerja sepanjang periode berjalan
                 </p>
               </div>
-              <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--s3-action)]">
+              <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--s3-action-text)]">
                 {trend.length} Hari Kerja
               </span>
             </CardHeader>

@@ -24,7 +24,7 @@ import {
   trend as fixtureTrend,
 } from "./stats";
 import { INSIGHTS } from "./insights";
-import { outputSlices as fixtureOutputSlices } from "./details/overview-details";
+import { outputSlices as fixtureOutputSlices } from "./output-slices";
 
 export type SpvDayPoint = ReturnType<typeof fixtureTrend>[number];
 export type SpvTeamSummaryItem = (typeof TEAM_SUMMARY)[number];

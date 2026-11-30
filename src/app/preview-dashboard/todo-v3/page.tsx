@@ -57,7 +57,7 @@ export default async function TodoV3PreviewPage({
           <div className="mb-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold text-[var(--s3-action)] uppercase tracking-widest mb-1">
+                <p className="text-xs font-semibold text-[var(--s3-action-text)] uppercase tracking-widest mb-1">
                   Kerja Harian · Phase 07A
                 </p>
                 <h1 className="text-2xl font-black tracking-tight text-[var(--s3-text)]">
@@ -78,7 +78,7 @@ export default async function TodoV3PreviewPage({
                 </a>
                 <a
                   href="/todo"
-                  className="inline-flex items-center gap-2 h-9 px-3 rounded-xl text-xs font-bold border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)] text-[var(--s3-action)] transition-colors"
+                  className="inline-flex items-center gap-2 h-9 px-3 rounded-xl text-xs font-bold border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)] text-[var(--s3-action-text)] transition-colors"
                 >
                   Buka /todo Resmi →
                 </a>

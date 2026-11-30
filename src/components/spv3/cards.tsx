@@ -107,7 +107,7 @@ export function InsightPanel({ items, onOpen }: { items: Insight[]; onOpen: (id:
   return (
     <Card className="flex min-w-0 flex-1 basis-[300px] flex-col">
       <CardHeader className="justify-start gap-2">
-        <Zap className="size-[18px] text-[var(--s3-action)]" aria-hidden />
+        <Zap className="size-[18px] text-[var(--s3-action-text)]" aria-hidden />
         <CardTitle>Insight</CardTitle>
       </CardHeader>
       <div className="flex flex-col gap-2 p-5 pt-3">

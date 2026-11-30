@@ -34,12 +34,12 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
    - **Tailwind CSS**.
    - **Centralized Light & Dark Theme Tokens** via `data-spv3` di `src/components/spv3/theme.css`.
 3. **Identitas Warna Turkish Blue**:
-   - Brand Utama: `#08AFCB` (`--s3-brand`).
-   - Action / CTA: `#08778d` (`--s3-action`) di mode terang, `#67d6e8` di mode gelap.
+   - Brand Utama: `#13C4E9` (`--s3-brand`) pada kedua tema; kandidat Phase 08B menunggu persetujuan visual akhir.
+   - Action / CTA: `#13C4E9` (`--s3-action`) dengan teks gelap `--s3-on-action`; tautan menggunakan `--s3-action-text` yang kontras.
    - Status Semantik: Hijau `#15803d` (Aman/Valid), Oranye `#b45309` (Peringatan/Telat), Merah `#b42318` (Bahaya/Kosong).
 4. **Respon Cek Wajib (Multi-Screen & Theme)**:
    - Setiap perubahan UI **WAJIB** diuji pada:
-     - Desktop: 1440px & 1280px.
+     - Desktop: 1920px, 1440px & 1280px.
      - Mobile: 360px, 390px, dan 430px.
      - Mode Terang (`data-spv3="light"`) dan Mode Gelap (`data-spv3="dark"`).
 5. **Integritas Bisnis & Keamanan Data**:

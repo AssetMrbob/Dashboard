@@ -25,21 +25,18 @@ import { MobileBottomNav } from "./mobile-bottom-nav";
 import { DesktopRail } from "./desktop-rail";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
-import { outputSlices } from "./details/overview-details";
+import { outputSlices } from "./output-slices";
 import { fadeUp, stagger } from "./motion";
 
 function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; onNav: (label: string) => void }) {
   return (
-    <div className="hidden w-[62px] shrink-0 md:block">
       <DesktopRail
         role="super_admin"
-        compactInset
         activeHref="/"
         dark={dark}
         onTheme={onTheme}
         onNav={(item) => { if (item.href !== "/") onNav(item.label); }}
       />
-    </div>
   );
 }
 
@@ -96,7 +93,7 @@ function MoreNavDialog({
                     onClick={() => { onClose(); onNav(it.label); }}
                     className="s3-focus flex items-center gap-3 rounded-[14px] bg-[var(--s3-nested)] p-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)] cursor-pointer"
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action)] shadow-sm">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action-text)] shadow-sm">
                       <it.icon className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -117,7 +114,7 @@ function MoreNavDialog({
               className="s3-focus flex w-full items-center justify-between rounded-[14px] bg-[var(--s3-nested)] p-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)] cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action)] shadow-sm">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action-text)] shadow-sm">
                   {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
                 </span>
                 <div>
@@ -125,7 +122,7 @@ function MoreNavDialog({
                   <span className="text-[11px] text-[var(--s3-muted)]">Saat ini: {dark ? "Mode Gelap" : "Mode Terang"}</span>
                 </div>
               </div>
-              <span className="rounded-lg bg-[var(--s3-card)] px-3 py-1 text-[12px] font-bold text-[var(--s3-action)] shadow-sm">
+              <span className="rounded-lg bg-[var(--s3-card)] px-3 py-1 text-[12px] font-bold text-[var(--s3-action-text)] shadow-sm">
                 Ganti ke {dark ? "Terang" : "Gelap"}
               </span>
             </button>
@@ -148,7 +145,7 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
   const sectionAnim = reduce ? {} : { variants: fadeUp };
 
   return (
-    <div className="mx-auto flex max-w-[1360px] gap-4 max-md:flex-col">
+    <div className="s3-shell-layout s3-shell-layout--standalone">
       <Rail dark={dark} onTheme={onTheme} onNav={(l) => setNotice(l)} />
       <motion.main initial="hidden" animate="show" variants={stagger} className="flex min-w-0 flex-1 flex-col gap-4">
         {/* 1. Judul halaman */}
@@ -157,7 +154,7 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
             <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em]">Creative Marketing Overview</h1>
             <p className="m-0 mt-0.5 text-[13px] text-[var(--s3-muted)]">{dayLabel(TODAY, { weekday: "long", day: "numeric", month: "long" })} · Periode 10 Nov – 7 Des</p>
           </div>
-          <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action)]">{FIXTURE_LABEL}</span>
+          <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action-text)]">{FIXTURE_LABEL}</span>
         </motion.header>
 
         {notice ? (
@@ -188,7 +185,7 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
             indicator={<CircularProgress value={ALL.todayDone} total={ALL.todayTotal} size={40} stroke={4} hint={false} />} />
           <MetricCard label="To-do periode" value={ALL.periodDone} onOpen={() => open({ kind: "period" })} indicator={<Sparkline values={t.slice(-10).map((d) => d.done)} />} />
           <MetricCard label="Disiplin laporan" value={ALL.discipline} suffix="%" onOpen={() => open({ kind: "discipline" })}
-            indicator={<span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action)]">Baik</span>} />
+            indicator={<span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action-text)]">Baik</span>} />
           <MetricCard label="Output selesai" value={ALL.outputs} onOpen={() => open({ kind: "output" })}
             indicator={<CircularProgress value={ALL.approved} total={ALL.outputs} size={40} stroke={4} hint={false} />} />
           <MetricCard label="Menunggu ACC" value={PENDING.length} onOpen={() => open({ kind: "pending" })}
@@ -317,7 +314,7 @@ export function Spv3Dashboard({ initialTheme = "light" }: { initialTheme?: "ligh
   return (
     <TooltipProvider delayDuration={120}>
       <DetailProvider>
-        <div data-spv3={dark ? "dark" : "light"} className="min-h-dvh bg-[var(--s3-canvas)] p-3 font-sans text-[var(--s3-text)] transition-colors duration-200 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-4 md:p-4 [padding-left:max(0.75rem,env(safe-area-inset-left))] [padding-right:max(0.75rem,env(safe-area-inset-right))]">
+        <div data-spv3={dark ? "dark" : "light"} className="min-h-dvh bg-[var(--s3-canvas)] p-3 font-sans text-[var(--s3-text)] transition-colors duration-200 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-0">
           <Overview dark={dark} onTheme={() => setDark((d) => !d)} />
           <DetailHost />
         </div>

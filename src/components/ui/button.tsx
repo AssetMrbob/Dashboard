@@ -11,7 +11,7 @@ export const buttonVariants = cva(
         primary: "bg-[var(--s3-action)] text-[var(--s3-on-action)] hover:bg-[var(--s3-action-hover)]",
         secondary: "bg-[var(--s3-nested)] text-[var(--s3-text)] border border-[var(--s3-border)] hover:bg-[var(--s3-soft)]",
         ghost: "text-[var(--s3-text)] hover:bg-[var(--s3-soft)]",
-        link: "text-[var(--s3-action)] hover:underline",
+        link: "text-[var(--s3-action-text)] hover:underline",
         danger: "bg-[var(--s3-bad-soft)] text-[var(--s3-bad)] hover:brightness-95",
       },
       size: {
