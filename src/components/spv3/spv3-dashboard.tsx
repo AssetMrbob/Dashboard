@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { FIXTURE_LABEL, MEMBERS, TEAMS, TODAY } from "./fixtures";
@@ -51,7 +52,7 @@ const NAV_MORE = [
 function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; onNav: (label: string) => void }) {
   const item = "s3-focus grid size-11 shrink-0 place-items-center rounded-[14px] transition-colors duration-150 cursor-pointer";
   return (
-    <nav aria-label="Menu utama" className="s3-surface z-20 flex shrink-0 gap-1 p-2 max-md:w-full max-md:overflow-x-auto md:sticky md:top-4 md:flex-col md:self-start">
+    <nav aria-label="Menu utama" className="s3-surface z-20 hidden shrink-0 gap-1 p-2 md:sticky md:top-4 md:flex md:flex-col md:self-start">
       {NAV_MAIN.map((n, i) => (
         <Tooltip key={n.href}>
           <TooltipTrigger asChild>
@@ -86,10 +87,152 @@ function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; on
   );
 }
 
+function MobileBottomNav({
+  onNav,
+  onOpenMore,
+}: {
+  onNav: (label: string) => void;
+  onOpenMore: () => void;
+}) {
+  const items = [
+    { label: "Beranda", icon: House, active: true, onClick: () => {} },
+    { label: "To-do", icon: ListTodo, active: false, onClick: () => onNav("To-do") },
+    { label: "Laporan", icon: Send, active: false, onClick: () => onNav("Laporan Tim") },
+    { label: "Kalender", icon: CalendarDays, active: false, onClick: () => onNav("Kalender Konten") },
+    { label: "Lainnya", icon: Ellipsis, active: false, onClick: onOpenMore },
+  ];
+
+  return (
+    <nav
+      aria-label="Navigasi bawah mobile"
+      className={cn(
+        "fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-3 z-30 md:hidden",
+        "s3-surface flex items-center justify-around px-2 py-1.5",
+        "bg-[var(--s3-card)] border border-[var(--s3-border)]",
+        "shadow-[0_8px_30px_rgb(0_0_0/0.14)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]",
+        "rounded-[22px]"
+      )}
+    >
+      {items.map((it) => (
+        <button
+          key={it.label}
+          type="button"
+          onClick={it.onClick}
+          aria-label={it.label}
+          aria-current={it.active ? "page" : undefined}
+          className={cn(
+            "s3-focus flex flex-1 flex-col items-center justify-center gap-1 py-1 min-h-[48px] rounded-xl transition-colors cursor-pointer",
+            it.active
+              ? "text-[var(--s3-action)] font-semibold"
+              : "text-[var(--s3-muted)] hover:text-[var(--s3-text)] hover:bg-[var(--s3-nested)]"
+          )}
+        >
+          <it.icon className="size-5 shrink-0" strokeWidth={it.active ? 2.2 : 1.8} aria-hidden />
+          <span className="text-[11px] leading-tight tracking-tight">{it.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function MoreNavDialog({
+  open,
+  onClose,
+  dark,
+  onTheme,
+  onNav,
+}: {
+  open: boolean;
+  onClose: () => void;
+  dark: boolean;
+  onTheme: () => void;
+  onNav: (label: string) => void;
+}) {
+  const groups = [
+    {
+      title: "Halaman Utama & Operasional",
+      items: [
+        { href: "/target-kpi", label: "Target KPI", icon: Target, desc: "Target dan capaian KPI tim" },
+        { href: "/qc", label: "Quality Control", icon: ShieldCheck, desc: "Tinjau dan revisi konten" },
+        { href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined, desc: "Analitik konten dan metrik" },
+        { href: "/anggota", label: "Anggota", icon: Users, desc: "Daftar dan profil anggota" },
+        { href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck, desc: "Evaluasi kinerja berkala" },
+        { href: "/leaderboard", label: "Leaderboard", icon: Trophy, desc: "Peringkat produktivitas" },
+      ],
+    },
+    {
+      title: "Perencanaan & Dokumen",
+      items: [
+        { href: "/target-mingguan", label: "Target Mingguan", icon: Flag, desc: "Papan sprint mingguan" },
+        { href: "/request", label: "Request Marketing", icon: ClipboardList, desc: "Permintaan materi promosi" },
+        { href: "/naskah", label: "Buat Naskah", icon: FileText, desc: "Editor naskah konten" },
+        { href: "/validasi", label: "Validasi KPI", icon: BadgeCheck, desc: "Validasi bukti laporan" },
+        { href: "/panduan", label: "Panduan KPI", icon: BookOpen, desc: "Dokumentasi aturan KPI" },
+        { href: "/pengaturan", label: "Pengaturan", icon: Settings, desc: "Preferensi akun dan sistem" },
+      ],
+    },
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent open={open} size="lg" title="Menu Navigasi" description="Pilih menu untuk berpindah halaman">
+        <div className="flex flex-col gap-6">
+          {groups.map((g) => (
+            <div key={g.title}>
+              <h4 className="mb-2.5 text-[12px] font-bold uppercase tracking-wider text-[var(--s3-muted)]">{g.title}</h4>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {g.items.map((it) => (
+                  <button
+                    key={it.href}
+                    type="button"
+                    onClick={() => { onClose(); onNav(it.label); }}
+                    className="s3-focus flex items-center gap-3 rounded-[14px] bg-[var(--s3-nested)] p-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)] cursor-pointer"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action)] shadow-sm">
+                      <it.icon className="size-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <strong className="block text-[13px] font-semibold text-[var(--s3-text)]">{it.label}</strong>
+                      <span className="block truncate text-[11px] text-[var(--s3-muted)]">{it.desc}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          <div className="border-t border-[var(--s3-border)] pt-4">
+            <h4 className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[var(--s3-muted)]">Tema Tampilan</h4>
+            <button
+              type="button"
+              onClick={onTheme}
+              className="s3-focus flex w-full items-center justify-between rounded-[14px] bg-[var(--s3-nested)] p-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action)] shadow-sm">
+                  {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+                </span>
+                <div>
+                  <strong className="block text-[13px] font-semibold text-[var(--s3-text)]">Mode Tampilan</strong>
+                  <span className="text-[11px] text-[var(--s3-muted)]">Saat ini: {dark ? "Mode Gelap" : "Mode Terang"}</span>
+                </div>
+              </div>
+              <span className="rounded-lg bg-[var(--s3-card)] px-3 py-1 text-[12px] font-bold text-[var(--s3-action)] shadow-sm">
+                Ganti ke {dark ? "Terang" : "Gelap"}
+              </span>
+            </button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
   const { open } = useDetail();
   const reduce = useReducedMotion();
   const [notice, setNotice] = React.useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = React.useState(false);
   const [team, setTeam] = React.useState<"all" | string>("all");
   const t = React.useMemo(() => trend(), []);
   const slices = React.useMemo(() => outputSlices(), []);
@@ -141,7 +284,8 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
           <MetricCard label="Output selesai" value={ALL.outputs} onOpen={() => open({ kind: "output" })}
             indicator={<CircularProgress value={ALL.approved} total={ALL.outputs} size={40} stroke={4} hint={false} />} />
           <MetricCard label="Menunggu ACC" value={PENDING.length} onOpen={() => open({ kind: "pending" })}
-            indicator={PENDING.length ? <span className="mb-3 block size-2.5 rounded-full bg-[var(--s3-warn-fill)]" /> : undefined} />
+            compactOnMobile={true}
+            indicator={PENDING.length ? <span className="mb-3 max-sm:mb-0 block size-2.5 rounded-full bg-[var(--s3-warn-fill)]" /> : undefined} />
         </motion.div>
 
         {/* 4. Insight + grafik garis */}
@@ -245,6 +389,8 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
           </Card>
         </motion.div>
       </motion.main>
+      <MobileBottomNav onNav={(l) => setNotice(l)} onOpenMore={() => setMoreOpen(true)} />
+      <MoreNavDialog open={moreOpen} onClose={() => setMoreOpen(false)} dark={dark} onTheme={onTheme} onNav={(l) => setNotice(l)} />
     </div>
   );
 }
@@ -263,7 +409,7 @@ export function Spv3Dashboard({ initialTheme = "light" }: { initialTheme?: "ligh
   return (
     <TooltipProvider delayDuration={120}>
       <DetailProvider>
-        <div data-spv3={dark ? "dark" : "light"} className="min-h-dvh bg-[var(--s3-canvas)] p-3 font-sans text-[var(--s3-text)] transition-colors duration-200 md:p-4 [padding-left:max(0.75rem,env(safe-area-inset-left))] [padding-right:max(0.75rem,env(safe-area-inset-right))]">
+        <div data-spv3={dark ? "dark" : "light"} className="min-h-dvh bg-[var(--s3-canvas)] p-3 font-sans text-[var(--s3-text)] transition-colors duration-200 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-4 md:p-4 [padding-left:max(0.75rem,env(safe-area-inset-left))] [padding-right:max(0.75rem,env(safe-area-inset-right))]">
           <Overview dark={dark} onTheme={() => setDark((d) => !d)} />
           <DetailHost />
         </div>

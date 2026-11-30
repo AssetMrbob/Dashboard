@@ -26,14 +26,22 @@ export function CardButton({ className, children, onClick, label }: { className?
   );
 }
 
-export function MetricCard({ label, value, suffix, total, indicator, onOpen }: {
-  label: string; value: number; suffix?: string; total?: number; indicator?: React.ReactNode; onOpen: () => void;
+export function MetricCard({ label, value, suffix, total, indicator, onOpen, className, compactOnMobile }: {
+  label: string; value: number; suffix?: string; total?: number; indicator?: React.ReactNode; onOpen: () => void; className?: string; compactOnMobile?: boolean;
 }) {
   return (
-    <CardButton onClick={onOpen} label={`${label}: ${value}${total !== undefined ? ` dari ${total}` : ""}${suffix ?? ""}. Buka detail`} className="flex min-h-[112px] items-end justify-between gap-2 p-4">
-      <span className="min-w-0">
+    <CardButton
+      onClick={onOpen}
+      label={`${label}: ${value}${total !== undefined ? ` dari ${total}` : ""}${suffix ?? ""}. Buka detail`}
+      className={cn(
+        "flex min-h-[112px] items-end justify-between gap-2 p-4",
+        compactOnMobile && "max-sm:col-span-2 max-sm:min-h-[64px] max-sm:items-center max-sm:py-3.5 max-sm:px-4",
+        className
+      )}
+    >
+      <span className={cn("min-w-0", compactOnMobile && "max-sm:flex max-sm:items-baseline max-sm:gap-3")}>
         <span className="block text-[13px] font-semibold text-[var(--s3-muted)]">{label}</span>
-        <strong className="mt-2 block text-[30px] font-bold leading-none tracking-[-0.03em]">
+        <strong className={cn("mt-2 block text-[30px] font-bold leading-none tracking-[-0.03em]", compactOnMobile && "max-sm:mt-0 max-sm:text-[24px]")}>
           <CountUp value={value} suffix={suffix} />
           {total !== undefined ? <span className="text-[18px] font-semibold text-[var(--s3-muted)]">/{total}</span> : null}
         </strong>

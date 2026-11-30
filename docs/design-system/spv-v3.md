@@ -3,99 +3,115 @@
 Status: prototipe dengan DATA CONTOH di `/preview-dashboard/spv-v3` (mode gelap: `?tema=gelap`).
 Belum dipakai halaman asli. Database, login, hak akses, dan rumus KPI tidak diubah.
 
-## Fondasi
+## 01. Fondasi Teknis & Import Paths
 
-| Bagian | Pilihan | Lokasi |
+| Bagian | Pilihan | Lokasi / Import Path |
 |---|---|---|
-| Komponen dasar | shadcn/ui (ditulis manual, tidak memakai `npx shadcn`), di atas Radix UI | `src/components/ui/` |
-| Grafik | shadcn Chart + Recharts 3 | `src/components/ui/chart.tsx`, `src/components/spv3/charts.tsx` |
-| Animasi | Motion (`motion/react`) + animasi bawaan Recharts | `src/components/spv3/motion.ts` |
-| Token tema | Variabel CSS `--s3-*` pada `[data-spv3]` | `src/components/spv3/theme.css` |
-| Gabung kelas | `cn()` (clsx + tailwind-merge) | `src/lib/utils.ts` |
+| Komponen dasar | shadcn/ui (ditulis manual di atas Radix UI, tanpa default preset) | `@/components/ui/` (`dialog`, `card`, `button`, `tabs`, `select`, dll.) |
+| Grafik analitis | shadcn Chart + Recharts 3 | `@/components/ui/chart`, `@/components/spv3/charts` |
+| Animasi | Motion (`motion/react`) + Recharts transitions | `@/components/spv3/motion` |
+| Token tema | Variabel CSS `--s3-*` pada `[data-spv3]` | `@/components/spv3/theme.css` |
+| Penggabung kelas | `cn()` (clsx + tailwind-merge) | `@/lib/utils` |
+| Data & kalkulasi | Fixture deterministik + statistik SPV | `@/components/spv3/fixtures`, `@/components/spv3/stats` |
+| Host detail analitis | Satu modal analitis terpadu (`useDetail`) | `@/components/spv3/detail-host`, `@/components/spv3/detail-context` |
 
-Grafik lama (`src/components/charts.tsx`, `src/components/dashboard/*`) masih SVG manual dan tidak disentuh.
+## 02. Token Tema & Identitas Visual (Turkish Blue)
 
-## Token tema
+Tema diaktifkan pada atribut `<html data-spv3="light|dark">` oleh `Spv3Dashboard` agar seluruh portal (Dialog, Select, Popover, Tooltip) ikut bertema secara konsisten. Semua permukaan kartu bersifat solid (tanpa transparansi berlebih).
 
-Tema dipasang di `<html data-spv3="light|dark">` (oleh `Spv3Dashboard`) supaya isi portal
-(Dialog, Select, Popover, Tooltip) ikut bertema. Semua permukaan kartu solid, tidak transparan.
-
-| Token | Terang | Gelap | Pakai untuk |
+| Token | Terang (Light) | Gelap (Dark) | Peruntukan |
 |---|---|---|---|
-| `--s3-canvas` | #F3F5F6 | #121416 | Latar halaman |
-| `--s3-card` | #FFFFFF | #1D2024 | Kartu, modal, menu |
-| `--s3-nested` | #F5F7F8 | #25292E | Kotak di dalam kartu |
-| `--s3-border` | #E8ECEF | #2C3035 | Garis tepi |
-| `--s3-text` | #18181B | #F4F4F5 | Teks utama |
-| `--s3-muted` | #71717A | #A6AAB4 | Teks kedua |
-| `--s3-action` | #08778D | #67D6E8 | Tombol utama, tautan, tab aktif |
-| `--s3-brand` | #08AFCB | #08AFCB | Grafik, cincin, bar |
-| `--s3-brand-2..4` | turunan biru | turunan biru | Segmen grafik tambahan |
-| `--s3-warn` / `-soft` / `-fill` | amber | amber | Terlambat, menunggu |
-| `--s3-bad` / `-soft` | merah tenang | merah tenang | Kosong, belum lapor, ditolak |
+| `--s3-canvas` | `#F3F5F6` | `#121416` | Latar belakang halaman |
+| `--s3-card` | `#FFFFFF` | `#1D2024` | Kartu utama, dialog modal, menu mengambang |
+| `--s3-nested` | `#F5F7F8` | `#25292E` | Kontainer kotak sekunder dalam kartu |
+| `--s3-border` | `#E8ECEF` | `#2C3035` | Garis tepi / border |
+| `--s3-text` | `#18181B` | `#F4F4F5` | Tipografi teks primer |
+| `--s3-muted` | `#71717A` | `#A6AAB4` | Tipografi teks sekunder / deskripsi |
+| `--s3-action` | `#08778D` | `#67D6E8` | Aksen aksi utama, tab/nav aktif, tautan |
+| `--s3-brand` | `#08AFCB` | `#08AFCB` | Turkish Blue identitas, cincin progres, garis grafik |
+| `--s3-brand-2..4` | Turunan cyan/biru | Turunan cyan/biru | Multi-kategori segmen grafik donut |
+| `--s3-warn` / `-fill` | Amber (`#B45309`) | Amber terang (`#F5B754`) | Status terlambat, to-do menunggu ACC |
+| `--s3-bad` / `-soft` | Merah tenang (`#B42318`) | Merah lembut (`#F08A7E`) | Belum lapor, ditolak QC |
 
-Kelas bersama: `.s3-surface` (kartu), `.s3-nested` (kotak dalam), `.s3-focus` (cincin fokus), `.s3-tnum` (angka sejajar).
-Mode terang memakai bayangan halus, mode gelap memakai permukaan solid dan garis tipis.
+### Kelas Utilitas Bersama:
+- `.s3-surface`: Latar `--s3-card`, border `--s3-border`, radius `--s3-radius` (20px), bayangan halus.
+- `.s3-nested`: Latar `--s3-nested`, border `--s3-border`, radius `--s3-radius-sm` (14px).
+- `.s3-focus`: Reset outline pada pointer click, cincin fokus keyboard terstandarisasi (`:focus-visible` 2px solid `--s3-brand`, offset 2px).
+- `.s3-tnum`: Tipografi tabular (`font-variant-numeric: tabular-nums`).
 
-## Animasi (`motion.ts`)
+## 03. Varian Kartu (Card Variants)
 
-| Preset | Nilai |
-|---|---|
-| Masuk grafik | 900 ms (`DUR.chart`), sekali saat muncul |
-| Masuk bagian halaman | 500 ms naik + memudar, berurutan 50 ms |
-| Interaksi kecil (hover, fokus) | 150–200 ms (`DUR.micro`) |
-| Modal | 200 ms memudar + skala 0.97 → 1 |
-| Angka | naik dari 0 sekali (`CountUp`), tidak diulang saat scroll |
+1. **`MetricCard` (`@/components/spv3/cards`)**:
+   - Menampilkan label ringkas, angka tebal (`CountUp`), pembagi total opsional, dan indikator visual (CircularProgress, Sparkline, atau Status Pill).
+   - Seluruh kartu berfungsi sebagai tombol interaktif menuju modal analitis terkait.
+   - **Responsive Grid**:
+     - Desktop / Tablet (`xl:grid-cols-5`, `sm:grid-cols-3`): 5 kolom sejajar rata.
+     - Mobile (`< sm`): 4 kartu pertama tersusun dalam grid seimbang 2×2. Kartu ke-5 ("Menunggu ACC") otomatis menjadi kartu kompak lebar penuh (`max-sm:col-span-2 max-sm:min-h-[64px]`) di bawahnya, menghilangkan ruang kosong tanpa mengubah tata letak desktop.
+2. **`MemberCard`**:
+   - Menampilkan avatar inisial, nama, tim, status laporan (sudah lapor, telat, belum lapor), capaian to-do harian, skor disiplin, dan progres bar.
+3. **`TeamCard`**:
+   - Menampilkan nama tim, rata-rata disiplin, rasio pengiriman laporan hari ini, dan to-do tim hari ini.
+4. **`InsightPanel`**:
+   - Panel ringkasan maksimal 3 insight penting dengan penanda keparahan warna (bad, warn, info). Klik kartu membuka modal analitis insight lengkap.
 
-Semua animasi mati bila pengguna memilih "kurangi gerak" (`prefers-reduced-motion`).
+## 04. Grafik Analitis & Animasi
 
-## Komponen
+- **`SmoothAreaChart`**: Kurva monotone halus tanpa distorsi puncak palsu, arsiran gradien tipis, sumbu Y berawal dari 0, crosshair vertikal, tooltip kustom terformat tanggal & nilai WIB, dan interaksi klik titik untuk rincian tanggal.
+- **`SimpleBarChart`**: Diagram batang vertikal bertumpuk (stacked) dengan palet status (Tepat, Terlambat, Kosong).
+- **`DonutChart`**: Diagram donat interaktif status persetujuan karya (Di-ACC, Menunggu ACC, Ditolak, Tanpa ACC), dengan pusat angka total dan seleksi segmen.
+- **`CircularProgress` & `Sparkline`**: Komponen visual SVG ringan untuk progres instan tanpa membebani render DOM.
+- **Motion Presets (`@/components/spv3/motion`)**:
+  - `DUR.chart` (900ms): Masuk grafik sekali saat inisialisasi.
+  - `DUR.modal` (200ms): Masuk modal memudar + scale 0.97 → 1.
+  - `stagger` + `fadeUp`: Masuk elemen bertahap (50ms offset).
+  - Mendukung preferensi aksesibilitas `prefers-reduced-motion` untuk menonaktifkan animasi.
 
-### `src/components/ui` (shadcn/ui kustom)
+## 05. Modal Analitis Besar (`@/components/ui/dialog`)
 
-Card, Button (`primary`, `secondary`, `ghost`, `link`, `danger`; ukuran `sm`, `md`, `pill`, `icon`),
-Dialog (modal analitis), Select, Popover, Tooltip (+ `Hint`), Tabs, Progress, Table, Calendar,
-Avatar, Skeleton, ScrollArea, Command, Chart (`ChartContainer`, `ChartTooltipContent`, `ChartLegendContent`).
+- **Dimensi**:
+  - Desktop Laptop: `xl` (88vw, maks 1440px) atau `lg` (80vw, maks 1180px), tinggi maks 90dvh.
+  - Tablet (≥ 768px): 94vw × 94dvh.
+  - Ponsel HP: Layar penuh (`100dvh`) dengan dukungan area aman (`safe-area-inset`).
+- **Latar & Tumpukan**: Overlay backdrop blur 7px (`z-50`), konten modal solid tanpa blur.
+- **Tumpukan Navigasi Internal**: `DetailHost` mengelola tumpukan riwayat analitis dengan tombol "Kembali" saat mengeklik rincian anggota atau tanggal dari dalam modal.
+- **Fokus Aksesibel**: Radix UI mengelola penguncian fokus, Escape key, dan pengembalian fokus otomatis saat modal ditutup (`useDetail().returnFocus`).
 
-### `src/components/spv3`
+## 06. Standar Visual Modal Insight (Insight Metadata Styling)
 
-| Komponen | Isi | Interaksi |
-|---|---|---|
-| `SmoothAreaChart` | Garis halus (kurva monotone, tidak membuat puncak palsu), arsiran tipis, sumbu Y dari 0 | Crosshair, tooltip tanggal + metrik + nilai, titik aktif, klik titik = detail. Sentuh: tap 1 tooltip, tap 2 detail |
-| `SimpleBarChart` | Batang vertikal / horizontal / bertumpuk | Tooltip, klik batang = detail |
-| `DonutChart` | Segmen + legenda nilai dan persen | Segmen tumbuh, sorot segmen, legenda bisa diklik |
-| `CircularProgress` | Cincin satu warna (SVG ringan) | Bergerak ke nilai, tooltip pembilang/penyebut/persen |
-| `Sparkline` | Garis tren kecil (SVG ringan) | Garis tergambar sekali |
-| `Meter`, `PercentMeter` | Bar progres dengan penyebut jelas | Bergerak ke nilai, tooltip "a dari b (x%)" |
-| `MetricCard` | Label, angka besar, satu indikator | Seluruh kartu tombol, angka naik, hover naik 2px |
-| `MemberCard` | Inisial, nama, tim, status lapor, to-do, disiplin, satu bar | Seluruh kartu tombol → modal anggota |
-| `TeamCard` | Nama tim, disiplin, bar, lapor hari ini, to-do hari ini | Seluruh kartu tombol → modal tim |
-| `InsightPanel` | Maksimal 3 insight | Klik → modal insight |
-| `ReportCalendar` | Heatmap semua hari kerja periode, jam kirim WIB 24 jam, "–" bila kosong | Tooltip per sel, klik sel = laporan, klik tanggal = laporan seluruh tim, panah keyboard |
-| `MemberPicker`, `DateFilter`, `OptionSelect` | Dropdown kustom (Command, Calendar, Select) | Bisa dicari, keyboard |
-| `LoadingState`, `EmptyState`, `ErrorState` | Keadaan memuat, kosong, gagal | |
-| `DetailHost` + `useDetail()` | Satu modal analitis untuk semua detail | Tumpukan detail dengan tombol Kembali |
+Sesuai penyempurnaan Tahap 4:
+1. **Tanpa Bar Interpretasi Berwarna**: Tidak lagi menggunakan bilah oranye mencolok selebar kontainer. Menggunakan kotak ringkasan netral (`Ringkasan Analisis`) dengan tipografi elegan dan terstruktur.
+2. **Tanpa Badge Verifikasi Berulang**: Menghilangkan lencana "Fakta terverifikasi" dan "Interpretasi" di setiap judul seksi.
+3. **Pemisahan Alami (Natural Section Headings)**:
+   - *Metrik & Fakta Terverifikasi*: Menampilkan angka metrik terbukti secara tegas.
+   - *Dugaan Penyebab (Hipotesis)*: Diberi keterangan natural tanpa badge berwarna mencolok.
+   - *Rekomendasi Tindakan*: Urutan langkah tindakan bernomor dengan ikon netral.
+4. **Hirarki Metrik Menonjol**: Angka metrik dibuat besar dan dominan (`text-[24px] font-bold`), sedangkan teks pendukung (seperti rincian hari atau penyebut) diletakkan sebagai teks sekunder (`text-[12px] text-[var(--s3-muted)]`).
+5. **Metadata & Penafian Data Contoh**: Waktu analisis, sumber analisis, dan cakupan anggota ditampilkan sekali di footer modal secara padat dan netral, disertai penafian tegas bahwa data merupakan data contoh (simulasi prototipe), bukan data produksi riil.
 
-### Modal analitis (`ui/dialog.tsx`)
+## 07. Navigasi Bawah Mobile (Floating Sticky Bottom Navigation)
 
-- Laptop: `xl` 88vw (maks 1440px) atau `lg` 80vw (maks 1180px), tinggi maks 90dvh.
-- Tablet (768px ke atas): 94vw × 94dvh.
-- HP: layar penuh dengan safe area.
-- Latar gelap transparan dengan blur 7px. Isi modal solid, tanpa blur.
-- Radix mengurus fokus, Escape, kunci scroll latar. Fokus kembali ke tombol pembuka lewat `useDetail().returnFocus`.
+- **Posisi**: Mengambang di bagian bawah layar ponsel (`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-3 z-30 md:hidden`).
+- **Tampilan**:
+  - Permukaan putih solid pada mode terang (`#FFFFFF`), permukaan gelap pekat pada mode gelap (`#1D2024`).
+  - Sudut membulat modern (`rounded-[22px]`) dan elevasi bayangan halus.
+  - Tidak ada scrollbar horizontal dan tidak ada pembatasan overflow horizontal.
+  - Safe-area aware: Menghormati lekukan layar ponsel bawah.
+  - Safe padding halaman: Wrapper utama memiliki `pb-[calc(5.5rem+env(safe-area-inset-bottom))]` pada mobile sehingga konten bawah halaman tidak pernah tertutup oleh bilah navigasi.
+- **5 Menu Utama**:
+  1. **Beranda** (ikon `House`): Status aktif Turkish Blue (`text-[var(--s3-action)] font-semibold`).
+  2. **To-do** (ikon `ListTodo`).
+  3. **Laporan** (ikon `Send`).
+  4. **Kalender** (ikon `CalendarDays`).
+  5. **Lainnya** (ikon `Ellipsis`): Membuka dialog navigasi kustom shadcn/ui.
+- **Menu Dialog "Lainnya"**:
+  - Menampilkan seluruh rute resmi yang diotorisasi tanpa menghapus hak akses:
+    - *Halaman Utama & Operasional*: Target KPI, Quality Control, Performa Sosmed, Anggota, KPI Scorecard, Leaderboard.
+    - *Perencanaan & Dokumen*: Target Mingguan, Request Marketing, Buat Naskah, Validasi KPI, Panduan KPI, Pengaturan.
+    - *Tema Tampilan*: Tombol toggle mode terang / gelap.
+  - Memiliki target sentuh minimal 48px dan pelapisan z-index yang tepat di bawah modal analitis layar penuh (`z-50`).
 
-## Aturan pakai
+## 08. Persyaratan Aksesibilitas
 
-1. Ringkasan = cepat dipahami. Penjelasan panjang hanya di modal.
-2. Warna peringatan hanya untuk pengecualian (terlambat, kosong, menunggu).
-3. Bar progres hanya bila penyebutnya jelas.
-4. Angka resmi dari logika deterministik (`src/lib/dashboard.ts`; prototipe menyalin rumusnya di `spv3/stats.ts`).
-5. Insight memisahkan "Fakta terverifikasi" dan "Interpretasi". Model `Insight` di `spv3/insights.ts` siap diisi Gemini nanti; prototipe belum memanggil Gemini.
-6. Jangan memakai dropdown bawaan browser atau laci samping.
-
-## Catatan data contoh
-
-`spv3/fixtures.ts` mengikuti bentuk `Profile`, `Todo`, `DailyReport`, `KpiIndicator`, `KpiRealisasi`, dan status QC.
-Rencana besok tidak punya kolom sendiri; isinya ada di `notes` ("Catatan & Rencana Besok").
-Laporan menampilkan `todo_summary` (salinan saat dikirim), bukan to-do terbaru.
-Tes: `tests/spv3-fixtures.test.ts`.
+1. **Focus Outlines**: Seluruh elemen interaktif menggunakan `.s3-focus` yang mereset outline pada klik tetikus/sentuhan biasa, tetapi menampilkan cincin fokus 2px Turkish Blue tajam saat dinavigasi dengan keyboard (`:focus-visible`).
+2. **Ukuran Target Sentuh**: Minimal 48×48px untuk semua tombol kontrol mobile.
+3. **Peran ARIA & Skema Warna**: Semua ikon dekoratif diberi `aria-hidden`, tombol memiliki `aria-label` deskriptif atau teks terbaca oleh screen reader, dan kontras warna memenuhi standar WCAG AA.

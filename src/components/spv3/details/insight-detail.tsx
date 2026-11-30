@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, Lightbulb, Sparkles } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { ELAPSED, MEMBERS, REPORTS } from "../fixtures";
 import { OUTPUTS, PENDING, dayLabel, trend } from "../stats";
 import { INSIGHTS } from "../insights";
@@ -10,10 +10,20 @@ import { Section, StatGrid, TwoCol, Stack } from "../kit";
 import { useDetail } from "../detail-context";
 import { MemberLink } from "./overview-details";
 
-function Tag({ kind }: { kind: "fakta" | "ai" }) {
-  return kind === "fakta"
-    ? <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--s3-action)]"><BadgeCheck className="size-3.5" aria-hidden />Fakta terverifikasi</span>
-    : <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-warn-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--s3-warn)]"><Sparkles className="size-3.5" aria-hidden />Interpretasi (contoh, belum Gemini)</span>;
+function parseFact(raw: string): { main: string; sub?: string } {
+  const parenMatch = raw.match(/^([^(]+?)\s*\((.*?)\)$/);
+  if (parenMatch) {
+    return { main: parenMatch[1].trim(), sub: parenMatch[2].trim() };
+  }
+  const selesaiMatch = raw.match(/^(\d+)\s+selesai\s+dari\s+(\d+)$/);
+  if (selesaiMatch) {
+    return { main: selesaiMatch[1], sub: `dari ${selesaiMatch[2]} to-do total` };
+  }
+  const slashMatch = raw.match(/^(\d+\s*hari)\s*\/\s*(\d+\s*hari)$/);
+  if (slashMatch) {
+    return { main: `${slashMatch[1]} / ${slashMatch[2]}`, sub: "kosong / terlambat" };
+  }
+  return { main: raw };
 }
 
 export function InsightDetail({ id }: { id: string }) {
@@ -38,45 +48,67 @@ export function InsightDetail({ id }: { id: string }) {
   );
   return (
     <Stack>
-      <div className="s3-nested flex flex-col gap-2 px-5 py-4">
-        <Tag kind="ai" />
-        <p className="m-0 text-[16px] font-semibold leading-relaxed">{ins.summary}</p>
+      <div className="s3-nested rounded-[16px] p-5">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--s3-border)] pb-2.5">
+          <h3 className="m-0 text-[12px] font-bold uppercase tracking-wider text-[var(--s3-muted)]">Ringkasan Analisis</h3>
+          <span className="text-[12px] font-medium text-[var(--s3-muted)]">Estimasi Hipotesis</span>
+        </div>
+        <p className="m-0 mt-3 text-[16px] font-semibold leading-relaxed text-[var(--s3-text)]">{ins.summary}</p>
+        <p className="m-0 mt-2 text-[13px] leading-relaxed text-[var(--s3-muted)]">{ins.whyItMatters}</p>
       </div>
-      <Section title="Kenapa penting"><div className="flex flex-col gap-2"><Tag kind="ai" /><p className="m-0 text-[14px] leading-relaxed">{ins.whyItMatters}</p></div></Section>
-      <Section title="Metrik pendukung" action={<Tag kind="fakta" />}>
-        <StatGrid items={ins.facts.map((f) => ({ label: f.label, value: <span className="text-[16px]">{f.value}</span> }))} />
+      <Section title="Metrik & Fakta Terverifikasi">
+        <StatGrid items={ins.facts.map((f) => {
+          const { main, sub } = parseFact(f.value);
+          return {
+            label: f.label,
+            value: <span className="text-[24px] font-bold tracking-tight">{main}</span>,
+            sub: sub ? <span className="text-[12px] text-[var(--s3-muted)]">{sub}</span> : undefined,
+          };
+        })} />
       </Section>
       <TwoCol>
-        <Section title="Grafik terkait" action={<Tag kind="fakta" />}>{chart}</Section>
+        <Section title="Grafik Terkait">{chart}</Section>
         <div className="flex flex-col gap-6">
           {ins.comparison ? (
-            <Section title="Perbandingan periode" action={<Tag kind="fakta" />}>
-              <div className="s3-nested px-4 py-3 text-[14px]"><div className="text-[12px] font-semibold text-[var(--s3-muted)]">{ins.comparison.label}</div><div className="mt-1">{ins.comparison.before}</div><div className="font-semibold">{ins.comparison.after}</div></div>
+            <Section title="Perbandingan Periode">
+              <div className="s3-nested px-4 py-3 text-[14px]">
+                <div className="text-[12px] font-semibold text-[var(--s3-muted)]">{ins.comparison.label}</div>
+                <div className="mt-1 text-[var(--s3-muted)]">{ins.comparison.before}</div>
+                <div className="font-semibold text-[var(--s3-text)]">{ins.comparison.after}</div>
+              </div>
             </Section>
           ) : null}
-          <Section title="Anggota terdampak">
-            <div className="flex flex-wrap gap-3">{ins.affected.map((u) => <div key={u} className="s3-nested px-3 py-2"><MemberLink id={u} /></div>)}</div>
+          <Section title="Anggota Terdampak">
+            <div className="flex flex-wrap gap-2.5">{ins.affected.map((u) => <div key={u} className="s3-nested px-3 py-2"><MemberLink id={u} /></div>)}</div>
           </Section>
-          <Section title="Pola yang ditemukan" action={<Tag kind="fakta" />}>
-            <ul className="m-0 flex flex-col gap-1.5 pl-5 text-[14px]">{ins.patterns.map((p) => <li key={p}>{p}</li>)}</ul>
+          <Section title="Pola Data Terverifikasi">
+            <ul className="m-0 flex flex-col gap-1.5 pl-5 text-[14px] text-[var(--s3-text)]">{ins.patterns.map((p) => <li key={p}>{p}</li>)}</ul>
           </Section>
         </div>
       </TwoCol>
       <TwoCol>
-        <Section title="Dugaan penyebab" action={<Tag kind="ai" />}>
-          <ul className="m-0 flex flex-col gap-1.5 pl-5 text-[14px]">{ins.hypotheses.map((h) => <li key={h}>{h} <span className="text-[var(--s3-muted)]">(belum terbukti)</span></li>)}</ul>
+        <Section title="Dugaan Penyebab (Hipotesis)">
+          <ul className="m-0 flex flex-col gap-2 pl-5 text-[14px] text-[var(--s3-text)]">{ins.hypotheses.map((h) => <li key={h} className="leading-relaxed">{h} <span className="text-[12px] text-[var(--s3-muted)]">(estimasi pengamatan)</span></li>)}</ul>
         </Section>
-        <Section title="Tindakan yang disarankan" action={<Tag kind="ai" />}>
+        <Section title="Rekomendasi Tindakan">
           <ol className="m-0 flex list-none flex-col gap-2 p-0">{ins.actions.map((a, i) => (
             <li key={a} className="s3-nested flex items-start gap-3 px-4 py-3 text-[14px]"><Lightbulb className="mt-0.5 size-4 shrink-0 text-[var(--s3-action)]" aria-hidden /><span><strong className="mr-1">{i + 1}.</strong>{a}</span></li>
           ))}</ol>
         </Section>
       </TwoCol>
-      <div className="flex flex-wrap gap-x-6 gap-y-1 border-t border-[var(--s3-border)] pt-4 text-[12px] text-[var(--s3-muted)]">
-        <span>Dianalisis: {new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(ins.generatedAt))} WIB</span>
-        <span>Cakupan: {dayLabel(ins.coverage.from, { day: "numeric", month: "short" })} – {dayLabel(ins.coverage.to, { day: "numeric", month: "short" })} · {ins.coverage.members} anggota</span>
-        <span>Sumber: {ins.coverage.source}</span>
-        <span>Antrean ACC saat ini: {PENDING.length}</span>
+      <div className="rounded-[14px] border border-[var(--s3-border)] bg-[var(--s3-nested)] p-4 text-[12px] text-[var(--s3-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 border-b border-[var(--s3-border)] pb-2.5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <span><strong>Sumber Analisis:</strong> {ins.coverage.source}</span>
+            <span><strong>Waktu Dianalisis:</strong> {new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(ins.generatedAt))} WIB</span>
+            <span><strong>Cakupan:</strong> {dayLabel(ins.coverage.from, { day: "numeric", month: "short" })} – {dayLabel(ins.coverage.to, { day: "numeric", month: "short" })} · {ins.coverage.members} anggota</span>
+            <span><strong>Antrean ACC:</strong> {PENDING.length} to-do</span>
+          </div>
+          <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--s3-action)]">Simulasi Prototipe</span>
+        </div>
+        <p className="m-0 mt-2 text-[11.5px] leading-relaxed text-[var(--s3-muted)]">
+          <strong className="text-[var(--s3-text)]">Pemberitahuan Data Contoh:</strong> Seluruh angka, metrik, dan korelasi di atas merupakan data contoh (ilustratif) untuk validasi tata letak analitis, bukan data produksi riil.
+        </p>
       </div>
     </Stack>
   );

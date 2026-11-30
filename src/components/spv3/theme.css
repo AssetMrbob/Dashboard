@@ -74,8 +74,14 @@
   border: 1px solid var(--s3-border);
   border-radius: var(--s3-radius-sm);
 }
+.s3-focus {
+  outline: none;
+}
+.s3-focus:focus:not(:focus-visible) {
+  outline: none;
+}
 .s3-focus:focus-visible {
-  outline: 3px solid var(--s3-brand);
+  outline: 2px solid var(--s3-brand);
   outline-offset: 2px;
 }
 .s3-tnum { font-variant-numeric: tabular-nums; }
