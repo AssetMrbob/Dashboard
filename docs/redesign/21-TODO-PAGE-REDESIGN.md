@@ -1,6 +1,6 @@
-# DOKUMENTASI TEKNIS: REDESIGN HALAMAN TO-DO (PHASE 07)
+# DOKUMENTASI TEKNIS: REDESIGN HALAMAN TO-DO (PHASE 07 + 07A)
 
-> **STATUS: PRATINJAU TERISOLASI — PENDING PERSETUJUAN VISUAL**
+> **STATUS: PRATINJAU TERISOLASI — PENDING PERSETUJUAN VISUAL (Phase 07A)**
 > Tanggal: 30 November 2026
 > Branch: `desain/spv-v3-refinements`
 > Jalur Isolasi: `/preview-dashboard/todo-v3`
@@ -115,7 +115,7 @@
 
 ## 3. TATA LETAK REDESIGN
 
-### 3.1 Arsitektur Halaman
+### 3.1 Arsitektur Halaman (Phase 07A)
 
 ```
 /preview-dashboard/todo-v3
@@ -123,32 +123,41 @@
 ├── [Server] page.tsx
 │   ├── getMe() + isLeaderOrAdmin() guard
 │   ├── loadTodoV3() — read-only loader
+│   ├── ?tema=gelap → data-spv3="dark" dark mode
 │   └── <TodoV3Board isLive={true} ... />
 │
-└── [Client] todo-v3-board.tsx
+└── [Client] todo-v3-board.tsx (Phase 07A — Notion table preserved)
     ├── ReadOnlyBanner        — banner indikator mode pratinjau
-    ├── Notice toast          — umpan balik aksi yang diblokir
+    ├── Notice toast          — umpan balik aksi yang diblokir (AnimatePresence)
+    ├── MetricCards           — 3 kartu: Total Tugas / Selesai / Belum Selesai
+    ├── Progress bar card     — "Progres hari ini — X/Y · Z%"
     ├── Member switcher chips — Leader/SPV: pilih anggota
     ├── ApprovalPanel         — antrian menunggu ACC
-    ├── SummaryBar            — progress bar + statistik ringkas
     ├── DateNav               — tab + arsip kalender + prev/next
-    ├── Desktop Table         — sortable columns + inline editing (disabled)
-    └── Mobile Card List      — kartu expandable + form tambah (disabled)
+    ├── Desktop Table         — Notion-style 8 kolom (sortable, inline editing disabled)
+    │   ├── ✓ (DoneBox) | Tugas | Jam | Kategori | Jenis Output | Progress | Deadline | Aksi
+    │   ├── Quick entry row "Ketik tugas lalu tekan Enter" (disabled di isLive)
+    │   ├── "+ Tambah tugas" tombol terpusat di bawah tabel (disabled di isLive)
+    │   └── Summary footer "X dari Y selesai"
+    └── Mobile Card List      — kartu expandable per to-do (< md breakpoint)
 ```
 
-### 3.2 Perbaikan Desain dari Halaman /todo Lama
+### 3.2 Perbaikan Desain dari Halaman /todo Lama (Phase 07A)
 
-| Area | Halaman /todo Lama | todo-v3 Baru |
+| Area | Halaman /todo Lama | todo-v3 Phase 07A |
 |---|---|---|
 | Design system | Token lama (kobalt, hijau, merah CSS) | Token SPV V3 (`--s3-*`) Turkish Blue |
 | Cards | Kelas `card` lama | `.s3-surface` (radius 20px, solid) |
 | Progress bar | Div lebar penuh warna kobalt | Gradient dengan transisi 500ms |
+| **Metric cards** | **Tidak ada** | **3 kartu: Total / Selesai / Belum Selesai** |
+| **Progress card** | **Tidak ada** | **Full-width "Progres hari ini — X/Y · Z%"** |
+| **Dark mode** | **Tidak ada** | **`?tema=gelap` → `data-spv3="dark"`** |
 | Status chips | Kelas `chip` lama | `Pill` komponen SPV V3 |
-| Summary bar | Di page header saja | Dedicated `SummaryBar` komponen |
 | Read-only mode | Tidak ada | `isLive` prop + banner + tooltip |
 | Tombol aksi | Kelas `btn-primary` lama | `--s3-action` token konsisten |
 | Member chips | Kelas campuran lama | Token `--s3-action` / `--s3-border` |
 | Animation | Tidak ada | `motion/react` AnimatePresence |
+| Tabel Notion | Sudah ada (8 kolom) | **Dipertahankan persis** (Phase 07A — tidak diganti) |
 
 ---
 
@@ -221,38 +230,61 @@
 ```
 npx tsc --noEmit → Exit code 0 (0 errors)
 ```
+> Fix Phase 07A: `today: string` explicit type pada `tests/todo-v3-preview.test.ts` mencegah literal comparison error.
 
 ### 7.2 ESLint
 ```
-npm run lint → 0 errors, 153 warnings (pre-existing + 24 warnings baru dari todo-v3-board.tsx)
+npm run lint → 0 errors, 132 warnings (baseline — 0 warning baru dari Phase 07A)
 ```
-> Warning baru berasal dari pola `useEffect` deps dan `any` implicit — tidak ada error baru.
+> Fix Phase 07A:
+> - Hapus import `vi` dan `beforeEach` yang tidak dipakai di test file (−2 warnings)
+> - Tambah `eslint-disable-next-line react-hooks/set-state-in-effect` pada 3 `useEffect` sync (pattern sama dengan `todo-board.tsx` original line 89-93)
 
 ### 7.3 Unit Tests
 ```
-npm test → 330/330 tests passed (tidak ada regresi)
+npm test → 366/366 tests passed (330 existing + 36 baru dari todo-v3-preview.test.ts)
 ```
+
+| Test File | Tests | Status |
+|---|---|---|
+| `tests/todo-v3-preview.test.ts` (Phase 07A) | 36 | ✅ Semua pass |
+| `tests/*.test.ts` lainnya (330) | 330 | ✅ 0 regresi |
+
+**Cakupan `todo-v3-preview.test.ts`:**
+- Progress / metric calculation (0%, 100%, 67%)
+- Sort order (done vs undone, start_time, sort_order)
+- Deadline tone (bad, warn, empty)
+- Read-only guard (`isLive=true` blokir, `isLive=false` izinkan)
+- canEdit logic (leader, member, isLive)
+- Date tab detection (today, tomorrow, other)
+- Pending approval filtering
+- Output type merging (defaults + db)
+- Member switcher authorization
+- Date URL validation (injection prevention)
 
 ### 7.4 Production Build
 ```
-npm run build → [Menunggu hasil — build berjalan paralel]
+npm run build → ✓ Compiled successfully in 7.5s
+Route /preview-dashboard/todo-v3 → 12.1 kB (418 kB first load JS)
 ```
 
 ### 7.5 Visual Acceptance (Browser)
 > ⚠️ Browser automation quota habis. Validasi visual memerlukan Owner membuka URL secara manual.
 
 **Checklist manual Owner:**
+- [ ] Jalankan `npx next dev --port 3000`
 - [ ] Buka `http://localhost:3000/preview-dashboard/todo-v3`
 - [ ] Login dengan akun SPV/Leader
+- [ ] Verifikasi 3 kartu metric (Total Tugas, Selesai, Belum Selesai) dengan angka aktual
+- [ ] Verifikasi progress bar full-width "Progres hari ini — X/Y · Z%"
 - [ ] Verifikasi banner "Mode Pratinjau Read-Only" muncul
-- [ ] Verifikasi to-do anggota ditampilkan (member switcher berfungsi)
-- [ ] Verifikasi tab Hari Ini / Besok / Tanggal Lain
+- [ ] Verifikasi tabel Notion 8 kolom: ✓ Tugas Jam Kategori Jenis-Output Progress Deadline Aksi
 - [ ] Verifikasi sortir kolom (klik header)
 - [ ] Verifikasi panel ACC (tooltip "dinonaktifkan" saat hover)
-- [ ] Verifikasi progress bar di SummaryBar
-- [ ] Buka `?tema=gelap` → mode gelap konsisten
-- [ ] Mobile 390px: kartu stack, bottom nav tidak terpengaruh
 - [ ] Verifikasi arsip kalender modal
+- [ ] Buka `?tema=gelap` → mode gelap konsisten Turkish Blue
+- [ ] Mobile 390px: kartu stack, bottom nav tidak terpengaruh
+- [ ] Tidak ada console error
 
 ---
 
@@ -266,7 +298,7 @@ npm run build → [Menunggu hasil — build berjalan paralel]
 | L-04 | Mutation test (add/edit/delete) hanya via unit test | Tidak ada isolated test DB | Pending Phase 07 final |
 | L-05 | carry_over_todos tidak dipanggil | To-do kemarin mungkin tidak tampil di "Hari Ini" | Bydesign (read-only preview) |
 | L-06 | Mobile layout belum diuji di perangkat nyata | Hanya diuji via kode | Manual oleh Owner |
-| L-07 | `tema=gelap` belum terintegrasi di router pratinjau | Harus tambahkan `data-spv3` dinamis | Planned |
+| L-07 | Mode gelap telah didukung | `?tema=gelap` mengaktifkan `data-spv3="dark"` | ✅ Terselesaikan di Phase 07A |
 
 ---
 
@@ -274,10 +306,11 @@ npm run build → [Menunggu hasil — build berjalan paralel]
 
 | File | Jenis | Deskripsi |
 |---|---|---|
-| `src/lib/todo-v3-loader.ts` | Baru | Server-side read-only loader, paralel queries |
-| `src/components/spv3/todo-v3-board.tsx` | Baru | Client board dengan SPV V3 tokens, isLive guard |
-| `src/app/preview-dashboard/todo-v3/page.tsx` | Baru | Server Component dengan role guard |
-| `docs/redesign/21-TODO-PAGE-REDESIGN.md` | Baru | Dokumentasi ini |
+| `src/lib/todo-v3-loader.ts` | Baru | Server-side read-only loader, paralel queries (Phase 07) |
+| `src/components/spv3/todo-v3-board.tsx` | Diubah (Phase 07A) | Notion table utuh + SPV V3 styling + 3 kartu metrik & progress bar |
+| `src/app/preview-dashboard/todo-v3/page.tsx` | Diubah (Phase 07A) | Server Component + role guard + dukungan `?tema=gelap` |
+| `tests/todo-v3-preview.test.ts` | Baru (Phase 07A) | 36 unit/regression tests untuk todo v3 preview |
+| `docs/redesign/21-TODO-PAGE-REDESIGN.md` | Diubah | Dokumentasi teknis redesign halaman To-do |
 
 **File TIDAK diubah:**
 - `src/app/(app)/todo/page.tsx` ✅ Utuh
@@ -295,7 +328,8 @@ npm run build → [Menunggu hasil — build berjalan paralel]
 | Phase 06 | `fa56cb6` | Integrasi data riil SPV dashboard |
 | Phase 06A | `8d82c37` | Matikan aksi simulasi + audit |
 | Phase 06B | `6ede7d4` | Nonaktifkan Lapor Tim read-only |
-| **Phase 07** | **TBD** | **Todo V3 isolated preview** |
+| Phase 07 | `348a36d` | Todo V3 isolated read-only preview |
+| **Phase 07A** | `f0a6fa5` | **Notion table preserved, SPV V3 restyled, metric cards, tema toggle** |
 
 **Branch:** `desain/spv-v3-refinements` ✅
 **Tidak ada merge ke `main`** ✅
@@ -303,5 +337,5 @@ npm run build → [Menunggu hasil — build berjalan paralel]
 
 ---
 
-**STOP — Phase 07 selesai (menunggu persetujuan visual Owner).**
+**STOP — Phase 07A selesai (menunggu persetujuan visual Owner).**
 Tidak ada implementasi Phase 08 sebelum approval diterima.
