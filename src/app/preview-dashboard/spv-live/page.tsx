@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import "@/components/spv3/theme.css";
 import { getMe, isLeaderOrAdmin } from "@/lib/auth";
@@ -95,7 +96,7 @@ export default async function SpvLiveDashboardPage({
             Akun Anda ({profile.nickname}) tidak memiliki izin akses ke Dashboard SPV Tim.
           </p>
           <Button variant="secondary" asChild>
-            <a href="/">Kembali ke Beranda</a>
+            <Link href="/">Kembali ke Beranda</Link>
           </Button>
         </div>
       </div>

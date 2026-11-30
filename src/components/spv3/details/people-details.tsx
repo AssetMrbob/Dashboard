@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { KPI, KPI_REAL, REPORTS, TEAMS, TODAY, TODOS } from "../fixtures";
+import { KPI, KPI_REAL, REPORTS, TEAMS, TODAY, TODOS, type FxTodo } from "../fixtures";
 import { OUTPUTS, STATS, TEAM_SUMMARY, dayLabel, disciplineLabel, hhmm, memberById, minutesLate, trend } from "../stats";
 import { SmoothAreaChart, SimpleBarChart } from "../charts";
 import { Meter, PercentMeter } from "../meter";
@@ -200,8 +200,8 @@ export function MemberDetail({ id, tab }: { id: string; tab?: string }) {
         </TabsContent>
         <TabsContent value="tugas">
           <Stack>
-            <Section title="To-do hari ini"><TodoTable rows={mine.filter((t) => t.date === todayStr) as any} /></Section>
-            <Section title="Riwayat to-do periode"><TodoTable showDate rows={mine.filter((t) => t.date < todayStr).slice().reverse() as any} /></Section>
+            <Section title="To-do hari ini"><TodoTable rows={mine.filter((t) => t.date === todayStr) as unknown as FxTodo[]} /></Section>
+            <Section title="Riwayat to-do periode"><TodoTable showDate rows={mine.filter((t) => t.date < todayStr).slice().reverse() as unknown as FxTodo[]} /></Section>
           </Stack>
         </TabsContent>
         <TabsContent value="laporan">
@@ -233,7 +233,7 @@ export function MemberDetail({ id, tab }: { id: string; tab?: string }) {
           </Stack>
         </TabsContent>
         <TabsContent value="kpi"><KpiTable userIds={[id]} /><p className="mt-3 text-[12px] text-[var(--s3-muted)]">Skor KPI resmi tetap dihitung di halaman Scorecard. Angka di sini hanya target dan realisasi yang tercatat.</p></TabsContent>
-        <TabsContent value="output"><OutputTable rows={myOutputs as any} /></TabsContent>
+        <TabsContent value="output"><OutputTable rows={myOutputs as unknown as FxTodo[]} /></TabsContent>
       </Tabs>
       <FixtureNote />
     </Stack>

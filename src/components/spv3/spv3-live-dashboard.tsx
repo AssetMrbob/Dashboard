@@ -623,13 +623,13 @@ export function Spv3LiveDashboard({
             members: data.members,
             stats: data.stats as unknown as import("./stats").MemberStat[],
             summary: data.summary,
-            teamSummaries: data.teamSummaries as any,
+            teamSummaries: data.teamSummaries as unknown as import("./data-context").SpvTeamSummaryItem[],
             trend: data.trend,
             outputSlices: data.outputSlices,
             pendingTodos: data.pendingTodos,
             rawTodos: data.rawTodos,
             rawReports: data.rawReports,
-            activity: data.activity as any,
+            activity: data.activity as unknown as import("./data-context").SpvActivityItem[],
             insights: data.insights,
           }}
         >

@@ -319,9 +319,18 @@ export function PendingDetail() {
         { label: "Menunggu terlama", value: `${maxWait} jam` },
         { label: "Di-ACC periode ini", value: summary.approved },
       ]} />
-      <Section title="Antrean persetujuan" action={<span className="text-[12px] text-[var(--s3-muted)]">Tombol tampil untuk Leader dan SPV · contoh, tidak tersimpan</span>}>
+      <Section
+        title="Antrean persetujuan"
+        action={
+          <span className="text-[12px] text-[var(--s3-muted)]">
+            {spv?.isLive
+              ? "Mode pratinjau read-only · Tindakan persetujuan dilakukan di modul To-do resmi"
+              : "Tombol tampil untuk Leader dan SPV · contoh, tidak tersimpan"}
+          </span>
+        }
+      >
         <Table>
-          <TableHeader><TableRow><TableHead>To-do</TableHead><TableHead>PIC</TableHead><TableHead>Tim</TableHead><TableHead>Selesai</TableHead><TableHead>Menunggu</TableHead><TableHead>Aksi</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>To-do</TableHead><TableHead>PIC</TableHead><TableHead>Tim</TableHead><TableHead>Selesai</TableHead><TableHead>Menunggu</TableHead><TableHead>Aksi / Status</TableHead></TableRow></TableHeader>
           <TableBody>{rows.map((r) => {
             const m = membersList.find((x) => x.id === r.user_id);
             const tm = teamsList.find((t) => t.id === m?.team_id)?.name ?? "-";
@@ -334,7 +343,11 @@ export function PendingDetail() {
                 <TableCell className="s3-tnum whitespace-nowrap">{short(r.date)} · {r.done_at ? hhmm(r.done_at) : "-"}</TableCell>
                 <TableCell className="s3-tnum">{waitH} jam</TableCell>
                 <TableCell>
-                  {decided[r.id] ? <Pill tone={decided[r.id] === "disetujui" ? "brand" : "bad"}>{decided[r.id] === "disetujui" ? "Disetujui" : "Ditolak"}</Pill> : (
+                  {spv?.isLive ? (
+                    <Pill tone="warn">Menunggu ACC</Pill>
+                  ) : decided[r.id] ? (
+                    <Pill tone={decided[r.id] === "disetujui" ? "brand" : "bad"}>{decided[r.id] === "disetujui" ? "Disetujui" : "Ditolak"}</Pill>
+                  ) : (
                     <div className="flex gap-1.5">
                       <Button size="sm" onClick={() => setDecided((d) => ({ ...d, [r.id]: "disetujui" }))}><Check className="size-4" aria-hidden />Setujui</Button>
                       <Button size="sm" variant="danger" onClick={() => setDecided((d) => ({ ...d, [r.id]: "ditolak" }))}><X className="size-4" aria-hidden />Tolak</Button>
