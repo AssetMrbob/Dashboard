@@ -15,6 +15,7 @@ import { EmptyState } from "../states";
 import { Section, StatGrid, Pill, TwoCol, Stack, FixtureNote } from "../kit";
 import { useDetail } from "../detail-context";
 import { MemberLink, OutputTable, TodoTable } from "./overview-details";
+import { useSpvData } from "../data-context";
 
 const SOURCE: Record<string, string> = { otomatis: "Otomatis", semi_otomatis: "Semi otomatis", manual: "Manual", dikosongkan: "Dikosongkan" };
 
@@ -44,9 +45,24 @@ function KpiTable({ userIds }: { userIds: string[] }) {
 /* ---------- Detail tim ---------- */
 export function TeamDetail({ id }: { id: string }) {
   const { open } = useDetail();
-  const ts = TEAM_SUMMARY.find((t) => t.team.id === id)!;
+  const spv = useSpvData();
+  const teamSummaries = spv?.teamSummaries ?? TEAM_SUMMARY;
+  const ts = teamSummaries.find((t) => t.team.id === id) ?? TEAM_SUMMARY.find((t) => t.team.id === id)!;
   const ids = ts.stats.map((s) => s.profile.id);
-  const tr = trend(ids);
+  const tr = spv?.isLive
+    ? spv.elapsed.map((day) => {
+        const tsTodos = spv.rawTodos.filter((t) => t.date === day && ids.includes(t.user_id));
+        const rsReports = spv.rawReports.filter((r) => r.date === day && ids.includes(r.user_id));
+        return {
+          day,
+          done: tsTodos.filter((t) => t.done).length,
+          total: tsTodos.length,
+          reports: rsReports.length,
+          onTime: rsReports.filter((r) => r.on_time).length,
+          expected: ids.length,
+        };
+      })
+    : trend(ids);
   return (
     <Tabs defaultValue="ringkasan">
       <TabsList><TabsTrigger value="ringkasan">Ringkasan</TabsTrigger><TabsTrigger value="anggota">Kontribusi anggota</TabsTrigger><TabsTrigger value="kalender">Kalender laporan</TabsTrigger><TabsTrigger value="kpi">Target KPI</TabsTrigger></TabsList>
@@ -66,13 +82,13 @@ export function TeamDetail({ id }: { id: string }) {
                 xFormatter={(v) => dayLabel(String(v), { day: "numeric" })} tooltipLabel={(v) => dayLabel(String(v))} onPointClick={(row) => open({ kind: "day", date: String(row.day) })} />
             </Section>
             <Section title="Laporan tepat waktu per hari">
-              <SmoothAreaChart ariaLabel={`Persen laporan tepat waktu tim ${ts.team.name}`} data={tr.map((d) => ({ day: d.day, pct: Math.round((d.onTime / d.expected) * 100) }))} xKey="day" yKey="pct" label="Tepat waktu" yMax={100}
+              <SmoothAreaChart ariaLabel={`Persen laporan tepat waktu tim ${ts.team.name}`} data={tr.map((d) => ({ day: d.day, pct: d.expected > 0 ? Math.round((d.onTime / d.expected) * 100) : 0 }))} xKey="day" yKey="pct" label="Tepat waktu" yMax={100}
                 valueFormatter={(v) => `${v}%`} xFormatter={(v) => dayLabel(String(v), { day: "numeric" })} tooltipLabel={(v) => dayLabel(String(v))} />
             </Section>
           </TwoCol>
           <Section title="Perbandingan dengan tim lain">
             <div className="grid gap-3 md:grid-cols-2">
-              {TEAM_SUMMARY.map((o) => (
+              {teamSummaries.map((o) => (
                 <div key={o.team.id} className="s3-nested p-4">
                   <div className="flex justify-between text-[13px]"><strong>{o.team.name}</strong><span className="s3-tnum">{o.discipline}%</span></div>
                   <PercentMeter pct={o.discipline} label={`Disiplin ${o.team.name}`} detail="Rata-rata disiplin anggota tim" className="mt-2" />
@@ -117,12 +133,31 @@ export function TeamDetail({ id }: { id: string }) {
 /* ---------- Detail anggota ---------- */
 export function MemberDetail({ id, tab }: { id: string; tab?: string }) {
   const { open } = useDetail();
-  const s = memberById(id);
-  const mine = TODOS.filter((t) => t.user_id === id && t.date <= TODAY);
-  const reps = REPORTS.filter((r) => r.user_id === id).slice().reverse();
-  const tr = trend([id]);
+  const spv = useSpvData();
+  const statsList = spv?.stats ?? STATS;
+  const s = statsList.find((x) => x.profile.id === id) ?? memberById(id);
+  const rawTodos = spv?.rawTodos ?? TODOS;
+  const rawReports = spv?.rawReports ?? REPORTS;
+  const todayStr = spv?.today ?? TODAY;
+  const mine = rawTodos.filter((t) => t.user_id === id && t.date <= todayStr);
+  const reps = rawReports.filter((r) => r.user_id === id).slice().reverse();
+  const tr = spv?.isLive
+    ? spv.elapsed.map((day) => {
+        const tsTodos = rawTodos.filter((t) => t.date === day && t.user_id === id);
+        const rsReports = rawReports.filter((r) => r.date === day && r.user_id === id);
+        return {
+          day,
+          done: tsTodos.filter((t) => t.done).length,
+          total: tsTodos.length,
+          reports: rsReports.length,
+          onTime: rsReports.filter((r) => r.on_time).length,
+          expected: 1,
+        };
+      })
+    : trend([id]);
   const st = reportStatus(s);
   const problems = reps.filter((r) => r.problems);
+  const myOutputs = rawTodos.filter((o) => o.user_id === id && o.output_type && o.done).slice().reverse();
   return (
     <Stack>
       <div className="flex flex-wrap items-center gap-4">
@@ -165,8 +200,8 @@ export function MemberDetail({ id, tab }: { id: string; tab?: string }) {
         </TabsContent>
         <TabsContent value="tugas">
           <Stack>
-            <Section title="To-do hari ini"><TodoTable rows={mine.filter((t) => t.date === TODAY)} /></Section>
-            <Section title="Riwayat to-do periode"><TodoTable showDate rows={mine.filter((t) => t.date < TODAY).slice().reverse()} /></Section>
+            <Section title="To-do hari ini"><TodoTable rows={mine.filter((t) => t.date === todayStr) as any} /></Section>
+            <Section title="Riwayat to-do periode"><TodoTable showDate rows={mine.filter((t) => t.date < todayStr).slice().reverse() as any} /></Section>
           </Stack>
         </TabsContent>
         <TabsContent value="laporan">
@@ -175,14 +210,17 @@ export function MemberDetail({ id, tab }: { id: string; tab?: string }) {
             <Section title="Riwayat laporan">
               <Table>
                 <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Jam kirim</TableHead><TableHead>Status</TableHead><TableHead>To-do</TableHead><TableHead /></TableRow></TableHeader>
-                <TableBody>{reps.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell>{dayLabel(r.date)}</TableCell><TableCell className="s3-tnum">{hhmm(r.submitted_at)}</TableCell>
-                    <TableCell><Pill tone={r.on_time ? "brand" : "warn"}>{r.on_time ? "Tepat waktu" : `Terlambat ${minutesLate(r.submitted_at)} menit`}</Pill></TableCell>
-                    <TableCell className="s3-tnum">{r.todo_summary.filter((x) => x.done).length}/{r.todo_summary.length}</TableCell>
-                    <TableCell><Button size="sm" variant="ghost" onClick={() => open({ kind: "report", userId: id, date: r.date })}>Buka</Button></TableCell>
-                  </TableRow>
-                ))}</TableBody>
+                <TableBody>{reps.map((r) => {
+                  const todoSum = r.todo_summary && Array.isArray(r.todo_summary) ? r.todo_summary : [];
+                  return (
+                    <TableRow key={r.id}>
+                      <TableCell>{dayLabel(r.date)}</TableCell><TableCell className="s3-tnum">{hhmm(r.submitted_at)}</TableCell>
+                      <TableCell><Pill tone={r.on_time ? "brand" : "warn"}>{r.on_time ? "Tepat waktu" : `Terlambat ${minutesLate(r.submitted_at)} menit`}</Pill></TableCell>
+                      <TableCell className="s3-tnum">{todoSum.filter((x) => x.done).length}/{todoSum.length}</TableCell>
+                      <TableCell><Button size="sm" variant="ghost" onClick={() => open({ kind: "report", userId: id, date: r.date })}>Buka</Button></TableCell>
+                    </TableRow>
+                  );
+                })}</TableBody>
               </Table>
             </Section>
             <Section title="Kendala dari laporan">
@@ -195,7 +233,7 @@ export function MemberDetail({ id, tab }: { id: string; tab?: string }) {
           </Stack>
         </TabsContent>
         <TabsContent value="kpi"><KpiTable userIds={[id]} /><p className="mt-3 text-[12px] text-[var(--s3-muted)]">Skor KPI resmi tetap dihitung di halaman Scorecard. Angka di sini hanya target dan realisasi yang tercatat.</p></TabsContent>
-        <TabsContent value="output"><OutputTable rows={OUTPUTS.filter((o) => o.user_id === id).slice().reverse()} /></TabsContent>
+        <TabsContent value="output"><OutputTable rows={myOutputs as any} /></TabsContent>
       </Tabs>
       <FixtureNote />
     </Stack>

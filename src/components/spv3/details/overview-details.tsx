@@ -21,11 +21,16 @@ const nick = (id: string) => MEMBERS.find((m) => m.id === id)?.nickname ?? "?";
 const teamOf = (id: string) => TEAMS.find((t) => t.id === MEMBERS.find((m) => m.id === id)?.team_id)?.name ?? "-";
 const short = (d: string) => dayLabel(d, { day: "numeric", month: "short" });
 
+import { useSpvData } from "../data-context";
+
 export function MemberLink({ id }: { id: string }) {
   const { open } = useDetail();
+  const spv = useSpvData();
+  const m = spv?.members.find((x) => x.id === id);
+  const name = m?.nickname ?? "?";
   return (
     <button type="button" onClick={() => open({ kind: "member", id })} className="s3-focus flex cursor-pointer items-center gap-2 rounded-lg text-left font-semibold hover:text-[var(--s3-action)]">
-      <Avatar name={nick(id)} size={26} />{nick(id)}
+      <Avatar name={name} size={26} />{name}
     </button>
   );
 }
@@ -59,10 +64,17 @@ export function TodoTable({ rows, showDate = false }: { rows: FxTodo[]; showDate
 
 /* ---------- To-do hari ini ---------- */
 export function TodayTodoDetail() {
+  const spv = useSpvData();
+  const summary = spv?.summary ?? ALL;
+  const teamSummaries = spv?.teamSummaries ?? TEAM_SUMMARY;
+  const teamsList = spv?.teams ?? TEAMS;
+  const todayStr = spv?.today ?? TODAY;
+  const rawTodos = spv?.rawTodos ?? TODOS;
+
   const [team, setTeam] = React.useState<"all" | string>("all");
   const [status, setStatus] = React.useState<"all" | "done" | "open">("all");
   const [who, setWho] = React.useState<string | null>(null);
-  const rows = TODOS.filter((t) => t.date === TODAY)
+  const rows = rawTodos.filter((t) => t.date === todayStr)
     .filter((t) => team === "all" || t.team_id === team)
     .filter((t) => status === "all" || (status === "done" ? t.done : !t.done))
     .filter((t) => !who || t.user_id === who)
@@ -70,18 +82,18 @@ export function TodayTodoDetail() {
   return (
     <Stack>
       <StatGrid items={[
-        { label: "Selesai", value: `${ALL.todayDone}/${ALL.todayTotal}`, sub: `${Math.round((ALL.todayDone / ALL.todayTotal) * 100)}%` },
-        { label: "Belum selesai", value: ALL.todayTotal - ALL.todayDone },
-        ...TEAM_SUMMARY.map((t) => ({ label: `Tim ${t.team.name}`, value: `${t.todayDone}/${t.todayTotal}` })),
+        { label: "Selesai", value: `${summary.todayDone}/${summary.todayTotal}`, sub: `${summary.todayTotal > 0 ? Math.round((summary.todayDone / summary.todayTotal) * 100) : 0}%` },
+        { label: "Belum selesai", value: summary.todayTotal - summary.todayDone },
+        ...teamSummaries.map((t) => ({ label: `Tim ${t.team.name}`, value: `${t.todayDone}/${t.todayTotal}` })),
       ]} />
       <Section title="Semua to-do hari ini" action={
         <div className="flex flex-wrap gap-2">
-          <OptionSelect label="Tim" value={team} onChange={setTeam} options={[{ value: "all", label: "Semua tim" }, ...TEAMS.map((t) => ({ value: t.id, label: t.name }))]} />
+          <OptionSelect label="Tim" value={team} onChange={setTeam} options={[{ value: "all", label: "Semua tim" }, ...teamsList.map((t) => ({ value: t.id, label: t.name }))]} />
           <OptionSelect label="Status" value={status} onChange={setStatus} options={[{ value: "all", label: "Semua status" }, { value: "done", label: "Selesai" }, { value: "open", label: "Belum selesai" }]} />
           <MemberPicker value={who} onChange={setWho} />
         </div>
       }>
-        <TodoTable rows={rows} />
+        <TodoTable rows={rows as FxTodo[]} />
       </Section>
       <FixtureNote />
     </Stack>
@@ -91,17 +103,24 @@ export function TodayTodoDetail() {
 /* ---------- To-do periode ---------- */
 export function PeriodTodoDetail() {
   const { open } = useDetail();
-  const t = trend();
+  const spv = useSpvData();
+  const summary = spv?.summary ?? ALL;
+  const t = spv?.trend ?? trend();
+  const statsList = spv?.stats ?? STATS;
+  const todayStr = spv?.today ?? TODAY;
+  const rawTodos = spv?.rawTodos ?? TODOS;
+
   const data = t.map((d) => ({ day: d.day, done: d.done, open: d.total - d.done }));
-  const per = STATS.map((s) => ({ name: s.profile.nickname.replace("Anggota ", ""), done: s.periodDone, open: s.periodTotal - s.periodDone, id: s.profile.id }));
-  const all = TODOS.filter((x) => x.date <= TODAY);
+  const per = statsList.map((s) => ({ name: s.profile.nickname.replace("Anggota ", ""), done: s.periodDone, open: s.periodTotal - s.periodDone, id: s.profile.id }));
+  const all = rawTodos.filter((x) => x.date <= todayStr);
+  const totalDays = t.length || 1;
   return (
     <Stack>
       <StatGrid items={[
-        { label: "To-do selesai", value: ALL.periodDone, sub: `dari ${ALL.periodTotal} dibuat` },
-        { label: "Rata-rata per hari", value: (ALL.periodDone / t.length).toLocaleString("id-ID", { maximumFractionDigits: 1 }) },
-        { label: "Hari kerja berjalan", value: `${t.length}`, sub: "dari 20" },
-        { label: "Belum selesai", value: ALL.periodTotal - ALL.periodDone },
+        { label: "To-do selesai", value: summary.periodDone, sub: `dari ${summary.periodTotal} dibuat` },
+        { label: "Rata-rata per hari", value: (summary.periodDone / totalDays).toLocaleString("id-ID", { maximumFractionDigits: 1 }) },
+        { label: "Hari kerja berjalan", value: `${totalDays}`, sub: "hari kerja" },
+        { label: "Belum selesai", value: summary.periodTotal - summary.periodDone },
       ]} />
       <Section title="To-do per hari">
         <SimpleBarChart ariaLabel="To-do selesai dan belum selesai per hari" data={data} xKey="day" stacked height={260}
@@ -126,8 +145,8 @@ export function PeriodTodoDetail() {
       <Section title="Daftar to-do periode">
         <Tabs defaultValue="done">
           <TabsList><TabsTrigger value="done">Selesai ({all.filter((x) => x.done).length})</TabsTrigger><TabsTrigger value="open">Belum selesai ({all.filter((x) => !x.done).length})</TabsTrigger></TabsList>
-          <TabsContent value="done"><TodoTable showDate rows={all.filter((x) => x.done).slice().reverse().slice(0, 40)} /><p className="mt-2 text-[12px] text-[var(--s3-muted)]">Menampilkan 40 terbaru.</p></TabsContent>
-          <TabsContent value="open"><TodoTable showDate rows={all.filter((x) => !x.done).slice().reverse()} /></TabsContent>
+          <TabsContent value="done"><TodoTable showDate rows={all.filter((x) => x.done).slice().reverse().slice(0, 40) as FxTodo[]} /><p className="mt-2 text-[12px] text-[var(--s3-muted)]">Menampilkan 40 terbaru.</p></TabsContent>
+          <TabsContent value="open"><TodoTable showDate rows={all.filter((x) => !x.done).slice().reverse() as FxTodo[]} /></TabsContent>
         </Tabs>
       </Section>
       <FixtureNote />
@@ -138,18 +157,24 @@ export function PeriodTodoDetail() {
 /* ---------- Disiplin laporan ---------- */
 export function DisciplineDetail() {
   const { open } = useDetail();
-  const t = trend();
-  const trendData = t.map((d) => ({ day: d.day, pct: Math.round((d.onTime / d.expected) * 100) }));
-  const cmp = [...STATS].sort((a, b) => b.discipline - a.discipline).map((s) => ({ name: s.profile.nickname.replace("Anggota ", ""), pct: s.discipline, id: s.profile.id }));
-  const issues = REPORTS.filter((r) => !r.on_time).map((r) => ({ user: r.user_id, date: r.date, kind: "Terlambat", time: hhmm(r.submitted_at), late: minutesLate(r.submitted_at) }))
-    .concat(STATS.flatMap((s) => Object.entries(s.days).filter(([, v]) => v === "kosong" || v === "hari-ini").map(([d, v]) => ({ user: s.profile.id, date: d, kind: v === "hari-ini" ? "Belum lapor" : "Kosong", time: "–", late: 0 }))))
+  const spv = useSpvData();
+  const summary = spv?.summary ?? ALL;
+  const teamSummaries = spv?.teamSummaries ?? TEAM_SUMMARY;
+  const t = spv?.trend ?? trend();
+  const statsList = spv?.stats ?? STATS;
+  const rawReports = spv?.rawReports ?? REPORTS;
+
+  const trendData = t.map((d) => ({ day: d.day, pct: d.expected > 0 ? Math.round((d.onTime / d.expected) * 100) : 0 }));
+  const cmp = [...statsList].sort((a, b) => b.discipline - a.discipline).map((s) => ({ name: s.profile.nickname.replace("Anggota ", ""), pct: s.discipline, id: s.profile.id }));
+  const issues = rawReports.filter((r) => !r.on_time).map((r) => ({ user: r.user_id, date: r.date, kind: "Terlambat", time: hhmm(r.submitted_at), late: minutesLate(r.submitted_at) }))
+    .concat(statsList.flatMap((s) => Object.entries(s.days).filter(([, v]) => v === "kosong" || v === "hari-ini").map(([d, v]) => ({ user: s.profile.id, date: d, kind: v === "hari-ini" ? "Belum lapor" : "Kosong", time: "–", late: 0 }))))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
   return (
     <Stack>
       <StatGrid items={[
-        { label: "Rata-rata tim", value: `${ALL.discipline}%`, sub: "Laporan tepat waktu ÷ hari wajib lapor" },
-        ...TEAM_SUMMARY.map((x) => ({ label: `Tim ${x.team.name}`, value: `${x.discipline}%` })),
-        { label: "Terlambat periode ini", value: REPORTS.filter((r) => !r.on_time).length, tone: "warn" as const },
+        { label: "Rata-rata tim", value: `${summary.discipline}%`, sub: "Laporan tepat waktu ÷ hari wajib lapor" },
+        ...teamSummaries.map((x) => ({ label: `Tim ${x.team.name}`, value: `${x.discipline}%` })),
+        { label: "Terlambat periode ini", value: rawReports.filter((r) => !r.on_time).length, tone: "warn" as const },
         { label: "Hari kosong", value: issues.filter((i) => i.kind === "Kosong").length, tone: "bad" as const },
       ]} />
       <TwoCol>
@@ -217,22 +242,34 @@ export function OutputTable({ rows }: { rows: FxTodo[] }) {
 }
 
 export function OutputDetail({ focus }: { focus?: string }) {
+  const spv = useSpvData();
+  const summary = spv?.summary ?? ALL;
+  const rawTodos = spv?.rawTodos ?? TODOS;
+  const outputs = rawTodos.filter((o) => o.output_type && o.done);
+  const pendingTodos = spv?.pendingTodos ?? PENDING;
+  const ideas = rawTodos.filter((t) => t.output_type === "Ide Konten" || t.title.toLowerCase().startsWith("ide"));
+
   const [tab, setTab] = React.useState(focus ?? "disetujui");
-  const slices = outputSlices();
-  const byType = [...new Set(OUTPUTS.map((o) => o.output_type!))].map((type) => ({ type, total: OUTPUTS.filter((o) => o.output_type === type).length, acc: OUTPUTS.filter((o) => o.output_type === type && o.approval === "disetujui").length }));
-  const qc = OUTPUTS.filter((o) => o.qc);
+  const slices = spv?.outputSlices ?? outputSlices();
+  const byType = [...new Set(outputs.map((o) => o.output_type!))].map((type) => ({
+    type,
+    total: outputs.filter((o) => o.output_type === type).length,
+    acc: outputs.filter((o) => o.output_type === type && o.approval === "disetujui").length,
+  }));
+  const qc = outputs.map((o) => o as unknown as FxTodo).filter((o) => o.qc);
+
   return (
     <Stack>
       <StatGrid items={[
-        { label: "Total output", value: ALL.outputs, sub: "To-do selesai yang punya jenis output" },
-        { label: "Di-ACC", value: ALL.approved, sub: `${Math.round((ALL.approved / ALL.outputs) * 100)}% dari total` },
-        { label: "Menunggu ACC", value: PENDING.length, tone: PENDING.length ? "warn" as const : undefined },
-        { label: "Ide baru", value: IDEAS.length, sub: "Terpisah, tidak masuk total output" },
+        { label: "Total output", value: summary.outputs, sub: "To-do selesai yang punya jenis output" },
+        { label: "Di-ACC", value: summary.approved, sub: `${summary.outputs > 0 ? Math.round((summary.approved / summary.outputs) * 100) : 0}% dari total` },
+        { label: "Menunggu ACC", value: pendingTodos.length, tone: pendingTodos.length ? "warn" as const : undefined },
+        { label: "Ide baru", value: ideas.length, sub: "Terpisah, tidak masuk total output" },
       ]} />
       <TwoCol>
         <Section title="Komposisi">
-          <DonutChart ariaLabel={`Komposisi ${ALL.outputs} output`} data={slices} size={180} onSelect={setTab}
-            center={<span><strong className="s3-tnum block text-[28px]">{ALL.outputs}</strong><span className="text-[12px] text-[var(--s3-muted)]">Output</span></span>} />
+          <DonutChart ariaLabel={`Komposisi ${summary.outputs} output`} data={slices} size={180} onSelect={setTab}
+            center={<span><strong className="s3-tnum block text-[28px]">{summary.outputs}</strong><span className="text-[12px] text-[var(--s3-muted)]">Output</span></span>} />
         </Section>
         <Section title="Per jenis output">
           <SimpleBarChart ariaLabel="Output per jenis" data={byType} xKey="type" height={220}
@@ -251,10 +288,10 @@ export function OutputDetail({ focus }: { focus?: string }) {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             {slices.map((s) => <TabsTrigger key={s.key} value={s.key}>{s.label} ({s.value})</TabsTrigger>)}
-            <TabsTrigger value="ide">Ide baru ({IDEAS.length})</TabsTrigger>
+            <TabsTrigger value="ide">Ide baru ({ideas.length})</TabsTrigger>
           </TabsList>
-          {slices.map((s) => <TabsContent key={s.key} value={s.key}><OutputTable rows={OUTPUTS.filter((o) => o.approval === s.key).slice().reverse()} /></TabsContent>)}
-          <TabsContent value="ide"><TodoTable showDate rows={IDEAS} /></TabsContent>
+          {slices.map((s) => <TabsContent key={s.key} value={s.key}><OutputTable rows={outputs.filter((o) => o.approval === s.key).slice().reverse() as FxTodo[]} /></TabsContent>)}
+          <TabsContent value="ide"><TodoTable showDate rows={ideas as FxTodo[]} /></TabsContent>
         </Tabs>
       </Section>
       <FixtureNote />
@@ -264,36 +301,49 @@ export function OutputDetail({ focus }: { focus?: string }) {
 
 /* ---------- Antrean ACC ---------- */
 export function PendingDetail() {
+  const spv = useSpvData();
+  const summary = spv?.summary ?? ALL;
+  const rows = spv?.pendingTodos ?? PENDING;
+  const teamsList = spv?.teams ?? TEAMS;
+  const membersList = spv?.members ?? MEMBERS;
+
   const [decided, setDecided] = React.useState<Record<string, "disetujui" | "ditolak">>({});
-  const rows = PENDING;
   const left = rows.filter((r) => !decided[r.id]).length;
+  const waitTimes = rows.map((r) => r.done_at ? pendingWaitHours(r.done_at) : 0);
+  const maxWait = waitTimes.length ? Math.max(...waitTimes) : 0;
+
   return (
     <Stack>
       <StatGrid items={[
         { label: "Menunggu ACC", value: left, tone: left ? "warn" as const : undefined },
-        { label: "Menunggu terlama", value: `${Math.max(...rows.map((r) => pendingWaitHours(r.done_at!)))} jam` },
-        { label: "Di-ACC periode ini", value: ALL.approved },
+        { label: "Menunggu terlama", value: `${maxWait} jam` },
+        { label: "Di-ACC periode ini", value: summary.approved },
       ]} />
       <Section title="Antrean persetujuan" action={<span className="text-[12px] text-[var(--s3-muted)]">Tombol tampil untuk Leader dan SPV · contoh, tidak tersimpan</span>}>
         <Table>
           <TableHeader><TableRow><TableHead>To-do</TableHead><TableHead>PIC</TableHead><TableHead>Tim</TableHead><TableHead>Selesai</TableHead><TableHead>Menunggu</TableHead><TableHead>Aksi</TableHead></TableRow></TableHeader>
-          <TableBody>{rows.map((r) => (
-            <TableRow key={r.id}>
-              <TableCell className="font-medium">{r.title}<span className="ml-2"><Pill>{r.output_type}</Pill></span></TableCell>
-              <TableCell><MemberLink id={r.user_id} /></TableCell>
-              <TableCell>{teamOf(r.user_id)}</TableCell>
-              <TableCell className="s3-tnum whitespace-nowrap">{short(r.date)} · {hhmm(r.done_at!)}</TableCell>
-              <TableCell className="s3-tnum">{pendingWaitHours(r.done_at!)} jam</TableCell>
-              <TableCell>
-                {decided[r.id] ? <Pill tone={decided[r.id] === "disetujui" ? "brand" : "bad"}>{decided[r.id] === "disetujui" ? "Disetujui" : "Ditolak"}</Pill> : (
-                  <div className="flex gap-1.5">
-                    <Button size="sm" onClick={() => setDecided((d) => ({ ...d, [r.id]: "disetujui" }))}><Check className="size-4" aria-hidden />Setujui</Button>
-                    <Button size="sm" variant="danger" onClick={() => setDecided((d) => ({ ...d, [r.id]: "ditolak" }))}><X className="size-4" aria-hidden />Tolak</Button>
-                  </div>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}</TableBody>
+          <TableBody>{rows.map((r) => {
+            const m = membersList.find((x) => x.id === r.user_id);
+            const tm = teamsList.find((t) => t.id === m?.team_id)?.name ?? "-";
+            const waitH = r.done_at ? pendingWaitHours(r.done_at) : 0;
+            return (
+              <TableRow key={r.id}>
+                <TableCell className="font-medium">{r.title}<span className="ml-2"><Pill>{r.output_type}</Pill></span></TableCell>
+                <TableCell><MemberLink id={r.user_id} /></TableCell>
+                <TableCell>{tm}</TableCell>
+                <TableCell className="s3-tnum whitespace-nowrap">{short(r.date)} · {r.done_at ? hhmm(r.done_at) : "-"}</TableCell>
+                <TableCell className="s3-tnum">{waitH} jam</TableCell>
+                <TableCell>
+                  {decided[r.id] ? <Pill tone={decided[r.id] === "disetujui" ? "brand" : "bad"}>{decided[r.id] === "disetujui" ? "Disetujui" : "Ditolak"}</Pill> : (
+                    <div className="flex gap-1.5">
+                      <Button size="sm" onClick={() => setDecided((d) => ({ ...d, [r.id]: "disetujui" }))}><Check className="size-4" aria-hidden />Setujui</Button>
+                      <Button size="sm" variant="danger" onClick={() => setDecided((d) => ({ ...d, [r.id]: "ditolak" }))}><X className="size-4" aria-hidden />Tolak</Button>
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}</TableBody>
         </Table>
       </Section>
       <FixtureNote />
@@ -304,19 +354,23 @@ export function PendingDetail() {
 /* ---------- Laporan hari ini (dari cincin) ---------- */
 export function ReportsTodayDetail() {
   const { open } = useDetail();
+  const spv = useSpvData();
+  const summary = spv?.summary ?? ALL;
+  const todayStr = spv?.today ?? TODAY;
+
   return (
     <Stack>
       <div className="flex flex-wrap items-center gap-8">
-        <CircularProgress value={ALL.sent} total={ALL.members} size={160} stroke={11} label="Laporan terkirim"
-          center={<span><strong className="s3-tnum block text-[34px]">{ALL.sent}/{ALL.members}</strong><span className="text-[12px] text-[var(--s3-muted)]">Terkirim</span></span>} />
+        <CircularProgress value={summary.sent} total={summary.members} size={160} stroke={11} label="Laporan terkirim"
+          center={<span><strong className="s3-tnum block text-[34px]">{summary.sent}/{summary.members}</strong><span className="text-[12px] text-[var(--s3-muted)]">Terkirim</span></span>} />
         <div className="min-w-[240px] flex-1"><StatGrid items={[
-          { label: "Tepat waktu", value: ALL.onTimeToday },
-          { label: "Terlambat", value: ALL.lateToday, tone: ALL.lateToday ? "warn" as const : undefined },
-          { label: "Belum lapor", value: ALL.missingToday, tone: ALL.missingToday ? "bad" as const : undefined },
+          { label: "Tepat waktu", value: summary.onTimeToday },
+          { label: "Terlambat", value: summary.lateToday, tone: summary.lateToday ? "warn" as const : undefined },
+          { label: "Belum lapor", value: summary.missingToday, tone: summary.missingToday ? "bad" as const : undefined },
         ]} /></div>
       </div>
-      <Section title={`Laporan ${dayLabel(TODAY, { weekday: "long", day: "numeric", month: "long" })}`}>
-        <DayReportsTable date={TODAY} onOpen={(u) => open({ kind: "report", userId: u, date: TODAY })} />
+      <Section title={`Laporan ${dayLabel(todayStr, { weekday: "long", day: "numeric", month: "long" })}`}>
+        <DayReportsTable date={todayStr} onOpen={(u) => open({ kind: "report", userId: u, date: todayStr })} />
       </Section>
       <FixtureNote />
     </Stack>
@@ -324,22 +378,30 @@ export function ReportsTodayDetail() {
 }
 
 export function DayReportsTable({ date, onOpen }: { date: string; onOpen: (userId: string) => void }) {
-  const rows = STATS.map((s) => ({ s, r: REPORTS.find((x) => x.user_id === s.profile.id && x.date === date) ?? null }))
+  const spv = useSpvData();
+  const statsList = spv?.stats ?? STATS;
+  const rawReports = spv?.rawReports ?? REPORTS;
+  const todayStr = spv?.today ?? TODAY;
+
+  const rows = statsList.map((s) => ({ s, r: rawReports.find((x) => x.user_id === s.profile.id && x.date === date) ?? null }))
     .sort((a, b) => (a.r ? a.r.submitted_at : "z").localeCompare(b.r ? b.r.submitted_at : "z"));
   return (
     <Table>
       <TableHeader><TableRow><TableHead>Anggota</TableHead><TableHead>Tim</TableHead><TableHead>Jam kirim</TableHead><TableHead>Status</TableHead><TableHead>To-do</TableHead><TableHead>Kendala</TableHead><TableHead /></TableRow></TableHeader>
-      <TableBody>{rows.map(({ s, r }) => (
-        <TableRow key={s.profile.id}>
-          <TableCell><MemberLink id={s.profile.id} /></TableCell>
-          <TableCell>{s.teamName}</TableCell>
-          <TableCell className="s3-tnum">{r ? hhmm(r.submitted_at) : "–"}</TableCell>
-          <TableCell>{r ? <Pill tone={r.on_time ? "brand" : "warn"}>{r.on_time ? "Tepat waktu" : `Terlambat ${minutesLate(r.submitted_at)} menit`}</Pill> : <Pill tone="bad">{date === TODAY ? "Belum lapor" : "Kosong"}</Pill>}</TableCell>
-          <TableCell className="s3-tnum">{r ? `${r.todo_summary.filter((x) => x.done).length}/${r.todo_summary.length}` : "-"}</TableCell>
-          <TableCell className="max-w-[260px] truncate text-[var(--s3-muted)]">{r?.problems || "-"}</TableCell>
-          <TableCell><Button size="sm" variant="ghost" onClick={() => onOpen(s.profile.id)}>Buka</Button></TableCell>
-        </TableRow>
-      ))}</TableBody>
+      <TableBody>{rows.map(({ s, r }) => {
+        const todoSum = r?.todo_summary && Array.isArray(r.todo_summary) ? r.todo_summary : [];
+        return (
+          <TableRow key={s.profile.id}>
+            <TableCell><MemberLink id={s.profile.id} /></TableCell>
+            <TableCell>{s.teamName}</TableCell>
+            <TableCell className="s3-tnum">{r ? hhmm(r.submitted_at) : "–"}</TableCell>
+            <TableCell>{r ? <Pill tone={r.on_time ? "brand" : "warn"}>{r.on_time ? "Tepat waktu" : `Terlambat ${minutesLate(r.submitted_at)} menit`}</Pill> : <Pill tone="bad">{date === todayStr ? "Belum lapor" : "Kosong"}</Pill>}</TableCell>
+            <TableCell className="s3-tnum">{r ? `${todoSum.filter((x) => x.done).length}/${todoSum.length}` : "-"}</TableCell>
+            <TableCell className="max-w-[260px] truncate text-[var(--s3-muted)]">{r?.problems || "-"}</TableCell>
+            <TableCell><Button size="sm" variant="ghost" onClick={() => onOpen(s.profile.id)}>Buka</Button></TableCell>
+          </TableRow>
+        );
+      })}</TableBody>
     </Table>
   );
 }

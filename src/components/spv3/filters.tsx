@@ -10,13 +10,27 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MEMBERS, PERIOD, TODAY } from "./fixtures";
 import { dayLabel } from "./stats";
+import { useSpvData } from "./data-context";
+import type { Profile } from "@/lib/types";
 
 const triggerCls = cn(buttonVariants({ variant: "secondary", size: "md" }), "min-w-[160px] justify-between font-semibold text-[13px]");
 
 /** Pilih anggota yang bisa dicari (Command di dalam Popover). */
-export function MemberPicker({ value, onChange, allLabel = "Semua anggota" }: { value: string | null; onChange: (id: string | null) => void; allLabel?: string }) {
+export function MemberPicker({
+  value,
+  onChange,
+  allLabel = "Semua anggota",
+  membersList,
+}: {
+  value: string | null;
+  onChange: (id: string | null) => void;
+  allLabel?: string;
+  membersList?: Profile[];
+}) {
+  const spv = useSpvData();
+  const list = membersList ?? spv?.members ?? MEMBERS;
   const [open, setOpen] = React.useState(false);
-  const cur = MEMBERS.find((m) => m.id === value);
+  const cur = list.find((m) => m.id === value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className={triggerCls} aria-label="Pilih anggota">
@@ -31,7 +45,7 @@ export function MemberPicker({ value, onChange, allLabel = "Semua anggota" }: { 
             <CommandItem value={allLabel} onSelect={() => { onChange(null); setOpen(false); }}>
               {allLabel}{value === null ? <Check className="size-4 text-[var(--s3-action)]" aria-hidden /> : null}
             </CommandItem>
-            {MEMBERS.map((m) => (
+            {list.map((m) => (
               <CommandItem key={m.id} value={`${m.nickname} ${m.job_title}`} onSelect={() => { onChange(m.id); setOpen(false); }}>
                 <span>{m.nickname}<span className="block text-[11px] text-[var(--s3-muted)]">{m.job_title}</span></span>
                 {value === m.id ? <Check className="size-4 text-[var(--s3-action)]" aria-hidden /> : null}

@@ -9,11 +9,19 @@ import { Section, StatGrid, TwoCol, Stack } from "../kit";
 import { useDetail } from "../detail-context";
 import { ReportingTimeline } from "../reporting-timeline";
 import { DisciplineComparison } from "../discipline-comparison";
+import { useSpvData } from "../data-context";
+import { EmptyState } from "../states";
 
 export function InsightDetail({ id }: { id: string }) {
   const { open } = useDetail();
-  const ins = INSIGHTS.find((i) => i.id === id)!;
-  const t = trend();
+  const spv = useSpvData();
+  const ins = (spv?.insights ?? INSIGHTS).find((i) => i.id === id) ?? INSIGHTS.find((i) => i.id === id);
+  const t = spv?.trend ?? trend();
+
+  if (!ins) return <EmptyState title="Insight tidak ditemukan" />;
+
+  const outputCount = spv?.isLive ? spv.rawTodos.filter((x) => x.output_type && x.done).length : OUTPUTS.length;
+  const currentSlices = spv?.outputSlices ?? outputSlices();
 
   // Rendering visualisasi bukti analitis berdasarkan tipe registri
   const renderEvidenceVisualization = () => {
@@ -23,7 +31,7 @@ export function InsightDetail({ id }: { id: string }) {
           title="Pola Laporan Harian (Timeline)"
           action={
             <span className="text-[12px] text-[var(--s3-muted)]">
-              15 hari kerja berjalan · Klik sel bertanggal untuk laporan
+              {spv?.elapsed.length ?? 15} hari kerja berjalan · Klik sel bertanggal untuk laporan
             </span>
           }
         >
@@ -48,7 +56,7 @@ export function InsightDetail({ id }: { id: string }) {
             height={240}
             xFormatter={(v) => dayLabel(String(v), { day: "numeric" })}
             tooltipLabel={(v) => dayLabel(String(v))}
-            target={{ value: Math.round(t.reduce((a, b) => a + b.done, 0) / t.length), label: "rata-rata" }}
+            target={{ value: t.length > 0 ? Math.round(t.reduce((a, b) => a + b.done, 0) / t.length) : 0, label: "rata-rata" }}
             onPointClick={(row) => open({ kind: "day", date: String(row.day) })}
           />
         </Section>
@@ -61,12 +69,12 @@ export function InsightDetail({ id }: { id: string }) {
           <div className="flex flex-col items-center justify-center p-4">
             <DonutChart
               ariaLabel="Status persetujuan output"
-              data={outputSlices()}
+              data={currentSlices}
               size={180}
               onSelect={(k) => open({ kind: "output", focus: k })}
               center={
                 <span>
-                  <strong className="s3-tnum block text-[28px] font-bold">{OUTPUTS.length}</strong>
+                  <strong className="s3-tnum block text-[28px] font-bold">{outputCount}</strong>
                   <span className="text-[12px] text-[var(--s3-muted)]">Output</span>
                 </span>
               }
@@ -78,6 +86,8 @@ export function InsightDetail({ id }: { id: string }) {
 
     return null;
   };
+
+  const isLive = spv?.isLive ?? false;
 
   return (
     <Stack>
@@ -95,8 +105,8 @@ export function InsightDetail({ id }: { id: string }) {
           <span>{ins.coverage.members} anggota dianalisis</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[var(--s3-nested)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--s3-muted)]">
-            Data Contoh (Simulasi)
+          <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${isLive ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold" : "bg-[var(--s3-nested)] text-[var(--s3-muted)]"}`}>
+            {isLive ? "Data Riil (Terverifikasi)" : "Data Contoh (Simulasi)"}
           </span>
         </div>
       </div>
@@ -173,10 +183,20 @@ export function InsightDetail({ id }: { id: string }) {
             <span><strong>Waktu Dianalisis:</strong> {new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(ins.generatedAt))} WIB</span>
             <span><strong>Cakupan:</strong> {dayLabel(ins.coverage.from, { day: "numeric", month: "short" })} – {dayLabel(ins.coverage.to, { day: "numeric", month: "short" })} · {ins.coverage.members} anggota</span>
           </div>
-          <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--s3-action)]">Simulasi Prototipe</span>
+          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isLive ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-[var(--s3-soft)] text-[var(--s3-action)]"}`}>
+            {isLive ? "Data Riil Terverifikasi" : "Simulasi Prototipe"}
+          </span>
         </div>
         <p className="m-0 mt-2 text-[11.5px] leading-relaxed text-[var(--s3-muted)]">
-          <strong className="text-[var(--s3-text)]">Pemberitahuan Data Contoh:</strong> Data yang ditampilkan pada modal analitis ini bersifat ilustratif (fixture data) untuk pengujian tata letak analitis sistem desain, bukan data produksi riil.
+          {isLive ? (
+            <>
+              <strong className="text-[var(--s3-text)]">Pemberitahuan Data Riil:</strong> Data dan bukti telemetri analitis bersumber langsung dari basis data operasional terverifikasi tanpa rekayasa data.
+            </>
+          ) : (
+            <>
+              <strong className="text-[var(--s3-text)]">Pemberitahuan Data Contoh:</strong> Data yang ditampilkan pada modal analitis ini bersifat ilustratif (fixture data) untuk pengujian tata letak analitis sistem desain, bukan data produksi riil.
+            </>
+          )}
         </p>
       </div>
     </Stack>

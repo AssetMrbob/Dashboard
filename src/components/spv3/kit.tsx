@@ -49,6 +49,16 @@ export function Stack({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-col gap-7">{children}</div>;
 }
 
+import { useSpvData } from "./data-context";
+
 export function FixtureNote() {
+  const spv = useSpvData();
+  if (spv?.isLive) {
+    return (
+      <p className="m-0 mt-8 text-[12px] text-[var(--s3-muted)]">
+        Data terverifikasi langsung dari sistem operasional (Live).
+      </p>
+    );
+  }
   return <p className="m-0 mt-8 text-[12px] text-[var(--s3-muted)]">Semua angka di jendela ini adalah DATA CONTOH.</p>;
 }
