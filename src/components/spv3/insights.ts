@@ -7,17 +7,43 @@
 import { ELAPSED, MEMBERS, NOW_ISO, PERIOD, REPORTS, TODAY } from "./fixtures";
 import { ALL, OUTPUTS, PENDING, STATS, TEAM_SUMMARY, dayLabel, trend } from "./stats";
 
+export type InsightVisualizationKind =
+  | "reporting_timeline"
+  | "line_trend"
+  | "horizontal_comparison"
+  | "target_progress"
+  | "workflow_bottleneck"
+  | "ranked_content"
+  | "evidence_table"
+  | "metric_summary"
+  | "none";
+
+export type InsightEvidenceVisualization =
+  | { kind: "reporting_timeline"; userIds: string[] }
+  | { kind: "line_trend"; metric: "todo" }
+  | { kind: "workflow_bottleneck"; metric: "approval" }
+  | { kind: "horizontal_comparison"; items: { id?: string; name: string; value: number; sub: string; isBenchmark?: boolean }[]; benchmark?: number }
+  | { kind: "target_progress"; current: number; target: number }
+  | { kind: "ranked_content" }
+  | { kind: "evidence_table" }
+  | { kind: "metric_summary" }
+  | { kind: "none" };
+
 export type Insight = {
   id: string; title: string; hint: string; severity: "bad" | "warn" | "info";
   generatedAt: string; coverage: { from: string; to: string; members: number; source: string };
   interpretationSource: "contoh-manual" | "gemini";
+  category: string;
   summary: string; whyItMatters: string;
-  facts: { label: string; value: string }[];
+  facts: { label: string; value: string; sub?: string }[];
+  horizontalComparison?: { items: { id?: string; name: string; value: number; sub: string; isBenchmark?: boolean }[]; benchmark: number } | null;
   comparison: { label: string; before: string; after: string } | null;
   affected: string[];
   patterns: string[];
   hypotheses: string[];
   actions: string[];
+  evidenceVisualization: InsightEvidenceVisualization;
+  /** Properti lama untuk kompatibilitas */
   chart: { kind: "reports"; userIds: string[] } | { kind: "todo" } | { kind: "approval" };
 };
 
@@ -51,65 +77,105 @@ const coverage = { from: PERIOD.start_date, to: TODAY, members: MEMBERS.length, 
 export const INSIGHTS: Insight[] = [
   {
     id: "laporan-kosong", severity: "bad", title: `Laporan ${weakNames} sering kosong`, hint: "Disiplin di bawah 80%",
+    category: "Disiplin & Kepatuhan Laporan",
     generatedAt: NOW_ISO, coverage, interpretationSource: "contoh-manual",
     summary: `${weak.length} anggota menurunkan rata-rata disiplin tim. Keduanya juga belum lapor hari ini.`,
     whyItMatters: "Laporan harian adalah dasar skor disiplin dan bukti kerja di KPI. Hari tanpa laporan tidak bisa dipulihkan setelah periode ditutup.",
-    facts: weak.flatMap((s) => [
-      { label: `${s.profile.nickname} · disiplin`, value: `${s.discipline}% (${s.onTime} tepat dari ${s.expected} hari wajib)` },
-      { label: `${s.profile.nickname} · kosong / terlambat`, value: `${count(s.profile.id, closedDays, (o) => o === null)} hari / ${count(s.profile.id, closedDays, (o) => o === false)} hari` },
-    ]).concat([{ label: "Rata-rata disiplin tim", value: `${ALL.discipline}%` }]),
+    facts: weak.map((s) => ({
+      label: `${s.profile.nickname} · Disiplin`,
+      value: `${s.discipline}%`,
+      sub: `${s.onTime} tepat · ${count(s.profile.id, closedDays, (o) => o === false)} telat · ${count(s.profile.id, ELAPSED, (o) => o === null)} kosong`,
+    })).concat([{
+      label: "Rata-rata Disiplin Tim",
+      value: `${ALL.discipline}%`,
+      sub: `Benchmark ${ALL.members} anggota periode 10 Nov – 7 Des`,
+    }]),
+    horizontalComparison: {
+      benchmark: ALL.discipline,
+      items: [
+        ...weak.map((s) => ({
+          id: s.profile.id,
+          name: s.profile.nickname,
+          value: s.discipline,
+          sub: `${s.onTime} tepat dari ${s.expected} hari wajib (${s.expected - s.onTime} telat/kosong)`,
+          isBenchmark: false,
+        })),
+        {
+          name: "Rata-rata Tim (Benchmark)",
+          value: ALL.discipline,
+          sub: `Benchmark seluruh tim Creative Marketing`,
+          isBenchmark: true,
+        },
+      ],
+    },
     comparison: {
       label: `Laporan tepat waktu ${weakNames}`,
       before: `${dayLabel(firstHalf[0], { day: "numeric", month: "short" })}–${dayLabel(firstHalf[firstHalf.length - 1], { day: "numeric", month: "short" })}: ${weak.map((s) => count(s.profile.id, firstHalf, (o) => o === true)).join(" & ")} dari ${firstHalf.length} hari`,
       after: `${dayLabel(secondHalf[0], { day: "numeric", month: "short" })}–${dayLabel(secondHalf[secondHalf.length - 1], { day: "numeric", month: "short" })}: ${weak.map((s) => count(s.profile.id, secondHalf, (o) => o === true)).join(" & ")} dari ${secondHalf.length} hari`,
     },
     affected: weak.map((s) => s.profile.id),
-    patterns: [emptyOverlapText()],
+    patterns: [
+      emptyOverlapText(),
+      `Keterlambatan rata-rata terjadi pada rentang pukul 16:35 – 17:05 WIB.`,
+      `Tidak ada laporan kosong yang disebabkan oleh hari libur atau cuti tercatat.`
+    ],
     hypotheses: [
-      "Beban to-do sore hari membuat laporan tertunda lalu terlupa.",
-      "Belum ada pengingat pribadi sebelum batas 16.30.",
+      "Beban kerja to-do di sore hari membuat penyusunan laporan tertunda hingga melewati batas 16:30 WIB.",
+      "Belum ada pengingat pribadi terjadwal pada pukul 16:00 WIB untuk anggota dengan kepatuhan rendah.",
     ],
     actions: [
-      `Bicara singkat dengan ${weakNames} minggu ini untuk mencari kendalanya.`,
-      "Pasang pengingat pukul 16.00 untuk anggota dengan disiplin di bawah 80%.",
-      "Pantau kembali di kalender disiplin pada akhir minggu.",
+      `Lakukan 1-on-1 singkat dengan ${weakNames} minggu ini untuk mengidentifikasi hambatan teknis.`,
+      "Aktifkan notifikasi pengingat otomatis pada pukul 16:00 WIB bagi anggota dengan disiplin di bawah 80%.",
+      "Evaluasi kembali pola pengiriman laporan pada kalender disiplin di akhir minggu.",
     ],
+    evidenceVisualization: { kind: "reporting_timeline", userIds: weak.map((s) => s.profile.id) },
     chart: { kind: "reports", userIds: weak.map((s) => s.profile.id) },
   },
   {
     id: "acc-tertahan", severity: "warn", title: "Output tertahan di ACC", hint: `${PENDING.length} to-do menunggu tinjauan`,
+    category: "Alur Persetujuan & Hambatan Kerja",
     generatedAt: NOW_ISO, coverage, interpretationSource: "contoh-manual",
     summary: `${PENDING.length} output selesai belum ditinjau, terlama ${Math.max(...waitHours)} jam.`,
     whyItMatters: "Output yang belum di-ACC belum dihitung sebagai output disetujui, sehingga rasio ACC tim terlihat lebih rendah dari kerja sebenarnya.",
     facts: [
-      { label: "Menunggu ACC", value: `${PENDING.length} to-do` },
-      { label: "Lama menunggu", value: waitHours.map((h) => `${h} jam`).join(", ") },
-      { label: "Output periode ini", value: `${ALL.outputs} (di-ACC ${ALL.approved})` },
-      { label: "Rasio ACC", value: `${accRate}%` },
-      ...TEAM_SUMMARY.map((ts) => ({ label: `Rasio ACC ${ts.team.name}`, value: `${ts.outputs ? Math.round((ts.approved / ts.outputs) * 100) : 0}% (${ts.approved}/${ts.outputs})` })),
+      { label: "Menunggu ACC", value: `${PENDING.length}`, sub: "to-do selesai butuh persetujuan" },
+      { label: "Rentang Waktu Tunggu", value: `${Math.min(...waitHours)}–${Math.max(...waitHours)} jam`, sub: `terlama ${Math.max(...waitHours)} jam sejak pengajuan` },
+      { label: "Output Disetujui", value: `${ALL.approved}`, sub: `dari ${ALL.outputs} total output selesai` },
+      { label: "Rasio ACC Tim", value: `${accRate}%`, sub: `target SLA review: 24 jam` },
     ],
+    horizontalComparison: null,
     comparison: null,
     affected: [...new Set(PENDING.map((p) => p.user_id))],
     patterns: [`Antrean berasal dari ${[...new Set(PENDING.map((p) => p.date))].length} hari kerja terakhir: ${[...new Set(PENDING.map((p) => dayLabel(p.date, { day: "numeric", month: "short" })))].join(", ")}.`],
     hypotheses: ["Waktu tinjau leader terpakai untuk QC konten lain di akhir periode."],
-    actions: ["Tinjau antrean ACC hari ini.", "Sisihkan waktu tinjau tetap setiap sore."],
+    actions: [
+      "Tinjau antrean 4 karya ACC yang tertahan hari ini.",
+      "Jadwalkan slot waktu tinjau persetujuan tetap setiap hari kerja pukul 15:30 WIB.",
+    ],
+    evidenceVisualization: { kind: "workflow_bottleneck", metric: "approval" },
     chart: { kind: "approval" },
   },
   {
     id: "rekor-todo", severity: "info", title: "Hari ini rekor to-do periode", hint: "Ulangi pola kerjanya",
+    category: "Produktivitas & Tren Harian",
     generatedAt: NOW_ISO, coverage, interpretationSource: "contoh-manual",
     summary: `${todayDone} to-do selesai hari ini, tertinggi sejak periode dimulai.`,
     whyItMatters: "Hari dengan hasil tertinggi memberi petunjuk cara kerja yang bisa diulang tim.",
     facts: [
-      { label: "Hari ini", value: `${todayDone} selesai dari ${t[t.length - 1].total}` },
-      { label: "Rata-rata harian periode", value: `${fmt(avg)}` },
-      { label: "Tertinggi sebelumnya", value: `${prevMax.done} (${dayLabel(prevMax.day, { day: "numeric", month: "short" })})` },
+      { label: "Selesai Hari Ini", value: `${todayDone}`, sub: `dari ${t[t.length - 1].total} to-do terencana` },
+      { label: "Rata-rata Periode", value: `${fmt(avg)}`, sub: "to-do selesai per hari kerja" },
+      { label: "Rekor Sebelumnya", value: `${prevMax.done}`, sub: `tercatat pada ${dayLabel(prevMax.day, { day: "numeric", month: "short" })}` },
     ],
+    horizontalComparison: null,
     comparison: { label: "To-do selesai", before: `Rata-rata ${fmt(avg)} per hari`, after: `Hari ini ${todayDone}` },
     affected: STATS.filter((s) => s.todayTotal && s.todayDone === s.todayTotal).map((s) => s.profile.id),
     patterns: [`${STATS.filter((s) => s.todayTotal && s.todayDone === s.todayTotal).length} anggota menuntaskan semua to-do hari ini.`],
-    hypotheses: ["To-do hari ini lebih kecil dan jelas ukurannya."],
-    actions: ["Tanyakan di laporan apa yang membuat hari ini lancar.", "Pakai pola pembagian to-do yang sama besok."],
+    hypotheses: ["To-do hari ini dipecah menjadi task-task lebih kecil dan memiliki definisi selesai yang jelas."],
+    actions: [
+      "Tanyakan di laporan harian apa yang membuat eksekusi hari ini sangat lancar.",
+      "Gunakan ukuran pembagian to-do yang sama untuk sprint besok.",
+    ],
+    evidenceVisualization: { kind: "line_trend", metric: "todo" },
     chart: { kind: "todo" },
   },
 ];

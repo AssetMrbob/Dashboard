@@ -285,7 +285,7 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
             indicator={<CircularProgress value={ALL.approved} total={ALL.outputs} size={40} stroke={4} hint={false} />} />
           <MetricCard label="Menunggu ACC" value={PENDING.length} onOpen={() => open({ kind: "pending" })}
             compactOnMobile={true}
-            indicator={PENDING.length ? <span className="mb-3 max-sm:mb-0 block size-2.5 rounded-full bg-[var(--s3-warn-fill)]" /> : undefined} />
+            indicator={PENDING.length ? <span className="block size-2.5 rounded-full bg-[var(--s3-warn-fill)]" /> : undefined} />
         </motion.div>
 
         {/* 4. Insight + grafik garis */}
