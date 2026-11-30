@@ -37,11 +37,13 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
    - Brand Utama: `#13C4E9` (`--s3-brand`) pada kedua tema; kandidat Phase 08B menunggu persetujuan visual akhir.
    - Action / CTA: `#13C4E9` (`--s3-action`) dengan teks gelap `--s3-on-action`; tautan menggunakan `--s3-action-text` yang kontras.
    - Status Semantik: Hijau `#15803d` (Aman/Valid), Oranye `#b45309` (Peringatan/Telat), Merah `#b42318` (Bahaya/Kosong).
-4. **Respon Cek Wajib (Multi-Screen & Theme)**:
-   - Setiap perubahan UI **WAJIB** diuji pada:
-     - Desktop: 1920px, 1440px & 1280px.
-     - Mobile: 360px, 390px, dan 430px.
-     - Mode Terang (`data-spv3="light"`) dan Mode Gelap (`data-spv3="dark"`).
+   - Seluruh grafik komposisi output memakai palet brand monokromatik dari `#13C4E9` melalui `src/lib/output-composition-colors.ts`. Warna semantik hanya dipakai untuk status yang relevan, bukan segmen grafik komposisi.
+4. **Protokol Visual QC & Pengujian**:
+   - Visual QC dilakukan oleh owner bersama ChatGPT; Codex fokus pada implementasi.
+   - Revisi UI minor cukup `npm run typecheck`, `git diff --check`, dan satu targeted runtime smoke test. Gunakan output terminal dan laporan singkat.
+   - Jangan jalankan full regression, production build, full browser matrix, atau screenshot otomatis kecuali diperlukan karena risiko perubahan atau diminta owner. Jangan ulang audit yang sudah selesai dan jangan baca file yang tidak relevan.
+   - Pengujian keamanan dan business logic tetap wajib jika bagian tersebut terdampak.
+   - Full QA dilakukan pada milestone dan sebelum production release, termasuk desktop 1920px/1440px/1280px, mobile 360px/390px/430px, serta tema terang dan gelap.
 5. **Integritas Bisnis & Keamanan Data**:
    - Dilarang mengubah rumus KPI resmi aplikasi (`src/lib/dashboard.ts`, `src/lib/skor.ts`, `src/lib/kpi.ts`).
    - Dilarang memodifikasi skema basis data, kebijakan RLS, atau autentikasi Supabase saat melakukan pekerjaan frontend tanpa izin eksplisit.
@@ -92,5 +94,5 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
 Ketika Anda menerima tugas terkait dashboard ini:
 1. Baca file ini (`AGENTS.md`) dan `docs/design-system/spv-v3.md` sebelum menulis kode.
 2. Jangan mengimpor komponen dari prototype versi lama (`v1`, `v2`, atau Figma mentah).
-3. Jalankan `npm run typecheck` dan `npm test` sebelum menganggap tugas selesai.
+3. Ikuti protokol pengujian pada bagian 2.4 sesuai risiko dan cakupan perubahan.
 4. Semua commit harus deskriptif dan menjaga kestabilan build produksi.

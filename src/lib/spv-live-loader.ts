@@ -16,6 +16,7 @@ import type {
   SpvTeamSummary,
 } from "@/lib/spv-live-types";
 import { generateDeterministicInsights } from "@/lib/spv-deterministic-insights";
+import { OUTPUT_COMPOSITION_COLORS } from "@/lib/output-composition-colors";
 
 type DailyRow = {
   user_id: string;
@@ -219,25 +220,25 @@ export async function loadSpvLiveDashboard(
         key: "disetujui",
         label: "Di-ACC",
         value: outputs.filter((o) => o.approval === "disetujui").length,
-        color: "var(--s3-action)",
+        color: OUTPUT_COMPOSITION_COLORS.disetujui,
       },
       {
         key: "menunggu",
         label: "Menunggu ACC",
         value: outputs.filter((o) => o.approval === "menunggu").length,
-        color: "var(--s3-brand)",
+        color: OUTPUT_COMPOSITION_COLORS.menunggu,
       },
       {
         key: "ditolak",
         label: "Ditolak",
         value: outputs.filter((o) => o.approval === "ditolak").length,
-        color: "var(--s3-brand-3)",
+        color: OUTPUT_COMPOSITION_COLORS.ditolak,
       },
       {
         key: "tidak_perlu",
         label: "Tanpa ACC",
         value: outputs.filter((o) => o.approval === "tidak_perlu").length,
-        color: "var(--s3-brand-4)",
+        color: OUTPUT_COMPOSITION_COLORS.tidak_perlu,
       },
     ];
 

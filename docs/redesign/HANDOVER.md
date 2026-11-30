@@ -2,7 +2,7 @@
 
 Tanggal: 30 November 2026 (WIB)
 Branch aktif: `desain/spv-v3-refinements`
-Commit terkini: `HEAD` pada branch ini; dasar Phase 08B: `64900b7`
+Commit dasar perubahan ini: `efec0be` (Phase 08B)
 Fase selesai: **08B — jarak rail final dan brand Turkish Blue `#13C4E9`**
 Fase berikutnya: tinjauan visual pemilik sebelum pekerjaan Phase 09.
 
@@ -48,3 +48,10 @@ Tambahkan `tema=gelap` untuk tema gelap. Host lokal: `http://localhost:3000` saa
 ## Panduan melanjutkan
 
 Mulai dari `AGENTS.md`, `docs/design-system/spv-v3.md`, dokumen fase 20–22, lalu periksa `git status` dan commit terbaru. Jangan ulangi fase 01–08B. Minta tinjauan visual pemilik atas screenshot Phase 08B sebelum memperluas perubahan atau memulai Phase 09.
+
+## Perbaikan setelah `efec0be`
+
+- Donut komposisi output Leader fixture/live, SPV fixture/live, dan dashboard produksi lama memakai satu konfigurasi shade Turkish Blue `#13C4E9` di `src/lib/output-composition-colors.ts`. Label, hitungan, dan layout tetap.
+- Protokol permanen Visual QC owner bersama ChatGPT dan pengujian proporsional risiko dicatat di `AGENTS.md` serta `docs/design-system/spv-v3.md`. Visual QC akhir tetap pada owner.
+- Verifikasi perubahan ini lulus: `npm run typecheck`, `git diff --check`, dan satu smoke test runtime donut SPV/Leader fixture pada tema terang/gelap (4 sektor masing-masing dalam palet brand). Tidak ada full regression, build produksi, browser matrix, atau screenshot otomatis.
+- Stop setelah commit. Jangan lanjut Phase 09, merge `main`, atau deploy production.

@@ -19,6 +19,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayWib, nowWib, workdaysBetween, REPORT_DEADLINE_MIN } from "@/lib/date";
 import { visibleMembers } from "@/lib/members";
 import { isLeaderOrAdmin } from "@/lib/auth";
+import { OUTPUT_COMPOSITION_COLORS } from "@/lib/output-composition-colors";
 
 /**
  * Memuat data fixture untuk Leader Tim (Sosmed atau Marketing).
@@ -81,10 +82,10 @@ export function loadLeaderFixture(teamSlug: "sosmed" | "marketing" = "sosmed"): 
   const noNeedCount = teamOutputs.filter((t) => t.approval === "tidak_perlu").length;
 
   const outputSlices: Slice[] = [
-    { key: "disetujui", label: "Disetujui", value: accCount, color: "var(--s3-ok)" },
-    { key: "menunggu", label: "Menunggu ACC", value: pendingCount, color: "var(--s3-warn-fill)" },
-    { key: "ditolak", label: "Perlu Revisi", value: rejectedCount, color: "var(--s3-bad)" },
-    { key: "tidak_perlu", label: "Tanpa ACC", value: noNeedCount, color: "var(--s3-track)" },
+    { key: "disetujui", label: "Disetujui", value: accCount, color: OUTPUT_COMPOSITION_COLORS.disetujui },
+    { key: "menunggu", label: "Menunggu ACC", value: pendingCount, color: OUTPUT_COMPOSITION_COLORS.menunggu },
+    { key: "ditolak", label: "Perlu Revisi", value: rejectedCount, color: OUTPUT_COMPOSITION_COLORS.ditolak },
+    { key: "tidak_perlu", label: "Tanpa ACC", value: noNeedCount, color: OUTPUT_COMPOSITION_COLORS.tidak_perlu },
   ];
 
   const pendingTodos: Todo[] = TODOS.filter(
@@ -417,10 +418,10 @@ export async function loadLeaderLiveDashboard(
     ).length;
 
     const outputSlices: Slice[] = [
-      { key: "disetujui", label: "Disetujui", value: accOutputs, color: "var(--s3-ok)" },
-      { key: "menunggu", label: "Menunggu ACC", value: pendingOutputs, color: "var(--s3-warn-fill)" },
-      { key: "ditolak", label: "Perlu Revisi", value: rejectedOutputs, color: "var(--s3-bad)" },
-      { key: "tidak_perlu", label: "Tanpa ACC", value: noNeedOutputs, color: "var(--s3-track)" },
+      { key: "disetujui", label: "Disetujui", value: accOutputs, color: OUTPUT_COMPOSITION_COLORS.disetujui },
+      { key: "menunggu", label: "Menunggu ACC", value: pendingOutputs, color: OUTPUT_COMPOSITION_COLORS.menunggu },
+      { key: "ditolak", label: "Perlu Revisi", value: rejectedOutputs, color: OUTPUT_COMPOSITION_COLORS.ditolak },
+      { key: "tidak_perlu", label: "Tanpa ACC", value: noNeedOutputs, color: OUTPUT_COMPOSITION_COLORS.tidak_perlu },
     ];
 
     // 8. Aktivitas Tim

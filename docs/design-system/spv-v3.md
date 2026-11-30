@@ -58,7 +58,7 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen
 | `--s3-on-action` | `#06313B` | `#062C36` | Teks/ikon di atas permukaan biru terang |
 | `--s3-action-hover` / `--s3-action-pressed` | `#0DB0D2` / `#079ABA` | `#54D3EE` / `#0DB0D2` | Turunan interaksi dari brand utama |
 | `--s3-soft` / `--s3-brand-border` | `#E5F9FD` / `#9BE8F6` | Biru transparan / `#317E9A` | Permukaan dan garis seleksi lembut |
-| `--s3-brand-2..4` | Turunan biru terang | Turunan biru gelap | Multi-kategori segmen grafik donut |
+| `--s3-brand-2..4` | Turunan biru terang | Turunan biru gelap | Segmen grafik komposisi output, bersama `--s3-brand` |
 | `--s3-warn` / `-fill` | Amber (`#B45309`) | Amber terang (`#F5B754`) | Status terlambat, to-do menunggu ACC |
 | `--s3-bad` / `-soft` | Merah tenang (`#B42318`) | Merah lembut (`#F08A7E`) | Belum lapor, ditolak QC |
 | `--s3-ok` | Hijau (`#15803D`) | Hijau terang (`#5BE08C`) | Status valid, laporan tepat waktu |
@@ -119,6 +119,8 @@ Menggantikan diagram batang bertumpuk sebelumnya yang tidak informatif untuk ins
 | Bottleneck alur persetujuan & QC | Diagram donat dengan segmen interaktif | `DonutChart` (`@/components/spv3/charts`) |
 | Pencapaian KPI mingguan/bulanan | Bar progres atau bullet chart | `CircularProgress`, `Progress` |
 
+Seluruh grafik komposisi output SPV, Leader, dan halaman produksi menggunakan konfigurasi bersama `src/lib/output-composition-colors.ts`: empat shade monokromatik dari brand `#13C4E9`. Warna merah, kuning, dan hijau dipakai hanya untuk status semantik yang relevan, bukan untuk segmen komposisi.
+
 ---
 
 ## 07. Navigasi Bawah Mobile (Floating Sticky Bottom Navigation)
@@ -144,5 +146,15 @@ Ketika mengimplementasikan halaman produksi berbasis design system SPV v3:
 1. **Langkah 1 (Audit Komponen)**: Pastikan semua elemen UI dipetakan ke registri komponen yang ada di `@/components/spv3/*` atau `@/components/ui/*`. Jangan menulis kartu atau styling manual baru.
 2. **Langkah 2 (Aktivasi Token Tema)**: Pastikan atribut `data-spv3="light"` atau `data-spv3="dark"` terpasang pada elemen induk halaman atau `html` agar semua komponen dan portal Dialog/Select/Tooltip mewarisi token warna seragam.
 3. **Langkah 3 (Koneksi Data)**: Sambungkan hook data riil (Supabase / server action) ke props komponen tanpa memodifikasi formula kalkulasi KPI atau skema data yang ada.
-4. **Langkah 4 (Pengujian Multi-Layar)**: Jalankan pengujian visual pada kelima viewport standar: Desktop (1440px & 1280px) dan Mobile (360px, 390px, 430px) dalam kedua tema (terang dan gelap).
-5. **Langkah 5 (Automated Test)**: Jalankan `npm run typecheck`, `npm test`, dan `npm run lint` untuk memastikan tidak ada regresi.
+4. **Langkah 4 (Verifikasi)**: Ikuti protokol pada bagian 09 menurut risiko perubahan. Full QA pada milestone dan sebelum production release mencakup desktop 1920px/1440px/1280px, mobile 360px/390px/430px, dan kedua tema.
+
+---
+
+## 09. Protokol Implementasi, Visual QC, dan QA
+
+- Visual QC dilakukan oleh owner bersama ChatGPT. Codex fokus pada implementasi.
+- Revisi UI minor cukup `npm run typecheck`, `git diff --check`, dan satu targeted runtime smoke test. Gunakan output terminal dan laporan singkat.
+- Jangan jalankan full regression, production build, full browser matrix, atau screenshot otomatis kecuali diperlukan karena risiko perubahan atau diminta owner.
+- Jangan ulang audit yang sudah selesai. Baca hanya file yang relevan dengan pekerjaan.
+- Jika keamanan atau business logic terdampak, pengujian pada bagian tersebut tetap wajib.
+- Full QA dilakukan pada milestone dan sebelum production release.
