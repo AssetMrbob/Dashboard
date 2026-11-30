@@ -5,7 +5,8 @@ export async function updateSession(request: NextRequest) {
   const isLogin = request.nextUrl.pathname.startsWith("/login");
   const isPreview = request.nextUrl.pathname.startsWith("/uji-login-fullscreen") ||
                     request.nextUrl.pathname.startsWith("/uji-dashboard-preview") ||
-                    request.nextUrl.pathname.startsWith("/preview-dashboard");
+                    request.nextUrl.pathname.startsWith("/preview-dashboard") ||
+                    request.nextUrl.pathname.startsWith("/dev");
   const isPublicRequest = request.nextUrl.pathname === "/form-request" || request.nextUrl.pathname === "/tracking-request" || request.nextUrl.pathname === "/api/public-request";
 
   if (isPreview || isPublicRequest) {

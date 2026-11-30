@@ -22,6 +22,7 @@ import { SmoothAreaChart, DonutChart } from "./charts";
 import { MetricCard, MemberCard, TeamCard, InsightPanel } from "./cards";
 import { ReportCalendar, CalendarLegend } from "./report-calendar";
 import { OptionSelect } from "./filters";
+import { MobileBottomNav } from "./mobile-bottom-nav";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { outputSlices } from "./details/overview-details";
@@ -83,54 +84,6 @@ function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; on
         </TooltipTrigger>
         <TooltipContent side="right">{dark ? "Mode terang" : "Mode gelap"}</TooltipContent>
       </Tooltip>
-    </nav>
-  );
-}
-
-function MobileBottomNav({
-  onNav,
-  onOpenMore,
-}: {
-  onNav: (label: string) => void;
-  onOpenMore: () => void;
-}) {
-  const items = [
-    { label: "Beranda", icon: House, active: true, onClick: () => {} },
-    { label: "To-do", icon: ListTodo, active: false, onClick: () => onNav("To-do") },
-    { label: "Laporan", icon: Send, active: false, onClick: () => onNav("Laporan Tim") },
-    { label: "Kalender", icon: CalendarDays, active: false, onClick: () => onNav("Kalender Konten") },
-    { label: "Lainnya", icon: Ellipsis, active: false, onClick: onOpenMore },
-  ];
-
-  return (
-    <nav
-      aria-label="Navigasi bawah mobile"
-      className={cn(
-        "fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-3 z-30 md:hidden",
-        "s3-surface flex items-center justify-around px-2 py-1.5",
-        "bg-[var(--s3-card)] border border-[var(--s3-border)]",
-        "shadow-[0_8px_30px_rgb(0_0_0/0.14)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]",
-        "rounded-[22px]"
-      )}
-    >
-      {items.map((it) => (
-        <button
-          key={it.label}
-          type="button"
-          onClick={it.onClick}
-          aria-label={it.label}
-          aria-current={it.active ? "page" : undefined}
-          className={cn(
-            "s3-focus flex flex-1 flex-col items-center justify-center gap-1 py-1 min-h-[48px] rounded-xl transition-colors cursor-pointer",
-            it.active
-              ? "text-[var(--s3-action)] font-semibold"
-              : "text-[var(--s3-muted)] hover:text-[var(--s3-text)] hover:bg-[var(--s3-nested)]"
-          )}
-        >
-          <it.icon className="size-5 shrink-0" strokeWidth={it.active ? 2.2 : 1.8} aria-hidden />
-          <span className="text-[11px] leading-tight tracking-tight">{it.label}</span>
-        </button>
-      ))}
     </nav>
   );
 }

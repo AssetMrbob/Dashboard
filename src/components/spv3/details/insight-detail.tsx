@@ -81,17 +81,21 @@ export function InsightDetail({ id }: { id: string }) {
 
   return (
     <Stack>
-      {/* 1. Header Informasi Analisis */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] pb-4">
-        <div>
-          <span className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--s3-action)]">{ins.category}</span>
-          <h2 className="m-0 mt-0.5 text-[20px] font-bold text-[var(--s3-text)] tracking-tight">{ins.title}</h2>
-          <p className="m-0 mt-0.5 text-[12.5px] text-[var(--s3-muted)]">
-            Periode {dayLabel(ins.coverage.from, { day: "numeric", month: "short" })} – {dayLabel(ins.coverage.to, { day: "numeric", month: "short", year: "numeric" })} · {ins.coverage.members} anggota dianalisis
-          </p>
+      {/* 1. Header Informasi & Metadata Analisis */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] pb-3.5">
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--s3-muted)]">
+          <span className="rounded-md bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11.5px] font-bold uppercase tracking-wider text-[var(--s3-action)]">
+            {ins.category}
+          </span>
+          <span>·</span>
+          <span>
+            Periode {dayLabel(ins.coverage.from, { day: "numeric", month: "short" })} – {dayLabel(ins.coverage.to, { day: "numeric", month: "short", year: "numeric" })}
+          </span>
+          <span>·</span>
+          <span>{ins.coverage.members} anggota dianalisis</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1 text-[11.5px] font-bold text-[var(--s3-action)]">
+          <span className="rounded-full bg-[var(--s3-nested)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--s3-muted)]">
             Data Contoh (Simulasi)
           </span>
         </div>

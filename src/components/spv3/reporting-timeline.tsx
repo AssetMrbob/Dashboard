@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { ELAPSED, MEMBERS, REPORTS, TODAY } from "./fixtures";
 import type { DailyReport } from "@/lib/types";
@@ -127,9 +128,7 @@ export function ReportingTimeline({
                     <tr key={m.id} className="transition-colors hover:bg-[var(--s3-nested)]/50">
                       <td className="sticky left-0 z-10 bg-[var(--s3-card)] px-4 py-3 shadow-[1px_0_0_var(--s3-border)]">
                         <div className="flex items-center gap-2">
-                          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--s3-soft)] text-[11px] font-bold text-[var(--s3-action)]">
-                            {m.nickname.slice(0, 1)}
-                          </span>
+                          <Avatar name={m.nickname} src={m.avatar_url} size={24} />
                           <span className="font-semibold text-[var(--s3-text)] truncate">{m.nickname}</span>
                         </div>
                       </td>
@@ -205,11 +204,11 @@ export function ReportingTimeline({
           <span className="font-semibold text-[var(--s3-text)]">Keterangan:</span>
           <div className="flex items-center gap-1.5">
             <span className="size-3 rounded bg-[var(--s3-soft)] border border-[var(--s3-action)]/30" />
-            <span>Tepat waktu (&lt; 16:30 WIB)</span>
+            <span>Tepat waktu (&le; 16:30 WIB)</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="size-3 rounded bg-[var(--s3-warn-soft)] border border-[var(--s3-warn)]/30" />
-            <span>Terlambat (&ge; 16:30 WIB)</span>
+            <span>Terlambat (&gt; 16:30 WIB)</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="size-3 rounded bg-[var(--s3-bad-soft)] border border-[var(--s3-bad)]/30" />

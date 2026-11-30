@@ -29,7 +29,7 @@ export function ChartContainer({
       <div
         data-slot="chart"
         className={cn(
-          "w-full text-[12px] [&_.recharts-cartesian-axis-tick_text]:fill-[var(--s3-muted)] [&_.recharts-cartesian-grid_line]:stroke-[var(--s3-border)] [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none",
+          "w-full text-[12px] [&_.recharts-cartesian-axis-tick_text]:!fill-[var(--s3-muted)] [&_.recharts-cartesian-grid_line]:stroke-[var(--s3-border)] [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none",
           className
         )}
         style={vars}

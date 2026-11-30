@@ -57,7 +57,7 @@ export function DisciplineComparison({
                     </span>
                   ) : (
                     <span className={cn("text-[11px] font-medium", isBelow ? "text-[var(--s3-bad)]" : "text-[var(--s3-action)]")}>
-                      {isBelow ? `-${benchmark - it.value}% dari rata-rata` : `+${it.value - benchmark}% di atas rata-rata`}
+                      {isBelow ? `-${benchmark - it.value} pp dari rata-rata` : `+${it.value - benchmark} pp di atas rata-rata`}
                     </span>
                   )}
                 </div>

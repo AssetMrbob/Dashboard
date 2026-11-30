@@ -1,19 +1,36 @@
 # Design System SPV v3 (Creative Marketing Dashboard)
 
-Status: Prototipe dengan DATA CONTOH di `/preview-dashboard/spv-v3` (mode gelap: `?tema=gelap`).
-Belum dipakai halaman produksi. Skema database, login, hak akses, dan rumus KPI tidak diubah.
+> **STATUS: PERMANENT DESIGN SYSTEM LOCK (PHASE 05 — APPROVED)**<br />
+> Tanggal Penguncian: 30 November 2026<br />
+> Otoritas Visual: **Creative Marketing SPV Dashboard v3** (`/preview-dashboard/spv-v3`)<br />
+> Katalog Komponen: `/dev/design-system` (khusus lingkungan pengembangan)<br />
+> Visual Baseline: `docs/design-system/baseline/` (Commit Hash: `691412861c1349bdac2fbc55275ebb3f879303c6`)
 
 ---
 
-## 01. Fondasi Teknis & Import Paths
+## 01. Hierarki Otoritas Desain (Design Authority Hierarchy)
 
-| Bagian | Pilihan | Lokasi / Import Path |
+1. **Implementasi Terkini SPV V3** (`src/components/spv3/*`, `src/components/ui/*`, `src/app/preview-dashboard/spv-v3/*`).
+2. **Token Desain & Reusable Components** (`src/components/spv3/theme.css`, `globals.css`).
+3. **Dokumentasi Desain Sistem Resmi** (Dokumen ini: `docs/design-system/spv-v3.md`).
+4. **Baseline Visual Acceptance Screenshot** (`docs/design-system/baseline/*`).
+5. *Referensi Figma / Desain Lama*: Untuk acuan historis saja, tidak boleh menimpa implementasi yang telah disetujui.
+
+> [!IMPORTANT]
+> Tahap eksplorasi visual telah selesai secara resmi. Desain SPV V3 berbasis **shadcn/ui** dengan identitas Turkish Blue adalah acuan tunggal (*Single Source of Truth*) untuk seluruh aplikasi Creative Marketing Dashboard. Tidak boleh membuat konsep alternatif baru.
+
+---
+
+## 02. Fondasi Teknis & Import Paths
+
+| Bagian | Pilihan Teknologi | Lokasi / Import Path |
 |---|---|---|
-| Komponen dasar | shadcn/ui (ditulis manual di atas Radix UI, tanpa default preset) | `@/components/ui/` (`dialog`, `card`, `button`, `tabs`, `select`, `tooltip`, dll.) |
+| Komponen UI dasar | shadcn/ui kustom di atas Radix UI | `@/components/ui/` (`dialog`, `card`, `button`, `tabs`, `select`, `tooltip`, `avatar`, `input`, dll.) |
 | Grafik analitis | shadcn Chart + Recharts 3 | `@/components/ui/chart`, `@/components/spv3/charts` |
 | Timeline kepatuhan | Reporting Pattern Timeline / Heatmap | `@/components/spv3/reporting-timeline` |
 | Perbandingan horizontal | Discipline vs Team Benchmark Bars | `@/components/spv3/discipline-comparison` |
-| Animasi | Motion (`motion/react`) + Recharts transitions | `@/components/spv3/motion` |
+| Navigasi bawah mobile | Floating Sticky Bottom Navigation | `@/components/spv3/mobile-bottom-nav` |
+| Animasi & transisi | Motion (`motion/react`) | `@/components/spv3/motion` |
 | Token tema | Variabel CSS `--s3-*` pada `[data-spv3]` | `@/components/spv3/theme.css` |
 | Penggabung kelas | `cn()` (clsx + tailwind-merge) | `@/lib/utils` |
 | Data & kalkulasi | Fixture deterministik + model statistik SPV | `@/components/spv3/fixtures`, `@/components/spv3/stats` |
@@ -22,9 +39,9 @@ Belum dipakai halaman produksi. Skema database, login, hak akses, dan rumus KPI 
 
 ---
 
-## 02. Token Tema & Identitas Visual (Turkish Blue)
+## 03. Token Tema & Identitas Visual (Turkish Blue)
 
-Tema diaktifkan pada atribut `<html data-spv3="light|dark">` oleh `Spv3Dashboard` agar seluruh elemen dan portal (Dialog, Select, Popover, Tooltip) ikut bertema secara serentak. Semua permukaan kartu bersifat solid.
+Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen dan portal (Dialog, Select, Popover, Tooltip) ikut bertema secara serentak. Semua permukaan kartu bersifat solid.
 
 | Token | Terang (Light) | Gelap (Dark) | Peruntukan |
 |---|---|---|---|
@@ -39,6 +56,7 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` oleh `Spv3Dashboard
 | `--s3-brand-2..4` | Turunan cyan/biru | Turunan cyan/biru | Multi-kategori segmen grafik donut |
 | `--s3-warn` / `-fill` | Amber (`#B45309`) | Amber terang (`#F5B754`) | Status terlambat, to-do menunggu ACC |
 | `--s3-bad` / `-soft` | Merah tenang (`#B42318`) | Merah lembut (`#F08A7E`) | Belum lapor, ditolak QC |
+| `--s3-ok` | Hijau (`#15803D`) | Hijau terang (`#5BE08C`) | Status valid, laporan tepat waktu |
 
 ### Kelas Utilitas Bersama:
 - `.s3-surface`: Latar `--s3-card`, border `--s3-border`, radius `--s3-radius` (20px), bayangan halus.
@@ -48,107 +66,59 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` oleh `Spv3Dashboard
 
 ---
 
-## 03. Varian Kartu Metrik & Penyelarasan Vertikal (Phase 04A)
+## 04. Varian Kartu Metrik & Penyelarasan Vertikal
 
-### Akar Masalah & Koreksi Penyelarasan (Vertical Centering)
-- **Akar Masalah**: Komponen `MetricCard` sebelumnya menggunakan kelas flex `items-end`, sehingga teks label dan angka terdorong ke tepi bawah kartu dan menyisakan ruang kosong berlebih di bagian atas.
-- **Koreksi Terapan**:
-  - Wadah kartu diubah menjadi `flex min-h-[112px] items-center justify-between gap-3 p-4`.
-  - Konten teks (label dan angka) dibungkus dalam `flex flex-col justify-center` dengan margin terkontrol (`mt-1.5`).
-  - Indikator kanan (CircularProgress, Sparkline, Badge status, Dot status) diposisikan di tengah vertikal (`flex items-center justify-center`).
-  - Padding atas dan bawah seimbang tanpa margin arbitrer.
+### Penyelarasan Vertikal (Vertical Centering)
+- Wadah kartu mengadopsi `flex min-h-[112px] items-center justify-between gap-3 p-4`.
+- Teks label dan nilai numerik diatur dalam kontainer `flex flex-col justify-center` dengan margin seimbang.
+- Indikator kanan (CircularProgress, Sparkline, Badge status) berada di tengah vertikal (`flex items-center justify-center`).
 
 ### Tata Letak Responsif:
-- **Desktop / Tablet (`xl:grid-cols-5`, `sm:grid-cols-3`)**: 5 kartu berderet horizontal dengan tinggi konsisten dan perataan baseline angka sejajar.
+- **Desktop / Tablet (`lg:grid-cols-5`, `sm:grid-cols-3`)**: 5 kartu berderet horizontal dengan tinggi seragam dan baseline nilai sejajar.
 - **Mobile (`< sm`)**:
   - 4 kartu pertama (`To-do hari ini`, `To-do periode`, `Disiplin laporan`, `Output selesai`) tersusun dalam grid seimbang 2×2.
-  - Kartu ke-5 (`Menunggu ACC`) mengadopsi varian `compactOnMobile` (`max-sm:col-span-2 max-sm:min-h-[64px] max-sm:items-center max-sm:py-3.5 max-sm:px-4 max-sm:flex max-sm:items-baseline max-sm:gap-3`), mengisi lebar penuh di bawah grid 2×2 secara kompak dan proporsional.
+  - Kartu ke-5 (`Menunggu ACC`) menggunakan varian `compactOnMobile` (`max-sm:col-span-2 max-sm:min-h-[64px] max-sm:items-center max-sm:py-3.5 max-sm:px-4 max-sm:flex max-sm:items-baseline max-sm:gap-3`), mengisi lebar penuh di bawah grid 2×2 secara proporsional.
 
 ---
 
-## 04. Reporting Pattern Timeline / Heatmap (`@/components/spv3/reporting-timeline`)
+## 05. Reporting Pattern Timeline / Heatmap (`@/components/spv3/reporting-timeline`)
 
 Menggantikan diagram batang bertumpuk sebelumnya yang tidak informatif untuk insight kepatuhan laporan.
 
 ### Karakteristik & Aturan Tampilan:
-1. **Baris**: Menampilkan anggota tim yang terdampak (misal: Anggota H dan Anggota D). Kolom nama bersifat `sticky` di sebelah kiri saat tabel digeser horizontal.
+1. **Baris**: Menampilkan anggota tim yang terdampak (misal: Anggota H dan Anggota D). Kolom nama bersifat `sticky` di sebelah kiri saat tabel digeser horizontal. Dilengkapi avatar dengan inisial otomatis.
 2. **Kolom**: 15 hari kerja berjalan dalam periode analisis (`ELAPSED`). Tanggal hari ini ditandai dengan sorotan khusus.
 3. **Sel Data**:
-   - Menampilkan jam pengiriman aktual berformat `HH:mm` WIB (`hhmm(report.submitted_at)`).
+   - Menampilkan jam pengiriman aktual berformat `HH:mm` WIB.
    - Laporan kosong ditampilkan dengan tanda strip tegas (`—`), bukan jam palsu.
    - Hari ini yang belum lapor diberi garis tepi putus-putus (`border-dashed border-[var(--s3-bad)]`).
 4. **Warna Status (Rendah Kejenuhan)**:
-   - *Tepat Waktu*: Permukaan biru lembut (`bg-[var(--s3-soft)] text-[var(--s3-action)] font-semibold`).
-   - *Terlambat*: Permukaan amber lembut (`bg-[var(--s3-warn-soft)] text-[var(--s3-warn)] font-bold`).
+   - *Tepat Waktu (≤ 16:30 WIB)*: Permukaan biru lembut (`bg-[var(--s3-soft)] text-[var(--s3-action)] font-semibold`).
+   - *Terlambat (> 16:30 WIB)*: Permukaan amber lembut (`bg-[var(--s3-warn-soft)] text-[var(--s3-warn)] font-bold`).
    - *Kosong*: Permukaan merah lembut (`bg-[var(--s3-bad-soft)] text-[var(--s3-bad)] font-bold`).
 5. **Interaksi & Aksesibilitas**:
-   - **Hover / Fokus Keyboard**: Menampilkan tooltip lengkap berisi nama anggota, hari dan tanggal lengkap, status kepatuhan, durasi keterlambatan, dan petunjuk klik.
-   - **Klik Sel**: Membuka dokumen laporan harian historis terkait (`open({ kind: "report", userId, date })`) dalam sistem modal analitis terpadu.
+   - **Hover / Fokus Keyboard**: Tooltip interaktif berisi nama anggota, hari dan tanggal lengkap, status kepatuhan, jam/keterlambatan, dan petunjuk klik.
+   - **Klik Sel**: Membuka dokumen laporan harian historis terkait (`open({ kind: "report", userId, date })`) dalam dialog analitis.
    - **Klik Judul Tanggal**: Membuka tinjauan laporan seluruh tim untuk tanggal tersebut (`open({ kind: "day", date })`).
 
 ---
 
-## 05. Standar Pemilihan Visualisasi Data Berbasis Konteks (Context-Aware Standards)
-
-Setiap insight performa harus memilih visualisasi yang paling efektif menjawab pertanyaan analitis:
+## 06. Standar Visualisasi Bukti & Analisis
 
 | Pertanyaan Analitis | Tipe Visualisasi yang Disetujui | Komponen / Implementasi |
 |---|---|---|
 | Kepatuhan laporan & pola berulang | Timeline / Matriks Kalender Heatmap | `ReportingTimeline` (`@/components/spv3/reporting-timeline`) |
-| Perbandingan performa individu vs tim | Batang perbandingan horizontal | `DisciplineComparison` (`@/components/spv3/discipline-comparison`) |
+| Perbandingan performa individu vs tim | Batang perbandingan horizontal (poin persentase) | `DisciplineComparison` (`@/components/spv3/discipline-comparison`) |
 | Tren produktivitas & volume to-do | Kurva garis halus kontinu (Area/Line) | `SmoothAreaChart` (`@/components/spv3/charts`) |
-| Bottleneck alur persetujuan & QC | Diagram donat / visualisasi tahapan | `DonutChart` (`@/components/spv3/charts`) |
-| Pencapaian KPI mingguan/bulanan | Bar progres atau bullet chart | `Meter`, `PercentMeter`, `CircularProgress` |
-| Performa konten sosial media | Garis deret waktu & tabel peringkat | Recharts Line / Table |
-
-### Aturan Integritas Data:
-- Visualisasi dibuat untuk pengambilan keputusan, bukan hiasan.
-- Dilarang membuat kurva palsu, puncak buatan, atau tren tanpa data.
-- Nilai numerik pada visualisasi harus 100% konsisten dengan kartu metrik dan fixture data.
+| Bottleneck alur persetujuan & QC | Diagram donat dengan segmen interaktif | `DonutChart` (`@/components/spv3/charts`) |
+| Pencapaian KPI mingguan/bulanan | Bar progres atau bullet chart | `CircularProgress`, `Progress` |
 
 ---
 
-## 06. Registri Visualisasi Bukti untuk Masa Depan (Gemini Ready)
-
-Model Insight (`@/components/spv3/insights`) dirancang dengan registri tipe visualisasi terkontrol (`InsightEvidenceVisualization`):
-
-```typescript
-export type InsightVisualizationKind =
-  | "reporting_timeline"
-  | "line_trend"
-  | "horizontal_comparison"
-  | "target_progress"
-  | "workflow_bottleneck"
-  | "ranked_content"
-  | "evidence_table"
-  | "metric_summary"
-  | "none";
-```
-
-Pada integrasi masa depan:
-- AI Gemini hanya bertugas merekomendasikan tipe visualisasi yang relevan dari registri ini berdasarkan telemetri terverifikasi.
-- Rendering grafik dieksekusi oleh komponen deterministik aplikasi, menjaga kepastian kalkulasi KPI dan mencegah eksekusi kode berbahaya.
-
----
-
-## 07. Arsitektur Informasi Modal Analitis Insight
-
-Struktur hierarki modal detail insight:
-1. **Header Informasi**: Judul insight, kategori analisis, periode tanggal analisis, dan penafian status data contoh.
-2. **Ringkasan Analisis**: Penjelasan padat mengenai temuan dan urgensi dampaknya bagi operasional tim.
-3. **Metrik Pendukung**: Kartu metrik kompak (nilai besar tegas, deskripsi sekunder ringkas).
-4. **Pola Laporan (Bukti Visual Utama)**: `ReportingTimeline` interaktif.
-5. **Perbandingan Performa**: `DisciplineComparison` horizontal progress bars dengan garis benchmark rata-rata tim.
-6. **Temuan Utama**: Poin-poin pola terbukti dari data.
-7. **Analisis Penyebab**: Membedakan fakta terkonfirmasi dari hipotesis estimasi.
-8. **Rekomendasi Tindakan**: Langkah tindakan terukur dan bernomor urut.
-9. **Metadata Footer**: Sumber analisis, cakupan anggota, stempel waktu WIB, dan penafian prototipe data contoh.
-
----
-
-## 08. Navigasi Bawah Mobile (Floating Sticky Bottom Navigation)
+## 07. Navigasi Bawah Mobile (Floating Sticky Bottom Navigation)
 
 - **Posisi**: Mengambang di bagian bawah layar ponsel (`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-3 z-30 md:hidden`).
+- **Komponen**: `MobileBottomNav` (`@/components/spv3/mobile-bottom-nav`).
 - **Tampilan**:
   - Permukaan putih solid pada mode terang (`#FFFFFF`), gelap solid pada mode gelap (`#1D2024`).
   - Sudut membulat modern (`rounded-[22px]`) dan elevasi bayangan halus tanpa scrollbar horizontal.
@@ -158,14 +128,15 @@ Struktur hierarki modal detail insight:
   2. **To-do** (ikon `ListTodo`).
   3. **Laporan** (ikon `Send`).
   4. **Kalender** (ikon `CalendarDays`).
-  5. **Lainnya** (ikon `Ellipsis`): Membuka dialog shadcn/ui berisi semua rute terotorisasi dan sakelar tema.
-- **Pelapisan**: Berada di lapisan `z-30`, otomatis berada di bawah modal analitis layar penuh (`z-50`).
+  5. **Lainnya** (ikon `Ellipsis`): Membuka dialog shadcn/ui berisi semua rute navigasi terotorisasi dan sakelar tema.
 
 ---
 
-## 09. Persyaratan Aksesibilitas (Accessibility)
+## 08. Panduan Migrasi Halaman Masa Depan (Future Migration Guidelines)
 
-1. **Focus Outlines**: Elemen interaktif menggunakan `.s3-focus` (menghapus outline pada klik mouse/pointer, menampilkan outline 2px solid `--s3-brand` pada navigasi keyboard `:focus-visible`).
-2. **Target Sentuh**: Minimal 48×48px untuk tombol kontrol mobile.
-3. **ARIA & Semantik**: Seluruh tabel, tombol, dan tooltip memiliki label deskriptif atau `aria-hidden` untuk ikon dekoratif.
-4. **Reduced Motion**: Animasi Motion dan transisi Recharts otomatis dinonaktifkan jika pengguna mengaktifkan `prefers-reduced-motion`.
+Ketika mengimplementasikan halaman produksi berbasis design system SPV v3:
+1. **Langkah 1 (Audit Komponen)**: Pastikan semua elemen UI dipetakan ke registri komponen yang ada di `@/components/spv3/*` atau `@/components/ui/*`. Jangan menulis kartu atau styling manual baru.
+2. **Langkah 2 (Aktivasi Token Tema)**: Pastikan atribut `data-spv3="light"` atau `data-spv3="dark"` terpasang pada elemen induk halaman atau `html` agar semua komponen dan portal Dialog/Select/Tooltip mewarisi token warna seragam.
+3. **Langkah 3 (Koneksi Data)**: Sambungkan hook data riil (Supabase / server action) ke props komponen tanpa memodifikasi formula kalkulasi KPI atau skema data yang ada.
+4. **Langkah 4 (Pengujian Multi-Layar)**: Jalankan pengujian visual pada kelima viewport standar: Desktop (1440px & 1280px) dan Mobile (360px, 390px, 430px) dalam kedua tema (terang dan gelap).
+5. **Langkah 5 (Automated Test)**: Jalankan `npm run typecheck`, `npm test`, dan `npm run lint` untuk memastikan tidak ada regresi.

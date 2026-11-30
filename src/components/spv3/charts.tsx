@@ -47,8 +47,8 @@ export function SmoothAreaChart({
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} strokeDasharray="0" />
-          <XAxis dataKey={xKey} tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tickFormatter={xFormatter} fontSize={12} />
-          <YAxis width={34} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, yMax ?? "auto"]} fontSize={12} />
+          <XAxis dataKey={xKey} tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tickFormatter={xFormatter} tick={{ fill: "var(--s3-muted)", fontSize: 12 }} />
+          <YAxis width={34} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, yMax ?? "auto"]} tick={{ fill: "var(--s3-muted)", fontSize: 12 }} />
           {target ? <ReferenceLine y={target.value} stroke="var(--s3-muted)" strokeDasharray="4 4" label={{ value: target.label, position: "insideTopRight", fill: "var(--s3-muted)", fontSize: 11 }} /> : null}
           <Tooltip
             cursor={{ stroke: "var(--s3-action)", strokeWidth: 1, strokeDasharray: "3 3" }}
@@ -85,13 +85,13 @@ export function SimpleBarChart({
           <CartesianGrid vertical={horizontal} horizontal={!horizontal} />
           {horizontal ? (
             <>
-              <XAxis type="number" tickLine={false} axisLine={false} domain={[0, yMax ?? "auto"]} fontSize={12} allowDecimals={false} />
-              <YAxis type="category" dataKey={xKey} tickLine={false} axisLine={false} width={84} fontSize={12} tickFormatter={xFormatter} />
+              <XAxis type="number" tickLine={false} axisLine={false} domain={[0, yMax ?? "auto"]} allowDecimals={false} tick={{ fill: "var(--s3-muted)", fontSize: 12 }} />
+              <YAxis type="category" dataKey={xKey} tickLine={false} axisLine={false} width={84} tickFormatter={xFormatter} tick={{ fill: "var(--s3-muted)", fontSize: 12 }} />
             </>
           ) : (
             <>
-              <XAxis dataKey={xKey} tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} fontSize={12} tickFormatter={xFormatter} />
-              <YAxis width={34} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, yMax ?? "auto"]} fontSize={12} />
+              <XAxis dataKey={xKey} tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tickFormatter={xFormatter} tick={{ fill: "var(--s3-muted)", fontSize: 12 }} />
+              <YAxis width={34} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, yMax ?? "auto"]} tick={{ fill: "var(--s3-muted)", fontSize: 12 }} />
             </>
           )}
           <Tooltip
