@@ -290,15 +290,29 @@ function LiveOverview({
                 Reset
               </Button>
             ) : null}
-            <Button
-              size="pill"
-              variant="primary"
-              onClick={() => {
-                window.location.href = "/laporan";
-              }}
-            >
-              Lapor Tim
-            </Button>
+            {data.isLive ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    className="inline-flex cursor-not-allowed items-center rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-muted)]"
+                    aria-disabled="true"
+                  >
+                    Lapor Tim
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Mode pratinjau read-only · Laporan diisi melalui menu Laporan resmi</TooltipContent>
+              </Tooltip>
+            ) : (
+              <Button
+                size="pill"
+                variant="primary"
+                onClick={() => {
+                  window.location.href = "/laporan";
+                }}
+              >
+                Lapor Tim
+              </Button>
+            )}
           </div>
         </motion.section>
 
