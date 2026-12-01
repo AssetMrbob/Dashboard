@@ -265,3 +265,8 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Content list preview memakai shared Select/Input/Button, sorting dan filter existing; data dan aksi produksi tidak diubah. Sidebar preview menggunakan SVG brand monochrome lokal, tanpa dependensi Flaticon/CDN atau export ikon brand Lucide.
 - Insight aktual Phase 10 belum tersambung; ringkasan saat ini deterministik, interpretasi lama tersedia dengan penanda di modal. Waktu posting ringkas diturunkan dari fungsi waktuPosting existing.
 - Typecheck dan smoke test setelah revisi belum dijalankan di lingkungan lokal. Visual QC menunggu owner.
+
+### Phase 09G — Rombak layout setelah visual QC owner (1 Desember)
+- KPI overview kembali ke rail kiri desktop, grid 2×2 mobile; chart penuh kanan tanpa panel/dropdown data harian. Tooltip menampilkan semua seri tanggal yang dipilih, termasuk Gain/Loss/Net; null tetap ditampilkan sebagai —. Warna pembanding cyan/ungu, status gain/loss/net cyan/merah/hijau. Insight mengikuti metrik aktif dan seluruh insight tab ditampilkan langsung, bukan modal. Ringkasan masih deterministik; AI aktual Phase 10.
+- Konten: tabel compact satu container dengan filter shared yang sama, metadata thumbnail, judul, format, tanggal, PIC, link, sumber, pillar/talent/status publikasi jika tersedia, viral/pengecualian KPI dan semua kolom metrik spesifik platform. Tabel per-Reels menggantikan dua grafik yang sulit dibaca; ER/views tiap konten tersedia pada daftar lengkap; distribusi format berupa bar horizontal. Data historis harian tetap tersedia dalam tab Followers.
+- No DB/auth/RLS/production changes. Typecheck dan visual QC lokal masih belum diverifikasi.
