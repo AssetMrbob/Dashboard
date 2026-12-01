@@ -24,6 +24,8 @@ import {
   X,
   Target,
   Sparkles,
+  Zap,
+  ChevronRight,
   ArrowRight,
   BarChart3,
   HelpCircle,
@@ -224,25 +226,30 @@ function StatCardTarget({
   );
 }
 
-function AiSectionInsight({
-  badge,
-  judul,
-  kenapa,
-  rekomendasi,
-  metrikKunci,
-}: {
-  badge: string;
-  judul: string;
-  kenapa: string;
-  rekomendasi: string;
-  metrikKunci?: { label: string; value: string; status?: "positif" | "perhatian" | "netral" }[];
-}) {
-  return <Card className="min-w-0 space-y-2 px-3 py-2.5 sm:px-4">
-    <div className="flex flex-wrap items-center gap-2"><Sparkles className="size-4 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[15px] font-bold">{judul}</h3><span className="ml-auto text-[10px] text-[var(--s3-muted)]">{badge} · Insight berbasis data</span></div>
-    {metrikKunci?.length ? <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">{metrikKunci.map(m=><span key={m.label} className="text-[var(--s3-muted)]">{m.label}: <strong className="s3-tnum" style={{color:m.status==="positif"?"var(--s3-ok)":m.status==="perhatian"?"var(--s3-warn)":"var(--s3-text)"}}>{m.value}</strong></span>)}</div>:null}
-    <div className="grid gap-2 sm:grid-cols-2 sm:gap-4"><div><span className="text-[11px] font-medium text-[var(--s3-muted)]">Diagnosis</span><p className="text-[13px] leading-snug">{kenapa}</p></div><div className="sm:border-l sm:border-[var(--s3-border)] sm:pl-4"><span className="text-[11px] font-medium text-[var(--s3-action-text)]">Rekomendasi aksi</span><p className="text-[13px] leading-snug">{rekomendasi}</p></div></div>
-    <p className="text-[10px] text-[var(--s3-muted)]">Rekomendasi eksperimen berbasis aturan; bukan hasil AI.</p>
-  </Card>;
+type InsightEntry={title:string;summary:string;context:string;finding:string;action:string;metrics?:{label:string;value:string;status?:"positif"|"perhatian"|"netral"}[];tone?:"ok"|"warn"|"bad"|"brand"};
+function InsightList({items}:{items:InsightEntry[]}) {
+  const [selected,setSelected]=useState<number|null>(null);
+  const item=selected===null?undefined:items[selected];
+  const tones={ok:"var(--s3-ok)",warn:"var(--s3-warn)",bad:"var(--s3-bad)",brand:"var(--s3-brand)"};
+  return <>
+    <Card className="min-w-0 self-start space-y-2 p-3">
+      <div className="flex items-center gap-2"><Zap className="size-5 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[16px] font-bold">Insight</h3></div>
+      {items.map((it,i)=><button key={i} type="button" onClick={()=>setSelected(i)} className="s3-focus flex w-full min-w-0 items-center gap-2.5 rounded-xl bg-[var(--s3-nested)] px-3 py-2.5 text-left hover:bg-[var(--s3-soft)]"><span className="size-2 shrink-0 rounded-full" style={{background:tones[it.tone??"brand"]}}/><span className="min-w-0 flex-1"><strong className="block text-[13px] font-semibold leading-snug">{it.title}</strong><span className="mt-0.5 block text-[11px] leading-snug text-[var(--s3-muted)]">{it.summary}</span></span><ChevronRight className="size-4 shrink-0"/></button>)}
+    </Card>
+    <Dialog open={!!item} onOpenChange={open=>{if(!open)setSelected(null);}}>
+      <DialogContent open={!!item} title={item?.title??"Insight"} description="Insight performa" size="xl">
+        {item&&<div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--s3-border)] pb-3"><span className="rounded-md bg-[var(--s3-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--s3-action-text)]">{item.context}</span><span className="text-[11px] text-muted">Analisis berbasis data & aturan · belum AI</span></div>
+          <div className="rounded-xl bg-[var(--s3-nested)] p-4"><h4 className="text-[11px] font-semibold uppercase text-muted">Ringkasan analisis</h4><p className="mt-2 text-[14px] font-semibold">{item.summary}</p><p className="mt-1 text-[13px] leading-relaxed text-muted">{item.finding}</p></div>
+          {!!item.metrics?.length&&<div className="space-y-2"><h4 className="text-[15px] font-semibold">Metrik pendukung</h4><div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{item.metrics.map(m=><div key={m.label} className="rounded-xl bg-[var(--s3-nested)] p-3"><span className="text-[11px] text-muted">{m.label}</span><strong className="s3-tnum block text-[21px] font-semibold" style={{color:m.status==="positif"?"var(--s3-ok)":m.status==="perhatian"?"var(--s3-warn)":"var(--s3-text)"}}>{m.value}</strong></div>)}</div></div>}
+          <div className="space-y-2"><h4 className="text-[15px] font-semibold">Rekomendasi aksi</h4><p className="text-[13px] leading-relaxed">{item.action}</p></div>
+        </div>}
+      </DialogContent>
+    </Dialog>
+  </>;
+}
+function AiSectionInsight({badge,judul,kenapa,rekomendasi,metrikKunci}:{badge:string;judul:string;kenapa:string;rekomendasi:string;metrikKunci?:InsightEntry["metrics"]}){
+  return <InsightList items={[{title:judul,summary:metrikKunci?.slice(0,2).map(m=>m.label+": "+m.value).join(" · ")??"Temuan dan rekomendasi",context:badge,finding:kenapa,action:rekomendasi,metrics:metrikKunci,tone:metrikKunci?.some(m=>m.status==="perhatian")?"warn":"brand"}]}/>;
 }
 
 export function PerformaPreview({
@@ -752,7 +759,7 @@ export function PerformaPreview({
           ========================================================================= */}
       {activeTab === "overview" && (
         <div className="space-y-3">
-          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(145px,0.9fr)_minmax(0,3.4fr)] xl:grid-cols-[minmax(145px,0.9fr)_minmax(0,2.6fr)_minmax(210px,1.45fr)]">
+          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(145px,0.9fr)_minmax(0,3.4fr)]">
             <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-1 lg:grid-rows-4">
               {[
                 {id:"reach" as const,label:"Views konten",value:fmt(totalViews),Icon:Eye},
@@ -778,14 +785,12 @@ export function PerformaPreview({
               {selectedOverviewMetric==="engagement"&&<GrafikWaktu label="Rata-rata ER konten menurut tanggal terbit" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} target={{nilai:TARGET_ER,label:`Target ER ${TARGET_ER}%`}} seri={[{nama:"ER",warna:"var(--s3-brand)",jenis:"garis",nilai:hariKonten.map(h=>rataRata(dipakai.filter(k=>tanggalWib(k.publishAt)===h.date).map(k=>k.er))),format:n=>fmt(n,2)+"%"}]}/>}
               {selectedOverviewMetric==="konten"&&<GrafikWaktu label="Jumlah konten terbit per hari" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Konten terbit",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hariKonten,"posts")}]}/>}
             </Card>
-            <Card className="min-w-0 space-y-2 p-3 lg:col-span-2 xl:col-span-1">
-              <div className="flex items-center gap-1.5"><Sparkles className="size-4 text-[var(--s3-action-text)]"/><h3 className="text-[14px] font-bold">Performance insight</h3></div>
-              <strong className="block text-[13px] font-semibold">{metricInsight.title}</strong>
-              <p className="text-[12px] leading-relaxed text-[var(--s3-muted)]">{metricInsight.finding}</p>
-              <div className="border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] font-semibold text-[var(--s3-action-text)]">Rekomendasi eksperimen</span><p className="mt-1 text-[12px] leading-relaxed">{metricInsight.action}</p></div>
-              <p className="text-[10px] text-[var(--s3-muted)]">Berbasis aturan & data; bukan hasil AI.</p>
-            </Card>
           </div>
+          <InsightList key={selectedOverviewMetric} items={[
+            {title:metricInsight.title,summary:selectedOverviewMetric==="followers"?(r.totalBersih==null&&!followerPeriode.length?"Data followers belum tersedia":`Net ${plus(r.totalBersih??netGrowth)} · Gain ${atau(r.totalMasuk)} · Loss ${atau(r.totalKeluar)}`):selectedOverviewMetric==="engagement"?`${passedER}/${dipakai.length} konten mencapai target ER`:formatWin?`${formatWin.nama} · ${fmt(formatWin.rataViews)} views/konten`:"Belum ada metrik konten",context:"Ringkasan · KPI",finding:metricInsight.finding,action:metricInsight.action,tone:selectedOverviewMetric==="engagement"&&avgER<TARGET_ER?"warn":"brand",metrics:[{label:"Views KPI",value:fmt(totalViews)},{label:"ER KPI",value:fmt(avgER,2)+"%"},{label:"Konten KPI",value:fmt(dipakai.length)}]},
+            ...(selectedOverviewMetric==="followers"&&peakLoss?[{title:"Loss tertinggi",summary:`${tgl(peakLoss.date)} · ${fmt(peakLoss.lost??0)} followers`,context:"Followers",finding:followerFinding,action:followerAction,tone:"warn" as const}]:selectedOverviewMetric==="engagement"&&topShare?[{title:"Konten paling layak dibagikan",summary:`${fmt(topShare.skor,1)} share+save / 1.000 ${dasarKonten(kontenList)}`,context:"Engagement",finding:topShare.title,action:engagementAction,tone:"ok" as const}]:selectedOverviewMetric!=="followers"&&topViews?[{title:"Peluang konten terbaik",summary:`${fmt(topViews.views)} views · ER ${fmt(topViews.er,2)}%`,context:"Konten KPI",finding:topViews.title,action:"Buat satu sekuel dan satu variasi hook; bandingkan views/konten dan ER dengan konten asal.",tone:"ok" as const}]:[]),
+            ...(selectedOverviewMetric==="reach"||selectedOverviewMetric==="konten"?[{title:"Perbandingan format",summary:formatComparable&&formatDelta!==null?`${fmt(formatDelta,1)}% selisih rata-rata views/konten`:"Sampel pembanding terbatas",context:"Efisiensi konten",finding:formatFinding,action:formatAction,tone:"brand" as const}]:[])
+          ]}/>
           <Card className="min-w-0 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
             <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
