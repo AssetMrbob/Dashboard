@@ -141,6 +141,7 @@ export function DaftarKonten({
   baris,
   kolom,
   aksi,
+  onDetail,
   kosong,
   sibuk,
 }: {
@@ -149,6 +150,7 @@ export function DaftarKonten({
   kolom: Kolom[];
   /** Tombol per konten (Ubah, Kecualikan). */
   aksi: (b: BarisKonten) => React.ReactNode;
+  onDetail?: (id:string)=>void;
   kosong: string;
   sibuk?: boolean;
 }) {
@@ -228,9 +230,9 @@ export function DaftarKonten({
               {tabel.sorted.map(b=><tr key={b.id} className={clsx("border-t border-[var(--s3-border)] transition-colors hover:bg-[var(--s3-nested)]",b.dikecualikan&&"bg-[var(--s3-warn-soft)]")}>
                 <td className="px-3 py-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <ContentThumb src={b.thumb} fallbackSrc={b.fallbackThumb} title={b.title} reels={b.format==="reels_video"}/>
+                    <button type="button" onClick={()=>onDetail?.(b.id)} className="s3-focus shrink-0 rounded-md" aria-label={`Lihat detail ${b.title}`}><ContentThumb src={b.thumb} fallbackSrc={b.fallbackThumb} title={b.title} reels={b.format==="reels_video"}/></button>
                     <div className="min-w-0 flex-1">
-                      <h3 title={b.title} className="line-clamp-2 max-w-[360px] break-words text-[13px] font-medium leading-snug text-[var(--s3-text)]">{b.title}</h3>
+                      <button type="button" onClick={()=>onDetail?.(b.id)} title={b.title} className="s3-focus block max-w-[360px] text-left text-[13px] font-medium leading-snug text-[var(--s3-text)] hover:text-[var(--s3-action-text)]"><span className="line-clamp-2 break-words">{b.title}</span></button>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[var(--s3-muted)]">
                         <span className="rounded bg-[var(--s3-soft)] px-1.5 py-0.5 font-medium text-[var(--s3-action-text)]">{b.formatLabel}</span>
                         <span>{b.publishAt?formatDate(b.publishAt):"—"}</span>
