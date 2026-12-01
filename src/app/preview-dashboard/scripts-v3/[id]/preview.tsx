@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Users, Target, SquareCheck, Crosshair, Plus } from "lucide-react";
+import { ArrowLeft, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, ChevronDown } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PreviewIndicator } from "@/components/spv3/page-header";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,8 @@ const BlockEditor = dynamic(() => import("@/components/block-editor"), { ssr: fa
 type Reply = { id: string; author: string; authorId: string; text: string; at: string };
 type Comment = { id: string; blockId: string; quote: string; start?: number; author: string; authorId: string; text: string; at: string; resolved: boolean; replies: Reply[] };
 type Anchor = { blockId: string; quote: string; start?: number };
-type LocalProperties = { finalVideo: string; target: string; archived: boolean; angle: string; script: string; custom: { id: string; label: string; value: string }[] };
-const emptyProperties: LocalProperties = { finalVideo: "", target: "", archived: false, angle: "", script: "", custom: [] };
+type LocalProperties = { status: ContentItem["script_status"]; picId: string | null; reference: string; assets: string; finalVideo: string; target: string; angle: string; script: string; custom: { id: string; label: string; value: string }[] };
+const initialProperties = (item: ContentItem): LocalProperties => ({ status: item.script_status, picId: item.pic_id, reference: item.reference ?? "", assets: item.assets ?? "", finalVideo: "", target: "", angle: "", script: "", custom: [] });
 
 function rangeForQuote(block: HTMLElement, quote: string, start?: number): Range | null {
   const content = block.querySelector(".bn-inline-content") ?? block;
@@ -63,7 +63,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [positions, setPositions] = useState<Record<string, number>>({});
   const [railHeight, setRailHeight] = useState(0);
   const [composerOpen, setComposerOpen] = useState(false);
-  const [properties, setProperties] = useState<LocalProperties>(emptyProperties);
+  const [properties, setProperties] = useState<LocalProperties>(() => initialProperties(item));
   const [discussions, setDiscussions] = useState<Reply[]>([]);
   const [discussionText, setDiscussionText] = useState("");
   const [newProperty, setNewProperty] = useState<string | null>(null);
@@ -76,7 +76,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
       const savedComments = localStorage.getItem(`${base}:comments`);
       const savedProperties = localStorage.getItem(`${base}:properties`);
       const savedDiscussions = localStorage.getItem(`${base}:discussions`);
-      if (savedProperties) setProperties({ ...emptyProperties, ...JSON.parse(savedProperties) });
+      if (savedProperties) { const { status, picId, reference, assets, finalVideo, target, angle, script, custom } = { ...initialProperties(item), ...JSON.parse(savedProperties) } as LocalProperties; setProperties({ status, picId, reference, assets, finalVideo, target, angle, script, custom }); }
+      else setProperties(initialProperties(item));
       if (savedDiscussions) { const parsed = JSON.parse(savedDiscussions); if (Array.isArray(parsed)) setDiscussions(parsed); }
       if (draft && canEdit) {
         const parsed = JSON.parse(draft) as { title?: string; blocks?: unknown[] };
@@ -169,11 +170,12 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   };
   const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${blocksToText(blocks)}`); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
   const back = `/preview-dashboard/scripts-v3${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : theme === "dark" ? "?tema=gelap" : ""}`;
-  const pic = people.find((entry) => entry.id === item.pic_id);
+  const pic = people.find((entry) => entry.id === properties.picId);
+  const picOptions = people.some((entry) => entry.id === me.id) ? people : [...people, me];
   const persistProperties = (next: LocalProperties) => {
     if (!canEdit) return;
     setProperties(next);
-    try { localStorage.setItem(`${base}:properties`, JSON.stringify(next)); } catch { setSaveState("Properti lokal gagal disimpan"); }
+    try { localStorage.setItem(`${base}:properties`, JSON.stringify(next)); setSaveState("Metadata tersimpan di browser ini"); } catch { setSaveState("Properti lokal gagal disimpan"); }
   };
   const addDiscussion = () => {
     const text = discussionText.trim();
@@ -182,18 +184,20 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     setDiscussions(next); setDiscussionText("");
     try { localStorage.setItem(`${base}:discussions`, JSON.stringify(next)); } catch { setSaveState("Diskusi lokal gagal disimpan"); }
   };
-  const localInput = (key: "finalVideo" | "target" | "angle" | "script", label: string) => <input aria-label={label} value={properties[key]} readOnly={!canEdit} onChange={(event) => persistProperties({ ...properties, [key]: event.target.value })} placeholder="Empty" className="w-full min-w-0 rounded bg-transparent px-1.5 py-1 text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" />;
+  const localInput = (key: "finalVideo" | "target" | "angle" | "script" | "reference" | "assets", label: string) => <input aria-label={label} value={properties[key]} readOnly={!canEdit} onChange={(event) => persistProperties({ ...properties, [key]: event.target.value })} placeholder="Empty" className="w-full min-w-0 rounded bg-transparent px-1.5 py-1 text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" />;
   const existingValue = (value: string | null) => value ? isHttpUrl(value) ? <a href={value} target="_blank" rel="noreferrer" className="break-all underline decoration-[var(--s3-muted)] underline-offset-2">{value}</a> : value : <span className="font-normal text-[var(--s3-muted)]">Empty</span>;
+  const statusLabel = (value: ContentItem["script_status"]) => value === "naskah_acc" ? "ACC Naskah" : SCRIPT_LABEL[value];
+  const statusOptions = Object.keys(SCRIPT_LABEL) as ContentItem["script_status"][];
+  const statusClass = properties.status === "naskah_acc" || properties.status === "revisi" ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]" : "bg-[var(--s3-nested)] text-[var(--s3-text)]";
   const metadata = [
-    { label: "Status", icon: CircleDot, value: <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${item.script_status === "naskah_acc" || item.script_status === "revisi" ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]" : "bg-[var(--s3-nested)] text-[var(--s3-text)]"}`}><span className="size-2 rounded-full bg-current" />{item.script_status === "naskah_acc" ? "ACC Naskah" : SCRIPT_LABEL[item.script_status]}</span> },
+    { label: "Status", icon: CircleDot, value: canEdit ? <div className={`relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${statusClass}`}><span className="size-2 rounded-full bg-current" /><select aria-label="Status" value={properties.status} onChange={(event) => persistProperties({ ...properties, status: event.target.value as ContentItem["script_status"] })} className="cursor-pointer appearance-none bg-transparent pr-5 outline-none">{statusOptions.map((status) => <option key={status} value={status} className="bg-[var(--s3-card)] text-[var(--s3-text)]">{statusLabel(status)}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2 size-3" /></div> : <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${statusClass}`}><span className="size-2 rounded-full bg-current" />{statusLabel(properties.status)}</span> },
     { label: "Final Video", icon: Link2, value: localInput("finalVideo", "Final Video") },
-    { label: "PIC", icon: Users, value: item.pic_id ? <span className="inline-flex items-center gap-2"><Avatar name={person(item.pic_id)} src={pic?.avatar_url} size={23} />{person(item.pic_id)}</span> : existingValue(null) },
-    { label: "Referensi", icon: Link2, value: existingValue(item.reference) },
+    { label: "PIC", icon: Users, value: canEdit ? <div className="flex w-fit max-w-full items-center gap-2 rounded px-1 py-1 hover:bg-[var(--s3-nested)]">{properties.picId && <Avatar name={person(properties.picId)} src={pic?.avatar_url} size={23} />}<select aria-label="PIC" value={properties.picId ?? ""} onChange={(event) => persistProperties({ ...properties, picId: event.target.value || null })} className="min-w-0 cursor-pointer bg-transparent pr-2 text-[var(--s3-text)] outline-none"><option value="" className="bg-[var(--s3-card)]">Empty</option>{properties.picId && !picOptions.some((entry) => entry.id === properties.picId) && <option value={properties.picId} className="bg-[var(--s3-card)]">PIC saat ini</option>}{picOptions.map((entry) => <option key={entry.id} value={entry.id} className="bg-[var(--s3-card)]">{entry.nickname}</option>)}</select></div> : properties.picId ? <span className="inline-flex items-center gap-2"><Avatar name={person(properties.picId)} src={pic?.avatar_url} size={23} />{person(properties.picId)}</span> : existingValue(null) },
+    { label: "Referensi", icon: Link2, value: canEdit ? localInput("reference", "Referensi") : existingValue(properties.reference) },
     { label: "Target", icon: Target, value: localInput("target", "Target") },
-    { label: "Archive", icon: SquareCheck, value: <input type="checkbox" aria-label="Archive" checked={properties.archived} disabled={!canEdit} onChange={(event) => persistProperties({ ...properties, archived: event.target.checked })} className="size-4 accent-[var(--s3-brand)]" /> },
     { label: "Angle", icon: Crosshair, value: localInput("angle", "Angle") },
     { label: "Naskah", icon: Link2, value: localInput("script", "Naskah") },
-    { label: "Files & media", icon: Paperclip, value: existingValue(item.assets) },
+    { label: "Files & media", icon: Paperclip, value: canEdit ? localInput("assets", "Files & media") : existingValue(properties.assets) },
     ...properties.custom.map((entry) => ({ label: entry.label, icon: CircleDot, value: <input aria-label={entry.label} value={entry.value} readOnly={!canEdit} placeholder="Empty" onChange={(event) => persistProperties({ ...properties, custom: properties.custom.map((property) => property.id === entry.id ? { ...property, value: event.target.value } : property) })} className="w-full min-w-0 rounded bg-transparent px-1.5 py-1 outline-none placeholder:text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" /> })),
   ];
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
@@ -223,7 +227,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
           <form className="flex items-center gap-2.5" onSubmit={(event) => { event.preventDefault(); addDiscussion(); }}><Avatar name={me.nickname} src={me.avatar_url} size={25} /><input aria-label="Add a comment" value={discussionText} onChange={(event) => setDiscussionText(event.target.value)} placeholder="Add a comment..." className="min-w-0 flex-1 bg-transparent py-1 text-[14px] outline-none placeholder:text-[var(--s3-muted)]" />{discussionText.trim() && <Button type="submit" size="sm">Send</Button>}</form>
         </section>
-        <p className="mt-3 text-[11px] text-[var(--s3-muted)]">{saveState} · Properti tambahan & diskusi hanya lokal.</p>
+        <p className="mt-3 text-[11px] text-[var(--s3-muted)]">{saveState} · Metadata & diskusi hanya lokal.</p>
         <div className="mt-7">{ready && <BlockEditor key={editorKey} initial={blocks} userId={me.id} editable={canEdit} allowUpload={false} useSpvTheme
           onSelection={setAnchor} onComment={(selected) => { if (selected) { setAnchor(selected); setSelectedBlock(""); setComposerOpen(true); } }}
           onReady={editorReady} onChange={(next) => { setBlocks(next); saveDraft(title, next); }} />}</div>
