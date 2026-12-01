@@ -170,8 +170,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     ...(item.post_url && isHttpUrl(item.post_url) ? [{ label: "Link postingan", icon: Link2, value: <a href={item.post_url} target="_blank" rel="noreferrer" className="break-all text-[var(--s3-action-text)]">{item.post_url}</a> }] : []),
   ];
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
-  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme} focusMode>
-    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[var(--s3-border)] bg-[var(--s3-card)] py-2 pl-16 pr-3 sm:pr-5">
+  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme}>
+    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[var(--s3-border)] bg-[var(--s3-card)] px-3 py-2 sm:px-5">
       <div className="flex min-w-0 flex-wrap items-center gap-3"><Link href={back} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--s3-action-text)]"><ArrowLeft className="size-4" /> Semua scripts</Link><PreviewIndicator>{fixture ? "DATA CONTOH · KOMENTAR LOKAL" : "PRATINJAU · KOMENTAR LOKAL"}</PreviewIndicator></div>
       <div className="flex flex-wrap gap-2">
         {!fixture && <Button size="sm" variant="secondary" asChild><Link href={fixtureHref}>Data Contoh</Link></Button>}
