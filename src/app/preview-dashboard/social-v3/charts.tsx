@@ -11,8 +11,8 @@ import { angka, ringkas, type Seri, type Potongan } from "@/components/performa/
 import { skala } from "@/lib/performa";
 export { angka, ringkas, type Seri };
 
-export function GrafikWaktu({ x, judulTitik, seri, target, tinggi=220, dariNol=true, label, tampilTabel=true, kosong="Belum ada data untuk periode ini." }: {
-  x: string[]; judulTitik?: string[]; seri: Seri[]; target?: {nilai:number;label:string;sumbu?:"kiri"|"kanan"}; tinggi?:number; dariNol?:boolean; label:string; tampilTabel?:boolean; kosong?:string;
+export function GrafikWaktu({ x, judulTitik, seri, target, tinggi=220, dariNol=true, label, tampilTabel=true, tooltipOnly=[], kosong="Belum ada data untuk periode ini." }: {
+  x: string[]; judulTitik?: string[]; seri: Seri[]; target?: {nilai:number;label:string;sumbu?:"kiri"|"kanan"}; tinggi?:number; dariNol?:boolean; label:string; tampilTabel?:boolean; tooltipOnly?:string[]; kosong?:string;
 }) {
   const id=useId().replace(/:/g,"");
   const reduce=useReducedMotion();
@@ -27,9 +27,10 @@ export function GrafikWaktu({ x, judulTitik, seri, target, tinggi=220, dariNol=t
     return ["var(--s3-brand)","var(--s3-social-purple, #9475ef)","var(--s3-ok)","var(--s3-warn)","var(--s3-bad)"][i%5];
   });
   const config:ChartConfig=Object.fromEntries(seri.map((s,i)=>["s"+i,{label:s.nama,color:colors[i]}]));
-  const right=seri.some(s=>s.sumbu==="kanan")||target?.sumbu==="kanan";
+  const plotted=seri.filter(s=>!tooltipOnly.includes(s.nama));
+  const right=plotted.some(s=>s.sumbu==="kanan")||target?.sumbu==="kanan";
   const axis=(side:"kiri"|"kanan")=>{
-    const ss=seri.filter(s=>(s.sumbu??"kiri")===side);
+    const ss=plotted.filter(s=>(s.sumbu??"kiri")===side);
     const vals=ss.flatMap(s=>s.nilai).filter((n):n is number=>n!==null&&Number.isFinite(n));
     if(target&&(target.sumbu??"kiri")===side)vals.push(target.nilai);
     let min=vals.length?Math.min(...vals):0,max=vals.length?Math.max(...vals):1;
@@ -42,7 +43,7 @@ export function GrafikWaktu({ x, judulTitik, seri, target, tinggi=220, dariNol=t
   if(!x.length||!seri.some(s=>s.nilai.some(v=>v!==null)))return <div className="s3-nested grid min-h-24 place-items-center p-3 text-center text-[12px] text-muted">{kosong}</div>;
   return <div className="min-w-0 space-y-1.5">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
-      {seri.map((s,i)=><span key={i} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{background:colors[i]}}/>{s.nama}</span>)}
+      {seri.map((s,i)=>tooltipOnly.includes(s.nama)?null:<span key={i} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{background:colors[i]}}/>{s.nama}</span>)}
       {target&&<span className="flex items-center gap-1.5"><span className="w-3 border-t border-dashed border-[var(--s3-warn)]"/>{target.label}</span>}
     </div>
     <div role="img" aria-label={label} className="min-w-0">
@@ -59,7 +60,7 @@ export function GrafikWaktu({ x, judulTitik, seri, target, tinggi=220, dariNol=t
             return <div className="min-w-[132px] rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 py-2 text-[12px] shadow-lg"><strong className="mb-1 block">{judulTitik?.[i]??x[i]}</strong>{seri.map((s,j)=><div key={j} className="flex items-center justify-between gap-4"><span className="flex items-center gap-1.5 text-[var(--s3-muted)]"><span className="size-2 rounded-full" style={{background:colors[j]}}/>{s.nama}</span><strong className="s3-tnum">{s.nilai[i]==null?"—":s.format?.(s.nilai[i]!)??angka(s.nilai[i]!,2)}</strong></div>)}</div>;
           }}/>
           {target&&<ReferenceLine yAxisId={target.sumbu??"kiri"} y={target.nilai} stroke="var(--s3-warn)" strokeDasharray="4 4"/>}
-          {seri.map((s,i)=>s.jenis==="batang"?<Bar key={i} dataKey={"s"+i} name={s.nama} yAxisId={s.sumbu??"kiri"} fill={colors[i]} radius={[5,5,0,0]} maxBarSize={32} isAnimationActive={!reduce} animationDuration={DUR.chart}/>:<Area key={i} dataKey={"s"+i} name={s.nama} yAxisId={s.sumbu??"kiri"} type="monotone" stroke={colors[i]} strokeWidth={s.putus?1.5:2.5} strokeDasharray={s.putus?"4 4":undefined} fill={s.putus||seri.some(q=>q.jenis==="batang")?"none":"url(#"+id+"fill"+i+")"} dot={false} activeDot={{r:4,stroke:"var(--s3-card)",strokeWidth:2}} connectNulls={false} isAnimationActive={!reduce} animationDuration={DUR.chart}/>)}
+          {seri.map((s,i)=>tooltipOnly.includes(s.nama)?null:s.jenis==="batang"?<Bar key={i} dataKey={"s"+i} name={s.nama} yAxisId={s.sumbu??"kiri"} fill={colors[i]} radius={[5,5,0,0]} maxBarSize={32} isAnimationActive={!reduce} animationDuration={DUR.chart}/>:<Area key={i} dataKey={"s"+i} name={s.nama} yAxisId={s.sumbu??"kiri"} type="monotone" stroke={colors[i]} strokeWidth={s.putus?1.5:2.5} strokeDasharray={s.putus?"4 4":undefined} fill={s.putus||seri.some(q=>q.jenis==="batang")?"none":"url(#"+id+"fill"+i+")"} dot={false} activeDot={{r:4,stroke:"var(--s3-card)",strokeWidth:2}} connectNulls={false} isAnimationActive={!reduce} animationDuration={DUR.chart}/>)}
         </ComposedChart>
       </ChartContainer>
     </div>
