@@ -22,7 +22,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
     return <KpiPreview key={`fixture-${role}`} {...fixtureData(role)} initialTheme={initialTheme} fixture />;
   }
 
-  const members = profile.role === "member" ? [profile] : await visibleMembers(supabase, false);
+  const members = profile.role === "member" ? [profile] : (await visibleMembers(supabase, false)).filter(m => profile.role === "super_admin" || m.id === profile.id || (!!profile.team_id && m.team_id === profile.team_id));
   const { data: periods, error: periodsError } = await supabase.from("periods").select("*").order("start_date", { ascending: false }).returns<Period[]>();
   cekError(periodsError, "periode");
   const period = periods?.find((p) => p.id === sp.p) ?? periods?.find((p) => p.status === "berjalan") ?? periods?.[0];
@@ -73,6 +73,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
         : Promise.resolve({ data: [], error: null }),
     ]);
     cekError(t.error, "to-do"); cekError(pr.error, "project"); cekError(lp.error, "laporan"); cekError(ot.error, "jenis output"); cekError(qc.error, "QC");
+    cekError(ci.error, "kalender konten"); cekError(cm.error, "metrik konten"); cekError(fm.error, "metrik follower"); cekError(sp.error, "performa konten");
     if (inbox.error && !["PGRST205", "42P01"].includes(inbox.error.code)) cekError(inbox.error, "inbox sosmed");
     
     type SpMini = { content_item_id: string | null; platform: string; kind: string; published_at: string; views: number; reach: number; likes: number;
