@@ -7,6 +7,8 @@ import { erPostingan } from "@/lib/social-posts";
 import { rentangKonten } from "@/lib/periode-konten";
 import { bolehHitungKonten, wajibLinkKalender } from "@/lib/kpi-kalender";
 import { KpiPreview } from "./preview";
+import { buildKpiTimeline, type TimelinePoint } from "@/lib/kpi-preview-timeline";
+import { todayWib } from "@/lib/date";
 import { MEMBERS, TEAMS } from "@/components/spv3/fixtures";
 import "@/components/spv3/theme.css";
 
@@ -43,6 +45,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
 
   // Angka usulan otomatis dari To-do, Project, Laporan Harian, dan Performa Konten.
   const usulan: Record<string, Usulan> = {};
+  let timeline: TimelinePoint[] = [];
   if (period && (indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name))) {
     const rk = rentangKonten(period.start_date, period.end_date); // konten digeser 7 hari
     const [t, pr, lp, ot, ci, cm, fm, qc, sp, inbox] = await Promise.all([
@@ -62,7 +65,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
         .gte("acc_at", `${period.start_date}T00:00:00+07:00`)
         .lte("acc_at", `${period.end_date}T23:59:59+07:00`).limit(2000),
       // Postingan Metricool di rentang konten (untuk yang belum ada di kalender & tanda dikecualikan).
-      supabase.from("social_posts").select("content_item_id,platform,kind,published_at,views,reach,likes,comments,shares,saves,engagement_rate,engagement_rate_reach,is_viral,kecualikan_kpi")
+      supabase.from("social_posts").select("content_item_id,platform,kind,published_at,views,reach,likes,comments,shares,saves,engagement_rate,engagement_rate_reach,is_viral,kecualikan_kpi,fetched_at")
         .gte("published_at", `${rk.start}T00:00:00+07:00`)
         .lte("published_at", `${rk.end}T23:59:59+07:00`).limit(2000),
       indicators?.some((i) => /maintenance akun/i.test(i.name))
@@ -77,7 +80,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
     if (inbox.error && !["PGRST205", "42P01"].includes(inbox.error.code)) cekError(inbox.error, "inbox sosmed");
     
     type SpMini = { content_item_id: string | null; platform: string; kind: string; published_at: string; views: number; reach: number; likes: number;
-      comments: number; shares: number; saves: number; engagement_rate: number; engagement_rate_reach: number; is_viral: boolean; kecualikan_kpi: boolean };
+      comments: number; shares: number; saves: number; engagement_rate: number; engagement_rate_reach: number; is_viral: boolean; kecualikan_kpi: boolean; fetched_at: string };
     const spRows = (sp.data ?? []) as SpMini[];
     // Konten kalender yang postingannya dikecualikan dari KPI (mis. video iklan).
     const dikecualikan = new Set(spRows.filter((p) => p.kecualikan_kpi && p.content_item_id).map((p) => p.content_item_id!));
@@ -91,6 +94,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
         format: item.format,
         pic_id: item.pic_id,
         publish_at: item.publish_at,
+        observedAt: m?.fetched_at ?? null,
         views: Number(m?.views ?? 0),
         reach: Number(m?.reach ?? 0),
         likes: Number(m?.likes ?? 0),
@@ -112,6 +116,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
         format: p.kind === "feed" ? "carousel" : "reels_video",
         pic_id: null,
         publish_at: p.published_at,
+        observedAt: p.fetched_at ?? null,
         views: Number(p.views), reach: Number(p.reach), likes: Number(p.likes),
         comments: Number(p.comments), shares: Number(p.shares), saves: Number(p.saves),
         watch_time_seconds: 0, retention_rate_3s: 0,
@@ -141,6 +146,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
       const u = usulanOtomatis(i, data);
       if (u) usulan[i.id] = u;
     }
+    timeline = buildKpiTimeline(indicators ?? [], data, contentMetrics, todayWib());
   }
 
   // Validasi: leader hanya untuk anggota timnya (bukan dirinya); Bayu untuk semua.
@@ -153,7 +159,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
       key={`${user.id}-${period?.id}`}
       me={profile} members={members} teams={teams} user={user}
       periods={periods ?? []} period={period ?? null}
-      indicators={indicators ?? []} realisasi={realisasi ?? []} usulan={usulan}
+      indicators={indicators ?? []} realisasi={realisasi ?? []} usulan={usulan} timeline={timeline}
       bisaValidasi={bisaValidasi} initialTheme={initialTheme}
     />
   );
@@ -174,5 +180,6 @@ function fixtureData(role: "member" | "leader" | "super_admin") {
   const indicators: KpiIndicator[] = samples.map((s, i) => ({ id: `kpi-sample-${i}`, user_id: user.id, period_id: period.id, sort_order: i+1, name: s.name, weight: s.weight, target: s.target, unit: s.unit, source: s.source, direction: "max", rule: "Data contoh untuk review tampilan." }));
   const realisasi: KpiRealisasi[] = samples.map((s, i) => ({ id: `real-sample-${i}`, indicator_id: indicators[i].id, user_id: user.id, nilai: s.value, bukti_url: null, catatan: "", status: s.status, catatan_validasi: "", divalidasi_at: null }));
   const usulan: Record<string, Usulan> = Object.fromEntries(samples.flatMap((s,i) => s.source === "manual" ? [] : [[indicators[i].id, { nilai: s.value, info: "Contoh nilai otomatis dari sistem." }]]));
-  return { me, user, members: [user], teams: TEAMS, periods: [period], period, indicators, realisasi, usulan, bisaValidasi: role !== "member" };
+  const timeline: TimelinePoint[] = [{ date: "2026-11-30", score: 12.5, available: 4, total: 4 }, { date: "2026-12-01", score: 78.3, available: 4, total: 4 }];
+  return { me, user, members: [user], teams: TEAMS, periods: [period], period, indicators, realisasi, usulan, timeline, bisaValidasi: role !== "member" };
 }
