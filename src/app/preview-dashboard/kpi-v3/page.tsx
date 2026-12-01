@@ -9,6 +9,7 @@ import { bolehHitungKonten, wajibLinkKalender } from "@/lib/kpi-kalender";
 import { KpiPreview } from "./preview";
 import { buildKpiTimeline, type TimelinePoint } from "@/lib/kpi-preview-timeline";
 import { todayWib } from "@/lib/date";
+import { skorIndikator, skorKpi } from "@/lib/skor";
 import { MEMBERS, TEAMS } from "@/components/spv3/fixtures";
 import "@/components/spv3/theme.css";
 
@@ -180,6 +181,11 @@ function fixtureData(role: "member" | "leader" | "super_admin") {
   const indicators: KpiIndicator[] = samples.map((s, i) => ({ id: `kpi-sample-${i}`, user_id: user.id, period_id: period.id, sort_order: i+1, name: s.name, weight: s.weight, target: s.target, unit: s.unit, source: s.source, direction: "max", rule: "Data contoh untuk review tampilan." }));
   const realisasi: KpiRealisasi[] = samples.map((s, i) => ({ id: `real-sample-${i}`, indicator_id: indicators[i].id, user_id: user.id, nilai: s.value, bukti_url: null, catatan: "", status: s.status, catatan_validasi: "", divalidasi_at: null }));
   const usulan: Record<string, Usulan> = Object.fromEntries(samples.flatMap((s,i) => s.source === "manual" ? [] : [[indicators[i].id, { nilai: s.value, info: "Contoh nilai otomatis dari sistem." }]]));
-  const timeline: TimelinePoint[] = [{ date: "2026-11-30", score: 12.5, available: 4, total: 4 }, { date: "2026-12-01", score: 78.3, available: 4, total: 4 }];
+  const timeline: TimelinePoint[] = ["2026-11-30", "2026-12-01"].map((date, day) => {
+    const auto = indicators.filter(i => i.source !== "manual");
+    const rows = auto.map(i => ({ weight: i.weight, target: i.target, direction: i.direction, realisasi: day === 0 ? Math.round(usulan[i.id].nilai / 2) : usulan[i.id].nilai }));
+    const values = Object.fromEntries(auto.map((i, index) => [i.id, { value: rows[index].realisasi, score: skorIndikator(rows[index]) ?? 0 }]));
+    return { date, score: skorKpi(rows), available: rows.length, total: auto.length, values };
+  });
   return { me, user, members: [user], teams: TEAMS, periods: [period], period, indicators, realisasi, usulan, timeline, bisaValidasi: role !== "member" };
 }
