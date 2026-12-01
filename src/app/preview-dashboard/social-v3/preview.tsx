@@ -40,6 +40,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { CircularProgress } from "@/components/spv3/circular-progress";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import type { ContentMetrics, FollowerMetric, Period, Profile, Team } from "@/lib/types";
 import { type ContentItem, FORMAT_LABEL, CONTENT_LABEL, calculateER } from "@/lib/content";
@@ -79,6 +80,7 @@ import {
   WaktuPosting,
 } from "./additional";
 import { Angka, Kartu, Pil } from "./ui";
+import { ContentDetail } from "./content-detail";
 import { DaftarKonten, KOLOM_IG, KOLOM_TIKTOK, ContentThumb, ContentSourceLink, type BarisKonten } from "./content-list";
 
 const fmt = (n: number, d = 0) =>
@@ -582,6 +584,9 @@ export function PerformaPreview({
         thumb: postInfo[item.id]?.thumb || item.thumbnail_url || null,
         fallbackThumb: item.thumbnail_url || null,
         pic: item.pic_id ? memberMap.get(item.pic_id)?.nickname ?? null : null,
+        pillar: item.pillar,
+        talent: item.talent || null,
+        publicationStatus: item.content_status ? CONTENT_LABEL[item.content_status] : null,
         m: m
           ? {
               views: m.views,
@@ -901,6 +906,7 @@ export function PerformaPreview({
             <DaftarKonten
               judul="All Content"
               baris={baris}
+              onDetail={setFocusedContent}
               kolom={ig ? KOLOM_IG : KOLOM_TIKTOK}
               aksi={(b) => {
                 const item = platformItems.find((it) => it.id === b.id);
@@ -913,7 +919,7 @@ export function PerformaPreview({
                         onClick={() => openMetricModal(item)}
                         className="btn-outline h-7 px-2 text-[11px] inline-flex items-center gap-1 rounded-lg"
                       >
-                        <Pencil className="size-3" /> Metrik
+                        <Pencil className="size-3" /> Edit metrik
                       </button>
                     )}
                     {canKecualikan && (
@@ -936,20 +942,8 @@ export function PerformaPreview({
             />
           </div>
           <Dialog open={Boolean(selectedContent)} onOpenChange={open=>{if(!open)setFocusedContent(null);}}>
-            <DialogContent open={Boolean(selectedContent)} title="Detail konten" size="lg">
-              {selectedContent && <div className="space-y-3">
-            <div className="min-w-0">
-              <div className="flex min-w-0 items-start gap-3"><ContentThumb src={selectedContent.thumb} fallbackSrc={selectedContent.fallbackThumb} title={selectedContent.title} reels={selectedContent.format==="reels_video"}/><div className="min-w-0"><p className="break-words text-[13px] font-medium">{selectedContent.title}</p><p className="text-[12px] text-muted">{selectedContent.formatLabel} · {tgl(selectedContent.publishAt)} · PIC: {selectedContent.pic ?? "—"}{selectedContent.pillar ? ` · Pillar: ${selectedContent.pillar}` : ""}{selectedContent.talent ? ` · Talent: ${selectedContent.talent}` : ""}{selectedContent.publicationStatus ? ` · ${selectedContent.publicationStatus}` : ""}</p></div></div>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {(ig ? KOLOM_IG : KOLOM_TIKTOK).map(k=><div key={k.key} className="s3-nested min-w-0 px-3 py-2"><span className="block text-[11px] text-muted">{k.label}</span><strong className="s3-tnum text-[16px] font-semibold">{k.teks(selectedContent)}</strong></div>)}
-            </div>
-            {ig && selectedContent.format === "reels_video" && <div className="grid grid-cols-2 gap-2">
-              <div className="s3-nested px-3 py-2"><span className="block text-[11px] text-muted">Rata-rata lama ditonton</span><strong className="s3-tnum text-[16px] font-semibold">{postInfo[selectedContent.id]?.watchSeconds == null ? "—" : `${angka(postInfo[selectedContent.id]!.watchSeconds!,1)} dtk`}</strong></div>
-              <div className="s3-nested px-3 py-2"><span className="block text-[11px] text-muted">Skip sebelum 3 detik</span><strong className="s3-tnum text-[16px] font-semibold">{postInfo[selectedContent.id]?.skipRate == null ? "—" : `${angka(postInfo[selectedContent.id]!.skipRate!,1)}%`}</strong></div>
-            </div>}
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><span>Sumber: {selectedContent.m?.sumber ?? "—"}</span><span>· {selectedContent.m?.viral ? "Viral" : "Tidak ditandai viral"}</span><span>· {selectedContent.dikecualikan ? "Dikecualikan dari KPI" : "Termasuk KPI"}</span><ContentSourceLink url={selectedContent.url}/></div>
-              </div>}
+            <DialogContent open={Boolean(selectedContent)} title="Content Performance" description={periodLabel} size="xl" className="performa-v3">
+              {selectedContent&&<ContentDetail row={selectedContent} item={platformItems.find(it=>it.id===selectedContent.id)} metric={metricsMap.get(selectedContent.id)} info={postInfo[selectedContent.id]} peers={dipakai} ig={ig} period={periodLabel}/>}
             </DialogContent>
           </Dialog>
         </div>
@@ -1272,59 +1266,18 @@ export function PerformaPreview({
         </div>
       )}
 
-      {/* Modal Edit Metrik Konten */}
-      {modalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-surface border border-line p-5 space-y-3 shadow-xl">
-            <div className="flex justify-between items-center text-xs font-bold text-main border-b border-line pb-2">
-              <span>Edit Metrik: {modalItem.title}</span>
-              <button type="button" onClick={() => setModalItem(null)} className="text-muted hover:text-main">✕</button>
+      {/* Separate edit form: preserve the preview-only save behavior. */}
+      <Dialog open={Boolean(modalItem)} onOpenChange={open=>{if(!open)setModalItem(null);}}>
+        <DialogContent open={Boolean(modalItem)} title="Edit metrik" description="Input manual · pratinjau, perubahan tidak disimpan" size="lg" className="performa-v3 !max-w-[660px]">
+          {modalItem&&<div className="space-y-4">
+            <div className="flex items-start gap-3"><ContentThumb src={postInfo[modalItem.id]?.thumb??modalItem.thumbnail_url} fallbackSrc={modalItem.thumbnail_url} title={modalItem.title} reels={modalItem.format==="reels_video"}/><div className="min-w-0"><h3 className="break-words text-[14px] font-semibold">{modalItem.title}</h3><ContentSourceLink url={modalItem.post_url}/></div></div>
+            <div className="grid grid-cols-2 gap-3">
+              {([{key:"views",label:"Views"},{key:"reach",label:"Reach"},{key:"likes",label:"Likes"},{key:"comments",label:"Komentar"},{key:"shares",label:"Share"},...(ig?[{key:"saves",label:"Save"}] as const:[]),...(modalItem.format==="reels_video"?[{key:"watch_time_seconds",label:"Waktu tonton (detik)"},{key:"retention_rate_3s",label:"Retensi 3 detik (%)"}] as const:[])] as {key:Exclude<keyof DraftMetric,"sumber">;label:string}[]).map(f=><label key={f.key} className="min-w-0 space-y-1"><span className="block text-[12px] text-muted">{f.label}</span><Input type="number" min={0} max={f.key==="retention_rate_3s"?100:undefined} step={f.key==="retention_rate_3s"||f.key==="watch_time_seconds"?"0.1":"1"} value={draftMetric[f.key]} onChange={e=>setDraftMetric(prev=>({...prev,[f.key]:e.target.value}))}/></label>)}
             </div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <label className="text-muted block text-[10px]">Views</label>
-                <input
-                  type="number"
-                  value={draftMetric.views}
-                  onChange={(e) => setDraftMetric({ ...draftMetric, views: e.target.value })}
-                  className="w-full h-8 border border-line rounded px-2"
-                />
-              </div>
-              <div>
-                <label className="text-muted block text-[10px]">Reach</label>
-                <input
-                  type="number"
-                  value={draftMetric.reach}
-                  onChange={(e) => setDraftMetric({ ...draftMetric, reach: e.target.value })}
-                  className="w-full h-8 border border-line rounded px-2"
-                />
-              </div>
-              <div>
-                <label className="text-muted block text-[10px]">Likes</label>
-                <input
-                  type="number"
-                  value={draftMetric.likes}
-                  onChange={(e) => setDraftMetric({ ...draftMetric, likes: e.target.value })}
-                  className="w-full h-8 border border-line rounded px-2"
-                />
-              </div>
-              <div>
-                <label className="text-muted block text-[10px]">Saves</label>
-                <input
-                  type="number"
-                  value={draftMetric.saves}
-                  onChange={(e) => setDraftMetric({ ...draftMetric, saves: e.target.value })}
-                  className="w-full h-8 border border-line rounded px-2"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-line text-xs">
-              <button type="button" onClick={() => setModalItem(null)} className="px-3 py-1.5 border border-line rounded">Batal</button>
-              <button type="button" onClick={saveMetric} className="px-3 py-1.5 bg-kobalt text-white rounded font-medium">Simpan</button>
-            </div>
-          </div>
-        </div>
-      )}
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-3"><Button variant="ghost" size="sm" onClick={()=>{const id=modalItem.id;setModalItem(null);setFocusedContent(id);}}>Lihat analisis lengkap <ChevronRight className="size-4"/></Button><div className="flex gap-2"><Button variant="secondary" onClick={()=>setModalItem(null)}>Batal</Button><Button variant="primary" onClick={saveMetric}>Simpan</Button></div></div>
+          </div>}
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Catat Follower */}
       {showFollowerModal && (
