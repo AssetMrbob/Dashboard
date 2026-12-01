@@ -198,30 +198,30 @@ function StatCardTarget({
   </div>;
 }
 
-type InsightEntry={title:string;summary:string;context:string;finding:string;action:string;metrics?:{label:string;value:string;status?:"positif"|"perhatian"|"netral"}[];tone?:"ok"|"warn"|"bad"|"brand"};
-function InsightList({items}:{items:InsightEntry[]}) {
+type InsightEntry={title:string;summary:string;context:string;finding:string;action:string;actions?:string[];success?:string;limits?:string;post?:{id:string;title:string;thumb?:string|null;format?:string;url?:string|null;fallbackThumb?:string|null};comparison?:{label:string;value:number;display:string}[];metrics?:{label:string;value:string;status?:"positif"|"perhatian"|"netral"}[];tone?:"ok"|"warn"|"bad"|"brand"};
+function InsightList({items,period}:{items:InsightEntry[];period?:string}) {
   const [selected,setSelected]=useState<number|null>(null);
   const item=selected===null?undefined:items[selected];
   const tones={ok:"var(--s3-ok)",warn:"var(--s3-warn)",bad:"var(--s3-bad)",brand:"var(--s3-brand)"};
+  const max=Math.max(1,...(item?.comparison??[]).map(m=>m.value));
   return <>
     <Card className="min-w-0 self-start space-y-2 p-3">
       <div className="flex items-center gap-2"><Zap className="size-5 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[16px] font-bold">Insight</h3></div>
       {items.map((it,i)=><button key={i} type="button" onClick={()=>setSelected(i)} className="s3-focus flex w-full min-w-0 items-center gap-2.5 rounded-xl bg-[var(--s3-nested)] px-3 py-2.5 text-left hover:bg-[var(--s3-soft)]"><span className="size-2 shrink-0 rounded-full" style={{background:tones[it.tone??"brand"]}}/><span className="min-w-0 flex-1"><strong className="block text-[13px] font-semibold leading-snug">{it.title}</strong><span className="mt-0.5 block text-[11px] leading-snug text-[var(--s3-muted)]">{it.summary}</span></span><ChevronRight className="size-4 shrink-0"/></button>)}
     </Card>
     <Dialog open={!!item} onOpenChange={open=>{if(!open)setSelected(null);}}>
-      <DialogContent open={!!item} title={item?.title??"Insight"} description="Insight performa" size="xl">
+      <DialogContent open={!!item} title={item?.title??"Insight"} description="Analisis performa" size="xl">
         {item&&<div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--s3-border)] pb-3"><span className="rounded-md bg-[var(--s3-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--s3-action-text)]">{item.context}</span><span className="text-[11px] text-muted">Analisis berbasis data & aturan · belum AI</span></div>
-          <div className="rounded-xl bg-[var(--s3-nested)] p-4"><h4 className="text-[11px] font-semibold uppercase text-muted">Ringkasan analisis</h4><p className="mt-2 text-[14px] font-semibold">{item.summary}</p><p className="mt-1 text-[13px] leading-relaxed text-muted">{item.finding}</p></div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--s3-border)] pb-3"><span className="rounded-md bg-[var(--s3-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--s3-action-text)]">{item.context}</span>{period&&<span className="text-[11px] text-muted">{period}</span>}<span className="ml-auto text-[11px] text-muted">Analisis data · berbasis aturan</span></div>
+          <div className="rounded-xl bg-[var(--s3-nested)] p-3"><h4 className="text-[11px] font-semibold uppercase text-muted">Temuan utama</h4><p className="mt-1 text-[14px] font-semibold">{item.summary}</p><p className="mt-1 text-[13px] leading-snug text-muted">{item.finding}</p></div>
           {!!item.metrics?.length&&<div className="space-y-2"><h4 className="text-[15px] font-semibold">Metrik pendukung</h4><div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{item.metrics.map(m=><div key={m.label} className="rounded-xl bg-[var(--s3-nested)] p-3"><span className="text-[11px] text-muted">{m.label}</span><strong className="s3-tnum block text-[21px] font-semibold" style={{color:m.status==="positif"?"var(--s3-ok)":m.status==="perhatian"?"var(--s3-warn)":"var(--s3-text)"}}>{m.value}</strong></div>)}</div></div>}
-          <div className="space-y-2"><h4 className="text-[15px] font-semibold">Rekomendasi aksi</h4><p className="text-[13px] leading-relaxed">{item.action}</p></div>
+          {item.post&&<div className="flex items-center gap-3 rounded-xl bg-[var(--s3-nested)] p-3"><ContentThumb src={item.post.thumb??null} fallbackSrc={item.post.fallbackThumb} title={item.post.title} reels={item.post.format==="reels_video"}/><div className="min-w-0 flex-1"><span className="text-[11px] text-muted">Konten rujukan</span><p className="text-[13px] font-semibold">{item.post.title}</p></div>{item.post.url&&<a href={item.post.url} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs text-[var(--s3-action-text)]">Buka konten ↗</a>}</div>}
+          {!!item.comparison?.length&&<div className="space-y-2"><h4 className="text-[15px] font-semibold">Perbandingan</h4>{item.comparison.map((m,i)=><div key={i} className="grid grid-cols-[minmax(80px,1fr)_minmax(0,2fr)_auto] items-center gap-3 text-[12px]"><span>{m.label}</span><div className="h-2 overflow-hidden rounded-full bg-[var(--s3-nested)]"><div className="h-full rounded-full" style={{width:Math.max(0,m.value)/max*100+"%",background:i===0?"var(--s3-brand)":"var(--s3-social-purple)"}}/></div><strong className="s3-tnum">{m.display}</strong></div>)}</div>}
+          <div className="grid gap-3 md:grid-cols-2"><div className="space-y-2"><h4 className="text-[15px] font-semibold">Rekomendasi aksi</h4><div className="space-y-1.5">{(item.actions??[item.action]).map((a,i)=><div key={i} className="flex gap-2 text-[13px] leading-snug"><span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[var(--s3-brand)]"/><span>{a}</span></div>)}</div></div><div className="space-y-2"><h4 className="text-[15px] font-semibold">Indikator keberhasilan</h4><p className="text-[13px] leading-snug">{item.success??"Bandingkan metrik terkait dengan baseline periode ini pada sampel dan umur publikasi sebanding."}</p><p className="text-[11px] leading-snug text-muted">{item.limits??"Temuan deskriptif; penyebab tidak dapat dipastikan hanya dari metrik agregat."}</p></div></div>
         </div>}
       </DialogContent>
     </Dialog>
   </>;
-}
-function AiSectionInsight({badge,judul,kenapa,rekomendasi,metrikKunci}:{badge:string;judul:string;kenapa:string;rekomendasi:string;metrikKunci?:InsightEntry["metrics"]}){
-  return <InsightList items={[{title:judul,summary:metrikKunci?.slice(0,2).map(m=>m.label+": "+m.value).join(" · ")??"Temuan dan rekomendasi",context:badge,finding:kenapa,action:rekomendasi,metrics:metrikKunci,tone:metrikKunci?.some(m=>m.status==="perhatian")?"warn":"brand"}]}/>;
 }
 
 export function PerformaPreview({
@@ -686,6 +686,26 @@ export function PerformaPreview({
 
   const bestPosting = useMemo(()=>[...waktuPosting(kontenList)].sort((a,b)=>b.rata-a.rata)[0], [kontenList]);
 
+  const periodLabel=selectedPeriod? tgl(selectedPeriod.start_date)+" – "+tgl(selectedPeriod.end_date):"Periode terpilih";
+  const metric=(label:string,value:string)=>({label,value});
+  const postEvidence=(p:Konten)=>({...p,fallbackThumb:baris.find(b=>b.id===p.id)?.fallbackThumb});
+  const perView=dipakai.length?totalViews/dipakai.length:0;
+  const netKnown=r.totalBersih??(followerPeriode.length?netGrowth:null);
+  const followerInsights:InsightEntry[]=[
+    {title:netKnown===null?"Data pertumbuhan belum tersedia":netKnown>=0?"Followers bertambah "+fmt(netKnown):"Followers berkurang "+fmt(Math.abs(netKnown)),summary:lossRatio!==null?`${fmt(lossRatio,1)}% gain terimbangi oleh loss`:"Gain/loss perlu cakupan data lengkap",context:"Followers & Akun",finding:followerFinding,action:followerAction,metrics:[metric("Gain",atau(r.totalMasuk)),metric("Loss",atau(r.totalKeluar)),metric("Net",plus(netKnown)),metric("Total followers",atau(terakhir(hari,"followers")?.followers??null))],comparison:r.totalMasuk!==null&&r.totalKeluar!==null?[{label:"Gain",value:r.totalMasuk,display:fmt(r.totalMasuk)},{label:"Loss",value:r.totalKeluar,display:fmt(r.totalKeluar)}]:undefined,success:"Net positif dengan rasio loss/gain lebih rendah dari baseline.",tone:netKnown===null?"warn":netKnown>=0?"ok":"bad",post:gainPost?postEvidence(gainPost):undefined},
+    ...(peakLoss?[{title:"Loss tertinggi pada "+tgl(peakLoss.date),summary:fmt(peakLoss.lost??0)+" akun berhenti mengikuti",context:"Retensi followers",finding:`Loss pada tanggal itu ${atau(peakLoss.lost)}; gain ${atau(peakLoss.gained)}; net ${plus(peakLoss.net)}.`,action:"Uji satu minggu dengan seri edukasi konsisten dan CTA follow yang menjelaskan manfaat mengikuti akun; bandingkan rasio loss/gain dengan periode sebelumnya.",metrics:[metric("Gain hari itu",atau(peakLoss.gained)),metric("Loss hari itu",atau(peakLoss.lost)),metric("Net hari itu",plus(peakLoss.net))],success:"Loss/gain menurun tanpa menurunkan gain rata-rata harian.",limits:"Tanggal loss tinggi tidak membuktikan konten tertentu menyebabkan unfollow.",tone:"warn" as const}]:[])
+  ];
+  const formatInsight:InsightEntry={title:formatComparable&&formatWin&&formatDelta!==null?`${formatWin.nama} unggul ${fmt(formatDelta,1)}% views/konten`:formatWin?`${formatWin.nama}: ${fmt(formatWin.rataViews)} views/konten`:"Belum ada perbandingan format",summary:formatWin?`${formatWin.jumlah} konten dianalisis${formatRunner?" · "+formatRunner.jumlah+" konten pembanding":""}`:"Belum ada data yang cukup",context:"Efisiensi produksi",finding:formatFinding,action:formatAction,metrics:rankedFormats.map(f=>metric(f.nama,fmt(f.rataViews)+" / konten")),comparison:rankedFormats.map(f=>({label:f.nama,value:f.rataViews,display:fmt(f.rataViews)})),success:"Views/konten meningkat dan ER tidak turun pada publikasi dengan umur yang setara.",limits:"Total views terakumulasi dapat dipengaruhi umur konten dan distribusi berbayar; format bukan penyebab yang terbukti.",tone:formatComparable?"ok":"brand"};
+  const topContentInsight:InsightEntry|undefined=topViews?{title:"Konten terbaik menyumbang "+fmt(totalViews?topViews.views/totalViews*100:0,1)+"% views KPI",summary:shortTitle(topViews.title),context:"Distribusi konten",finding:`Views ${fmt(topViews.views)}; ER ${fmt(topViews.er,2)}%. Rata-rata views semua konten KPI ${fmt(perView)}. ${perView>0?fmt(topViews.views/perView,1)+"× rata-rata views.":""}`,action:"Buat sekuel dengan pertanyaan atau angle baru.",actions:["Buat sekuel dengan angle baru, pertahankan pesan utama.","Uji satu variasi pembuka atau cover tanpa mengubah tema; bandingkan dua versi."],post:postEvidence(topViews),metrics:[metric("Views",fmt(topViews.views)),metric("ER",fmt(topViews.er,2)+"%"),metric("Likes",fmt(topViews.likes)),metric("Share",fmt(topViews.shares))],comparison:[{label:"Konten ini",value:topViews.views,display:fmt(topViews.views)},{label:"Rata-rata KPI",value:perView,display:fmt(perView)}],success:"Views/konten dan ER minimal setara baseline konten asal setelah usia publikasi yang sama.",limits:"Metrik tidak membuktikan hook atau visual tertentu efektif tanpa melihat materi asli.",tone:"ok"}:undefined;
+  const engagementInsights:InsightEntry[]=[{title:dipakai.length?(avgER>=TARGET_ER?"ER mencapai target":"ER belum mencapai target"):"Data engagement belum tersedia",summary:dipakai.length?`${fmt(avgER,2)}% vs ${TARGET_ER}% · ${passedER}/${dipakai.length} konten lolos`:"Belum ada konten terukur",context:"Kualitas engagement",finding:engagementFinding,action:engagementAction,metrics:[metric("ER agregat",dipakai.length?fmt(avgER,2)+"%":"—"),metric("Target ER",TARGET_ER+"%"),metric("Konten lolos",fmt(passedER)),metric("Total interaksi",fmt(totalInteraksi))],comparison:dipakai.length?[{label:"ER periode",value:avgER,display:fmt(avgER,2)+"%"},{label:"Target",value:TARGET_ER,display:TARGET_ER+"%"}]:undefined,success:`ER mencapai ${TARGET_ER}% dan proporsi konten yang lolos meningkat.`,tone:avgER>=TARGET_ER?"ok":"warn"},
+    ...(topShare?[{title:"Konten teratas untuk dibagikan"+(ig?" atau disimpan":""),summary:fmt(topShare.skor,1)+" interaksi share"+(ig?"+save":"")+" / 1.000 "+dasarKonten(kontenList),context:"Kualitas interaksi",finding:topShare.title,action:"Adaptasi topik menjadi dua konten praktis: satu format tanya-jawab dan satu format contoh penggunaan, dengan CTA share"+(ig?" atau save":"")+".",metrics:[metric("Skor per 1.000",fmt(topShare.skor,1)),metric("Dasar",fmt(topShare.dasar))],post:{...topShare,fallbackThumb:baris.find(b=>b.id===topShare.id)?.fallbackThumb},success:"Share"+(ig?"+save":"")+" per 1.000 minimal setara baseline konten rujukan; ER tidak turun.",tone:"ok" as const}]:[])];
+  const overviewInsights=selectedOverviewMetric==="followers"?followerInsights:selectedOverviewMetric==="engagement"?engagementInsights:[formatInsight,...(topContentInsight?[topContentInsight]:[])];
+  const bestAge=[...umurData].sort((a,b)=>b.nilai-a.nilai)[0];
+  const noPic=dipakai.filter(k=>!k.pic).length;
+  const postingInsights:InsightEntry[]=[{title:bestPosting?`Slot ${HARI_SINGKAT[bestPosting.hari]} ${SLOT_JAM[bestPosting.slot]?.label} WIB unggul dalam sampel`:"Jam unggulan belum tersedia",summary:bestPosting?`${fmt(bestPosting.rata)} ${dasarKonten(kontenList)}/konten · ${bestPosting.jumlah} sampel`:"Belum cukup data publikasi",context:"Tim & Jam Tayang",finding:bestPosting?`Slot ini memiliki rata-rata ${dasarKonten(kontenList)} tertinggi dalam data KPI saat ini.`:"Belum ada data waktu tayang.",action:bestPosting?`Jadwalkan 2 konten uji di slot ${HARI_SINGKAT[bestPosting.hari]} ${SLOT_JAM[bestPosting.slot]?.label} dan 2 pada slot lain dengan tema/format setara.`:"Catat waktu publikasi aktual sebelum uji jadwal.",metrics:bestPosting?[metric("Rata-rata "+dasarKonten(kontenList),fmt(bestPosting.rata)),metric("Jumlah sampel",fmt(bestPosting.jumlah))]:undefined,success:"Rata-rata reach/views dan ER lebih baik pada slot uji dengan umur publikasi sebanding.",limits:"Slot dengan sampel kecil tidak membuktikan jam terbaik.",tone:"brand"},...(noPic?[{title:fmt(noPic)+" konten belum punya PIC",summary:"Kontribusi anggota belum dapat dibandingkan lengkap",context:"Atribusi tim",finding:`${noPic} dari ${dipakai.length} konten KPI tidak memiliki PIC.`,action:"Hubungkan publikasi tersebut dengan PIC di kalender konten sebelum briefing; gunakan metrik per konten untuk pembagian kerja.",metrics:[metric("Tanpa PIC",fmt(noPic)),metric("Konten KPI",fmt(dipakai.length))],success:"Seluruh konten yang dinilai memiliki PIC terverifikasi.",tone:"warn" as const}]:[])];
+  const audienceInsights:InsightEntry[]=[{title:bestAge?`Audiens terbesar berusia ${bestAge.label}`:"Demografi belum tersinkron",summary:bestAge?bestAge.teks+" dari snapshot usia/gender":"Belum ada data usia",context:"Audiens & Hashtag",finding:bestAge?`Snapshot ${tgl(umurGender.tanggal)}; kelompok ${bestAge.label} paling besar. ${daftarNegara.length?"Negara teratas: "+daftarNegara[0].label+".":""}`:"Data belum tersedia.",action:bestAge?"Uji konten English for Career dan English for daily conversation sebagai dua angle pembanding; pilih yang menghasilkan share dan ER lebih baik.":"Sinkronkan snapshot audiens sebelum menetapkan segmentasi.",metrics:bestAge?[metric("Usia terbesar",bestAge.label),metric("Proporsi",bestAge.teks),metric("Snapshot",tgl(umurGender.tanggal))]:undefined,comparison:umurData.map(m=>({label:m.label,value:m.nilai,display:m.teks})),success:"ER dan share per 1.000 views pada angle uji meningkat.",limits:"Demografi snapshot akun bukan bukti demografi penonton setiap konten atau konversi hashtag.",tone:"brand"}];
+  const pendingInbox=inbox.filter(i=>i.reply_status!=="replied").length;
+  const interactionInsights:InsightEntry[]=[...engagementInsights,...(inbox.length?[{title:pendingInbox?fmt(pendingInbox)+" interaksi inbox belum dibalas":"Semua interaksi inbox tercatat dibalas",summary:`${inbox.length-pendingInbox}/${inbox.length} berstatus dibalas`,context:"Inbox",finding:"Status berdasarkan daftar inbox yang tersinkron; tidak membuktikan durasi respons.",action:"Prioritaskan pesan tertua yang belum dibalas dan pertanyaan terkait program; tetapkan PIC serta periksa timestamp respons sebelum menilai SLA.",metrics:[metric("Tercatat",fmt(inbox.length)),metric("Dibalas",fmt(inbox.length-pendingInbox)),metric("Pending",fmt(pendingInbox))],success:"Pending berkurang dan waktu respons terukur sesuai target SLA.",limits:"Daftar inbox dibatasi cakupan sinkronisasi; bukan seluruh pesan akun.",tone:pendingInbox?"warn" as const:"ok" as const}]:[])];
   return (
     <AppShell role={me.role} teamSlug={team?.slug} activeHref={ig ? "/performa-clean?platform=instagram" : "/performa-clean?platform=tiktok"} initialTheme={theme}>
     <div className="performa-v3 space-y-3 min-w-0 w-full pb-3">
@@ -773,11 +793,7 @@ export function PerformaPreview({
               {selectedOverviewMetric==="konten"&&<GrafikWaktu label="Jumlah konten terbit per hari" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Konten terbit",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hariKonten,"posts")}]}/>}
             </Card>
           </div>
-          <InsightList key={selectedOverviewMetric} items={[
-            {title:metricInsight.title,summary:selectedOverviewMetric==="followers"?(r.totalBersih==null&&!followerPeriode.length?"Data followers belum tersedia":`Net ${plus(r.totalBersih??netGrowth)} · Gain ${atau(r.totalMasuk)} · Loss ${atau(r.totalKeluar)}`):selectedOverviewMetric==="engagement"?`${passedER}/${dipakai.length} konten mencapai target ER`:formatWin?`${formatWin.nama} · ${fmt(formatWin.rataViews)} views/konten`:"Belum ada metrik konten",context:"Ringkasan · KPI",finding:metricInsight.finding,action:metricInsight.action,tone:selectedOverviewMetric==="engagement"&&avgER<TARGET_ER?"warn":"brand",metrics:[{label:"Views KPI",value:fmt(totalViews)},{label:"ER KPI",value:fmt(avgER,2)+"%"},{label:"Konten KPI",value:fmt(dipakai.length)}]},
-            ...(selectedOverviewMetric==="followers"&&peakLoss?[{title:"Loss tertinggi",summary:`${tgl(peakLoss.date)} · ${fmt(peakLoss.lost??0)} followers`,context:"Followers",finding:followerFinding,action:followerAction,tone:"warn" as const}]:selectedOverviewMetric==="engagement"&&topShare?[{title:"Konten paling layak dibagikan",summary:`${fmt(topShare.skor,1)} share+save / 1.000 ${dasarKonten(kontenList)}`,context:"Engagement",finding:topShare.title,action:engagementAction,tone:"ok" as const}]:selectedOverviewMetric!=="followers"&&topViews?[{title:"Peluang konten terbaik",summary:`${fmt(topViews.views)} views · ER ${fmt(topViews.er,2)}%`,context:"Konten KPI",finding:topViews.title,action:"Buat satu sekuel dan satu variasi hook; bandingkan views/konten dan ER dengan konten asal.",tone:"ok" as const}]:[]),
-            ...(selectedOverviewMetric==="reach"||selectedOverviewMetric==="konten"?[{title:"Perbandingan format",summary:formatComparable&&formatDelta!==null?`${fmt(formatDelta,1)}% selisih rata-rata views/konten`:"Sampel pembanding terbatas",context:"Efisiensi konten",finding:formatFinding,action:formatAction,tone:"brand" as const}]:[])
-          ]}/>
+          <InsightList key={selectedOverviewMetric} items={overviewInsights} period={periodLabel}/>
           <Card className="min-w-0 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
             <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
@@ -890,17 +906,7 @@ export function PerformaPreview({
       {activeTab === "follower" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <AiSectionInsight
-            badge="Followers & Akun"
-            judul="Dinamika Pertumbuhan & Retensi Audiens"
-            kenapa={followerFinding}
-            rekomendasi={followerAction}
-            metrikKunci={[
-              { label: "Followers Bersih", value: `+${fmt(netGrowth)}`, status: netGrowth > 0 ? "positif" : "perhatian" },
-              { label: ig?"Capaian target followers":"Capaian target likes", value: rawTargetPct!==null?`${fmt(rawTargetPct,1)}%`:"—", status: targetPct >= 70 ? "positif" : "perhatian" },
-              { label: "Total Follower", value: fmt(terakhir(hari, "followers")?.followers ?? 0), status: "netral" },
-            ]}
-          />
+          <InsightList items={followerInsights} period={periodLabel}/>
 
           {/* Metrik ringkas dengan Target Tracking (Gambar 6) */}
           <div className="social-stat-strip grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1">
@@ -1040,12 +1046,7 @@ export function PerformaPreview({
       {activeTab === "tim" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <AiSectionInsight
-            badge="Tim & Jam Tayang"
-            judul="Efektivitas Jadwal Posting & Kontribusi PIC"
-            kenapa={bestPosting?`Slot ${HARI_SINGKAT[bestPosting.hari]} · ${SLOT_JAM[bestPosting.slot]?.label} WIB rata-rata ${fmt(bestPosting.rata)} ${dasarKonten(kontenList)} dari ${bestPosting.jumlah} konten. ${dipakai.filter(k=>!k.pic).length} konten tanpa PIC.`:"Belum ada data waktu tayang."}
-            rekomendasi={bestPosting?`Jadwalkan 2 publikasi uji pada slot ${HARI_SINGKAT[bestPosting.hari]} ${SLOT_JAM[bestPosting.slot]?.label} WIB dan 2 pada slot pembanding dengan format setara. Catat PIC dan bandingkan rata-rata reach/views; sampel kecil belum membuktikan jam terbaik.`:"Lengkapi tanggal publikasi dan PIC sebelum memilih slot tayang."}
-          />
+          <InsightList items={postingInsights} period={periodLabel}/>
 
           <CapaianPic konten={kontenList} />
           <WaktuPosting konten={kontenList} />
@@ -1058,12 +1059,7 @@ export function PerformaPreview({
       {activeTab === "audiens" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <AiSectionInsight
-            badge="Audiens & Hashtag"
-            judul="Profil Demografi & Kinerja Hashtag"
-            kenapa={umurData.length?`Kelompok umur terbesar pada snapshot ${tgl(umurGender.tanggal)}: ${[...umurData].sort((a,b)=>b.nilai-a.nilai)[0].label} (${[...umurData].sort((a,b)=>b.nilai-a.nilai)[0].teks}). ${daftarNegara.length?`Negara teratas: ${daftarNegara[0].label} (${daftarNegara[0].teks}).`:"Data negara belum tersedia."}`:"Data demografi belum tersedia pada sinkronisasi."}
-            rekomendasi={umurData.length?`Uji 2 variasi angle untuk kelompok ${[...umurData].sort((a,b)=>b.nilai-a.nilai)[0].label}: konteks studi/karier dan percakapan praktis. Bandingkan ER dan share per 1.000 views sebelum memilih angle. Jangan simpulkan konversi hashtag tanpa data.`:"Sinkronkan demografi sebelum mengubah segmentasi konten."}
-          />
+          <InsightList items={audienceInsights} period={periodLabel}/>
 
           <div className="grid grid-cols-1 items-start xl:grid-cols-2 gap-3">
             <Kartu judul="Gender" keterangan={umurGender.tanggal ? `Data ${tgl(umurGender.tanggal)}` : undefined}>
@@ -1117,17 +1113,7 @@ export function PerformaPreview({
       {activeTab === "inbox" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <AiSectionInsight
-            badge="Interaksi & Inbox"
-            judul="Keterlibatan Audiens & Respon Pelayanan (SLA)"
-            kenapa={`Total ${fmt(totalInteraksi)} interaksi: ${fmt(totalLikes)} likes, ${fmt(totalComments)} komentar, ${fmt(totalShares)} share${ig?`, ${fmt(totalSaves)} save`:""}. ${inbox.filter(i=>i.reply_status!=="replied").length} dari ${inbox.length} interaksi inbox belum berstatus dibalas.`}
-            rekomendasi={engagementAction+` Prioritaskan balasan ${inbox.filter(i=>i.reply_status!=="replied").length} interaksi pending, mulai dari yang tertua; cek timestamp sebelum mengklaim SLA tercapai.`}
-            metrikKunci={[
-              { label: "Total Interaksi", value: fmt(totalInteraksi), status: "positif" },
-              { label: "Pesan Masuk", value: `${inbox.length} Percakapan`, status: "netral" },
-              { label: "Target SLA", value: "≤ 24 Jam", status: "netral" },
-            ]}
-          />
+          <InsightList items={interactionInsights} period={periodLabel}/>
 
           {/* Komposisi Interaksi */}
           <Kartu judul="Komposisi interaksi" keterangan="Bagian tiap jenis interaksi dari seluruh konten.">
