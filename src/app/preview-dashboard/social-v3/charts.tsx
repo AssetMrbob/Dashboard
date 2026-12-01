@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { Area, Bar, CartesianGrid, ComposedChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { useReducedMotion } from "motion/react";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-import { DonutChart, SimpleBarChart } from "@/components/spv3/charts";
+import { DonutChart } from "@/components/spv3/charts";
 import { Button } from "@/components/ui/button";
 import { DUR } from "@/components/spv3/motion";
 import { angka, ringkas, type Seri, type Potongan } from "@/components/performa/chart";
@@ -68,13 +68,18 @@ export function GrafikWaktu({ x, judulTitik, seri, target, tinggi=220, dariNol=t
     {tampilTabel&&showTable&&<div className="max-h-72 overflow-auto rounded-xl border border-[var(--s3-border)]"><table className="w-full text-[12px] s3-tnum"><thead className="sticky top-0 bg-[var(--s3-nested)]"><tr><th className="p-2 text-left">Tanggal</th>{seri.map((s,i)=><th key={i} className="p-2 text-right">{s.nama}</th>)}</tr></thead><tbody>{x.map((v,i)=><tr key={i} className="border-t border-[var(--s3-border)]"><td className="p-2">{judulTitik?.[i]??v}</td>{seri.map((s,j)=><td key={j} className="p-2 text-right">{s.nilai[i]==null?"—":s.format?.(s.nilai[i]!)??angka(s.nilai[i]!,2)}</td>)}</tr>)}</tbody></table></div>}
   </div>;
 }
-const palette=["var(--s3-brand)","var(--s3-output-2)","var(--s3-output-3)","var(--s3-output-4)","var(--s3-muted)"];
+const palette=["var(--s3-brand)","var(--s3-social-purple)","var(--s3-muted)","var(--s3-warn)","var(--s3-ok)"];
 export function Donat({data,label,satuan}:{data:Potongan[];label:string;satuan:string}){
   const total=data.reduce((sum,d)=>sum+d.nilai,0);
   if(total<=0)return <p className="p-3 text-center text-xs text-muted">Belum ada data.</p>;
   return <DonutChart data={data.map((d,i)=>({key:String(i),label:d.nama,value:d.nilai,color:palette[i%palette.length]}))} size={130} ariaLabel={label} center={<div><strong className="s3-tnum block text-xl font-semibold">{ringkas(total)}</strong><span className="text-[11px] text-muted">{satuan}</span></div>}/>;
 }
-export function BatangBaris({data,warna:_warna}:{data:{label:string;nilai:number;teks:string}[];warna:string}){
+export function BatangBaris({data,warna}:{data:{label:string;nilai:number;teks:string}[];warna:string}){
   if(!data.length)return <p className="p-3 text-center text-xs text-muted">Belum ada data.</p>;
-  return <><SimpleBarChart data={data.map(d=>({...d}))} xKey="label" bars={[{key:"nilai",label:"Jumlah",color:"var(--s3-chart)"}]} horizontal height={Math.max(110,data.length*31)} ariaLabel="Distribusi audiens" valueFormatter={v=>angka(Number(v),2)}/><div className="grid grid-cols-2 gap-x-2 text-[11px] text-muted">{data.map(d=><span key={d.label} className="flex justify-between gap-1"><span>{d.label}</span><strong>{d.teks}</strong></span>)}</div></>;
+  const max=Math.max(1,...data.map(d=>d.nilai));
+  return <div className="space-y-2">{data.map(d=><div key={d.label} className="grid grid-cols-[minmax(48px,auto)_minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
+    <span className="font-medium text-[var(--s3-text)]">{d.label}</span>
+    <span className="h-2 overflow-hidden rounded-full bg-[var(--s3-nested)]"><span className="block h-full rounded-full" style={{width:`${Math.max(0,d.nilai)/max*100}%`,background:warna==="#8b5cf6"?"var(--s3-social-purple)":warna}}/></span>
+    <strong className="s3-tnum min-w-[42px] text-right font-semibold">{d.teks}</strong>
+  </div>)}</div>;
 }
