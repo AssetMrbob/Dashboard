@@ -25,6 +25,9 @@ export interface BarisKonten {
   pillar?: string | null;
   talent?: string | null;
   publicationStatus?: string | null;
+  /** Video-only retention measurements; null means unavailable, never zero-filled. */
+  hookRate?: number | null;
+  watchSeconds?: number | null;
   /** null = metrik belum diisi. */
   m: {
     views: number;
@@ -57,6 +60,13 @@ const kol = (key: string, label: string, ambil: (m: NonNullable<BarisKonten["m"]
   teks: (b) => (b.m ? (teks ? teks(ambil(b.m)) : angka(ambil(b.m))) : strip),
 });
 
+const videoMetric=(key:string,label:string,get:(b:BarisKonten)=>number|null|undefined,unit:string):Kolom=>({
+  key,label,nilai:b=>b.format==="reels_video"?(get(b)??null):null,
+  teks:b=>{const v=b.format==="reels_video"?get(b):null;return v==null||!Number.isFinite(v)?strip:`${angka(v,1)}${unit}`;}
+});
+const hookColumn=videoMetric("hook","Hook 3s",b=>b.hookRate,"%");
+const watchColumn=videoMetric("watch","Avg. tonton",b=>b.watchSeconds," dtk");
+
 export const KOLOM_IG: Kolom[] = [
   kol("views", "Views", (m) => m.views),
   kol("reach", "Reach", (m) => m.reach, (n) => (n > 0 ? angka(n) : strip)),
@@ -65,6 +75,7 @@ export const KOLOM_IG: Kolom[] = [
   kol("shares", "Share", (m) => m.shares),
   kol("saves", "Save", (m) => m.saves),
   kol("er", "ER", (m) => m.er, (n) => <ER n={n} />),
+  hookColumn,watchColumn,
 ];
 
 export const KOLOM_TIKTOK: Kolom[] = [
@@ -73,8 +84,7 @@ export const KOLOM_TIKTOK: Kolom[] = [
   kol("comments", "Komen", (m) => m.comments),
   kol("shares", "Share", (m) => m.shares),
   kol("er", "ER", (m) => m.er, (n) => <ER n={n} />),
-  kol("hook", "Hook 3s", (m) => m.hook, (n) => (n > 0 ? `${angka(n, 1)}%` : strip)),
-  kol("watch", "Tonton", (m) => m.watch, (n) => (n > 0 ? `${angka(n)} dtk` : strip)),
+  hookColumn,watchColumn,
 ];
 
 /** ER selalu disertai tanda, tidak hanya warna. */
