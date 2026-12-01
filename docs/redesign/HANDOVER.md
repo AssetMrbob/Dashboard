@@ -197,3 +197,9 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Timeline reconstruction retains per-indicator observed value and score; fixture aggregate derives from the same sample rows. Shared SmoothAreaChart, Turkish Blue fill and animation remain unchanged.
 - Owner clarified original Dashboard typography is bolder than KPI preview. Keep Plus Jakarta Sans Variable, reuse shared CardTitle (16px/700), strengthen member name and score, keep secondary labels muted. No global font/theme change.
 - Local typecheck and visual QA still pending. No production or database changes.
+
+### Lock Phase 09C — KPI & Weekly Target (1 Desember 2026)
+
+- Owner approved the latest desktop preview and compact shared Select dropdown for KPI Timeline (checkpoint 2ae94e0). Supersedes the previous pill filter design; preserve automatic-first scoring, timeline reconstruction coverage, CardTitle typography, continuous column bands and 4s animated gauge.
+- Weekly Target prototype remains ACC; local runtime/mobile/dark and authenticated write integration are not signed off. Existing production routes, DB and permission logic remain unchanged. Full KPI daily snapshots and structured Team Issue persistence require separate approval.
+- Next: Phase 09D Marketing Request. Owner targets Thursday afternoon, 3 December 2026; prioritize remaining visual migration using existing shared components and existing functional handlers, then integration and QA. Deadline does not authorize skipping checks, changing schema/permissions, merging or deploying.
