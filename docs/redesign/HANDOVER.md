@@ -248,3 +248,13 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Owner approved existing workflow unchanged; six compact summary cards desktop, horizontal filters, table/grid and review panel styling refreshed. `/preview-dashboard/qc-v3` uses existing authenticated read loader, `/preview-dashboard/qc-v3?mode=fixture` uses isolated dummy rows. Existing DriveAnnotator imported unchanged; no edits to its toolbar, timestamp, player or stream route.
 - Existing production QC page, action handlers, RLS, database, scoring helpers and review panel untouched. Preview copies the panel with mutation stubs; submission/review/resubmit/forward intentionally cannot send data. Dummy file URLs are nonfunctional placeholders; use authorized actual data for playback/timestamp QC. No merge/deploy.
 - Pending local typecheck/lint, diff and authenticated visual/runtime QC (light/dark/mobile); preview styling to migrate only after owner acceptance. Phase 09E comment persistence and additional property persistence remain pending before release.
+
+
+## Phase 09G — Social Media Performance (1 Desember 2026)
+
+- Owner ACC: empat metrik horizontal untuk kedua platform, grafik + insight dalam satu panel compact, ringkasan top content; menu Instagram dan TikTok terpisah di AppShell preview.
+- Rute: `/preview-dashboard/social-v3?platform=instagram` dan `/preview-dashboard/social-v3?platform=tiktok`; `&tema=gelap` untuk dark. Guard Super Admin/Leader Sosmed. Query existing dan seluruh enam tab tetap digunakan; no upsert/RPC mutasi di preview.
+- Detail top content membuka tab Konten & Reels / Konten & Video, menampilkan metrik platform, tanggal, PIC, sumber, status viral dan pengecualian KPI, serta tautan posting. Tabel existing tetap lengkap.
+- CSS token scoped ke `.performa-v3`, dropdown periode shared Select, kartu utama SPV v3. Menu split bersifat opt-in preview; halaman produksi dan integrasi Metricool tidak berubah.
+- Catatan: sebagian insight dan jam tayang ringkas pada source lama adalah teks aturan/hardcoded, bukan output AI atau pengukuran dinamis; verifikasi data waktu tayang via heatmap existing. Integrasi AI Phase 10 terpisah.
+- Typecheck, runtime visual QC light/dark dan mobile belum dijalankan pada Mac owner. Tidak ada klaim QA lulus.
