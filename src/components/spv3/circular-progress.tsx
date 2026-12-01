@@ -9,8 +9,8 @@ import { EASE } from "./motion";
  * Dipakai untuk "laporan terkirim" dan indikator kecil di kartu angka.
  */
 export function CircularProgress({
-  value, total, size = 140, stroke = 10, label, center, hint = true,
-}: { value: number; total: number; size?: number; stroke?: number; label?: string; center?: React.ReactNode; hint?: boolean }) {
+  value, total, size = 140, stroke = 10, label, center, hint = true, color = "var(--s3-brand)",
+}: { value: number; total: number; size?: number; stroke?: number; label?: string; center?: React.ReactNode; hint?: boolean; color?: string }) {
   const reduce = useReducedMotion();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -21,7 +21,7 @@ export function CircularProgress({
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--s3-track)" strokeWidth={stroke} />
         <motion.circle
-          cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--s3-brand)" strokeWidth={stroke} strokeLinecap="round"
+          cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
           strokeDasharray={c}
           initial={{ strokeDashoffset: reduce ? c * (1 - frac) : c }}
           animate={{ strokeDashoffset: c * (1 - frac) }}
