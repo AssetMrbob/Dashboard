@@ -36,7 +36,7 @@ type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; pe
 
 export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, bisaValidasi, initialTheme, fixture = false }: Props) {
   const router = useRouter();
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(indicators.map(i => {
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries<Draft>(indicators.map(i => {
     const r = realisasi.find(x => x.indicator_id === i.id);
     return [i.id, { value: r ? String(r.nilai) : "", proof: r?.bukti_url ?? "", notes: r?.catatan ?? "", stage: r?.status ?? "kosong", reason: r?.catatan_validasi ?? "", dirty: false }];
   })));
@@ -76,7 +76,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const submit = () => {
     if (rows.some(r => r.d.dirty && numeric(r.d.value) === null)) return setMessage("Isi angka realisasi 0 atau lebih pada setiap perubahan.");
     if (rows.some(r => r.d.dirty && r.d.proof.trim() && !/^https?:\/\/\S+$/i.test(r.d.proof.trim()))) return setMessage("Link bukti harus diawali http:// atau https://.");
-    setDrafts(old => Object.fromEntries(Object.entries(old).map(([id,d]) => [id, d.dirty ? { ...d, stage: "diajukan", dirty: false } : d])));
+    setDrafts(old => Object.fromEntries<Draft>(Object.entries(old).map(([id,d]) => [id, d.dirty ? { ...d, stage: "diajukan", dirty: false } : d])));
     setMessage("Pengajuan simulasi berhasil. Tidak ada data yang disimpan ke database.");
   };
   const validate = (id: string, stage: "valid" | "ditolak", note = "") => {
@@ -85,13 +85,13 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     setReject(null); setReason(""); setMessage("Validasi simulasi — database tidak berubah.");
   };
   return (
-    <AppShell role={me.role} teamSlug={myTeam?.slug} activeHref="/scorecard" initialTheme={initialTheme}>
+    <AppShell role={me.role} teamSlug={myTeam?.slug} activeHref="/target-kpi" initialTheme={initialTheme}>
       <PageHeader title="KPI" date={period ? periodLabel(period) : undefined} indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : "DATA AKTUAL · SIMULASI"}</PreviewIndicator>} action={<>
         {fixture ? <div className="flex flex-wrap gap-1">{(["staff","leader","spv"] as const).map(role => <Button key={role} size="sm" variant={(role === "staff" ? me.role === "member" : role === "leader" ? me.role === "leader" : me.role === "super_admin") ? "primary" : "secondary"} onClick={() => fixtureLink(role)}>{role === "spv" ? "SPV" : role === "staff" ? "Staff" : "Leader"}</Button>)}</div> : <>
           {members.length > 1 && <Select value={user.id} onValueChange={id => navigate(id, period?.id ?? "")}><SelectTrigger aria-label="Anggota"><SelectValue /></SelectTrigger><SelectContent>{members.map(m => <SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select>}
           {periods.length > 0 && <Select value={period?.id ?? ""} onValueChange={id => navigate(user.id, id)}><SelectTrigger aria-label="Periode"><SelectValue placeholder="Periode" /></SelectTrigger><SelectContent>{periods.map(p => <SelectItem key={p.id} value={p.id}>{periodLabel(p)}</SelectItem>)}</SelectContent></Select>}
         </>}
-        {me.role !== "member" && !fixture && <Button asChild size="sm" variant="secondary"><a href={`/target-kpi?u=${encodeURIComponent(user.id)}&p=${encodeURIComponent(period?.id ?? "")}`}>Pengaturan target</a></Button>}
+        {me.role !== "member" && !fixture && <Button asChild size="sm" variant="secondary"><a href={`/target-kpi?u=${encodeURIComponent(user.id)}&p=${encodeURIComponent(period?.id ?? "")}`}>Pengaturan target (lama)</a></Button>}
       </>} />
       <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card className="flex min-w-0 flex-col p-4 sm:p-5">
@@ -120,7 +120,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
                 <td className="text-center text-[var(--s3-muted)]">{fmt(i.weight)}%</td>
                 <td className="s3-kpi-target text-center font-semibold">{i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)}</td>
                 <td className="s3-kpi-auto text-center text-[var(--s3-muted)]">{usulan[i.id] ? fmt(usulan[i.id].nilai)+unit(i) : "—"}</td>
-                <td className="s3-kpi-actual text-center">{editable(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => change(i.id,{value:e.target.value})} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
+                <td className="s3-kpi-actual text-center">{editable(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
                 <td><div className="flex items-center gap-2"><div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{width:`${Math.max(0,Math.min(100,score ?? 0))}%`}} /></div><span className="w-11 shrink-0 text-right text-[11px] text-[var(--s3-muted)]">{score === null ? "—" : fmt(score)+"%"}</span></div></td>
                 <td className="text-center font-semibold">{score === null ? "—" : fmt(score)}</td>
                 <td className="text-right">{bisaValidasi && d.stage === "diajukan" ? <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div> : <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px]" style={{color:st.color}}><StatusIcon className="size-3.5 shrink-0" />{st.label}</span>}</td>
