@@ -2,14 +2,9 @@
 
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
-import {
-  BadgeCheck, BookOpen, ChartNoAxesCombined, ClipboardList, FileText, Flag, Moon,
-  Settings, ShieldCheck, Sun, Target, Trophy, Users,
-} from "lucide-react";
+
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { FIXTURE_LABEL, MEMBERS, TEAMS, TODAY } from "./fixtures";
@@ -21,124 +16,16 @@ import { SmoothAreaChart, DonutChart } from "./charts";
 import { MetricCard, MemberCard, TeamCard, InsightPanel } from "./cards";
 import { ReportCalendar, CalendarLegend } from "./report-calendar";
 import { OptionSelect } from "./filters";
-import { MobileBottomNav } from "./mobile-bottom-nav";
-import { DesktopRail } from "./desktop-rail";
+import { AppShell } from "./app-shell";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { outputSlices } from "./output-slices";
 import { ReportingSummaryBar } from "./reporting-summary-bar";
 import { fadeUp, stagger } from "./motion";
 
-function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; onNav: (label: string) => void }) {
-  return (
-      <DesktopRail
-        role="super_admin"
-        activeHref="/"
-        dark={dark}
-        onTheme={onTheme}
-        onNav={(item) => { if (item.href !== "/") onNav(item.label); }}
-      />
-  );
-}
-
-function MoreNavDialog({
-  open,
-  onClose,
-  dark,
-  onTheme,
-  onNav,
-}: {
-  open: boolean;
-  onClose: () => void;
-  dark: boolean;
-  onTheme: () => void;
-  onNav: (label: string) => void;
-}) {
-  const groups = [
-    {
-      title: "Halaman Utama & Operasional",
-      items: [
-        { href: "/target-kpi", label: "Target KPI", icon: Target, desc: "Target dan capaian KPI tim" },
-        { href: "/qc", label: "Quality Control", icon: ShieldCheck, desc: "Tinjau dan revisi konten" },
-        { href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined, desc: "Analitik konten dan metrik" },
-        { href: "/anggota", label: "Anggota", icon: Users, desc: "Daftar dan profil anggota" },
-        { href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck, desc: "Evaluasi kinerja berkala" },
-        { href: "/leaderboard", label: "Leaderboard", icon: Trophy, desc: "Peringkat produktivitas" },
-      ],
-    },
-    {
-      title: "Perencanaan & Dokumen",
-      items: [
-        { href: "/target-mingguan", label: "Target Mingguan", icon: Flag, desc: "Papan sprint mingguan" },
-        { href: "/request", label: "Request Marketing", icon: ClipboardList, desc: "Permintaan materi promosi" },
-        { href: "/naskah", label: "Buat Naskah", icon: FileText, desc: "Editor naskah konten" },
-        { href: "/validasi", label: "Validasi KPI", icon: BadgeCheck, desc: "Validasi bukti laporan" },
-        { href: "/panduan", label: "Panduan KPI", icon: BookOpen, desc: "Dokumentasi aturan KPI" },
-        { href: "/pengaturan", label: "Pengaturan", icon: Settings, desc: "Preferensi akun dan sistem" },
-      ],
-    },
-  ];
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent open={open} size="lg" title="Menu Navigasi" description="Pilih menu untuk berpindah halaman">
-        <div className="flex flex-col gap-6">
-          {groups.map((g) => (
-            <div key={g.title}>
-              <h4 className="mb-2.5 text-[12px] font-bold uppercase tracking-wider text-[var(--s3-muted)]">{g.title}</h4>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {g.items.map((it) => (
-                  <button
-                    key={it.href}
-                    type="button"
-                    onClick={() => { onClose(); onNav(it.label); }}
-                    className="s3-focus flex items-center gap-3 rounded-[14px] bg-[var(--s3-nested)] p-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)] cursor-pointer"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action-text)] shadow-sm">
-                      <it.icon className="size-4" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <strong className="block text-[13px] font-semibold text-[var(--s3-text)]">{it.label}</strong>
-                      <span className="block truncate text-[11px] text-[var(--s3-muted)]">{it.desc}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-
-          <div className="border-t border-[var(--s3-border)] pt-4">
-            <h4 className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[var(--s3-muted)]">Tema Tampilan</h4>
-            <button
-              type="button"
-              onClick={onTheme}
-              className="s3-focus flex w-full items-center justify-between rounded-[14px] bg-[var(--s3-nested)] p-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)] cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-card)] text-[var(--s3-action-text)] shadow-sm">
-                  {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
-                </span>
-                <div>
-                  <strong className="block text-[13px] font-semibold text-[var(--s3-text)]">Mode Tampilan</strong>
-                  <span className="text-[11px] text-[var(--s3-muted)]">Saat ini: {dark ? "Mode Gelap" : "Mode Terang"}</span>
-                </div>
-              </div>
-              <span className="rounded-lg bg-[var(--s3-card)] px-3 py-1 text-[12px] font-bold text-[var(--s3-action-text)] shadow-sm">
-                Ganti ke {dark ? "Terang" : "Gelap"}
-              </span>
-            </button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
+function Overview() {
   const { open } = useDetail();
   const reduce = useReducedMotion();
-  const [notice, setNotice] = React.useState<string | null>(null);
-  const [moreOpen, setMoreOpen] = React.useState(false);
   const [team, setTeam] = React.useState<"all" | string>("all");
   const t = React.useMemo(() => trend(), []);
   const slices = React.useMemo(() => outputSlices(), []);
@@ -146,8 +33,7 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
   const sectionAnim = reduce ? {} : { variants: fadeUp };
 
   return (
-    <div className="s3-shell-layout s3-shell-layout--standalone">
-      <Rail dark={dark} onTheme={onTheme} onNav={(l) => setNotice(l)} />
+    <>
       <motion.main initial="hidden" animate="show" variants={stagger} className="flex min-w-0 flex-1 flex-col gap-4">
         {/* 1. Judul halaman */}
         <motion.header {...sectionAnim} className="flex flex-wrap items-center justify-between gap-3 px-1">
@@ -157,13 +43,6 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
           </div>
           <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action-text)]">{FIXTURE_LABEL}</span>
         </motion.header>
-
-        {notice ? (
-          <div role="status" className="s3-surface flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
-            <span>Prototipe ini hanya berisi Dashboard Tim. Halaman <strong>{notice}</strong> tetap seperti di aplikasi.</span>
-            <Button variant="ghost" size="sm" onClick={() => setNotice(null)}>Tutup</Button>
-          </div>
-        ) : null}
 
         {/* 2. Ringkasan laporan harian */}
         <ReportingSummaryBar
@@ -288,9 +167,7 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
           </Card>
         </motion.div>
       </motion.main>
-      <MobileBottomNav onNav={(l) => setNotice(l)} onOpenMore={() => setMoreOpen(true)} />
-      <MoreNavDialog open={moreOpen} onClose={() => setMoreOpen(false)} dark={dark} onTheme={onTheme} onNav={(l) => setNotice(l)} />
-    </div>
+    </>
   );
 }
 
@@ -299,20 +176,12 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
  * Tema dipasang di <html data-spv3> agar isi portal (dialog, tooltip, dropdown) ikut bertema.
  */
 export function Spv3Dashboard({ initialTheme = "light" }: { initialTheme?: "light" | "dark" }) {
-  const [dark, setDark] = React.useState(initialTheme === "dark");
-  React.useEffect(() => {
-    const el = document.documentElement;
-    el.dataset.spv3 = dark ? "dark" : "light";
-    return () => { delete el.dataset.spv3; };
-  }, [dark]);
   return (
-    <TooltipProvider delayDuration={120}>
-      <DetailProvider>
-        <div data-spv3={dark ? "dark" : "light"} className="min-h-dvh bg-[var(--s3-canvas)] p-3 font-sans text-[var(--s3-text)] transition-colors duration-200 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-0">
-          <Overview dark={dark} onTheme={() => setDark((d) => !d)} />
-          <DetailHost />
-        </div>
-      </DetailProvider>
-    </TooltipProvider>
+    <DetailProvider>
+      <AppShell role="super_admin" activeHref="/preview-dashboard/spv-v3" initialTheme={initialTheme}>
+        <Overview />
+        <DetailHost />
+      </AppShell>
+    </DetailProvider>
   );
 }

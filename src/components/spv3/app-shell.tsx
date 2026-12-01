@@ -1,31 +1,10 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  House,
-  ListTodo,
-  Send,
-  Target,
-  CalendarDays,
-  ShieldCheck,
-  ChartNoAxesCombined,
-  Users,
-  BadgeCheck,
-  Trophy,
-  Flag,
-  ClipboardList,
-  FileText,
-  BookOpen,
-  Settings,
-  Sun,
-  Moon,
-  Info,
-} from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Sun, Moon } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { DesktopRail, getRoleNavItems, type NavItemDef } from "./desktop-rail";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import type { Role } from "@/lib/types";
@@ -50,9 +29,10 @@ export function AppShell({
   isPreview = true,
 }: AppShellProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [theme, setTheme] = React.useState<"light" | "dark">(initialTheme);
   const [moreOpen, setMoreOpen] = React.useState(false);
-  const [navNotice, setNavNotice] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const root = document.documentElement;
@@ -91,78 +71,39 @@ export function AppShell({
         ? getRoleNavItems(role, teamSlug).mainItems.find((entry) => entry.href === mobileHref[item])
         : item;
       const href = navItem?.href;
-      const previewHref = navItem?.previewHref;
-
-      // Jika ada previewHref khusus dan kita berada dalam mode preview
-      if (isPreview && previewHref) {
-        router.push(previewHref);
-        return;
+      if (!href) return;
+      let destination = href;
+      if (isPreview && href === "/") {
+        if (role === "member") destination = "/preview-dashboard/staff-v3";
+        else if (role === "leader") destination = "/preview-dashboard/leader-v3";
+        else destination = pathname === "/preview-dashboard/spv-live" ? pathname : "/preview-dashboard/spv-v3";
+        if ((searchParams.get("mode") === "fixture" || pathname === "/preview-dashboard/todo-v3-fixture") && role !== "super_admin") {
+          const key = role === "leader" ? "tim" : "u";
+          const value = searchParams.get(key);
+          destination += `?mode=fixture${value ? `&${key}=${encodeURIComponent(value)}` : ""}`;
+        }
+      } else if (isPreview && href === "/todo") {
+        destination = role === "member" || searchParams.get("mode") === "fixture" || pathname === "/preview-dashboard/todo-v3-fixture" || pathname === "/preview-dashboard/spv-v3"
+          ? "/preview-dashboard/todo-v3-fixture"
+          : "/preview-dashboard/todo-v3";
+        const memberId = searchParams.get("u");
+        if (destination.endsWith("todo-v3-fixture") && memberId) destination += `?u=${encodeURIComponent(memberId)}`;
       }
-
-      // Jika dalam preview dan mengklik menu yang belum ada rute preview tersendiri
-      if (isPreview && href && href !== "/") {
-        setNavNotice(
-          `Navigasi ke "${label}" (${href}) berada di rute aplikasi utama. Pada mode preview terisolasi SPV V3, rute aktif yang siap diuji adalah:\n• Dashboard SPV (/preview-dashboard/spv-v3 & spv-live)\n• Dashboard Leader (/preview-dashboard/leader-v3)\n• Dashboard Staff (/preview-dashboard/staff-v3)\n• To-do Board (/preview-dashboard/todo-v3)`
-        );
-        return;
+      if (isPreview && theme === "dark" && destination.startsWith("/preview-dashboard/")) {
+        destination += `${destination.includes("?") ? "&" : "?"}tema=gelap`;
       }
-
-      if (href) {
-        router.push(href);
-      } else {
-        setNavNotice(`Navigasi ke "${label}" (dalam pengembangan)`);
-      }
+      router.push(destination);
     },
-    [isPreview, role, router, teamSlug]
+    [isPreview, pathname, role, router, searchParams, teamSlug, theme]
   );
 
-  const isMember = role === "member";
-  const isSosmed = !teamSlug || teamSlug === "sosmed";
-
-  // Grup navigasi untuk MoreNavDialog
   const navGroups = React.useMemo(() => {
-    const operationalItems = [
-      { href: "/target-kpi", label: "Target KPI", icon: Target, desc: "Target dan capaian KPI tim" },
-      { href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck, desc: "Evaluasi kinerja berkala" },
-      { href: "/leaderboard", label: "Leaderboard", icon: Trophy, desc: "Peringkat produktivitas tim" },
-    ];
-
-    if (!isMember) {
-      if (isSosmed) {
-        operationalItems.splice(1, 0, {
-          href: "/performa-clean",
-          label: "Performa Sosmed",
-          icon: ChartNoAxesCombined,
-          desc: "Analitik konten dan metrik",
-        });
-      }
-      operationalItems.splice(2, 0, {
-        href: "/anggota",
-        label: "Anggota",
-        icon: Users,
-        desc: "Daftar dan performa anggota",
-      });
-      operationalItems.splice(3, 0, {
-        href: "/validasi",
-        label: "Validasi KPI",
-        icon: BadgeCheck,
-        desc: "Validasi bukti pelaporan KPI",
-      });
-    }
-
-    const planningItems = [
-      { href: "/target-mingguan", label: "Target Mingguan", icon: Flag, desc: "Papan sprint mingguan" },
-      { href: "/request", label: "Request Marketing", icon: ClipboardList, desc: "Permintaan materi promosi" },
-      { href: "/naskah", label: "Buat Naskah", icon: FileText, desc: "Editor naskah konten" },
-      { href: "/panduan", label: "Panduan KPI", icon: BookOpen, desc: "Dokumentasi aturan KPI" },
-      { href: "/pengaturan", label: "Pengaturan", icon: Settings, desc: "Preferensi akun dan sistem" },
-    ];
-
+    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug);
     return [
-      { title: "Halaman Utama & Kinerja", items: operationalItems },
-      { title: "Perencanaan & Dokumen", items: planningItems },
+      { title: "Halaman Utama & Kinerja", items: mainItems },
+      { title: "Perencanaan & Dokumen", items: moreItems },
     ];
-  }, [isMember, isSosmed]);
+  }, [role, teamSlug]);
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -239,7 +180,7 @@ export function AppShell({
                               {it.label}
                             </strong>
                             <span className="block truncate text-[11px] text-[var(--s3-muted)]">
-                              {it.desc}
+                              {it.href}
                             </span>
                           </span>
                         </button>
@@ -280,27 +221,6 @@ export function AppShell({
           </DialogContent>
         </Dialog>
 
-        {/* Dialog Pemberitahuan Navigasi Preview */}
-        <Dialog open={Boolean(navNotice)} onOpenChange={(o) => !o && setNavNotice(null)}>
-          <DialogContent
-            open={Boolean(navNotice)}
-            size="lg"
-            title="Pemberitahuan Navigasi Preview"
-            description="Informasi rute preview terisolasi"
-          >
-            <div className="flex flex-col gap-4">
-              <div className="flex items-start gap-3 rounded-xl bg-[var(--s3-soft)] p-3 text-[13px] leading-relaxed text-[var(--s3-text)]">
-                <Info className="mt-0.5 size-5 shrink-0 text-[var(--s3-action-text)]" />
-                <div className="whitespace-pre-line">{navNotice}</div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="primary" onClick={() => setNavNotice(null)}>
-                  Tutup
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     </TooltipProvider>
   );

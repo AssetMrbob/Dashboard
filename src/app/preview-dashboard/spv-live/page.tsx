@@ -124,5 +124,5 @@ export default async function SpvLiveDashboardPage({
     );
   }
 
-  return <Spv3LiveDashboard data={result.data} initialTheme={initialTheme} />;
+  return <Spv3LiveDashboard data={result.data} role={profile.role} teamSlug={result.data.teams.find((team) => team.id === profile.team_id)?.slug} initialTheme={initialTheme} />;
 }

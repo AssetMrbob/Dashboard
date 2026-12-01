@@ -14,10 +14,10 @@ export const metadata: Metadata = {
 export default async function TodoV3FixturePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tema?: string }>;
+  searchParams: Promise<{ tema?: string; u?: string }>;
 }) {
-  const { tema } = await searchParams;
-  const data = loadStaffFixture("m-a");
+  const { tema, u } = await searchParams;
+  const data = loadStaffFixture(u || "m-a");
 
   return (
     <AppShell role="member" teamSlug={data.team?.slug} activeHref="/todo" initialTheme={tema === "gelap" ? "dark" : "light"}>

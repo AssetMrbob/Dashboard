@@ -4,10 +4,11 @@ import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import type { SpvDashboardData } from "@/lib/spv-live-types";
+import type { Role } from "@/lib/types";
 import { SpvDataProvider } from "./data-context";
 import { CircularProgress } from "./circular-progress";
 import { Sparkline } from "./sparkline";
@@ -17,38 +18,20 @@ import { ReportCalendar, CalendarLegend } from "./report-calendar";
 import { ReportingTimeline } from "./reporting-timeline";
 import { DisciplineComparison } from "./discipline-comparison";
 import { OptionSelect } from "./filters";
-import { MobileBottomNav } from "./mobile-bottom-nav";
-import { DesktopRail } from "./desktop-rail";
+import { AppShell } from "./app-shell";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { fadeUp, stagger } from "./motion";
 import { dayLabel, hhmm, disciplineLabel } from "./stats";
 import { ReportingSummaryBar } from "./reporting-summary-bar";
 
-function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; onNav: (label: string) => void }) {
-  return (
-      <DesktopRail
-        role="super_admin"
-        activeHref="/"
-        dark={dark}
-        onTheme={onTheme}
-        onNav={(item) => { if (item.href !== "/") onNav(item.label); }}
-      />
-  );
-}
-
 function LiveOverview({
   data,
-  dark,
-  onTheme,
 }: {
   data: SpvDashboardData;
-  dark: boolean;
-  onTheme: () => void;
 }) {
   const { open } = useDetail();
   const reduce = useReducedMotion();
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [team, setTeam] = React.useState<string>("all");
 
   // Filter anggota berdasarkan filter tim atau status belum lapor
@@ -103,8 +86,7 @@ function LiveOverview({
     : `Bulan Berjalan`;
 
   return (
-    <div className="s3-shell-layout s3-shell-layout--standalone">
-      <Rail dark={dark} onTheme={onTheme} onNav={(l) => setNotice(l)} />
+    <>
       <motion.main initial="hidden" animate="show" variants={stagger} className="flex min-w-0 flex-1 flex-col gap-4">
         {/* 1. Header Judul & Status Live */}
         <motion.header {...sectionAnim} className="flex flex-wrap items-center justify-between gap-3 px-1">
@@ -121,17 +103,6 @@ function LiveOverview({
             </span>
           </div>
         </motion.header>
-
-        {notice ? (
-          <div role="status" className="s3-surface flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
-            <span>
-              Halaman <strong>{notice}</strong> dapat diakses melalui menu navigasi resmi aplikasi.
-            </span>
-            <Button variant="ghost" size="sm" onClick={() => setNotice(null)}>
-              Tutup
-            </Button>
-          </div>
-        ) : null}
 
         {/* 2. Hero Ringkasan Laporan Hari Ini */}
         <ReportingSummaryBar
@@ -464,31 +435,23 @@ function LiveOverview({
           </Card>
         </motion.div>
       </motion.main>
-      <MobileBottomNav onNav={(l) => setNotice(l)} />
-    </div>
+    </>
   );
 }
 
 export function Spv3LiveDashboard({
   data,
+  role,
+  teamSlug,
   initialTheme = "light",
 }: {
   data: SpvDashboardData;
+  role: Role;
+  teamSlug?: string;
   initialTheme?: "light" | "dark";
 }) {
-  const [dark, setDark] = React.useState(initialTheme === "dark");
-
-  React.useEffect(() => {
-    const el = document.documentElement;
-    el.dataset.spv3 = dark ? "dark" : "light";
-    return () => {
-      delete el.dataset.spv3;
-    };
-  }, [dark]);
-
   return (
-    <TooltipProvider delayDuration={120}>
-      <DetailProvider>
+    <DetailProvider>
         <SpvDataProvider
           value={{
             isLive: true,
@@ -513,15 +476,11 @@ export function Spv3LiveDashboard({
             insights: data.insights,
           }}
         >
-          <div
-            data-spv3={dark ? "dark" : "light"}
-            className="min-h-dvh bg-[var(--s3-canvas)] p-3 font-sans text-[var(--s3-text)] transition-colors duration-200 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-0"
-          >
-            <LiveOverview data={data} dark={dark} onTheme={() => setDark((d) => !d)} />
+          <AppShell role={role} teamSlug={teamSlug} activeHref="/" initialTheme={initialTheme}>
+            <LiveOverview data={data} />
             <DetailHost />
-          </div>
+          </AppShell>
         </SpvDataProvider>
-      </DetailProvider>
-    </TooltipProvider>
+    </DetailProvider>
   );
 }

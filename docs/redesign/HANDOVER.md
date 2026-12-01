@@ -3,8 +3,8 @@
 Tanggal: 1 Desember 2026 (WIB)
 Branch aktif: `desain/spv-v3-refinements`
 Commit desain final yang disetujui owner: `ec78887`
-Fase selesai: **08C — Final Design System Lock `#13C4E9`**
-Fase berikutnya: hanya atas instruksi owner; Phase 08C telah disetujui.
+Fase selesai: **09A — Shared Preview Shell**
+Fase berikutnya: **10 — AI Insight** (roadmap saja; implementasi atas instruksi owner).
 
 ## Keputusan desain
 
@@ -42,7 +42,7 @@ Tambahkan `tema=gelap` untuk tema gelap. Host lokal: `http://localhost:3000` saa
 
 - Owner menyetujui desain Dashboard `ec78887` pada Phase 08C. Sinkronisasi paket, starter, dan skill global tercatat di bagian akhir dokumen.
 - Tidak ada sesi autentikasi yang digunakan pada pemeriksaan browser ini. Karena itu data produksi SPV/Leader/Staff dan tampilan To-do setelah login belum diklaim lolos verifikasi browser.
-- `docs/redesign/11-AI-INSIGHT-ARCHITECTURE.md` tidak ditemukan di checkout ini. Integrasi Gemini/Phase 09 belum dimulai.
+- `docs/redesign/11-AI-INSIGHT-ARCHITECTURE.md` tidak ditemukan di checkout ini. Integrasi API AI belum dimulai; Phase 09A hanya mencakup shell preview.
 - Fase ini tidak mengubah rumus KPI, skema/RLS/autentikasi Supabase, data produksi, rute produksi, atau repositori desain eksternal.
 
 ## Panduan melanjutkan
@@ -73,3 +73,21 @@ Mulai dari `AGENTS.md`, `docs/design-system/spv-v3.md`, lalu periksa `git status
 - Owner menyetujui desain Dashboard `ec78887`. `mrbob-design-system` v1.1.0 (`418c10d`) dan `mrbob-web-starter` v1.1.0 (`e1f1d43`) disinkronkan pada branch `codex/phase08c-final-lock`: token, rail tinggi penuh, shell fluid, nav mobile, donut monokromatik, dan aturan analitik operasional ringkas, tanpa database atau business logic Dashboard.
 - Sumber skill `mrbob-ui` disimpan di repository design system dan disalin ke direktori skill global Codex serta agents.
 - Pemeriksaan terarah lulus: typecheck paket/starter, registry 15 komponen, diff check, validitas skill dan dua salinan global, serta satu smoke test runtime starter desktop/mobile dan tema. Tidak ada merge `main`, build produksi, screenshot otomatis, atau deploy.
+
+## Phase 09A — Shared preview shell (1 Desember 2026)
+
+- Dashboard preview SPV fixture/live, Leader, Staff, dan To-do memakai `AppShell` yang sama untuk rail desktop mengambang, navigasi bawah mobile, dan tema `data-spv3`. Rute induk `/preview-dashboard` menuju SPV V3.
+- Navigasi dashboard dan To-do memilih rute preview sesuai role, mode fixture/live, dan tema. Menu lainnya menuju rute aplikasi aktual sesuai role; guard akses data live tetap di server. SPV live meneruskan role dan tim dari sesi resmi ke shell.
+- Halaman produksi, rumus KPI, skema, RLS, dan autentikasi tidak diubah. Visual QC akhir dilakukan owner bersama ChatGPT.
+- Verifikasi teknis: `npm run typecheck` dan `git diff --check` lulus. Smoke runtime memastikan rute Staff fixture dan To-do fixture merespons 200, serta navigasi mobile Staff → To-do menjaga identitas fixture `m-b` dan tema gelap. Pengujian klik kembali di browser dev terhalang overlay Next.js; rute kembali merespons 200 pada log server.
+
+## Roadmap Phase 10 — AI Insight
+
+| Kemampuan | Batas implementasi |
+| --- | --- |
+| Smart Insight | Deterministik dari data aplikasi, tanpa API eksternal. |
+| Gemini Free | Hanya untuk data publik, maksimal 3 request per hari. |
+| OpenAI Deep Insight | Analisis mendalam dengan plafon biaya US$5 per bulan. |
+| Claude Schedule | Tetap dipakai untuk Metricool. |
+
+Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alur data pada Phase 09A.
