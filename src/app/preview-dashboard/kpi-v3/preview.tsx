@@ -62,17 +62,19 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     const d = drafts[i.id];
     const manual = numeric(d.value);
     const auto = usulan[i.id]?.nilai;
-    const usesAuto = d.stage !== "valid" && auto !== undefined && Number.isFinite(auto);
-    const ind = { weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: usesAuto ? auto : manual };
+    const usesAuto = d.stage !== "valid" && typeof auto === "number" && Number.isFinite(auto);
+    const ind = { weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: usesAuto && auto !== undefined ? auto : manual };
     return { i, d, ind, usesAuto, score: skorIndikator(ind), points: skorAkhir(ind) };
   });
   const total = skorKpi(rows.map(r => r.ind));
   const verified = skorKpi(rows.filter(r => r.d.stage === "valid").map(r => r.ind));
-  const latest = timeline.at(-1);
+  const latest = timeline[timeline.length - 1];
   const automatic = indicators.flatMap(i => { const u = usulan[i.id]; return u && Number.isFinite(u.nilai) ? [{ weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: u.nilai }] : []; });
   const automaticTotal = skorKpi(automatic);
   const selected = rows.find(r => r.i.id === detail);
   const dirtyCount = rows.filter(r => r.d.dirty).length;
+  const canSubmitRow = (d: Draft) => d.dirty || ((d.stage === "kosong" || d.stage === "draft") && numeric(d.value) !== null);
+  const submitCount = rows.filter(r => canSubmitRow(r.d)).length;
   const navigate = (u: string, p: string) => {
     const params = new URLSearchParams({ u, p });
     if (document.documentElement.dataset.spv3 === "dark") params.set("tema", "gelap");
@@ -83,9 +85,9 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     setDetail(null); setReject(null); setReason(""); setMessage("");
   };
   const submit = () => {
-    if (rows.some(r => r.d.dirty && numeric(r.d.value) === null)) return setMessage("Isi angka realisasi 0 atau lebih pada setiap perubahan.");
-    if (rows.some(r => r.d.dirty && r.d.proof.trim() && !/^https?:\/\/\S+$/i.test(r.d.proof.trim()))) return setMessage("Link bukti harus diawali http:// atau https://.");
-    setDrafts(old => Object.fromEntries<Draft>(Object.entries(old).map(([id,d]) => [id, d.dirty ? { ...d, stage: "diajukan", dirty: false } : d])));
+    if (rows.some(r => canSubmitRow(r.d) && numeric(r.d.value) === null)) return setMessage("Isi angka realisasi 0 atau lebih pada setiap perubahan.");
+    if (rows.some(r => canSubmitRow(r.d) && r.d.proof.trim() && !/^https?:\/\/\S+$/i.test(r.d.proof.trim()))) return setMessage("Link bukti harus diawali http:// atau https://.");
+    setDrafts(old => Object.fromEntries<Draft>(Object.entries(old).map(([id,d]) => [id, canSubmitRow(d) ? { ...d, stage: "diajukan", dirty: false } : d])));
     setMessage("Pengajuan simulasi berhasil. Tidak ada data yang disimpan ke database.");
   };
   const validate = (id: string, stage: "valid" | "ditolak", note = "") => {
@@ -143,7 +145,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
             <tfoot className="bg-[var(--s3-nested)]"><tr><td className="!pl-4 font-semibold">Total KPI</td><td className="text-center font-semibold">{fmt(indicators.reduce((s,i)=>s+Number(i.weight),0))}%</td><td className="s3-kpi-target" /><td className="s3-kpi-auto" /><td className="s3-kpi-actual" /><td /><td className="text-center font-bold text-[var(--s3-action-text)]">{fmt(total)}</td><td /><td /></tr></tfoot>
           </table>
         </div> : <p className="p-8 text-center text-[13px] text-[var(--s3-muted)]">Belum ada target KPI.</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="status" className="text-[12px] text-[var(--s3-muted)]">{message || `${dirtyCount} perubahan lokal · otomatis dipakai sampai manual valid`}</p>{canFill && <Button size="sm" disabled={!dirtyCount} onClick={submit}>Ajukan validasi</Button>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="status" className="text-[12px] text-[var(--s3-muted)]">{message || `${submitCount} indikator siap diajukan · ${dirtyCount} perubahan lokal`}</p>{canFill && <Button size="sm" disabled={!submitCount} onClick={submit}>Ajukan validasi</Button>}</div>
       </Card>
       <Dialog open={!!selected} onOpenChange={open=>{if(!open)setDetail(null)}}><DialogContent open={!!selected} size="lg" title={selected?.i.name ?? "Detail indikator"} className="lg:w-[620px]">{selected && <div className="space-y-4">
         <p className="text-sm text-[var(--s3-muted)]">Kontribusi KPI: {fmt(selected.points)} poin · {selected.usesAuto ? "Nilai otomatis" : "Realisasi"} · {selected.i.rule || "Tidak ada aturan tambahan."}</p>
