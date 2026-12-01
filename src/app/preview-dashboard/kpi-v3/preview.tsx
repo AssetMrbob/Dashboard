@@ -123,14 +123,19 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         </Card>
         <Card className="flex min-w-0 flex-col gap-3 p-4 font-sans sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div><CardTitle>KPI Timeline</CardTitle><p className="mt-1 text-[12px] text-[var(--s3-muted)]">{timelineIndicator ? timelineIndicator.name : "Kontribusi skor otomatis per hari"}</p></div>
+            <div><CardTitle>KPI Timeline</CardTitle><p className="mt-1 text-[12px] text-[var(--s3-muted)]">{timelineIndicator ? "Skor indikator otomatis per hari" : "Kontribusi skor otomatis per hari"}</p></div>
             <div className="text-right"><strong className="s3-tnum text-xl font-bold text-[var(--s3-text)]">{timelineIndicator ? currentIndicatorScore === null ? "—" : fmt(currentIndicatorScore) : automatic.length ? fmt(automaticTotal) : "—"}</strong><p className="text-[11px] text-[var(--s3-muted)]">{timelineIndicator && currentProposal ? `${fmt(currentProposal.nilai)}${unit(timelineIndicator)} · otomatis` : "Otomatis saat ini"}</p></div>
           </div>
-          <div role="group" aria-label="Filter indikator KPI" className="flex min-w-0 flex-wrap gap-1.5">
-            {[{id:"all",name:"All"},...timelineOptions].map(i => {
-              const active = timelineFilter === i.id;
-              return <button key={i.id} type="button" aria-pressed={active} title={i.name} onClick={()=>setTimelineFilter(i.id)} className={`s3-focus max-w-full cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${active ? "border-[var(--s3-brand)] bg-[var(--s3-action)] text-[var(--s3-on-action)]" : "border-[var(--s3-border)] bg-[var(--s3-nested)] text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"}`}>{i.name}</button>;
-            })}
+          <div className="min-w-0">
+            <Select value={timelineFilter} onValueChange={setTimelineFilter}>
+              <SelectTrigger aria-label="Filter indikator KPI" className="h-9 w-full min-w-0 max-w-[300px] rounded-lg text-[12px] [&>span]:truncate">
+                <SelectValue placeholder="All" />
+              </SelectTrigger>
+              <SelectContent className="max-w-[calc(100vw-32px)]">
+                <SelectItem value="all">All</SelectItem>
+                {timelineOptions.map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
           {chartData.length >= 2 ? <div className="min-w-0 flex-1"><SmoothAreaChart key={timelineFilter} data={chartData} xKey="date" yKey="score" label={timelineIndicator ? "Skor indikator" : "Skor otomatis terekonstruksi"} height={204} xFormatter={v=>formatDate(String(v))} tooltipLabel={v=>{
             const point = chartData.find(p=>p.date===String(v));
