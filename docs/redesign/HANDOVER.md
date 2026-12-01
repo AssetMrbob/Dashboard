@@ -55,3 +55,9 @@ Mulai dari `AGENTS.md`, `docs/design-system/spv-v3.md`, dokumen fase 20–22, la
 - Protokol permanen Visual QC owner bersama ChatGPT dan pengujian proporsional risiko dicatat di `AGENTS.md` serta `docs/design-system/spv-v3.md`. Visual QC akhir tetap pada owner.
 - Verifikasi perubahan ini lulus: `npm run typecheck`, `git diff --check`, dan satu smoke test runtime donut SPV/Leader fixture pada tema terang/gelap (4 sektor masing-masing dalam palet brand). Tidak ada full regression, build produksi, browser matrix, atau screenshot otomatis.
 - Stop setelah commit. Jangan lanjut Phase 09, merge `main`, atau deploy production.
+
+## Final UI consistency Leader (1 Desember 2026)
+
+- Leader memakai `ReportingSummaryBar` bersama SPV fixture/live; metric cards, header section, kartu laporan, grafik, spacing, dan tipografi diselaraskan dengan SPV V3. Rincian aktivitas dan filter khusus Leader tetap tersedia; data scope, izin, dan rumus tidak berubah.
+- Kontras segmen donut ditingkatkan lewat token palet komposisi bersama pada tema terang/gelap, dengan primary tetap `#13C4E9` dan token UI lain tetap.
+- Verifikasi terarah lulus: `npm run typecheck`, `git diff --check`, dan satu smoke test runtime SPV/Leader fixture pada tema terang/gelap. Keempat segmen donut berbeda dengan jarak warna minimum 59 RGB (terang) dan 52 RGB (gelap). Visual QC akhir oleh owner bersama ChatGPT.

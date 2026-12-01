@@ -58,7 +58,8 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen
 | `--s3-on-action` | `#06313B` | `#062C36` | Teks/ikon di atas permukaan biru terang |
 | `--s3-action-hover` / `--s3-action-pressed` | `#0DB0D2` / `#079ABA` | `#54D3EE` / `#0DB0D2` | Turunan interaksi dari brand utama |
 | `--s3-soft` / `--s3-brand-border` | `#E5F9FD` / `#9BE8F6` | Biru transparan / `#317E9A` | Permukaan dan garis seleksi lembut |
-| `--s3-brand-2..4` | Turunan biru terang | Turunan biru gelap | Segmen grafik komposisi output, bersama `--s3-brand` |
+| `--s3-brand-2..4` | Turunan biru terang | Turunan biru gelap | Aksen dan permukaan UI |
+| `--s3-output-2..4` | Biru sedang hingga gelap | Biru sedang hingga gelap | Segmen komposisi output berkontras tinggi, bersama `--s3-brand` |
 | `--s3-warn` / `-fill` | Amber (`#B45309`) | Amber terang (`#F5B754`) | Status terlambat, to-do menunggu ACC |
 | `--s3-bad` / `-soft` | Merah tenang (`#B42318`) | Merah lembut (`#F08A7E`) | Belum lapor, ditolak QC |
 | `--s3-ok` | Hijau (`#15803D`) | Hijau terang (`#5BE08C`) | Status valid, laporan tepat waktu |
@@ -119,7 +120,7 @@ Menggantikan diagram batang bertumpuk sebelumnya yang tidak informatif untuk ins
 | Bottleneck alur persetujuan & QC | Diagram donat dengan segmen interaktif | `DonutChart` (`@/components/spv3/charts`) |
 | Pencapaian KPI mingguan/bulanan | Bar progres atau bullet chart | `CircularProgress`, `Progress` |
 
-Seluruh grafik komposisi output SPV, Leader, dan halaman produksi menggunakan konfigurasi bersama `src/lib/output-composition-colors.ts`: empat shade monokromatik dari brand `#13C4E9`. Warna merah, kuning, dan hijau dipakai hanya untuk status semantik yang relevan, bukan untuk segmen komposisi.
+Seluruh grafik komposisi output SPV, Leader, dan halaman produksi menggunakan konfigurasi bersama `src/lib/output-composition-colors.ts`: primary `#13C4E9` dan tiga shade `--s3-output-2..4` yang terpisah jelas. Warna merah, kuning, dan hijau dipakai hanya untuk status semantik yang relevan, bukan untuk segmen komposisi.
 
 ---
 

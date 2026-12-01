@@ -23,6 +23,7 @@ import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { fadeUp, stagger } from "./motion";
 import { dayLabel, hhmm, disciplineLabel } from "./stats";
+import { ReportingSummaryBar } from "./reporting-summary-bar";
 
 function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; onNav: (label: string) => void }) {
   return (
@@ -133,48 +134,13 @@ function LiveOverview({
         ) : null}
 
         {/* 2. Hero Ringkasan Laporan Hari Ini */}
-        <motion.section
-          {...sectionAnim}
-          aria-label="Ringkasan laporan hari ini"
-          className="s3-surface flex flex-wrap items-center gap-x-7 gap-y-3 px-5 py-3.5"
-        >
-          <div className="flex flex-1 basis-[220px] items-center gap-2.5">
-            <span
-              aria-hidden
-              className={cn(
-                "size-2.5 rounded-full",
-                data.isPastDeadline ? "bg-[var(--s3-warn-fill)]" : "bg-[var(--s3-action)]"
-              )}
-            />
-            <span>
-              <strong className="text-[15px]">{data.nowTimeText}</strong>{" "}
-              <span className="text-[13px] text-[var(--s3-muted)]">
-                · {data.isPastDeadline ? "lewat batas 16:30" : "batas kirim 16:30"}
-              </span>
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => open({ kind: "reports-today" })}
-            className="s3-focus cursor-pointer rounded-lg text-left"
-          >
-            <strong className="s3-tnum text-[22px]">
-              {activeSummary.sent}/{activeSummary.members}
-            </strong>{" "}
-            <span className="text-[13px] text-[var(--s3-muted)]">lapor</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => open({ kind: "reports-today" })}
-            className="s3-focus cursor-pointer rounded-lg text-left"
-          >
-            <strong className="s3-tnum text-[22px] text-[var(--s3-bad)]">{activeSummary.missingToday}</strong>{" "}
-            <span className="text-[13px] text-[var(--s3-muted)]">belum</span>
-          </button>
-          <Button size="pill" onClick={() => open({ kind: "pending" })}>
-            {data.pendingTodos.length} menunggu ACC
-          </Button>
-          <div className="ml-auto flex items-center gap-2">
+        <ReportingSummaryBar
+          time={data.nowTimeText} isPastDeadline={data.isPastDeadline}
+          sent={activeSummary.sent} members={activeSummary.members}
+          missing={activeSummary.missingToday} pending={data.pendingTodos.length}
+          onOpenReports={() => open({ kind: "reports-today" })}
+          onOpenPending={() => open({ kind: "pending" })}
+          actions={<>
             <OptionSelect
               label="Saring tim"
               value={team}
@@ -213,8 +179,8 @@ function LiveOverview({
                 Lapor Tim
               </Button>
             )}
-          </div>
-        </motion.section>
+          </>}
+        />
 
         {/* 3. Lima Kartu Metrik Utama */}
         <motion.div {...sectionAnim} className="grid grid-cols-2 gap-3 lg:grid-cols-5">

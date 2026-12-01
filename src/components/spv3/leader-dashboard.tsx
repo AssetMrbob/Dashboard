@@ -3,9 +3,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
 import { MetricCard, MemberCard, InsightPanel } from "./cards";
 import { CircularProgress } from "./circular-progress";
 import { Sparkline } from "./sparkline";
@@ -18,6 +19,7 @@ import { SpvDataProvider, type SpvDataContextValue } from "./data-context";
 import { AppShell } from "./app-shell";
 import { fadeUp, stagger } from "./motion";
 import { dayLabel, hhmm, disciplineLabel } from "./stats";
+import { ReportingSummaryBar } from "./reporting-summary-bar";
 import type { LeaderDashboardData } from "@/lib/leader-types";
 import type { MemberStat } from "./stats";
 
@@ -112,86 +114,24 @@ function LeaderDashboardInner({
         {/* 1. Header Judul & Ringkasan Tim */}
         <motion.header {...sectionAnim} className="flex flex-wrap items-center justify-between gap-3 px-1">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--s3-soft)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--s3-action-text)]">
-                <Users className="size-3" /> Tim {team.name}
-              </span>
-              <span className="text-[12px] text-[var(--s3-muted)]">
-                {isFixture ? "Data Contoh Terisolasi" : "Data Aktual"}
-              </span>
-            </div>
-            <h1 className="m-0 mt-1 text-[24px] md:text-[26px] font-bold tracking-[-0.02em] text-[var(--s3-text)]">
-              Dashboard Operasional Tim {team.name}
+            <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em]">
+              Dashboard Leader Tim {team.name}
             </h1>
             <p className="m-0 mt-0.5 text-[13px] text-[var(--s3-muted)]">{periodLabel}</p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[var(--s3-nested)] px-3 py-1 text-[12px] font-semibold text-[var(--s3-muted)]">
-              {data.nowTime}
-            </span>
-          </div>
+          <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action-text)]">
+            {isFixture ? "DATA CONTOH" : "DATA AKTUAL (LIVE)"}
+          </span>
         </motion.header>
 
-        {/* 2. Ringkasan Pelaporan Hari Ini (Hero Card) */}
-        <motion.section {...sectionAnim}>
-          <div className="s3-surface flex flex-wrap items-center justify-between gap-4 rounded-[20px] p-4 md:p-5">
-            <div className="flex items-center gap-4">
-              <div
-                className="cursor-pointer"
-                onClick={() => detail.open({ kind: "reports-today" })}
-                title="Buka rincian pelaporan hari ini"
-              >
-                <CircularProgress
-                  value={summary.sent}
-                  total={summary.members}
-                  size={58}
-                  stroke={6}
-                  hint={false}
-                />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-[15px] font-bold text-[var(--s3-text)]">Pelaporan Hari Ini</h2>
-                  <span className="text-[12px] text-[var(--s3-muted)]">Batas 16:30 WIB</span>
-                </div>
-                <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                  {summary.sent} dari {summary.members} anggota telah mengirim laporan harian.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => detail.open({ kind: "reports-today" })}
-                className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-nested)] px-3 py-1.5 text-[12px] font-medium transition-colors hover:bg-[var(--s3-soft)] cursor-pointer"
-              >
-                <span className="size-2 rounded-full bg-[var(--s3-ok)]" />
-                <span className="text-[var(--s3-text)] font-semibold">{summary.onTimeToday}</span>
-                <span className="text-[var(--s3-muted)]">Tepat Waktu</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => detail.open({ kind: "reports-today" })}
-                className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-nested)] px-3 py-1.5 text-[12px] font-medium transition-colors hover:bg-[var(--s3-soft)] cursor-pointer"
-              >
-                <span className="size-2 rounded-full bg-[var(--s3-warn)]" />
-                <span className="text-[var(--s3-text)] font-semibold">{summary.lateToday}</span>
-                <span className="text-[var(--s3-muted)]">Terlambat</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => detail.open({ kind: "reports-today" })}
-                className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-nested)] px-3 py-1.5 text-[12px] font-medium transition-colors hover:bg-[var(--s3-soft)] cursor-pointer"
-              >
-                <span className="size-2 rounded-full bg-[var(--s3-bad)]" />
-                <span className="text-[var(--s3-text)] font-semibold">{summary.missingToday}</span>
-                <span className="text-[var(--s3-muted)]">Belum Lapor</span>
-              </button>
-            </div>
-          </div>
-        </motion.section>
+        {/* 2. Ringkasan pelaporan hari ini, sama dengan SPV */}
+        <ReportingSummaryBar
+          time={data.nowTime} isPastDeadline={data.isPastDeadline}
+          sent={summary.sent} members={summary.members}
+          missing={summary.missingToday} pending={pending.length}
+          onOpenReports={() => detail.open({ kind: "reports-today" })}
+          onOpenPending={() => detail.open({ kind: "pending" })}
+        />
 
         {/* 3. 5 Kartu Metrik Utama Tim */}
         <motion.section
@@ -222,7 +162,7 @@ function LeaderDashboardInner({
             indicator={<Sparkline values={trend.slice(-10).map((d) => d.done)} />}
           />
           <MetricCard
-            label="Disiplin tim"
+            label="Disiplin laporan"
             value={summary.discipline}
             suffix="%"
             onOpen={() => detail.open({ kind: "discipline" })}
@@ -259,7 +199,7 @@ function LeaderDashboardInner({
           />
         </motion.section>
 
-        {/* 4. Wawasan Operasional Tim (Deterministik) & Tren Produktivitas */}
+        {/* 4. Insight dan tren produktivitas */}
         <motion.section {...sectionAnim} className="flex flex-wrap gap-4">
           <InsightPanel
             items={insights}
@@ -267,18 +207,9 @@ function LeaderDashboardInner({
           />
 
           <Card className="min-w-0 flex-[2] basis-[460px]">
-            <CardHeader className="flex-row items-center justify-between pb-2">
-              <div>
-                <CardTitle className="text-[15px] font-bold">
-                  Ritme Produktivitas Tim {team.name}
-                </CardTitle>
-                <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                  To-do tuntas per hari kerja sepanjang periode berjalan
-                </p>
-              </div>
-              <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--s3-action-text)]">
-                {trend.length} Hari Kerja
-              </span>
+            <CardHeader>
+              <CardTitle>To-do selesai per hari</CardTitle>
+              <Button variant="link" size="sm" onClick={() => detail.open({ kind: "period" })}>Rincian</Button>
             </CardHeader>
             <div className="px-3 pb-4 pt-2">
               <SmoothAreaChart
@@ -296,96 +227,57 @@ function LeaderDashboardInner({
           </Card>
         </motion.section>
 
-        {/* 5. Komposisi Output Tim */}
-        <motion.section {...sectionAnim} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Card className="s3-surface flex flex-col rounded-[20px] p-5">
-            <CardHeader className="p-0 pb-3">
-              <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">
-                Status Output & Persetujuan
-              </CardTitle>
-              <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                Komposisi to-do output tim {team.name} pada periode berjalan
-              </p>
-            </CardHeader>
-            <div className="flex flex-1 items-center justify-center py-2">
+        {/* 5. Laporan dan komposisi output */}
+        <motion.section {...sectionAnim} className="grid gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Laporan hari ini</CardTitle></CardHeader>
+            <div className="flex flex-wrap items-center gap-6 p-5 pt-4">
+              <CircularProgress
+                value={summary.sent} total={summary.members}
+                label="Laporan terkirim (tepat + terlambat)"
+                center={<span><strong className="s3-tnum block text-[30px] leading-tight">{summary.sent}/{summary.members}</strong><span className="text-[12px] text-[var(--s3-muted)]">Terkirim</span></span>}
+              />
+              <dl className="m-0 flex min-w-[150px] flex-1 flex-col gap-1 text-[14px]">
+                {[
+                  { k: "Tepat waktu", v: summary.onTimeToday, cls: "" },
+                  { k: "Terlambat", v: summary.lateToday, cls: summary.lateToday ? "text-[var(--s3-warn)]" : "" },
+                  { k: "Belum lapor", v: summary.missingToday, cls: summary.missingToday ? "text-[var(--s3-bad)]" : "" },
+                ].map((row) => (
+                  <button key={row.k} type="button" onClick={() => detail.open({ kind: "reports-today" })}
+                    className="s3-focus flex min-h-10 cursor-pointer items-center justify-between rounded-[10px] px-2 hover:bg-[var(--s3-nested)]">
+                    <dt className="text-[var(--s3-muted)]">{row.k}</dt>
+                    <dd className={cn("s3-tnum m-0 font-bold", row.cls)}>{row.v}</dd>
+                  </button>
+                ))}
+              </dl>
+            </div>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Komposisi output</CardTitle></CardHeader>
+            <div className="p-5 pt-4">
               <DonutChart
                 data={outputSlices}
-                size={170}
+                size={140}
                 ariaLabel="Komposisi Output Tim"
                 center={
                   <span>
-                    <strong className="s3-tnum block text-[26px] leading-tight">
+                    <strong className="s3-tnum block text-[28px] leading-tight">
                       {summary.outputs}
                     </strong>
-                    <span className="text-[11px] text-[var(--s3-muted)]">Output</span>
+                    <span className="text-[12px] text-[var(--s3-muted)]">Output</span>
                   </span>
                 }
                 onSelect={(key) => detail.open({ kind: "output", focus: key })}
               />
             </div>
           </Card>
-
-          {/* Aktivitas Terkini Tim */}
-          <Card className="s3-surface rounded-[20px] p-5 flex flex-col justify-between">
-            <CardHeader className="p-0 pb-3">
-              <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">
-                Aktivitas Terkini Tim {team.name}
-              </CardTitle>
-              <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                Catatan to-do selesai dan laporan yang baru dikirimkan anggota tim
-              </p>
-            </CardHeader>
-            <div className="divide-y divide-[var(--s3-border)] flex-1 overflow-auto max-h-[220px]">
-              {activity.slice(0, 6).map((act, idx) => {
-                const member = members.find((m) => m.id === act.user_id);
-                return (
-                  <div key={idx} className="flex items-center justify-between py-2 text-[12.5px]">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={cn(
-                          "size-2 rounded-full shrink-0",
-                          act.kind === "laporan"
-                            ? "bg-[var(--s3-ok)]"
-                            : act.kind === "acc"
-                            ? "bg-[var(--s3-action)]"
-                            : "bg-[var(--s3-brand)]"
-                        )}
-                      />
-                      <strong className="font-semibold text-[var(--s3-text)] shrink-0">
-                        {member?.nickname ?? "Anggota"}:
-                      </strong>
-                      <span className="truncate text-[var(--s3-muted)]">{act.title}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0 text-[11px] text-[var(--s3-muted)]">
-                      <span>{act.meta}</span>
-                      <span>•</span>
-                      <span>{hhmm(act.at)} WIB</span>
-                    </div>
-                  </div>
-                );
-              })}
-              {activity.length === 0 && (
-                <div className="py-6 text-center text-[12px] text-[var(--s3-muted)]">
-                  Belum ada aktivitas tercatat pada hari ini.
-                </div>
-              )}
-            </div>
-          </Card>
         </motion.section>
 
         {/* 6. Kartu Kinerja Anggota Tim */}
-        <motion.section {...sectionAnim} className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-            <div>
-              <h3 className="m-0 text-[16px] font-bold text-[var(--s3-text)]">
-                Kinerja Anggota Tim ({filteredMembers.length})
-              </h3>
-              <p className="m-0 mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                Pantau progres tugas harian dan skor disiplin seluruh personel
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
+        <motion.section {...sectionAnim}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Anggota Tim ({filteredMembers.length})</CardTitle>
               <OptionSelect
                 label="Filter Status Anggota"
                 value={filterStatus}
@@ -399,47 +291,63 @@ function LeaderDashboardInner({
                   },
                 ]}
               />
-            </div>
-          </div>
+            </CardHeader>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredMembers.map((m) => (
-              <MemberCard
-                key={m.id}
-                s={m as unknown as MemberStat}
-                onOpen={() => detail.open({ kind: "member", id: m.id })}
-              />
-            ))}
-            {filteredMembers.length === 0 && (
-              <div className="col-span-full rounded-2xl border border-dashed border-[var(--s3-border)] p-8 text-center text-[13px] text-[var(--s3-muted)]">
-                Tidak ada anggota tim yang cocok dengan filter yang dipilih.
-              </div>
-            )}
-          </div>
+            <div className="grid grid-cols-1 gap-3 p-5 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredMembers.map((m) => (
+                <MemberCard
+                  key={m.id}
+                  s={m as unknown as MemberStat}
+                  onOpen={() => detail.open({ kind: "member", id: m.id })}
+                />
+              ))}
+              {filteredMembers.length === 0 && (
+                <div className="col-span-full rounded-2xl border border-dashed border-[var(--s3-border)] p-8 text-center text-[13px] text-[var(--s3-muted)]">
+                  Tidak ada anggota tim yang cocok dengan filter yang dipilih.
+                </div>
+              )}
+            </div>
+          </Card>
         </motion.section>
 
         {/* 7. Matriks Kalender Kedisiplinan Tim */}
         <motion.section {...sectionAnim}>
-          <Card className="s3-surface rounded-[20px] p-4 md:p-5">
-            <CardHeader className="p-0 pb-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">
-                    Timeline Kedisiplinan Laporan Tim {team.name}
-                  </CardTitle>
-                  <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                    Riwayat jam kirim dan kepatuhan pelaporan per tanggal kerja
-                  </p>
-                </div>
-              </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Timeline Kedisiplinan Laporan (Periode Berjalan)</CardTitle>
             </CardHeader>
-            <div className="p-1 pt-2">
+            <div className="p-5 pt-3">
               <ReportingTimeline
                 userIds={filteredMembers.map((m) => m.id)}
                 onSelectReport={(userId, date) => detail.open({ kind: "report", userId, date })}
                 onSelectDate={(date) => detail.open({ kind: "day", date })}
               />
             </div>
+          </Card>
+        </motion.section>
+
+        {/* 8. Aktivitas khusus tim Leader */}
+        <motion.section {...sectionAnim}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Aktivitas terbaru</CardTitle>
+              <Button variant="link" size="sm" onClick={() => detail.open({ kind: "activity" })}>Semua</Button>
+            </CardHeader>
+            <ol className="m-0 list-none px-5 pb-3 pt-2">
+              {activity.length > 0 ? activity.slice(0, 6).map((act, idx) => {
+                const member = members.find((m) => m.id === act.user_id);
+                return (
+                  <li key={idx} className="flex gap-3 border-b border-[var(--s3-border)] py-2.5 last:border-0">
+                    <Avatar name={member?.nickname ?? "Anggota"} size={32} />
+                    <span className="min-w-0 flex-1 text-[13px] leading-snug">
+                      <strong>{member?.nickname ?? "Anggota"}</strong> · {act.title}
+                      {act.meta ? <span className="text-[var(--s3-muted)]"> · {act.meta}</span> : null}
+                      <span className="block text-[12px] text-[var(--s3-muted)]">{hhmm(act.at)} WIB</span>
+                    </span>
+                  </li>
+                );
+              }) : <li className="py-4 text-center text-[13px] text-[var(--s3-muted)]">Belum ada aktivitas tercatat.</li>}
+            </ol>
           </Card>
         </motion.section>
       </motion.div>

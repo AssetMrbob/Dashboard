@@ -26,6 +26,7 @@ import { DesktopRail } from "./desktop-rail";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { outputSlices } from "./output-slices";
+import { ReportingSummaryBar } from "./reporting-summary-bar";
 import { fadeUp, stagger } from "./motion";
 
 function Rail({ dark, onTheme, onNav }: { dark: boolean; onTheme: () => void; onNav: (label: string) => void }) {
@@ -165,19 +166,12 @@ function Overview({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
         ) : null}
 
         {/* 2. Ringkasan laporan harian */}
-        <motion.section {...sectionAnim} aria-label="Ringkasan laporan hari ini" className="s3-surface flex flex-wrap items-center gap-x-7 gap-y-3 px-5 py-3.5">
-          <div className="flex flex-1 basis-[220px] items-center gap-2.5">
-            <span aria-hidden className="size-2.5 rounded-full bg-[var(--s3-warn-fill)]" />
-            <span><strong className="text-[15px]">16:45 WIB</strong> <span className="text-[13px] text-[var(--s3-muted)]">· lewat batas 16:30</span></span>
-          </div>
-          <button type="button" onClick={() => open({ kind: "reports-today" })} className="s3-focus cursor-pointer rounded-lg text-left">
-            <strong className="s3-tnum text-[22px]">{ALL.sent}/{ALL.members}</strong> <span className="text-[13px] text-[var(--s3-muted)]">lapor</span>
-          </button>
-          <button type="button" onClick={() => open({ kind: "reports-today" })} className="s3-focus cursor-pointer rounded-lg text-left">
-            <strong className="s3-tnum text-[22px] text-[var(--s3-bad)]">{ALL.missingToday}</strong> <span className="text-[13px] text-[var(--s3-muted)]">belum</span>
-          </button>
-          <Button size="pill" onClick={() => open({ kind: "pending" })}>{PENDING.length} menunggu ACC</Button>
-        </motion.section>
+        <ReportingSummaryBar
+          time="16:45 WIB" isPastDeadline sent={ALL.sent} members={ALL.members}
+          missing={ALL.missingToday} pending={PENDING.length}
+          onOpenReports={() => open({ kind: "reports-today" })}
+          onOpenPending={() => open({ kind: "pending" })}
+        />
 
         {/* 3. Lima kartu angka */}
         <motion.div {...sectionAnim} className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
