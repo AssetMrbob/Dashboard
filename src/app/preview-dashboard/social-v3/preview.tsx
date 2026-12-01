@@ -189,14 +189,14 @@ function StatCardTarget({
   color?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-2.5 sm:p-3 min-w-0 flex flex-col justify-between gap-2 shadow-xs">
+    <div className="s3-surface px-3 py-2 min-w-0 flex flex-col gap-1">
       {/* 1. Judul: Baris penuh, tidak tertutup atau terpotong */}
       <div className="text-xs font-bold text-muted leading-snug">
         {label}
       </div>
 
       {/* 2. Angka Utama */}
-      <div className="text-2xl sm:text-[28px] leading-tight font-semibold text-main tabular-nums break-words" style={color ? { color } : undefined}>
+      <div className="text-[21px] sm:text-[24px] leading-tight font-semibold text-main tabular-nums break-words" style={color ? { color } : undefined}>
         {value}
       </div>
 
@@ -238,21 +238,12 @@ function AiSectionInsight({
   rekomendasi: string;
   metrikKunci?: { label: string; value: string; status?: "positif" | "perhatian" | "netral" }[];
 }) {
-  const [open,setOpen]=useState(false);
-  return <>
-    <Card className="flex min-w-0 flex-wrap items-center gap-2.5 px-3 py-2.5 sm:px-4">
-      <Sparkles className="size-5 shrink-0 text-[var(--s3-action-text)]"/>
-      <div className="min-w-0 flex-1"><span className="block text-[11px] font-medium text-[var(--s3-action-text)]">Insight · {badge}</span><h3 className="text-[13px] font-semibold">{judul}</h3></div>
-      <Button variant="secondary" size="sm" onClick={()=>setOpen(true)}>Detail <ArrowUpRight className="size-3.5"/></Button>
-    </Card>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent open={open} title={judul} description="Insight existing berbasis aturan; interpretasi belum diverifikasi oleh AI.">
-      {metrikKunci?.length ? <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{metrikKunci.map(m=><Card key={m.label} className="p-3"><span className="text-xs text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[20px] font-semibold" style={{color:m.status==="positif"?"var(--s3-ok)":m.status==="perhatian"?"var(--s3-warn)":"var(--s3-text)"}}>{m.value}</strong></Card>)}</div>:null}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card className="p-4"><h3 className="mb-2 text-[16px] font-bold">Diagnosis existing</h3><p className="text-[13px] leading-relaxed">{kenapa}</p></Card>
-        <Card className="p-4"><h3 className="mb-2 text-[16px] font-bold">Rekomendasi aksi</h3><p className="text-[13px] leading-relaxed">{rekomendasi}</p></Card>
-      </div>
-    </DialogContent></Dialog>
-  </>;
+  return <Card className="min-w-0 space-y-2 px-3 py-2.5 sm:px-4">
+    <div className="flex flex-wrap items-center gap-2"><Sparkles className="size-4 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[15px] font-bold">{judul}</h3><span className="ml-auto text-[10px] text-[var(--s3-muted)]">{badge} · Insight aturan existing</span></div>
+    {metrikKunci?.length ? <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">{metrikKunci.map(m=><span key={m.label} className="text-[var(--s3-muted)]">{m.label}: <strong className="s3-tnum" style={{color:m.status==="positif"?"var(--s3-ok)":m.status==="perhatian"?"var(--s3-warn)":"var(--s3-text)"}}>{m.value}</strong></span>)}</div>:null}
+    <div className="grid gap-2 sm:grid-cols-2 sm:gap-4"><div><span className="text-[11px] font-medium text-[var(--s3-muted)]">Diagnosis</span><p className="text-[13px] leading-snug">{kenapa}</p></div><div className="sm:border-l sm:border-[var(--s3-border)] sm:pl-4"><span className="text-[11px] font-medium text-[var(--s3-action-text)]">Rekomendasi aksi</span><p className="text-[13px] leading-snug">{rekomendasi}</p></div></div>
+    <p className="text-[10px] text-[var(--s3-muted)]">Interpretasi lama berbasis aturan; belum diverifikasi AI.</p>
+  </Card>;
 }
 
 export function PerformaPreview({
@@ -293,7 +284,7 @@ export function PerformaPreview({
   theme: "light" | "dark";
 }) {
   const [focusedContent, setFocusedContent] = useState<string | null>(null);
-  const [insightOpen,setInsightOpen] = useState(false);
+
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -710,99 +701,40 @@ export function PerformaPreview({
           ========================================================================= */}
       {activeTab === "overview" && (
         <div className="space-y-3">
-          <Card className="p-2 sm:p-2.5">
-            <div className="grid min-w-0 grid-cols-2 gap-y-1 sm:grid-cols-4">
+          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(155px,0.95fr)_minmax(0,3.4fr)]">
+            <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-1 lg:grid-rows-4">
               {[
                 {id:"reach" as const,label:ig?"Reach":"Views",value:fmt(ig ? totalReach || totalViews : totalViews),Icon:Eye},
                 {id:"followers" as const,label:"Followers",value:plus(netGrowth),Icon:Users},
                 {id:"engagement" as const,label:"Engagement",value:fmt(avgER,2)+"%",Icon:Flame},
                 {id:"konten" as const,label:"Konten",value:fmt(dipakai.length),Icon:Film},
-              ].map((m,i)=><div key={m.id} className={clsx("min-w-0 px-1.5",i%2===1&&"border-l border-[var(--s3-border)]",i===2&&"sm:border-l sm:border-[var(--s3-border)]")}>
-                <button type="button" aria-pressed={selectedOverviewMetric===m.id} onClick={()=>setSelectedOverviewMetric(m.id)} className={clsx("s3-focus flex min-h-[64px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-1.5 transition-colors hover:bg-[var(--s3-soft)]",selectedOverviewMetric===m.id&&"bg-[var(--s3-soft)]")}>
-                  <span className="flex items-center justify-center gap-1.5 text-[12px] font-medium text-[var(--s3-muted)]"><m.Icon className="size-3.5 shrink-0"/>{m.label}</span>
-                  <strong className={clsx("s3-tnum text-[clamp(18px,2.2vw,28px)] font-semibold leading-none tracking-tight",selectedOverviewMetric===m.id&&"text-[var(--s3-action-text)]")}>{m.value}</strong>
-                </button>
-              </div>)}
+              ].map(m=><button key={m.id} type="button" aria-pressed={selectedOverviewMetric===m.id} onClick={()=>setSelectedOverviewMetric(m.id)} className={clsx("s3-surface s3-focus flex min-w-0 flex-col justify-center gap-1.5 px-3 py-2 text-left transition-colors hover:!bg-[var(--s3-soft)]",selectedOverviewMetric===m.id&&"!border-[var(--s3-brand)] !bg-[var(--s3-soft)]")}>
+                <span className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--s3-muted)]"><m.Icon className="size-3.5 shrink-0"/>{m.label}</span>
+                <strong className={clsx("s3-tnum text-[clamp(19px,2.2vw,28px)] font-semibold leading-none tracking-tight",selectedOverviewMetric===m.id&&"text-[var(--s3-action-text)]")}>{m.value}</strong>
+              </button>)}
             </div>
-          </Card>
-          <Card className="min-w-0 space-y-2 p-3 sm:p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(ig?"Jangkauan & Views":"Views"):selectedOverviewMetric==="followers"?"Followers":selectedOverviewMetric==="engagement"?"Interaksi":"Konten"}</h3>
-              <Button variant="ghost" size="sm" onClick={()=>switchTab(selectedOverviewMetric==="followers"?"follower":selectedOverviewMetric==="engagement"?"inbox":"konten")}>Buka detail <ArrowRight className="size-3.5"/></Button>
-            </div>
-              {/* Chart Component */}
-              <div>
-                {selectedOverviewMetric === "reach" && (
-                  <GrafikWaktu
-                    label={ig ? "Grafik penayangan dan jangkauan harian" : "Grafik penayangan harian"}
-                    x={x}
-                    judulTitik={xLengkap}
-                    tinggi={230}
-                    seri={[
-                      { nama: "Views", warna: "var(--c-masuk)", jenis: "garis", nilai: kol(hari, "views") },
-                      ...(ig ? [{ nama: "Reach", warna: "var(--c-ungu)", jenis: "garis" as const, nilai: kol(hari, "reach") }] : []),
-                    ]}
-                  />
-                )}
-                {selectedOverviewMetric === "followers" && (
-                  <GrafikWaktu
-                    label="Grafik followers masuk dan keluar per hari"
-                    x={x}
-                    judulTitik={xLengkap}
-                    tinggi={230}
-                    seri={[
-                      { nama: "Masuk", warna: "var(--c-masuk)", jenis: "garis", nilai: kol(hari, "gained"), label: "atas" },
-                      { nama: "Keluar", warna: "var(--c-keluar)", jenis: "garis", nilai: kol(hari, "lost"), label: "bawah" },
-                    ]}
-                  />
-                )}
-                {selectedOverviewMetric === "engagement" && (
-                  <GrafikWaktu
-                    label="Grafik tren interaksi konten"
-                    x={hariKonten.map((h) => tgl(h.date))}
-                    tinggi={230}
-                    seri={[
-                      { nama: "Like", warna: "var(--c-pink)", jenis: "garis", nilai: kol(hariKonten, "likes") },
-                      { nama: "Komentar", warna: "var(--c-masuk)", jenis: "garis", nilai: kol(hariKonten, "comments") },
-                      { nama: "Share", warna: "var(--c-target)", jenis: "garis", nilai: kol(hariKonten, "shares") },
-                      ...(ig ? [{ nama: "Save", warna: "var(--c-hijau)", jenis: "garis" as const, nilai: kol(hariKonten, "saves") }] : []),
-                    ]}
-                  />
-                )}
-                {selectedOverviewMetric === "konten" && (
-                  <GrafikWaktu
-                    label="Grafik views dan ER tiap konten"
-                    x={urutTerbit.slice(-15).map((k) => tgl(tanggalWib(k.publishAt)))}
-                    judulTitik={urutTerbit.slice(-15).map((k) => `${tgl(tanggalWib(k.publishAt))} · ${k.title}`)}
-                    tinggi={230}
-                    target={{ nilai: TARGET_ER, label: `Target ER ${TARGET_ER}%`, sumbu: "kanan" }}
-                    seri={[
-                      { nama: "Views", warna: "var(--c-masuk)", jenis: "batang", nilai: urutTerbit.slice(-15).map((k) => k.views) },
-                      { nama: "ER", warna: "var(--c-hijau)", jenis: "garis", sumbu: "kanan", nilai: urutTerbit.slice(-15).map((k) => k.er), format: (n) => `${angka(n, 1)}%` },
-                    ]}
-                  />
-                )}
+            <Card className="min-w-0 space-y-1.5 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(ig?"Jangkauan & Views":"Views"):selectedOverviewMetric==="followers"?"Followers":selectedOverviewMetric==="engagement"?"Engagement Rate":"Konten Terbit"}</h3>
+                <Button variant="ghost" size="sm" onClick={()=>switchTab(selectedOverviewMetric==="followers"?"follower":"konten")}>Buka detail <ArrowRight className="size-3.5"/></Button>
               </div>
-
-
-          </Card>
-          <Card className="flex flex-wrap items-center gap-3 px-3 py-2.5 sm:px-4">
-            <Sparkles className="size-5 shrink-0 text-[var(--s3-action-text)]" />
-            <div className="min-w-0 flex-1">
-              <span className="block text-[12px] font-semibold text-[var(--s3-action-text)]">AI Insight <span className="font-normal text-[var(--s3-muted)]">· ringkasan data</span></span>
-              <p className="mt-0.5 text-[13px] leading-snug">{selectedOverviewMetric==="reach"?`${fmt(totalViews)} views dari ${dipakai.length} konten yang dihitung.`:selectedOverviewMetric==="followers"?`Pertumbuhan bersih ${plus(netGrowth)} followers pada periode terpilih.`:selectedOverviewMetric==="engagement"?`ER ${fmt(avgER,2)}% · ${avgER>=TARGET_ER?"mencapai":"belum mencapai"} target ${TARGET_ER}%.`:`${dipakai.length} konten dihitung, ${viralCount} ditandai viral.`}</p>
+              {selectedOverviewMetric==="reach"&&<GrafikWaktu label="Tren views dan reach harian" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[{nama:"Views",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"views")},...(ig?[{nama:"Reach",warna:"var(--s3-social-purple)",jenis:"garis" as const,nilai:kol(hari,"reach")}]:[])]}/>}
+              {selectedOverviewMetric==="followers"&&<GrafikWaktu label="Gain, Loss dan Net followers per tanggal" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[
+                {nama:"Gain",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"gained"),format:n=>plus(n)},
+                {nama:"Loss",warna:"var(--s3-bad)",jenis:"garis",nilai:kol(hari,"lost"),format:n=>n===0?"0":"−"+fmt(Math.abs(n))},
+                {nama:"Net",warna:"var(--s3-ok)",jenis:"garis",nilai:kol(hari,"net"),format:n=>plus(n)}
+              ]}/>}
+              {selectedOverviewMetric==="engagement"&&<GrafikWaktu label="Rata-rata ER konten menurut tanggal terbit" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} target={{nilai:TARGET_ER,label:`Target ER ${TARGET_ER}%`}} seri={[{nama:"ER",warna:"var(--s3-brand)",jenis:"garis",nilai:hariKonten.map(h=>rataRata(dipakai.filter(k=>tanggalWib(k.publishAt)===h.date).map(k=>k.er))),format:n=>fmt(n,2)+"%"}]}/>}
+              {selectedOverviewMetric==="konten"&&<GrafikWaktu label="Jumlah konten terbit per hari" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Konten terbit",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hariKonten,"posts")}]}/>}
+            </Card>
+          </div>
+          <Card className="min-w-0 space-y-2 px-3 py-2.5 sm:px-4">
+            <div className="flex items-center gap-2"><Sparkles className="size-4 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[15px] font-bold">Insight · {selectedOverviewMetric==="reach"?(ig?"Reach & Views":"Views"):selectedOverviewMetric==="followers"?"Followers":selectedOverviewMetric==="engagement"?"Engagement":"Konten"}</h3><span className="ml-auto text-[10px] text-[var(--s3-muted)]">Berbasis data</span></div>
+            <div className="grid gap-2 sm:grid-cols-2 sm:gap-4">
+              <div className="min-w-0"><span className="text-[11px] font-medium text-[var(--s3-muted)]">Diagnosis</span><p className="text-[13px] leading-snug">{selectedOverviewMetric==="reach"?(formatBreakdown.length&&totalViews>0?`${formatBreakdown[0].nama} menyumbang ${fmt(formatBreakdown[0].views)} views (${fmt(formatBreakdown[0].views/totalViews*100,1)}% dari total views konten).`:"Belum ada data views konten."):selectedOverviewMetric==="followers"?`Net periode ${plus(netGrowth)} followers. Gain tercatat ${atau(r.totalMasuk)}, loss tercatat ${atau(r.totalKeluar)}.`:selectedOverviewMetric==="engagement"?`ER ${fmt(avgER,2)}%; ${dipakai.filter(k=>k.er>=TARGET_ER).length} dari ${dipakai.length} konten mencapai target ${TARGET_ER}%.`:`${dipakai.length} konten dihitung; ${formatBreakdown.map(f=>f.jumlah+" "+f.nama).join(", ")||"belum ada format"}; ${viralCount} viral.`}</p></div>
+              <div className="min-w-0 sm:border-l sm:border-[var(--s3-border)] sm:pl-4"><span className="text-[11px] font-medium text-[var(--s3-action-text)]">Rekomendasi aksi</span><p className="text-[13px] leading-snug">{selectedOverviewMetric==="reach"?"Bandingkan konten dengan views tertinggi, reach dan share sebelum mengulang format.":selectedOverviewMetric==="followers"?"Evaluasi konten di tanggal gain tertinggi dan pantau tanggal dengan loss tinggi.":selectedOverviewMetric==="engagement"?"Bandingkan konten yang memenuhi target ER dengan konten ber-ER rendah.":"Evaluasi format dan PIC berdasarkan views, ER serta jumlah publikasi."}</p></div>
             </div>
-            <Button variant="secondary" size="sm" onClick={()=>setInsightOpen(true)}>Detail <ArrowUpRight className="size-3.5"/></Button>
           </Card>
-          <Dialog open={insightOpen} onOpenChange={setInsightOpen}>
-            <DialogContent open={insightOpen} title="Insight Performa" description="Ringkasan data terukur · analisis AI aktual akan terhubung pada Phase 10.">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Card className="space-y-2 p-4"><h3 className="text-[16px] font-bold">Fakta periode</h3><p className="text-sm">Views {fmt(totalViews)} · Reach {fmt(totalReach)} · Followers bersih {plus(netGrowth)} · ER {fmt(avgER,2)}% · {dipakai.length} konten · {viralCount} viral.</p><p className="text-xs text-[var(--s3-muted)]">Metrik konten dan pertumbuhan mengikuti periode dan kalkulasi existing.</p></Card>
-                <Card className="space-y-2 p-4"><h3 className="text-[16px] font-bold">Rekomendasi evaluasi</h3><p className="text-sm">{selectedOverviewMetric==="reach"?"Bandingkan format dengan views tertinggi dan cek retensi konten pada tab Konten.":selectedOverviewMetric==="followers"?"Bandingkan followers masuk dan keluar serta periode pertumbuhan akun.":selectedOverviewMetric==="engagement"?"Periksa komposisi interaksi dan konten dengan ER tertinggi.":"Evaluasi konten viral serta performa tiap format dan PIC."}</p><p className="text-xs text-[var(--s3-muted)]">Saran berbasis aturan, bukan hasil AI. Faktor sebab-akibat belum diverifikasi.</p></Card>
-              </div>
-              <div className="mt-3"><Button variant="secondary" size="sm" onClick={()=>{setInsightOpen(false);switchTab(selectedOverviewMetric==="followers"?"follower":selectedOverviewMetric==="engagement"?"inbox":"konten");}}>Buka analitik lengkap <ArrowRight className="size-3.5"/></Button></div>
-            </DialogContent>
-          </Dialog>
           <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(240px,1fr)_minmax(0,3fr)]">
             <Card className="flex min-w-0 flex-col justify-center gap-2 p-3 sm:p-4">
               <span className="text-[13px] font-medium text-[var(--s3-muted)]">Target {ig?"followers":"likes"}</span>
@@ -866,7 +798,7 @@ export function PerformaPreview({
               label="Engagement rate"
               value={avgER === 0 ? "–" : `${angka(avgER, 2)}%`}
               pctTarget={Math.round((avgER / TARGET_ER) * 100)}
-              targetLabel="Target 3%"
+              targetLabel={`Target ${TARGET_ER}%`}
             />
             <StatCardTarget
               label="Interaksi"
@@ -895,21 +827,6 @@ export function PerformaPreview({
             />
           </div>
 
-          {/* Grafik Views dan ER tiap konten */}
-          <Kartu judul="Views dan ER tiap konten" keterangan={`Batang = views. Garis = ER. Urut dari yang lama ke yang baru. Garis putus-putus: Target ER ${TARGET_ER}%.`}>
-            <GrafikWaktu
-              label="Grafik views dan engagement rate tiap konten"
-              x={urutTerbit.slice(-20).map((k) => tgl(tanggalWib(k.publishAt)))}
-              judulTitik={urutTerbit.slice(-20).map((k) => `${tgl(tanggalWib(k.publishAt))} · ${k.title}`)}
-              tinggi={300}
-              target={{ nilai: TARGET_ER, label: `Target ER ${TARGET_ER}%`, sumbu: "kanan" }}
-              seri={[
-                { nama: "Views", warna: "var(--color-kobalt)", jenis: "batang", nilai: urutTerbit.slice(-20).map((k) => k.views) },
-                { nama: "ER", warna: "var(--color-hijau)", jenis: "garis", sumbu: "kanan", nilai: urutTerbit.slice(-20).map((k) => k.er), format: (n) => `${angka(n, 1)}%` },
-              ]}
-            />
-          </Kartu>
-
           {/* KHUSUS REELS */}
           {ig && (
             <div className="space-y-3">
@@ -936,65 +853,22 @@ export function PerformaPreview({
                   label="ER rata-rata Reels"
                   value={(() => { const er = rataRata(reels.map((k) => k.er)); return er === null ? "–" : `${angka(er, 2)}%`; })()}
                   pctTarget={Math.round((Number(rataRata(reels.map((k) => k.er)) || 0) / TARGET_ER) * 100)}
-                  targetLabel="Target 3%"
+                  targetLabel={`Target ${TARGET_ER}%`}
                 />
               </div>
-              <div className="grid grid-cols-1 2xl:grid-cols-2 gap-4">
-                <Kartu judul="Views dan reach tiap Reels">
-                  <GrafikWaktu
-                    label="Grafik views dan reach tiap Reels"
-                    x={reels.map((k) => tgl(tanggalWib(k.publishAt)))}
-                    judulTitik={reels.map((k) => `${tgl(tanggalWib(k.publishAt))} · ${k.title}`)}
-                    seri={[
-                      { nama: "Views", warna: "var(--color-kobalt)", jenis: "batang", nilai: reels.map((k) => k.views) },
-                      { nama: "Reach", warna: "#8b5cf6", jenis: "batang", nilai: reels.map((k) => k.reach) },
-                    ]}
-                  />
-                </Kartu>
-                <Kartu judul="Daya tahan penonton" keterangan="Batang: rata-rata lama ditonton. Garis: persen penonton yang melewati Reels sebelum 3 detik (makin rendah makin baik).">
-                  <GrafikWaktu
-                    label="Grafik lama tonton dan persen dilewati tiap Reels"
-                    x={reels.map((k) => tgl(tanggalWib(k.publishAt)))}
-                    judulTitik={reels.map((k) => `${tgl(tanggalWib(k.publishAt))} · ${k.title}`)}
-                    seri={[
-                      { nama: "Lama tonton (detik)", warna: "var(--color-hijau)", jenis: "batang", nilai: reels.map((k) => k.watchSeconds), format: (n) => `${angka(n, 1)} dtk`, label: "atas" },
-                      { nama: "Dilewati < 3 detik", warna: "#f43f5e", jenis: "garis", sumbu: "kanan", nilai: reels.map((k) => k.skipRate), format: (n) => `${angka(n)}%` },
-                    ]}
-                    kosong="Data lama tonton belum tersimpan. Terisi otomatis dari sinkronisasi akun."
-                  />
-                </Kartu>
-              </div>
+              <Kartu judul="Performa Reels" keterangan="Bandingkan tiap Reels: views, reach, ER, waktu tonton dan skip 3 detik.">
+                <div className="overflow-x-auto rounded-lg border border-[var(--s3-border)]"><table className="w-full min-w-[640px] text-[12px] s3-tnum"><thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]"><tr>{["Reels","Views","Reach","ER","Tonton","Skip < 3 dtk"].map((h,i)=><th key={h} className={clsx("px-2.5 py-2 font-medium",i?"text-right":"text-left")}>{h}</th>)}</tr></thead><tbody>{[...reels].sort((a,b)=>b.views-a.views).map(k=><tr key={k.id} className="border-t border-[var(--s3-border)]"><td className="max-w-[280px] px-2.5 py-2"><button title={k.title} onClick={()=>{setFocusedContent(k.id);window.scrollTo({top:0,behavior:"smooth"});}} className="block max-w-full truncate text-left font-medium hover:text-[var(--s3-action-text)]">{k.title}</button><span className="text-[10px] text-muted">{tgl(tanggalWib(k.publishAt))}</span></td><td className="px-2.5 py-2 text-right">{fmt(k.views)}</td><td className="px-2.5 py-2 text-right">{fmt(k.reach)}</td><td className="px-2.5 py-2 text-right">{fmt(k.er,2)}%</td><td className="px-2.5 py-2 text-right">{k.watchSeconds==null?"—":fmt(k.watchSeconds,1)+" dtk"}</td><td className="px-2.5 py-2 text-right">{k.skipRate==null?"—":fmt(k.skipRate,1)+"%"}</td></tr>)}</tbody></table>{!reels.length&&<p className="p-3 text-center text-xs text-muted">Belum ada Reels.</p>}</div>
+              </Kartu>
             </div>
           )}
 
-          {/* Donat Format Konten - Jika hanya 1 format, tampilkan teks biasa (Gambar 3) */}
-          {formatBreakdown.length > 1 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Kartu judul="Jenis konten" keterangan="Jumlah konten per format.">
-                <Donat label="Diagram jumlah konten per format" satuan="konten" data={formatBreakdown.map((x) => ({ nama: x.nama, nilai: x.jumlah, warna: WARNA_FORMAT[x.format] ?? "#94a3b8" }))} />
-              </Kartu>
-              <Kartu judul="Views per jenis konten" keterangan="Jumlah tayangan per format konten.">
-                <Donat label="Diagram views per format konten" satuan="views" data={formatBreakdown.map((x) => ({ nama: x.nama, nilai: x.views, warna: WARNA_FORMAT[x.format] ?? "#94a3b8" }))} />
-              </Kartu>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-line bg-surface p-5 space-y-2">
-                <span className="text-xs font-bold text-muted uppercase tracking-wider block">Jenis Konten</span>
-                <div className="text-2xl font-semibold text-main">{formatBreakdown[0]?.nama ?? "Semua Format"} (100%)</div>
-                <p className="text-xs text-muted leading-relaxed">
-                  Seluruh {dipakai.length} konten di periode ini menggunakan format tunggal <strong>{formatBreakdown[0]?.nama}</strong>. Tampilan donat disederhanakan karena tidak ada format lain sebagai pembanding.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-line bg-surface p-5 space-y-2">
-                <span className="text-xs font-bold text-muted uppercase tracking-wider block">Views per Jenis Konten</span>
-                <div className="text-2xl font-semibold text-kobalt">{fmt(formatBreakdown[0]?.views ?? totalViews)} views (100%)</div>
-                <p className="text-xs text-muted leading-relaxed">
-                  Total <strong>{fmt(totalViews)} views</strong> disumbangkan sepenuhnya oleh <strong>{formatBreakdown[0]?.nama}</strong> dengan rata-rata {fmt(Math.round(totalViews / Math.max(1, dipakai.length)))} views per video.
-                </p>
-              </div>
-            </div>
-          )}
+          <Kartu judul="Performa format">
+            <div className="space-y-2">{formatBreakdown.map((f,i)=><div key={f.format} className="grid grid-cols-[minmax(90px,1fr)_minmax(0,2fr)_auto] items-center gap-2 text-[12px]">
+              <div className="min-w-0"><strong className="block truncate font-medium">{f.nama}</strong><span className="text-[11px] text-muted">{f.jumlah} konten</span></div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full" style={{width:`${totalViews>0?Math.min(100,f.views/totalViews*100):0}%`,background:i===0?"var(--s3-brand)":"var(--s3-social-purple)"}}/></div>
+              <div className="text-right"><strong className="s3-tnum font-semibold">{fmt(f.views)}</strong><span className="block text-[10px] text-muted">{totalViews>0?fmt(f.views/totalViews*100,1):"0"}% views</span></div>
+            </div>)}{!formatBreakdown.length&&<p className="text-xs text-muted">Belum ada data format.</p>}</div>
+          </Kartu>
 
           {/* Paling Dibagikan */}
           <PalingDibagikan konten={kontenList} platform={platform} />
@@ -1102,8 +976,8 @@ export function PerformaPreview({
 
           {/* Followers masuk dan keluar per hari */}
           <Kartu
-            judul="Followers masuk dan keluar per hari"
-            keterangan="Garis biru: orang yang mulai mengikuti. Garis jingga: yang berhenti. Jarak keduanya = penambahan bersih."
+            judul="Followers Gain, Loss & Net"
+            keterangan="Hover atau tap tanggal untuk melihat gain, loss, dan net."
             aksi={
               <>
                 <Pil nilai={atau(r.totalMasuk)} nama="Masuk" warna="var(--color-kobalt)" />
@@ -1118,8 +992,9 @@ export function PerformaPreview({
               judulTitik={xLengkap}
               tinggi={320}
               seri={[
-                { nama: "Masuk", warna: "var(--color-kobalt)", jenis: "garis", nilai: kol(hari, "gained"), label: "atas" },
-                { nama: "Keluar", warna: "#f43f5e", jenis: "garis", nilai: kol(hari, "lost"), label: "bawah" },
+                { nama: "Gain", warna: "var(--s3-brand)", jenis: "garis", nilai: kol(hari, "gained"), format:n=>plus(n) },
+                { nama: "Loss", warna: "var(--s3-bad)", jenis: "garis", nilai: kol(hari, "lost"), format:n=>n===0?"0":"−"+fmt(Math.abs(n)) },
+                { nama: "Net", warna: "var(--s3-ok)", jenis: "garis", nilai: kol(hari, "net"), format:n=>plus(n) },
               ]}
               kosong="Data masuk dan keluar harian belum tersedia untuk periode ini."
             />
@@ -1132,8 +1007,8 @@ export function PerformaPreview({
           {/* Story vs Follower Masuk */}
           {ig && <StoryVsFollower hari={hari} />}
 
-          {/* Growth & Penambahan Bersih */}
-          <div className="grid grid-cols-1 2xl:grid-cols-2 gap-4">
+          {/* Growth */}
+          <div className="grid grid-cols-1 gap-3">
             <Kartu judul="Total followers (Growth)" keterangan="Sumbu angka mengikuti rentang data supaya perubahan terlihat.">
               <GrafikWaktu
                 label="Grafik total followers per hari"
@@ -1143,14 +1018,7 @@ export function PerformaPreview({
                 seri={[{ nama: "Total followers", warna: "var(--color-kobalt)", jenis: "garis", nilai: kol(hari, "followers") }]}
               />
             </Kartu>
-            <Kartu judul="Penambahan bersih per hari" keterangan="Masuk dikurangi keluar.">
-              <GrafikWaktu
-                label="Grafik penambahan follower bersih per hari"
-                x={x}
-                judulTitik={xLengkap}
-                seri={[{ nama: "Bersih", warna: "var(--color-hijau)", jenis: "batang", nilai: kol(hari, "net"), label: "atas" }]}
-              />
-            </Kartu>
+
           </div>
 
           {/* Views dan reach akun per hari */}
