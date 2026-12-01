@@ -2,6 +2,14 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 1 Des 2026 — Durasi & completion rate TikTok, jam tayang WIB (database production, Owner SETUJU #1-#3)
+
+- **Pak Slamet (Database)**: migration `0023_tiktok_durasi_completion.sql` (hanya menambah): kolom `social_posts.duration_seconds` dan `social_posts.completion_rate` (kosong = belum ada data, bukan 0) dan `ingest_metricool` menyimpan keduanya. Sudah terpasang di production.
+- **Pakdhe Karjo (DevOps)**: tugas terjadwal Metricool 07.13 WIB menarik TKPO06 (durasi) dan TKPO13 (completion rate). Jam postingan Metricool dibaca sebagai UTC (sebelumnya dianggap WIB, sehingga jam tayang IG dan TikTok tersimpan 7 jam lebih awal).
+- **Perbaikan data**: jam tayang 9 postingan lama (6 IG, 3 TikTok, 9-15 Nov) ditambah 7 jam; dicocokkan dengan waktu di ID postingan. Postingan 16 hari terakhir terkoreksi oleh tarikan harian.
+- Per 1 Des 2026 Metricool belum mengisi completion rate untuk satu video pun; durasi terisi untuk semua video.
+- Tidak ada perubahan tampilan dan hitungan KPI.
+
 ## 25 Nov 2026 (bagian 2) — Grafik tambahan & angka kosong TikTok (branch, menunggu SETUJU untuk produksi)
 
 - **Mbak Ayu (Frontend)**: hari yang dikirim Metricool sebagai "0 masuk, 0 keluar" tanpa total follower kini dianggap belum ada datanya (sebelumnya tertulis 0 di halaman TikTok).
