@@ -1,10 +1,10 @@
 # Handover Pengembangan Dashboard Creative Marketing
 
-Tanggal: 30 November 2026 (WIB)
+Tanggal: 1 Desember 2026 (WIB)
 Branch aktif: `desain/spv-v3-refinements`
-Commit dasar perubahan ini: `efec0be` (Phase 08B)
-Fase selesai: **08B — jarak rail final dan brand Turkish Blue `#13C4E9`**
-Fase berikutnya: tinjauan visual pemilik sebelum pekerjaan Phase 09.
+Commit desain final yang disetujui owner: `ec78887`
+Fase selesai: **08C — Final Design System Lock `#13C4E9`**
+Fase berikutnya: hanya atas instruksi owner; Phase 08C telah disetujui.
 
 ## Keputusan desain
 
@@ -40,14 +40,14 @@ Tambahkan `tema=gelap` untuk tema gelap. Host lokal: `http://localhost:3000` saa
 
 ## Batasan dan pekerjaan tertunda
 
-- Pemilik belum menyetujui hasil visual Phase 08B. Setelah persetujuan, sinkronkan `mrbob-design-system`, `mrbob-web-starter`, dan skill global `mrbob-ui` melalui pekerjaan terpisah. Repositori tersebut belum diubah.
+- Owner menyetujui desain Dashboard `ec78887` pada Phase 08C. Sinkronisasi paket, starter, dan skill global tercatat di bagian akhir dokumen.
 - Tidak ada sesi autentikasi yang digunakan pada pemeriksaan browser ini. Karena itu data produksi SPV/Leader/Staff dan tampilan To-do setelah login belum diklaim lolos verifikasi browser.
 - `docs/redesign/11-AI-INSIGHT-ARCHITECTURE.md` tidak ditemukan di checkout ini. Integrasi Gemini/Phase 09 belum dimulai.
 - Fase ini tidak mengubah rumus KPI, skema/RLS/autentikasi Supabase, data produksi, rute produksi, atau repositori desain eksternal.
 
 ## Panduan melanjutkan
 
-Mulai dari `AGENTS.md`, `docs/design-system/spv-v3.md`, dokumen fase 20–22, lalu periksa `git status` dan commit terbaru. Jangan ulangi fase 01–08B. Minta tinjauan visual pemilik atas screenshot Phase 08B sebelum memperluas perubahan atau memulai Phase 09.
+Mulai dari `AGENTS.md`, `docs/design-system/spv-v3.md`, lalu periksa `git status` dan commit terbaru. Jangan ulangi audit fase 01–08C. Phase berikutnya hanya atas instruksi owner.
 
 ## Perbaikan setelah `efec0be`
 
@@ -67,3 +67,9 @@ Mulai dari `AGENTS.md`, `docs/design-system/spv-v3.md`, dokumen fase 20–22, la
 - Batas `max-width: 1360px` pada `.s3-shell-layout > main` dihapus. Konten SPV, Leader, Staff, dan semua pemakai `AppShell` mengisi lebar desktop yang tersedia; offset rail 110px dan padding kanan 24px tetap.
 - Pembatas `max-w-6xl` pada konten dua preview To-do juga dihapus. Kartu status akses yang sengaja sempit dan layout mobile tidak diubah.
 - Verifikasi terarah lulus: typecheck, diff check, dan satu smoke test runtime. Pada desktop 1920px, SPV/Leader/Staff/To-do memakai konten x=110–1896px (padding kanan 24px); SPV/Staff mobile 390px tetap berpadding 12px per sisi. Visual QC akhir oleh owner bersama ChatGPT.
+
+## Phase 08C — Final Design System Lock (1 Desember 2026)
+
+- Owner menyetujui desain Dashboard `ec78887`. `mrbob-design-system` v1.1.0 (`418c10d`) dan `mrbob-web-starter` v1.1.0 (`e1f1d43`) disinkronkan pada branch `codex/phase08c-final-lock`: token, rail tinggi penuh, shell fluid, nav mobile, donut monokromatik, dan aturan analitik operasional ringkas, tanpa database atau business logic Dashboard.
+- Sumber skill `mrbob-ui` disimpan di repository design system dan disalin ke direktori skill global Codex serta agents.
+- Pemeriksaan terarah lulus: typecheck paket/starter, registry 15 komponen, diff check, validitas skill dan dua salinan global, serta satu smoke test runtime starter desktop/mobile dan tema. Tidak ada merge `main`, build produksi, screenshot otomatis, atau deploy.

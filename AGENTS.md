@@ -1,7 +1,7 @@
 # AGENTS.md — PERMANENT DESIGN SYSTEM LOCK & PROTOCOLS
 
-> **STATUS: LOCKED & OFFICIALLY APPROVED (PHASE 05)**  
-> Tanggal Kunci: 30 November 2026  
+> **STATUS: LOCKED & OFFICIALLY APPROVED (PHASE 08C, commit `ec78887`)**
+> Tanggal Kunci: 1 Desember 2026
 > Visual Authority: **Creative Marketing SPV Dashboard v3** (`/preview-dashboard/spv-v3`)  
 > Standar Desain: Desain SPV V3 berbasis shadcn/ui adalah **Single Source of Truth** untuk seluruh aplikasi Creative Marketing Dashboard. Tidak boleh ada eksplorasi visual atau konsep alternatif baru.
 
@@ -34,10 +34,11 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
    - **Tailwind CSS**.
    - **Centralized Light & Dark Theme Tokens** via `data-spv3` di `src/components/spv3/theme.css`.
 3. **Identitas Warna Turkish Blue**:
-   - Brand Utama: `#13C4E9` (`--s3-brand`) pada kedua tema; kandidat Phase 08B menunggu persetujuan visual akhir.
+   - Brand Utama: `#13C4E9` (`--s3-brand`) pada kedua tema; disetujui owner pada Phase 08C.
    - Action / CTA: `#13C4E9` (`--s3-action`) dengan teks gelap `--s3-on-action`; tautan menggunakan `--s3-action-text` yang kontras.
    - Status Semantik: Hijau `#15803d` (Aman/Valid), Oranye `#b45309` (Peringatan/Telat), Merah `#b42318` (Bahaya/Kosong).
    - Seluruh grafik komposisi output memakai palet brand monokromatik dari `#13C4E9` melalui `src/lib/output-composition-colors.ts`. Warna semantik hanya dipakai untuk status yang relevan, bukan segmen grafik komposisi.
+   - Implementasi portabel resmi: `@mrbob/design-system` v1.1.0, `mrbob-web-starter` v1.1.0, dan skill global `mrbob-ui`. Analitik operasional memakai label ringkas dan hanya menampilkan grafik yang membantu keputusan.
 4. **Protokol Visual QC & Pengujian**:
    - Visual QC dilakukan oleh owner bersama ChatGPT; Codex fokus pada implementasi.
    - Revisi UI minor cukup `npm run typecheck`, `git diff --check`, dan satu targeted runtime smoke test. Gunakan output terminal dan laporan singkat.

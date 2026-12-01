@@ -1,12 +1,12 @@
 # Design System SPV v3 (Creative Marketing Dashboard)
 
-> **STATUS: PERMANENT DESIGN SYSTEM LOCK (PHASE 05 — APPROVED)**<br />
+> **STATUS: PERMANENT DESIGN SYSTEM LOCK (PHASE 08C — OWNER APPROVED, portable v1.1.0)**<br />
 > Tanggal Penguncian: 30 November 2026<br />
 > Otoritas Visual: **Creative Marketing SPV Dashboard v3** (`/preview-dashboard/spv-v3`)<br />
 > Katalog Komponen: `/dev/design-system` (khusus lingkungan pengembangan)<br />
 > Visual Baseline: `docs/design-system/baseline/` (Commit Hash: `691412861c1349bdac2fbc55275ebb3f879303c6`)
 
-> **Addendum Phase 08B (menunggu persetujuan visual akhir):** Pemilik menetapkan warna brand kanonikal `#13C4E9`. Tata letak, komponen, dan jenis grafik yang telah disetujui tetap berlaku. Token dan rail bersama di bawah ini mencerminkan kandidat terbaru untuk tinjauan visual.
+> **Final Lock Phase 08C (disetujui owner):** Commit Dashboard `ec78887` menetapkan brand kanonikal `#13C4E9`, rail tinggi penuh, layout fluid, dan palet komposisi monokromatik. Implementasi portabel disinkronkan ke `@mrbob/design-system` v1.1.0 serta `mrbob-web-starter` v1.1.0.
 
 ---
 
