@@ -39,13 +39,18 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
    - Status Semantik: Hijau `#15803d` (Aman/Valid), Oranye `#b45309` (Peringatan/Telat), Merah `#b42318` (Bahaya/Kosong).
    - Seluruh grafik komposisi output memakai palet brand monokromatik dari `#13C4E9` melalui `src/lib/output-composition-colors.ts`. Warna semantik hanya dipakai untuk status yang relevan, bukan segmen grafik komposisi.
    - Implementasi portabel resmi: `@mrbob/design-system` v1.1.0, `mrbob-web-starter` v1.1.0, dan skill global `mrbob-ui`. Analitik operasional memakai label ringkas dan hanya menampilkan grafik yang membantu keputusan.
-4. **Protokol Visual QC & Pengujian**:
+4. **Density & Proportion — Aturan Utama UI (owner approved, Phase 09F)**:
+   - Hindari blank space berlebihan: ukuran container mengikuti isi, jangan menambah tinggi/ruang kosong hanya untuk dekorasi. Semua elemen terkait harus berdekatan, mudah dipindai, dan proporsional.
+   - Kelompokkan metrik sejenis dalam satu strip compact bila lebih efisien; gunakan container terpisah untuk metrik berbeda. Panel satu baris harus stretch dan sama tinggi, dengan isi terpusat vertikal. Jangan memaksa banyak donut atau kartu terpisah jika angka saja sudah cukup.
+   - Default gap elemen terkait 6–12px, padding compact 10–16px (sesuaikan isi dan aksesibilitas); hindari justify-between tanpa batas untuk pasangan angka/visual. Desktop fluid, mobile responsif tanpa overflow halaman; jangan mengorbankan keterbacaan atau target sentuh.
+   - Owner harus melihat prototype visual langsung untuk perubahan layout yang memerlukan ACC; hindari penjelasan panjang sebagai pengganti prototype. Pertahankan workflow, data, dan logika existing kecuali ada izin eksplisit.
+5. **Protokol Visual QC & Pengujian**:
    - Visual QC dilakukan oleh owner bersama ChatGPT; Codex fokus pada implementasi.
    - Revisi UI minor cukup `npm run typecheck`, `git diff --check`, dan satu targeted runtime smoke test. Gunakan output terminal dan laporan singkat.
    - Jangan jalankan full regression, production build, full browser matrix, atau screenshot otomatis kecuali diperlukan karena risiko perubahan atau diminta owner. Jangan ulang audit yang sudah selesai dan jangan baca file yang tidak relevan.
    - Pengujian keamanan dan business logic tetap wajib jika bagian tersebut terdampak.
    - Full QA dilakukan pada milestone dan sebelum production release, termasuk desktop 1920px/1440px/1280px, mobile 360px/390px/430px, serta tema terang dan gelap.
-5. **Integritas Bisnis & Keamanan Data**:
+6. **Integritas Bisnis & Keamanan Data**:
    - Dilarang mengubah rumus KPI resmi aplikasi (`src/lib/dashboard.ts`, `src/lib/skor.ts`, `src/lib/kpi.ts`).
    - Dilarang memodifikasi skema basis data, kebijakan RLS, atau autentikasi Supabase saat melakukan pekerjaan frontend tanpa izin eksplisit.
    - Dilarang melakukan `git reset --hard` atau `git merge` ke branch `main`.
