@@ -97,8 +97,10 @@ export function AppShell({
         destination = "/preview-dashboard/request-v3";
       } else if (isPreview && href === "/kalender") {
         destination = "/preview-dashboard/calendar-v3";
+        if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
       } else if (isPreview && href === "/naskah") {
         destination = "/preview-dashboard/scripts-v3";
+        if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
       } else if (isPreview && href === "/target-mingguan") {
         destination = "/preview-dashboard/weekly-target-v3";
         if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";

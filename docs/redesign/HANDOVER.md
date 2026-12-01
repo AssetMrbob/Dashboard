@@ -225,3 +225,9 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Editor preview memakai BlockNote dan format JSON blok yang sama. Alias slash Bahasa Indonesia/Inggris serta Code diaktifkan. Draft dari template, autosave, komentar berjangkar, balasan, dan resolve hanya tersimpan di browser; tidak ada upload atau write Supabase di preview. Penyalinan naskah kini mencakup isi blok, bukan hanya judul.
 - Komentar hardcoded pada editor produksi dihapus; teks UI tidak lagi mengklaim komentar langsung terkirim. Handler autosave naskah produksi tetap ada. Usulan skema, RLS, dan integrasi komentar tim dicatat di `PHASE-09E-COMMENTS-INTEGRATION.md`; komentar belum sampai ke tim sampai integrasi itu diotorisasi dan selesai.
 - Belum ada migrasi database, perubahan RLS/auth, perubahan route produksi lain, merge, atau deploy. Visual QC oleh owner bersama ChatGPT; pemeriksaan teknis tercatat pada commit fase ini.
+
+### Data contoh untuk QC Phase 09E
+
+- Setelah login dengan sesi resmi, buka `/preview-dashboard/calendar-v3?mode=fixture`, `/preview-dashboard/scripts-v3?mode=fixture`, atau editor `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture`. Tambahkan `&tema=gelap` untuk tema gelap.
+- Fixture Desember 2026 menampilkan contoh lintas platform, tahap produksi, PIC/pembuat, dan naskah BlockNote. Editor contoh `fixture-ig-reels` berisi komentar berjangkar serta balasan; tombol selesai/buka kembali hanya menyimpan perubahan di browser.
+- Mode fixture dipilih eksplisit, tetap terbawa melalui navigasi kalender, scripts, editor, dan draft template. Setelah guard sesi/role, jalur fixture tidak mengambil konten atau profil contoh dari database. ID contoh tidak pernah diteruskan ke kueri konten produksi; unggah tetap nonaktif.

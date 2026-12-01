@@ -18,9 +18,9 @@ const localDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { t
 const localTime = (iso: string) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
 type Filter = "semua" | "draft" | "produksi" | "scheduled" | "published";
 
-export function CalendarPreview({ role, teamSlug, theme, platform, month, today, gridStart, gridEnd, items, unscheduled, people }: {
+export function CalendarPreview({ role, teamSlug, theme, platform, month, today, gridStart, gridEnd, items, unscheduled, people, fixture = false }: {
   role: Role; teamSlug?: string; theme: "light" | "dark"; platform: Platform; month: string; today: string;
-  gridStart: string; gridEnd: string; items: ContentItem[]; unscheduled: ContentItem[]; people: Person[];
+  gridStart: string; gridEnd: string; items: ContentItem[]; unscheduled: ContentItem[]; people: Person[]; fixture?: boolean;
 }) {
   const router = useRouter();
   const [view, setView] = useState<"kalender" | "tabel">("kalender");
@@ -35,7 +35,7 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
   const days = useMemo(() => { const out: string[] = []; for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) out.push(d); return out; }, [gridStart, gridEnd]);
   const who = (id: string | null) => people.find((p) => p.id === id)?.nickname ?? "—";
   const monthLabel = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
-  const nav = (m: string, p = platform) => router.push(`/preview-dashboard/calendar-v3?p=${p}&m=${m}${theme === "dark" ? "&tema=gelap" : ""}`);
+  const nav = (m: string, p = platform) => router.push(`/preview-dashboard/calendar-v3?p=${p}&m=${m}${fixture ? "&mode=fixture" : ""}${theme === "dark" ? "&tema=gelap" : ""}`);
   const shift = (delta: number) => { const d = new Date(`${month}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + delta); nav(d.toISOString().slice(0, 7)); };
   const counts: { key: Filter; label: string; value: number }[] = [
     { key: "semua", label: "Total", value: all.length },
@@ -44,15 +44,15 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
     { key: "scheduled", label: "Terjadwal", value: all.filter((c) => category(c) === "scheduled").length },
     { key: "published", label: "Published", value: all.filter((c) => category(c) === "published").length },
   ];
-  const link = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${theme === "dark" ? "?tema=gelap" : ""}`;
+  const link = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : theme === "dark" ? "?tema=gelap" : ""}`;
   const item = (c: ContentItem) => <Link key={c.id} href={link(c)} className="s3-focus block rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 py-1.5 text-[12px] hover:border-[var(--s3-brand-border)]" title={c.title}>
     <span className="block truncate font-semibold">{c.title}</span><span className="flex items-center gap-1 text-[11px] text-[var(--s3-muted)]">{c.publish_at && localTime(c.publish_at)} <Pill tone={c.content_status === "published" ? "ok" : c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill></span>
   </Link>;
   return <AppShell role={role} teamSlug={teamSlug} activeHref="/kalender" initialTheme={theme}>
-    <PageHeader title="Content Calendar" indicator={<PreviewIndicator>PRATINJAU · BACA SAJA</PreviewIndicator>} />
+    <PageHeader title="Content Calendar" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
     <div className="flex flex-wrap items-center gap-2">
       {PLATFORMS.map((p) => <Button key={p} variant={p === platform ? "primary" : "secondary"} size="sm" onClick={() => nav(month, p)}>{PLATFORM_LABEL[p]}</Button>)}
-      <Link href={`/preview-dashboard/scripts-v3${theme === "dark" ? "?tema=gelap" : ""}`} className="ml-auto text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Scripts →</Link>
+      <Link href={`/preview-dashboard/scripts-v3${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : theme === "dark" ? "?tema=gelap" : ""}`} className="ml-auto text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Scripts →</Link>
     </div>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">{counts.map((x) => <button key={x.key} type="button" aria-pressed={filter === x.key} onClick={() => setFilter(filter === x.key ? "semua" : x.key)} className={`s3-focus s3-surface min-h-24 p-4 text-left ${filter === x.key ? "ring-2 ring-[var(--s3-brand)]" : ""}`}><span className="block text-[12px] text-[var(--s3-muted)]">{x.label}</span><strong className="s3-tnum text-[26px]">{x.value}</strong></button>)}</div>
     <section className="s3-surface p-4 sm:p-5">

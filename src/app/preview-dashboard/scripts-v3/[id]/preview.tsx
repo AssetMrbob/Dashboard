@@ -17,8 +17,8 @@ type Reply = { id: string; author: string; authorId: string; text: string; at: s
 type Comment = { id: string; blockId: string; quote: string; author: string; authorId: string; text: string; at: string; resolved: boolean; replies: Reply[] };
 type Anchor = { blockId: string; quote: string };
 
-export function ScriptDocumentPreview({ me, teamSlug, item, theme }: { me: Profile; teamSlug?: string; item: ContentItem; theme: "light" | "dark" }) {
-  const canEdit = me.role === "super_admin" || me.role === "leader" || item.created_by === me.id || item.pic_id === me.id;
+export function ScriptDocumentPreview({ me, teamSlug, item, theme, fixture = false }: { me: Profile; teamSlug?: string; item: ContentItem; theme: "light" | "dark"; fixture?: boolean }) {
+  const canEdit = fixture || me.role === "super_admin" || me.role === "leader" || item.created_by === me.id || item.pic_id === me.id;
   const base = `phase09e:${me.id}:${item.id}`;
   const [ready, setReady] = useState(false);
   const [title, setTitle] = useState(item.title);
@@ -45,9 +45,10 @@ export function ScriptDocumentPreview({ me, teamSlug, item, theme }: { me: Profi
         setSaveState("Draft lokal dipulihkan");
       }
       if (savedComments) { const parsed = JSON.parse(savedComments); if (Array.isArray(parsed)) setComments(parsed); }
+      else if (fixture && item.id === "fixture-ig-reels") setComments([{ id: "fixture-review", blockId: "fixture-ig-reels-opening", quote: "Masih takut salah ngomong Inggris? Coba tiga langkah ini di kelas.", author: "Nadia", authorId: "fixture-nadia", text: "Hook sudah kuat. Tolong sebutkan bahwa tips ini cocok untuk pemula agar pesannya lebih jelas.", at: "2026-12-01T10:15:00+07:00", resolved: false, replies: [{ id: "fixture-reply", author: "Ayu", authorId: "fixture-ayu", text: "Siap, saya revisi kalimat pembuka sebelum produksi.", at: "2026-12-01T10:30:00+07:00" }] }]);
     } catch { setSaveState("Draft lokal tidak dapat dibaca"); }
     setReady(true);
-  }, [base, canEdit]);
+  }, [base, canEdit, fixture, item.id]);
 
   const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
     if (!canEdit) return;
@@ -89,9 +90,9 @@ export function ScriptDocumentPreview({ me, teamSlug, item, theme }: { me: Profi
     setReply((prev) => ({ ...prev, [id]: "" }));
   };
   const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${blocksToText(blocks)}`); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
-  const back = `/preview-dashboard/scripts-v3${theme === "dark" ? "?tema=gelap" : ""}`;
+  const back = `/preview-dashboard/scripts-v3${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : theme === "dark" ? "?tema=gelap" : ""}`;
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme}>
-    <PageHeader title="Script Editor" indicator={<PreviewIndicator>PRATINJAU · DRAFT & KOMENTAR LOKAL</PreviewIndicator>} />
+    <PageHeader title="Script Editor" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH · DRAFT & KOMENTAR LOKAL" : "PRATINJAU · DRAFT & KOMENTAR LOKAL"}</PreviewIndicator>} />
     <div className="flex flex-wrap items-center justify-between gap-3"><Link href={back} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--s3-action-text)]"><ArrowLeft className="size-4" /> Semua scripts</Link><Button size="sm" variant="secondary" onClick={copy}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? "Disalin" : "Salin seluruh isi"}</Button></div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
       <article className="s3-surface min-w-0 p-5 sm:p-8"><div className="mx-auto max-w-[820px]">
