@@ -75,6 +75,14 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen
 
 ## 04. Varian Kartu Metrik & Penyelarasan Vertikal
 
+### Aturan utama: Compact & Proportional (Owner ACC, Phase 09F)
+- Minimalkan blank space yang tidak memiliki fungsi; tinggi panel mengikuti isi, elemen terkait berdekatan, dan komposisi proporsional. Jangan menambah dekorasi atau visual repetitif untuk memenuhi ruang.
+- Untuk halaman operasional, gunakan satu container strip berisi angka status sejenis, tanpa donut berulang. Metrik kualitas berbeda boleh memiliki container tersendiri. Panel sejajar harus stretch sama tinggi, isi rata tengah vertikal, tanpa menambah tinggi hanya untuk visual.
+- Gunakan gap 6–12px untuk pasangan label/angka/visual dan padding compact 10–16px sebagai titik awal; ukuran mengikuti kebutuhan isi, aksesibilitas, serta breakpoint. Hindari penyebaran angka dan grafik ke ujung kartu tanpa pembatas lebar. Tetap gunakan token SPV v3 dan kontrol shared; mobile tanpa overflow halaman.
+- Referensi yang telah disetujui owner: QC summary dengan empat angka status dalam satu strip, divider vertikal, serta kartu nilai revisi terpisah dengan label di kiri dan satu radial ring di kanan. Dua container sama tinggi desktop. Ditolak hanya disembunyikan dari ringkasan, bukan dihapus dari workflow.
+- Untuk perubahan tata letak yang memerlukan persetujuan, tampilkan prototype visual secara langsung; jangan mengganti prototype dengan uraian panjang.
+
+
 ### Penyelarasan Vertikal (Vertical Centering)
 - Wadah kartu mengadopsi `flex min-h-[112px] items-center justify-between gap-3 p-4`.
 - Teks label dan nilai numerik diatur dalam kontainer `flex flex-col justify-center` dengan margin seimbang.
