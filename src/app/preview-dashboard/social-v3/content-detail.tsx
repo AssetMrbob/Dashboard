@@ -21,16 +21,20 @@ function MetricStrip({data,primary=false}:{data:{label:string;value:string;good?
   return <div className={"grid min-w-0 gap-y-2 "+cols}>{data.map(d=><div key={d.label} className="min-w-0 px-2 text-center"><span className="block text-[12px] leading-snug text-[var(--s3-muted)]">{d.label}</span><strong className={"s3-tnum mt-0.5 block break-words font-semibold leading-tight "+(primary?"text-[25px]":"text-[18px]")} style={{color:d.good===undefined?"var(--s3-text)":d.good?"var(--s3-ok)":"var(--s3-warn)"}}>{d.value}</strong></div>)}</div>;
 }
 const currentColor="var(--s3-brand)";
-const averageColor="var(--s3-social-purple, #9B82EF)";
+const averageColor="var(--s3-warn, #F5B754)";
 function Comparison({row}:{row:Compare}){
   const display=(v:number|null)=>v==null?"—":row.unit==="%"?pct(v):fmt(v,row.unit?1:0)+(row.unit??"");
-  const max=Math.max(1,row.value??0,row.baseline??0);
+  // Relative share of the two values: equal values meet in the center.
+  const actual=row.value===null?null:Math.max(0,row.value);
+  const average=row.baseline===null?null:Math.max(0,row.baseline);
+  const total=actual!==null&&average!==null?actual+average:null;
+  const actualShare=total!==null&&total>0&&actual!==null?actual/total*100:null;
   const diff=row.value!=null&&row.baseline!=null&&row.baseline>0?(row.value/row.baseline-1)*100:null;
   const good=diff===null?undefined:row.lowerBetter?diff<=0:diff>=0;
   return <div className="space-y-1.5 border-t border-[var(--s3-border)] py-2 first:border-t-0">
     <div className="flex min-w-0 items-baseline justify-between gap-2"><span className="text-[13px] font-semibold">{row.label}</span><span className="s3-tnum shrink-0 text-[12px] font-semibold" style={{color:good===undefined?"var(--s3-muted)":good?"var(--s3-ok)":"var(--s3-bad)"}}>{diff===null?"—":(diff>0?"+":"")+fmt(diff,1)+"%"}</span></div>
     <div className="flex items-center justify-between gap-2"><strong className="s3-tnum text-[16px] font-semibold" style={{color:currentColor}}>{display(row.value)}</strong><strong className="s3-tnum text-[16px] font-semibold" style={{color:averageColor}}>{display(row.baseline)}</strong></div>
-    <div className="space-y-[3px]" aria-label={"Konten ini "+display(row.value)+", rata-rata "+display(row.baseline)}>{[{v:row.value,c:currentColor},{v:row.baseline,c:averageColor}].map((m,i)=><div key={i} className="h-[5px] overflow-hidden rounded-full bg-[var(--s3-nested)]">{m.v!==null&&<div className="h-full rounded-full" style={{background:m.c,width:Math.max(0,m.v)/max*100+"%"}}/>}</div>)}</div>
+    <div className="relative flex h-2.5 overflow-hidden rounded-full bg-[var(--s3-nested)]" role="img" aria-label={"Konten ini "+display(row.value)+", rata-rata "+display(row.baseline)} title={actualShare===null?"Pembanding tidak tersedia atau keduanya nol":"Konten ini "+fmt(actualShare,1)+"% · Rata-rata "+fmt(100-actualShare,1)+"% dari jumlah kedua nilai"}>{actualShare!==null&&<><span className="h-full shrink-0" style={{width:actualShare+"%",background:currentColor}}/><span className="h-full flex-1" style={{background:averageColor}}/><span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[var(--s3-text)] opacity-40"/></>}</div>
   </div>;
 }
 function InteractionDonut({parts,total}:{parts:{label:string;value:number;color:string}[];total:number}){
@@ -82,9 +86,9 @@ export function ContentDetail({row,item,metric,info,peers,ig,period}:{row:BarisK
   const meta=[["Platform",ig?"Instagram":"TikTok"],["Format",row.formatLabel],["Tanggal & jam publikasi",when(row.publishAt)],["PIC",row.pic||"—"],["Pillar",item?.pillar||row.pillar||"—"],["Talent",item?.talent||row.talent||"—"],["Status publikasi",row.publicationStatus||item?.content_status||"—"],["Sumber metrik",m?.sumber==="api"?"Sinkronisasi API":m?.sumber==="manual"?"Input manual":m?.sumber||"—"],["Metrik diperbarui",when(metric?.fetched_at||metric?.updated_at)],["Status KPI",row.dikecualikan?"Dikecualikan":m&&m.views>0?"Masuk perhitungan":"Belum terukur"],["Alasan pengecualian",info?.alasan||"—"],["Viral",m?m.viral?"Ya":"Tidak ditandai":"—"]];
   const insightTitle=!m||m.views<=0?"Data belum cukup":viewMultiple===null?"Ringkasan performa":viewMultiple<1&&!erPass?"Performa di bawah rata-rata":viewMultiple>=1&&erPass?"Distribusi dan engagement kuat":viewMultiple<1?"Engagement baik, distribusi perlu ditingkatkan":"Distribusi baik, engagement perlu ditingkatkan";
   return <div className="space-y-4">
-    <div className="grid min-w-0 items-center gap-3 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    <div className="min-w-0 space-y-3">
       <div className="flex min-w-0 items-center gap-3"><ContentThumb src={row.thumb} fallbackSrc={row.fallbackThumb} title={row.title} reels={video} large/><div className="min-w-0 flex-1 space-y-1"><h3 className="break-words text-[16px] font-bold leading-snug sm:text-[19px]">{row.title}</h3><p className="text-[12px] text-[var(--s3-muted)]">{row.formatLabel} · {when(row.publishAt)}</p><div className="flex flex-wrap items-center gap-2"><ContentSourceLink url={row.url}/>{row.dikecualikan&&<span className="text-[11px] font-semibold text-[var(--s3-warn)]">Di luar KPI</span>}</div></div></div>
-      {m?<div className="rounded-xl bg-[var(--s3-nested)] px-2 py-3"><MetricStrip data={allMetrics.slice(0,4)} primary/></div>:<p className="rounded-xl bg-[var(--s3-nested)] p-3 text-sm text-[var(--s3-muted)]">Belum ada metrik tersimpan.</p>}
+      {m?<div className="w-full rounded-xl bg-[var(--s3-nested)] px-2 py-3"><MetricStrip data={allMetrics.slice(0,4)} primary/></div>:<p className="rounded-xl bg-[var(--s3-nested)] p-3 text-sm text-[var(--s3-muted)]">Belum ada metrik tersimpan.</p>}
     </div>
     <div className="rounded-xl bg-[var(--s3-nested)] p-3"><div className="flex items-center gap-2"><Zap className="size-4 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[15px] font-bold">{insightTitle}</h3></div><p className="mt-1.5 text-[13px] leading-relaxed">{summary}{m&&m.views>0&&m.comments===0&&m.shares===0?" Belum ada komentar atau share yang tercatat.":""}</p></div>
     {m&&<div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-0">
@@ -93,7 +97,7 @@ export function ContentDetail({row,item,metric,info,peers,ig,period}:{row:BarisK
         {n>0?<><div className="grid grid-cols-2 gap-2">{[{label:"Ranking Views",rank:viewRank},{label:"Ranking ER",rank:erRank}].map(d=><div key={d.label} className="rounded-xl bg-[var(--s3-nested)] p-2.5 text-center"><span className="text-[12px] text-[var(--s3-muted)]">{d.label}</span><strong className="s3-tnum block text-[24px] font-semibold leading-tight" style={{color:d.rank===null?"var(--s3-text)":d.rank===1?"var(--s3-ok)":d.rank>=(n+1)*.75?"var(--s3-bad)":"var(--s3-text)"}}>{d.rank===null?"—":d.rank+"/"+(n+1)}</strong></div>)}</div>
         <div className="flex flex-wrap items-center gap-3 text-[12px] font-medium"><span className="flex items-center gap-1.5" style={{color:currentColor}}><span className="size-2 rounded-full" style={{background:currentColor}}/>Konten ini</span><span className="flex items-center gap-1.5" style={{color:averageColor}}><span className="size-2 rounded-full" style={{background:averageColor}}/>Rata-rata</span><span className="ml-auto text-[11px] text-[var(--s3-muted)]">Selisih</span></div>
         <div>{compare.map(c=><Comparison key={c.label} row={c}/>)}</div>
-        <p className="text-[11px] leading-snug text-[var(--s3-muted)]">{n} konten sejenis sebagai pembanding · Median views {fmt(medViews)} · Target ER {pct(TARGET_ER)}.</p></>:<p className="text-[12px] text-[var(--s3-muted)]">Belum ada pembanding sejenis. Ranking dan rata-rata belum tersedia.</p>}
+        <p className="text-[11px] leading-snug text-[var(--s3-muted)]">{n} konten sejenis sebagai pembanding · Median views {fmt(medViews)} · Target ER {pct(TARGET_ER)}. Bar menunjukkan proporsi relatif kedua nilai; titik tengah berarti setara.</p></>:<p className="text-[12px] text-[var(--s3-muted)]">Belum ada pembanding sejenis. Ranking dan rata-rata belum tersedia.</p>}
       </section>
       <section className="min-w-0 space-y-3 border-t border-[var(--s3-border)] pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
         <h3 className="text-[16px] font-bold">Interaksi</h3>
