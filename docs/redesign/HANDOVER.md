@@ -258,3 +258,10 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - CSS token scoped ke `.performa-v3`, dropdown periode shared Select, kartu utama SPV v3. Menu split bersifat opt-in preview; halaman produksi dan integrasi Metricool tidak berubah.
 - Catatan: sebagian insight dan jam tayang ringkas pada source lama adalah teks aturan/hardcoded, bukan output AI atau pengukuran dinamis; verifikasi data waktu tayang via heatmap existing. Integrasi AI Phase 10 terpisah.
 - Typecheck, runtime visual QC light/dark dan mobile belum dijalankan pada Mac owner. Tidak ada klaim QA lulus.
+
+### Phase 09G — Revisi density dan chart (owner ACC)
+- Overview empat metrik disatukan dalam satu strip compact, area chart Recharts, ringkasan insight + modal detail, target dan waktu tayang disandingkan dengan Top Content.
+- Adapter preview `social-v3/charts.tsx` memakai shadcn ChartContainer dan Recharts ComposedChart, DonutChart serta SimpleBarChart; mempertahankan seri asli, nilai null, sumbu ganda, target, tooltip dan tabel angka. Komponen tambahan preview memakai adapter sama. Heatmap tetap menggunakan matriks data existing.
+- Content list preview memakai shared Select/Input/Button, sorting dan filter existing; data dan aksi produksi tidak diubah. Sidebar preview menggunakan SVG brand monochrome lokal, tanpa dependensi Flaticon/CDN atau export ikon brand Lucide.
+- Insight aktual Phase 10 belum tersambung; ringkasan saat ini deterministik, interpretasi lama tersedia dengan penanda di modal. Waktu posting ringkas diturunkan dari fungsi waktuPosting existing.
+- Typecheck dan smoke test setelah revisi belum dijalankan di lingkungan lokal. Visual QC menunggu owner.
