@@ -722,7 +722,7 @@ export function PerformaPreview({
                 <Button variant="ghost" size="sm" onClick={()=>switchTab(selectedOverviewMetric==="followers"?"follower":"konten")}>Buka detail <ArrowRight className="size-3.5"/></Button>
               </div>
               {selectedOverviewMetric==="reach"&&<GrafikWaktu label="Tren views dan reach harian" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[{nama:"Views",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"views")},...(ig?[{nama:"Reach",warna:"var(--s3-social-purple)",jenis:"garis" as const,nilai:kol(hari,"reach")}]:[])]}/>}
-              {selectedOverviewMetric==="followers"&&<GrafikWaktu label="Gain, Loss dan Net followers per tanggal" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[
+              {selectedOverviewMetric==="followers"&&<GrafikWaktu label="Gain dan Loss followers per tanggal; Net tersedia pada tooltip" tooltipOnly={["Net"]} x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[
                 {nama:"Gain",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"gained"),format:n=>plus(n)},
                 {nama:"Loss",warna:"var(--s3-bad)",jenis:"garis",nilai:kol(hari,"lost"),format:n=>n===0?"0":"−"+fmt(Math.abs(n))},
                 {nama:"Net",warna:"var(--s3-ok)",jenis:"garis",nilai:kol(hari,"net"),format:n=>plus(n)}
@@ -990,7 +990,8 @@ export function PerformaPreview({
             }
           >
             <GrafikWaktu
-              label="Grafik garis followers masuk dan keluar per hari"
+              label="Grafik garis followers masuk dan keluar per hari; Net tersedia pada tooltip"
+              tooltipOnly={["Net"]}
               x={x}
               judulTitik={xLengkap}
               tinggi={320}
