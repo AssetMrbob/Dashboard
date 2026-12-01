@@ -75,7 +75,6 @@ import type { InboxItem } from "@/app/(app)/performa-clean/page.tsx";
 import { BatangBaris, Donat, GrafikWaktu, angka, ringkas, type Seri } from "./charts";
 import {
   CapaianPic,
-  StoryVsFollower,
   TargetFollower,
   TargetLikes,
   WaktuPosting,
@@ -189,41 +188,14 @@ function StatCardTarget({
   targetLabel?: string;
   color?: string;
 }) {
-  return (
-    <div className="s3-surface px-3 py-2 min-w-0 flex flex-col gap-1">
-      {/* 1. Judul: Baris penuh, tidak tertutup atau terpotong */}
-      <div className="text-xs font-bold text-muted leading-snug">
-        {label}
-      </div>
-
-      {/* 2. Angka Utama */}
-      <div className="text-[21px] sm:text-[24px] leading-tight font-semibold text-main tabular-nums break-words" style={color ? { color } : undefined}>
-        {value}
-      </div>
-
-      {/* 3. Presentase Target & Subtext */}
-      <div className="space-y-1">
-        {pctTarget !== undefined && pctTarget !== null && (
-          <div>
-            <span
-              className={clsx(
-                "inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-md border tabular-nums",
-                pctTarget >= 100
-                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                  : pctTarget >= 70
-                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                  : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
-              )}
-              title={targetLabel ? `Target: ${targetLabel}` : undefined}
-            >
-              {pctTarget}% target
-            </span>
-          </div>
-        )}
-        {subtext && <div className="text-[11px] text-muted leading-tight">{subtext}</div>}
-      </div>
+  return <div className="s3-surface min-w-0 px-2 py-2 text-center">
+    <div className="text-[11px] font-medium text-muted">{label}</div>
+    <div className="mt-1 flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-0.5">
+      <strong className="s3-tnum text-[21px] font-semibold leading-tight" style={color?{color}:undefined}>{value}</strong>
+      {pctTarget!=null&&<span title={targetLabel} className="s3-tnum text-[11px] font-semibold" style={{color:pctTarget>=100?"var(--s3-ok)":pctTarget>=70?"var(--s3-warn)":"var(--s3-bad)"}}>{pctTarget}%</span>}
     </div>
-  );
+    {subtext&&<div className="mt-0.5 text-[10px] text-muted">{subtext}</div>}
+  </div>;
 }
 
 type InsightEntry={title:string;summary:string;context:string;finding:string;action:string;metrics?:{label:string;value:string;status?:"positif"|"perhatian"|"netral"}[];tone?:"ok"|"warn"|"bad"|"brand"};
@@ -372,7 +344,7 @@ export function PerformaPreview({
           format: item.format ?? "lainnya",
           publishAt: item.publish_at,
           url: item.post_url,
-          thumb: postInfo[item.id]?.thumb ?? null,
+          thumb: postInfo[item.id]?.thumb || item.thumbnail_url || null,
           views: m?.views ?? 0,
           reach: m?.reach ?? 0,
           likes: m?.likes ?? 0,
@@ -586,7 +558,7 @@ export function PerformaPreview({
         formatLabel: item.format ? FORMAT_LABEL[item.format] : ig ? "Instagram" : "TikTok",
         publishAt: item.publish_at,
         url: item.post_url,
-        thumb: postInfo[item.id]?.thumb ?? null,
+        thumb: postInfo[item.id]?.thumb || item.thumbnail_url || null,
         pic: item.pic_id ? memberMap.get(item.pic_id)?.nickname ?? null : null,
         m: m
           ? {
@@ -762,8 +734,8 @@ export function PerformaPreview({
           <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(145px,0.9fr)_minmax(0,3.4fr)]">
             <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-1 lg:grid-rows-4">
               {[
-                {id:"reach" as const,label:"Views konten",value:fmt(totalViews),Icon:Eye},
-                {id:"followers" as const,label:"Followers",value:plus(netGrowth),Icon:Users},
+                {id:"reach" as const,label:"Views KPI",value:fmt(totalViews),Icon:Eye},
+                {id:"followers" as const,label:"Followers",value:plus(r.totalBersih??(followerPeriode.length?netGrowth:null)),Icon:Users},
                 {id:"engagement" as const,label:"Engagement",value:fmt(avgER,2)+"%",Icon:Flame},
                 {id:"konten" as const,label:"Konten",value:fmt(dipakai.length),Icon:Film},
               ].map(m=><button key={m.id} type="button" aria-pressed={selectedOverviewMetric===m.id} onClick={()=>setSelectedOverviewMetric(m.id)} className={clsx("s3-surface s3-focus flex min-w-0 flex-col justify-center gap-1.5 px-3 py-2 text-left transition-colors hover:!bg-[var(--s3-soft)]",selectedOverviewMetric===m.id&&"!border-[var(--s3-brand)] !bg-[var(--s3-soft)]")}>
@@ -773,10 +745,10 @@ export function PerformaPreview({
             </div>
             <Card className="min-w-0 space-y-1.5 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(ig?"Views & Reach akun":"Views akun"):selectedOverviewMetric==="followers"?"Followers":selectedOverviewMetric==="engagement"?"Engagement Rate":"Konten Terbit"}</h3>
+                <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(hari.some(h=>h.views!==null)?(ig?"Views & Reach akun":"Views akun"):"Views konten KPI menurut tanggal terbit"):selectedOverviewMetric==="followers"?"Followers":selectedOverviewMetric==="engagement"?"Engagement Rate":"Konten Terbit"}</h3>
                 <Button variant="ghost" size="sm" onClick={()=>switchTab(selectedOverviewMetric==="followers"?"follower":"konten")}>Buka detail <ArrowRight className="size-3.5"/></Button>
               </div>
-              {selectedOverviewMetric==="reach"&&<GrafikWaktu label="Tren views dan reach harian" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[{nama:"Views",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"views")},...(ig?[{nama:"Reach",warna:"var(--s3-social-purple)",jenis:"garis" as const,nilai:kol(hari,"reach")}]:[])]}/>}
+              {selectedOverviewMetric==="reach"&&(hari.some(h=>h.views!==null)?<GrafikWaktu label="Tren views dan reach harian akun" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[{nama:"Views",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"views")},...(ig?[{nama:"Reach",warna:"var(--s3-social-purple)",jenis:"garis" as const,nilai:kol(hari,"reach")}]:[])]}/>:<GrafikWaktu label="Views konten KPI menurut tanggal publikasi, bukan views akun harian" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Views konten KPI",warna:"var(--s3-brand)",jenis:"garis",nilai:hariKonten.map(h=>{const ks=dipakai.filter(k=>tanggalWib(k.publishAt)===h.date);return ks.length?ks.reduce((n,k)=>n+k.views,0):null;})}]}/> )}
               {selectedOverviewMetric==="followers"&&<GrafikWaktu label="Gain dan Loss followers per tanggal; Net tersedia pada tooltip" tooltipOnly={["Net"]} x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[
                 {nama:"Gain",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"gained"),format:n=>plus(n)},
                 {nama:"Loss",warna:"var(--s3-bad)",jenis:"garis",nilai:kol(hari,"lost"),format:n=>n===0?"0":"−"+fmt(Math.abs(n))},
@@ -793,7 +765,7 @@ export function PerformaPreview({
           ]}/>
           <Card className="min-w-0 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
-            <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
+            <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
             <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p>
           </Card>
           <div className="grid min-w-0 gap-3 lg:grid-cols-2">
@@ -822,7 +794,7 @@ export function PerformaPreview({
         <div className="space-y-3">
           <Card className="min-w-0 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
-            <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
+            <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
             <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p>
           </Card>
 
@@ -910,7 +882,7 @@ export function PerformaPreview({
               label="Followers bersih"
               value={plus(r.totalBersih)}
               subtext={r.totalBersih !== null && r.hariBersih ? `${plus(r.totalBersih / r.hariBersih, 1)} / hari` : undefined}
-              pctTarget={targetPct}
+              pctTarget={ig&&rawTargetPct!==null?Math.round(rawTargetPct*10)/10:null}
               targetLabel="Target Periode"
             />
             <StatCardTarget
@@ -928,8 +900,6 @@ export function PerformaPreview({
             <StatCardTarget
               label="Total Follower"
               value={latestFollower?.followers_count ? angka(latestFollower.followers_count) : "–"}
-              pctTarget={100}
-              targetLabel="Aktif"
             />
             <StatCardTarget
               label="Konten per hari"
@@ -976,8 +946,6 @@ export function PerformaPreview({
           {ig && targetFollower && <TargetFollower followers={followers} platform={platform} periode={{ start: selectedPeriod?.start_date ?? "", end: selectedPeriod?.end_date ?? "" }} target={targetFollower} />}
           {!ig && targetLikes && <TargetLikes konten={dipakai} rentang={{ start: rk?.start ?? "", end: rk?.end ?? "" }} today={today} target={targetLikes} />}
 
-          {/* Story vs Follower Masuk */}
-          {ig && <StoryVsFollower hari={hari} />}
 
           {/* Growth */}
           <div className="grid grid-cols-1 gap-3">
@@ -1066,7 +1034,7 @@ export function PerformaPreview({
             rekomendasi={umurData.length?`Uji 2 variasi angle untuk kelompok ${[...umurData].sort((a,b)=>b.nilai-a.nilai)[0].label}: konteks studi/karier dan percakapan praktis. Bandingkan ER dan share per 1.000 views sebelum memilih angle. Jangan simpulkan konversi hashtag tanpa data.`:"Sinkronkan demografi sebelum mengubah segmentasi konten."}
           />
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 items-start xl:grid-cols-2 gap-3">
             <Kartu judul="Gender" keterangan={umurGender.tanggal ? `Data ${tgl(umurGender.tanggal)}` : undefined}>
               <Donat label="Diagram gender penonton" satuan="akun" data={totalUG ? genderData : []} />
             </Kartu>
