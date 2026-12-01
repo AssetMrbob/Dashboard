@@ -238,58 +238,21 @@ function AiSectionInsight({
   rekomendasi: string;
   metrikKunci?: { label: string; value: string; status?: "positif" | "perhatian" | "netral" }[];
 }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface p-3 sm:p-4 space-y-3.5 shadow-xs">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-line">
-        <div className="flex items-center gap-2">
-          <div className="size-6 rounded-lg bg-[var(--s3-soft)] text-[var(--s3-action-text)] grid place-items-center shrink-0">
-            <Sparkles className="size-3.5" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--s3-action-text)]">{badge}</span>
-            <span className="size-1 rounded-full bg-[var(--s3-brand)]" />
-            <h3 className="text-xs sm:text-sm font-bold text-main">{judul}</h3>
-          </div>
-        </div>
-
-        {metrikKunci && metrikKunci.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            {metrikKunci.map((m) => (
-              <div key={m.label} className="rounded-lg bg-sunken border border-line px-2.5 py-1 text-right">
-                <span className="text-[9px] text-muted block uppercase font-bold">{m.label}</span>
-                <span
-                  className={clsx(
-                    "text-xs font-semibold tabular-nums",
-                    m.status === "positif" ? "text-emerald-500" : m.status === "perhatian" ? "text-amber-500" : "text-main"
-                  )}
-                >
-                  {m.value}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+  const [open,setOpen]=useState(false);
+  return <>
+    <Card className="flex min-w-0 flex-wrap items-center gap-2.5 px-3 py-2.5 sm:px-4">
+      <Sparkles className="size-5 shrink-0 text-[var(--s3-action-text)]"/>
+      <div className="min-w-0 flex-1"><span className="block text-[11px] font-medium text-[var(--s3-action-text)]">Insight · {badge}</span><h3 className="text-[13px] font-semibold">{judul}</h3></div>
+      <Button variant="secondary" size="sm" onClick={()=>setOpen(true)}>Detail <ArrowUpRight className="size-3.5"/></Button>
+    </Card>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent open={open} title={judul} description="Insight existing berbasis aturan; interpretasi belum diverifikasi oleh AI.">
+      {metrikKunci?.length ? <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{metrikKunci.map(m=><Card key={m.label} className="p-3"><span className="text-xs text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[20px] font-semibold" style={{color:m.status==="positif"?"var(--s3-ok)":m.status==="perhatian"?"var(--s3-warn)":"var(--s3-text)"}}>{m.value}</strong></Card>)}</div>:null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Card className="p-4"><h3 className="mb-2 text-[16px] font-bold">Diagnosis existing</h3><p className="text-[13px] leading-relaxed">{kenapa}</p></Card>
+        <Card className="p-4"><h3 className="mb-2 text-[16px] font-bold">Rekomendasi aksi</h3><p className="text-[13px] leading-relaxed">{rekomendasi}</p></Card>
       </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-0.5">
-        <div className="rounded-xl bg-sunken/60 p-3.5 border border-line space-y-1">
-          <span className="text-[10px] font-bold text-muted uppercase tracking-wider flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-amber-400" />
-            Kenapa Naik / Turun? (Diagnosis)
-          </span>
-          <p className="text-xs text-main leading-relaxed">{kenapa}</p>
-        </div>
-
-        <div className="rounded-xl bg-sunken/60 p-3.5 border border-line space-y-1">
-          <span className="text-[10px] font-bold text-[var(--s3-action-text)] uppercase tracking-wider flex items-center gap-1.5">
-            <Sparkles className="size-3" />
-            Rekomendasi Aksi Tim
-          </span>
-          <p className="text-xs text-main leading-relaxed">{rekomendasi}</p>
-        </div>
-      </div>
-    </div>
-  );
+    </DialogContent></Dialog>
+  </>;
 }
 
 export function PerformaPreview({
