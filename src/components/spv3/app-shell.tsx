@@ -72,7 +72,7 @@ export function AppShell({
         "Target KPI": "/target-kpi",
       };
       const navItem = typeof item === "string"
-        ? getRoleNavItems(role, teamSlug).mainItems.find((entry) => entry.href === mobileHref[item])
+        ? getRoleNavItems(role, teamSlug, isPreview).mainItems.find((entry) => entry.href === mobileHref[item])
         : item;
       const href = navItem?.href;
       if (!href) return;
@@ -102,6 +102,8 @@ export function AppShell({
       } else if (isPreview && href === "/qc") {
         destination = "/preview-dashboard/qc-v3";
         if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
+      } else if (isPreview && href.startsWith("/performa-clean?platform=")) {
+        destination = `/preview-dashboard/social-v3?${href.split("?")[1]}`;
       } else if (isPreview && href === "/kalender") {
         destination = "/preview-dashboard/calendar-v3";
         if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
@@ -121,12 +123,12 @@ export function AppShell({
   );
 
   const navGroups = React.useMemo(() => {
-    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug);
+    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, isPreview);
     return [
       { title: "Halaman Utama & Kinerja", items: mainItems },
       { title: "Perencanaan & Dokumen", items: moreItems },
     ];
-  }, [role, teamSlug]);
+  }, [role, teamSlug, isPreview]);
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -141,6 +143,7 @@ export function AppShell({
             role={role}
             teamSlug={teamSlug}
             activeHref={activeHref}
+            splitSocial={isPreview}
             dark={dark}
             onTheme={toggleTheme}
             onNav={handleNav}
