@@ -6,8 +6,6 @@ import {
   CalendarDays,
   ShieldCheck,
   ChartNoAxesCombined,
-  Images,
-  Video,
   Users,
   BadgeCheck,
   Trophy,
@@ -18,6 +16,7 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react";
+import { InstagramMark, TikTokMark } from "@/components/spv3/social-icons";
 import type { Role } from "@/lib/types";
 
 export type NavItemDef = {
@@ -70,8 +69,8 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
     mainItems.push({ href: "/qc", label: "Quality Control", icon: ShieldCheck });
     if (isSosmed) {
       if (splitSocial) {
-        mainItems.push({ href: "/performa-clean?platform=instagram", label: "Performa Instagram", icon: Images });
-        mainItems.push({ href: "/performa-clean?platform=tiktok", label: "Performa TikTok", icon: Video });
+        mainItems.push({ href: "/performa-clean?platform=instagram", label: "Performa Instagram", icon: InstagramMark });
+        mainItems.push({ href: "/performa-clean?platform=tiktok", label: "Performa TikTok", icon: TikTokMark });
       } else mainItems.push({ href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined });
     }
     mainItems.push({ href: "/anggota", label: "Anggota", icon: Users });
