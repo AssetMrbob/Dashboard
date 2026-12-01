@@ -110,13 +110,13 @@ function PilUrut({ label, k, sort, onSort, className }: { label: string; k: stri
   );
 }
 
-function Gambar({ src, reels }: { src: string | null; reels: boolean }) {
+export function ContentThumb({ src, reels }: { src: string | null; reels: boolean }) {
   const [rusak, setRusak] = useState(false);
   const Ikon = reels ? Video : Images;
   return (
     <div className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-surface">
       {src && !rusak ? (
-        <Image src={src} alt="" fill sizes="64px" className="object-cover" onError={() => setRusak(true)} />
+        <Image src={src} alt="" fill sizes="40px" unoptimized className="object-cover" onError={() => setRusak(true)} />
       ) : (
         <Ikon className="size-5 text-muted" aria-hidden />
       )}
@@ -218,7 +218,7 @@ export function DaftarKonten({
               {tabel.sorted.map(b=><tr key={b.id} className={clsx("border-t border-[var(--s3-border)] transition-colors hover:bg-[var(--s3-nested)]",b.dikecualikan&&"bg-[var(--s3-warn-soft)]")}>
                 <td className="px-3 py-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Gambar src={b.thumb} reels={b.format==="reels_video"}/>
+                    <ContentThumb src={b.thumb} reels={b.format==="reels_video"}/>
                     <div className="min-w-0 flex-1">
                       <h3 title={b.title} className="line-clamp-2 max-w-[360px] break-words text-[13px] font-medium leading-snug text-[var(--s3-text)]">{b.title}</h3>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[var(--s3-muted)]">
