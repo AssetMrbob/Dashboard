@@ -111,7 +111,7 @@ function Gambar({ src, reels }: { src: string | null; reels: boolean }) {
   const [rusak, setRusak] = useState(false);
   const Ikon = reels ? Video : Images;
   return (
-    <div className="relative grid h-14 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-surface">
+    <div className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-surface">
       {src && !rusak ? (
         <Image src={src} alt="" fill sizes="64px" className="object-cover" onError={() => setRusak(true)} />
       ) : (
@@ -172,12 +172,11 @@ export function DaftarKonten({
   );
 
   // Lebar kolom sama untuk judul pil dan isi kartu supaya angkanya sejajar.
-  const grid = { "--kolom": `minmax(220px,1fr) 64px repeat(${kolom.length}, minmax(60px,76px)) 112px` } as React.CSSProperties;
+
 
   return (
-    <section id="daftar" aria-label={judul} className={clsx("@container scroll-mt-40 lg:scroll-mt-24 space-y-3 transition-opacity", sibuk && "opacity-60")} style={grid}>
-      <h2 className="flex items-center gap-2.5 text-xl font-semibold text-main">
-        <span aria-hidden className="h-5 w-1.5 rounded-full bg-kobalt" />
+    <section id="daftar" aria-label={judul} className={clsx("@container scroll-mt-40 lg:scroll-mt-24 space-y-3 transition-opacity", sibuk && "opacity-60")}>
+      <h2 className="text-[16px] font-bold text-main">
         {judul} ({tersaring.length === baris.length ? baris.length : `${tersaring.length} dari ${baris.length}`})
       </h2>
 
@@ -201,71 +200,44 @@ export function DaftarKonten({
         <Button variant="secondary" size="md" disabled={!tabel.sort} onClick={()=>tabel.sort&&tabel.toggle(tabel.sort.key)} aria-label="Ubah arah urutan">{tabel.sort?.dir==="asc"?<ArrowUp className="size-4"/>:tabel.sort?.dir==="desc"?<ArrowDown className="size-4"/>:<ChevronsUpDown className="size-4"/>}</Button>
       </div>
 
-      {/* Judul kolom: layar lebar sejajar dengan angka, layar sempit digeser. */}
-      <div className="flex gap-2 overflow-x-auto py-1 @min-[1000px]:grid @min-[1000px]:grid-cols-[var(--kolom)] @min-[1000px]:overflow-visible @min-[1000px]:rounded-2xl @min-[1000px]:border @min-[1000px]:border-line @min-[1000px]:bg-sunken @min-[1000px]:px-3 @min-[1000px]:py-2">
-        {urut("konten", "Konten", "shrink-0 @min-[1000px]:justify-self-start")}
-        {urut("pic", "PIC", "shrink-0")}
-        {kolom.map((k) => urut(k.key, k.label, "shrink-0 @min-[1000px]:px-1"))}
-        <span className="hidden items-center justify-center text-xs font-semibold text-muted @min-[1000px]:flex">Aksi</span>
-      </div>
-
-      {tabel.sorted.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line px-4 py-12 text-center text-sm text-muted">
-          {baris.length ? "Tidak ada konten yang cocok dengan saringan." : kosong}
+      <div className="s3-surface min-w-0 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[980px] border-collapse text-[12px]">
+            <thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]">
+              <tr>
+                <th scope="col" className="min-w-[260px] px-3 py-2 text-left font-medium">{urut("konten","Konten")}</th>
+                <th scope="col" className="px-2 py-2 text-left font-medium">{urut("pic","PIC")}</th>
+                {kolom.map(k=><th key={k.key} scope="col" className="px-2 py-2 text-right font-medium">{urut(k.key,k.label)}</th>)}
+                <th scope="col" className="px-3 py-2 text-right font-medium">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tabel.sorted.map(b=><tr key={b.id} className={clsx("border-t border-[var(--s3-border)] transition-colors hover:bg-[var(--s3-nested)]",b.dikecualikan&&"bg-[var(--s3-warn-soft)]")}>
+                <td className="px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Gambar src={b.thumb} reels={b.format==="reels_video"}/>
+                    <div className="min-w-0 flex-1">
+                      <h3 title={b.title} className="line-clamp-2 max-w-[360px] break-words text-[13px] font-medium leading-snug text-[var(--s3-text)]">{b.title}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[var(--s3-muted)]">
+                        <span className="rounded bg-[var(--s3-soft)] px-1.5 py-0.5 font-medium text-[var(--s3-action-text)]">{b.formatLabel}</span>
+                        <span>{b.publishAt?formatDate(b.publishAt):"—"}</span>
+                        {b.url&&<a href={b.url} target="_blank" rel="noopener noreferrer" className="s3-focus inline-flex items-center gap-0.5 text-[var(--s3-action-text)] hover:underline"><ExternalLink className="size-3"/>Buka</a>}
+                        <span>{b.m?.sumber?.toUpperCase()??"—"}</span>
+                        {b.m?.viral&&<span className="inline-flex items-center gap-0.5 font-medium text-[var(--s3-warn)]"><Flame className="size-3"/>Viral</span>}
+                        {b.dikecualikan&&<span className="font-medium text-[var(--s3-warn)]">Di luar KPI</span>}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-2 py-2 font-medium">{b.pic??strip}</td>
+                {kolom.map(k=><td key={k.key} className="s3-tnum whitespace-nowrap px-2 py-2 text-right font-medium">{k.teks(b)}</td>)}
+                <td className="px-3 py-2"><div className="flex min-w-[102px] flex-wrap items-center justify-end gap-1">{aksi(b)}</div></td>
+              </tr>)}
+              {!tabel.sorted.length&&<tr><td colSpan={kolom.length+3} className="px-3 py-6 text-center text-[12px] text-[var(--s3-muted)]">{baris.length?"Tidak ada konten yang cocok dengan saringan.":kosong}</td></tr>}
+            </tbody>
+          </table>
         </div>
-      ) : (
-        <ul className="space-y-1.5">
-          {tabel.sorted.map((b) => (
-            <li
-              key={b.id}
-              className={clsx(
-                "grid grid-cols-1 gap-3 rounded-xl border bg-surface p-3 @min-[1000px]:grid-cols-[var(--kolom)] @min-[1000px]:items-center @min-[1000px]:gap-2",
-                b.dikecualikan ? "border-dashed border-control" : "border-line"
-              )}
-            >
-              <div className="flex min-w-0 gap-3">
-                <Gambar src={b.thumb} reels={b.format === "reels_video"} />
-                <div className="min-w-0 space-y-1.5">
-                  <h3 className="line-clamp-2 break-words text-sm font-semibold leading-snug text-main">{b.title}</h3>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                    <span className="rounded-full border border-kobalt px-2 py-0.5 font-bold text-kobalt">{b.formatLabel}</span>
-                    {b.publishAt && <span className="font-semibold">{formatDate(b.publishAt)}</span>}
-                    {b.url && (
-                      <a href={b.url} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1 font-bold text-kobalt hover:underline">
-                        <ExternalLink className="size-3" aria-hidden /> Buka
-                      </a>
-                    )}
-                    {b.m?.viral && (
-                      <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold" style={{ color: "var(--c-bahaya)", borderColor: "var(--c-bahaya)" }}>
-                        <Flame className="size-3" aria-hidden /> Viral
-                      </span>
-                    )}
-                    <span className="font-semibold uppercase">{b.m?.sumber ?? "manual"}</span>
-                    {b.dikecualikan && <span className="font-semibold" style={{ color: "var(--c-target)" }}>Dikecualikan dari KPI</span>}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-sm font-bold text-main @min-[1000px]:justify-center">
-                <span className="text-xs font-bold text-muted @min-[1000px]:sr-only">PIC</span>
-                {b.pic ?? strip}
-              </div>
-
-              {/* Layar sempit: kotak angka berlabel. Layar lebar: tiap angka satu kolom. */}
-              <dl className="grid grid-cols-4 gap-2 @min-[1000px]:contents">
-                {kolom.map((k) => (
-                  <div key={k.key} className="rounded-xl bg-sunken px-1 py-2 text-center @min-[1000px]:bg-transparent @min-[1000px]:p-0">
-                    <dt className="text-[11px] font-bold text-muted @min-[1000px]:sr-only">{k.label}</dt>
-                    <dd className="text-[13px] sm:text-sm font-semibold text-main tabular-nums">{k.teks(b)}</dd>
-                  </div>
-                ))}
-              </dl>
-
-              <div className="flex flex-wrap justify-end gap-1.5 @min-[1000px]:flex-col @min-[1000px]:items-stretch">{aksi(b)}</div>
-            </li>
-          ))}
-        </ul>
-      )}
+      </div>
     </section>
   );
 }
