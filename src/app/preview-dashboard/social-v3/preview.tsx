@@ -559,6 +559,7 @@ export function PerformaPreview({
         publishAt: item.publish_at,
         url: item.post_url,
         thumb: postInfo[item.id]?.thumb || item.thumbnail_url || null,
+        fallbackThumb: item.thumbnail_url || null,
         pic: item.pic_id ? memberMap.get(item.pic_id)?.nickname ?? null : null,
         m: m
           ? {
@@ -619,6 +620,20 @@ export function PerformaPreview({
   async function saveMetric() { setModalItem(null); setMsg("Pratinjau UI — metrik tidak disimpan."); }
   async function saveFollower() { setShowFollowerModal(false); setMsg("Pratinjau UI — follower tidak disimpan."); }
   const selectedContent = baris.find(b=>b.id===focusedContent);
+  const uploadSlots=[{label:"00–09",from:0,to:9},{label:"09–12",from:9,to:12},{label:"12–15",from:12,to:15},{label:"15–18",from:15,to:18},{label:"18–24",from:18,to:24}];
+  const uploadColors=["#7896b7","#a38af5","#13c4e9","#efb65f","#5bcf9a"];
+  const uploadDates=hariKonten.map(h=>h.date);
+  const uploadEntries=kontenList.filter(k=>k.format!=="story"&&uploadDates.includes(tanggalWib(k.publishAt)));
+  const uploadCounts=new Map<string,number[]>();
+  const hourFormatter=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",hour:"2-digit",hourCycle:"h23"});
+  for(const item of uploadEntries){
+    const date=tanggalWib(item.publishAt), hour=Number(hourFormatter.format(new Date(item.publishAt)));
+    const index=uploadSlots.findIndex(slot=>hour>=slot.from&&hour<slot.to);
+    if(index<0)continue;
+    const counts=uploadCounts.get(date)??[0,0,0,0,0];
+    counts[index]+=1;uploadCounts.set(date,counts);
+  }
+
   // Report includes published-period content even when excluded from KPI.
   const reportIds = new Set(kontenList.map(k=>k.id));
   const reportRows = baris.filter(b=>reportIds.has(b.id));
@@ -776,11 +791,11 @@ export function PerformaPreview({
             <Card className="min-w-0 space-y-2 p-3">
               <h3 className="text-[16px] font-bold">Content Opportunities</h3>
               {topViews&&<button type="button" onClick={()=>{setFocusedContent(topViews.id);switchTab("konten");}} className="s3-focus flex w-full min-w-0 items-start gap-2 rounded-xl bg-[var(--s3-nested)] p-2 text-left hover:bg-[var(--s3-soft)]">
-                <ContentThumb src={topViews.thumb??null} reels={topViews.format==="reels_video"}/>
+                <ContentThumb src={topViews.thumb??null} fallbackSrc={baris.find(b=>b.id===topViews.id)?.fallbackThumb} title={topViews.title} reels={topViews.format==="reels_video"}/>
                 <span className="min-w-0 flex-1 space-y-0.5"><span className="block text-[10px] font-semibold text-[var(--s3-ok)]">Scale</span><strong className="block truncate text-[12px]" title={topViews.title}>{topViews.title}</strong><span className="block text-[11px] text-muted">{fmt(topViews.views)} views · ER {fmt(topViews.er,2)}%</span><span className="block text-[11px]">Buat 1 sekuel + 1 variasi hook</span></span><ChevronRight className="size-4 shrink-0 self-center"/>
               </button>}
               {topShare&&<button type="button" onClick={()=>{setFocusedContent(topShare.id);switchTab("konten");}} className="s3-focus flex w-full min-w-0 items-start gap-2 rounded-xl bg-[var(--s3-nested)] p-2 text-left hover:bg-[var(--s3-soft)]">
-                <ContentThumb src={topShare.thumb??null} reels={topShare.format==="reels_video"}/>
+                <ContentThumb src={topShare.thumb??null} fallbackSrc={baris.find(b=>b.id===topShare.id)?.fallbackThumb} title={topShare.title} reels={topShare.format==="reels_video"}/>
                 <span className="min-w-0 flex-1 space-y-0.5"><span className="block text-[10px] font-semibold text-[var(--s3-action-text)]">Improve</span><strong className="block truncate text-[12px]" title={topShare.title}>{topShare.title}</strong><span className="block text-[11px] text-muted">{fmt(topShare.skor,1)} share+save / 1.000 {dasarKonten(kontenList)}</span><span className="block text-[11px]">Adaptasi jadi seri materi praktis</span></span><ChevronRight className="size-4 shrink-0 self-center"/>
               </button>}
               {!topViews&&!topShare&&<p className="text-xs text-muted">Belum ada data konten.</p>}
@@ -789,7 +804,7 @@ export function PerformaPreview({
               <div className="flex items-center justify-between gap-2 pb-1"><h3 className="text-[16px] font-bold">Top Content</h3><Button variant="ghost" size="sm" onClick={()=>{setFocusedContent(null);switchTab("konten");}}>Semua konten <ArrowRight className="size-3.5"/></Button></div>
               <div className="divide-y divide-[var(--s3-border)]">
                 {[...urutTerbit].sort((a,b)=>b.views-a.views).slice(0,3).map((item,i)=><button key={item.id} type="button" title={item.title} onClick={()=>{setFocusedContent(item.id);switchTab("konten");window.scrollTo({top:0,behavior:"smooth"});}} className="s3-focus flex w-full min-w-0 items-center gap-2 rounded-md py-2 text-left hover:bg-[var(--s3-soft)]">
-                  <ContentThumb src={item.thumb??null} reels={item.format==="reels_video"}/>
+                  <ContentThumb src={item.thumb??null} fallbackSrc={baris.find(b=>b.id===item.id)?.fallbackThumb} title={item.title} reels={item.format==="reels_video"}/>
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{item.title}</span>
                   <div className="shrink-0 text-right"><strong className="s3-tnum block text-[13px] font-semibold">{fmt(item.views)}</strong><span className="text-[10px] text-[var(--s3-muted)]">Views</span></div>
                   <div className="w-[52px] shrink-0 text-right"><strong className="s3-tnum block text-[13px] font-semibold" style={{color:item.er>=TARGET_ER?"var(--s3-ok)":"var(--s3-text)"}}>{fmt(item.er,1)}%</strong><span className="text-[10px] text-[var(--s3-muted)]">ER</span></div>
@@ -853,7 +868,7 @@ export function PerformaPreview({
             <DialogContent open={Boolean(selectedContent)} title="Detail konten" size="lg">
               {selectedContent && <div className="space-y-3">
             <div className="min-w-0">
-              <div className="min-w-0"><p className="break-words text-[13px] font-medium">{selectedContent.title}</p><p className="text-[12px] text-muted">{selectedContent.formatLabel} · {tgl(selectedContent.publishAt)} · PIC: {selectedContent.pic ?? "—"}{selectedContent.pillar ? ` · Pillar: ${selectedContent.pillar}` : ""}{selectedContent.talent ? ` · Talent: ${selectedContent.talent}` : ""}{selectedContent.publicationStatus ? ` · ${selectedContent.publicationStatus}` : ""}</p></div>
+              <div className="flex min-w-0 items-start gap-3"><ContentThumb src={selectedContent.thumb} fallbackSrc={selectedContent.fallbackThumb} title={selectedContent.title} reels={selectedContent.format==="reels_video"}/><div className="min-w-0"><p className="break-words text-[13px] font-medium">{selectedContent.title}</p><p className="text-[12px] text-muted">{selectedContent.formatLabel} · {tgl(selectedContent.publishAt)} · PIC: {selectedContent.pic ?? "—"}{selectedContent.pillar ? ` · Pillar: ${selectedContent.pillar}` : ""}{selectedContent.talent ? ` · Talent: ${selectedContent.talent}` : ""}{selectedContent.publicationStatus ? ` · ${selectedContent.publicationStatus}` : ""}</p></div></div>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
               {(ig ? KOLOM_IG : KOLOM_TIKTOK).map(k=><div key={k.key} className="s3-nested min-w-0 px-3 py-2"><span className="block text-[11px] text-muted">{k.label}</span><strong className="s3-tnum text-[16px] font-semibold">{k.teks(selectedContent)}</strong></div>)}
@@ -953,23 +968,28 @@ export function PerformaPreview({
             />
           </Kartu>
 
-          {/* Target Kumulatif vs Garis Target */}
-          {ig && targetFollower && <TargetFollower followers={followers} platform={platform} periode={{ start: selectedPeriod?.start_date ?? "", end: selectedPeriod?.end_date ?? "" }} target={targetFollower} />}
-          {!ig && targetLikes && <TargetLikes konten={dipakai} rentang={{ start: rk?.start ?? "", end: rk?.end ?? "" }} today={today} target={targetLikes} />}
-
-
-          {/* Growth */}
-          <div className="grid grid-cols-1 gap-3">
-            <Kartu judul="Total followers (Growth)" keterangan="Sumbu angka mengikuti rentang data supaya perubahan terlihat.">
-              <GrafikWaktu
-                label="Grafik total followers per hari"
-                x={x}
-                judulTitik={xLengkap}
-                dariNol={false}
-                seri={[{ nama: "Total followers", warna: "var(--color-kobalt)", jenis: "garis", nilai: kol(hari, "followers") }]}
-              />
+          {/* Compact comparison: keep both growth charts in a single row on desktop. */}
+          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-2">
+            {ig && targetFollower>0 ? <TargetFollower followers={followers} platform={platform} periode={{ start: selectedPeriod?.start_date ?? "", end: selectedPeriod?.end_date ?? "" }} target={targetFollower} /> : !ig && targetLikes>0 ? <TargetLikes konten={dipakai} rentang={{ start: rk?.start ?? "", end: rk?.end ?? "" }} today={today} target={targetLikes} /> : null}
+            <Kartu judul="Total followers (Growth)" keterangan="Perkembangan total followers harian.">
+              <GrafikWaktu label="Grafik total followers per hari" x={x} judulTitik={xLengkap} dariNol={false}
+                seri={[{ nama: "Total followers", warna: "var(--s3-brand)", jenis: "garis", nilai: kol(hari, "followers") }]}/>
             </Kartu>
+          </div>
 
+          <div className={clsx("grid min-w-0 items-start gap-3",ig&&"lg:grid-cols-2")}>
+            {ig&&<Kartu judul="Story terupload per hari" keterangan="Jumlah Story dari sinkronisasi akun · WIB.">
+              <GrafikWaktu label="Jumlah story per hari" x={x} judulTitik={xLengkap} tinggi={210}
+                seri={[{nama:"Story",warna:"var(--s3-brand)",jenis:"batang",nilai:kol(hari,"stories")}]}
+                target={{nilai:TARGET_STORY,label:"Target story harian"}} kosong="Data jumlah Story belum tersedia."/>
+            </Kartu>}
+            <Kartu judul="Konten terupload per hari & jam" keterangan="Jumlah publikasi termasuk di luar KPI · dikelompokkan menurut jam WIB.">
+              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">{uploadSlots.map((slot,i)=><span key={slot.label} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{background:uploadColors[i]}}/>{slot.label}</span>)}</div>
+              {uploadDates.length&&uploadEntries.length ? <div className="max-h-[210px] overflow-auto rounded-lg border border-[var(--s3-border)]">
+                <table className="w-full min-w-[330px] text-[11px] s3-tnum"><thead className="sticky top-0 z-10 bg-[var(--s3-nested)]"><tr><th className="px-2 py-1.5 text-left font-medium">Tanggal</th>{uploadSlots.map(slot=><th key={slot.label} className="px-1 py-1.5 text-center font-medium">{slot.label}</th>)}<th className="px-2 py-1.5 text-center">Total</th></tr></thead><tbody>{uploadDates.map(date=>{const row=uploadCounts.get(date)??[0,0,0,0,0];return <tr key={date} className="border-t border-[var(--s3-border)]"><th className="whitespace-nowrap px-2 py-1 text-left font-medium">{tgl(date)}</th>{row.map((count,i)=><td key={i} className="px-1 py-1 text-center"><span className="block rounded py-1" title={date+" · "+uploadSlots[i].label+" WIB · "+count+" konten"} style={count?{background:uploadColors[i],color:"#101820",fontWeight:600}:undefined}>{count||"–"}</span></td>)}<td className="px-2 py-1 text-center font-semibold">{row.reduce((n,c)=>n+c,0)}</td></tr>})}</tbody></table>
+              </div>:<p className="py-6 text-center text-xs text-muted">Belum ada publikasi tercatat pada periode ini.</p>}
+              <p className="mt-2 text-[10px] text-muted">Tanda – berarti tidak ada konten tercatat di slot tersebut, bukan data jam aktif audiens.</p>
+            </Kartu>
           </div>
 
           {/* Tabel Angka Harian Akun */}
