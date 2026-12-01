@@ -111,6 +111,13 @@ function PilUrut({ label, k, sort, onSort, className }: { label: string; k: stri
   );
 }
 
+/** Never synthesize a permalink. Missing source data must be visible. */
+export function ContentSourceLink({url,compact=false}:{url?:string|null;compact?:boolean}){
+  let href:string|null=null;
+  try{if(url){const u=new URL(url);if(u.protocol==="https:"||u.protocol==="http:")href=u.href;}}catch{}
+  return href?<a href={href} target="_blank" rel="noopener noreferrer" title="Buka postingan asli" aria-label="Buka postingan asli di tab baru" className="s3-focus inline-flex shrink-0 items-center gap-1 rounded-md text-[11px] font-medium text-[var(--s3-action-text)] hover:underline"><ExternalLink className="size-3 shrink-0"/>{!compact&&"Buka konten"}</a>:<span className="shrink-0 text-[10px] text-muted" title="Permalink belum tersedia dari sumber">Link —</span>;
+}
+
 // Keep the Next image optimizer: direct remote images violate the app's img-src CSP.
 export function ContentThumb({ src, reels, fallbackSrc, title }: { src: string | null; reels: boolean; fallbackSrc?: string | null; title?: string }) {
   return <ContentThumbImage key={JSON.stringify([src,fallbackSrc])} src={src} fallbackSrc={fallbackSrc} reels={reels} title={title}/>;
@@ -227,7 +234,7 @@ export function DaftarKonten({
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[var(--s3-muted)]">
                         <span className="rounded bg-[var(--s3-soft)] px-1.5 py-0.5 font-medium text-[var(--s3-action-text)]">{b.formatLabel}</span>
                         <span>{b.publishAt?formatDate(b.publishAt):"—"}</span>
-                        {b.url&&<a href={b.url} target="_blank" rel="noopener noreferrer" className="s3-focus inline-flex items-center gap-0.5 text-[var(--s3-action-text)] hover:underline"><ExternalLink className="size-3"/>Buka</a>}
+                        <ContentSourceLink url={b.url}/>
                         <span>{b.m?.sumber?.toUpperCase()??"—"}</span>{b.pillar&&<span title="Content pillar">{b.pillar}</span>}{b.publicationStatus&&<span>{b.publicationStatus}</span>}{b.talent&&<span title="Talent">Talent: {b.talent}</span>}
                         {b.m?.viral&&<span className="inline-flex items-center gap-0.5 font-medium text-[var(--s3-warn)]"><Flame className="size-3"/>Viral</span>}
                         {b.dikecualikan&&<span className="font-medium text-[var(--s3-warn)]">Di luar KPI</span>}
