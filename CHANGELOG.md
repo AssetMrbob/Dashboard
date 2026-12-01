@@ -8,6 +8,7 @@ Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 - **Pakdhe Karjo (DevOps)**: tugas terjadwal Metricool 07.13 WIB menarik TKPO06 (durasi) dan TKPO13 (completion rate). Jam postingan Metricool dibaca sebagai UTC (sebelumnya dianggap WIB, sehingga jam tayang IG dan TikTok tersimpan 7 jam lebih awal).
 - **Perbaikan data**: jam tayang 9 postingan lama (6 IG, 3 TikTok, 9-15 Nov) ditambah 7 jam; dicocokkan dengan waktu di ID postingan. Postingan 16 hari terakhir terkoreksi oleh tarikan harian.
 - Per 1 Des 2026 Metricool belum mengisi completion rate untuk satu video pun; durasi terisi untuk semua video.
+- **Pak Slamet (Database), pencegahan (SETUJU #4)**: migration `0024_penjaga_jam_tayang.sql`. `ingest_metricool` mencocokkan jam tayang dengan waktu yang tertanam di ID postingan (fungsi `social_post_id_time`); selisih lebih dari 2 jam = postingan tidak disimpan dan dihitung `ditolak_jam`. Laporan harian menulis "PERLU DICEK" bila ada yang ditolak.
 - Tidak ada perubahan tampilan dan hitungan KPI.
 
 ## 25 Nov 2026 (bagian 2) — Grafik tambahan & angka kosong TikTok (branch, menunggu SETUJU untuk produksi)
