@@ -121,7 +121,6 @@
 }
 .s3-shell-layout > main {
   width: 100%;
-  max-width: 1360px;
   min-width: 0;
 }
 @media (min-width: 768px) {

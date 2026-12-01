@@ -61,3 +61,9 @@ Mulai dari `AGENTS.md`, `docs/design-system/spv-v3.md`, dokumen fase 20–22, la
 - Leader memakai `ReportingSummaryBar` bersama SPV fixture/live; metric cards, header section, kartu laporan, grafik, spacing, dan tipografi diselaraskan dengan SPV V3. Rincian aktivitas dan filter khusus Leader tetap tersedia; data scope, izin, dan rumus tidak berubah.
 - Kontras segmen donut ditingkatkan lewat token palet komposisi bersama pada tema terang/gelap, dengan primary tetap `#13C4E9` dan token UI lain tetap.
 - Verifikasi terarah lulus: `npm run typecheck`, `git diff --check`, dan satu smoke test runtime SPV/Leader fixture pada tema terang/gelap. Keempat segmen donut berbeda dengan jarak warna minimum 59 RGB (terang) dan 52 RGB (gelap). Visual QC akhir oleh owner bersama ChatGPT.
+
+## Fluid width shell desktop (1 Desember 2026)
+
+- Batas `max-width: 1360px` pada `.s3-shell-layout > main` dihapus. Konten SPV, Leader, Staff, dan semua pemakai `AppShell` mengisi lebar desktop yang tersedia; offset rail 110px dan padding kanan 24px tetap.
+- Pembatas `max-w-6xl` pada konten dua preview To-do juga dihapus. Kartu status akses yang sengaja sempit dan layout mobile tidak diubah.
+- Verifikasi terarah lulus: typecheck, diff check, dan satu smoke test runtime. Pada desktop 1920px, SPV/Leader/Staff/To-do memakai konten x=110–1896px (padding kanan 24px); SPV/Staff mobile 390px tetap berpadding 12px per sisi. Visual QC akhir oleh owner bersama ChatGPT.

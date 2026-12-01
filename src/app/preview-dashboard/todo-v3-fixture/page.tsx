@@ -21,7 +21,7 @@ export default async function TodoV3FixturePage({
 
   return (
     <AppShell role="member" teamSlug={data.team?.slug} activeHref="/todo" initialTheme={tema === "gelap" ? "dark" : "light"}>
-      <div className="mx-auto w-full max-w-6xl py-5">
+      <div className="w-full min-w-0 py-5">
         <div className="mb-6">
           <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-[var(--s3-action-text)]">
             Kerja Harian · Data Contoh

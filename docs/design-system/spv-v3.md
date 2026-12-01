@@ -69,7 +69,7 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen
 - `.s3-nested`: Latar `--s3-nested`, border `--s3-border`, radius `--s3-radius-sm` (14px).
 - `.s3-focus`: Reset outline pada pointer click, cincin fokus keyboard terstandarisasi (`:focus-visible` 2px solid `--s3-brand`, offset 2px).
 - `.s3-tnum`: Tipografi tabular (`font-variant-numeric: tabular-nums`).
-- `.s3-shell-layout` dan `.s3-desktop-rail`: Rail tetap berjarak 24px dari tepi kiri/atas/bawah, lebar 62px, dengan offset konten `24px + 62px + 24px = 110px` pada desktop. Keduanya memakai token ukuran yang sama sehingga tidak saling tumpang tindih.
+- `.s3-shell-layout` dan `.s3-desktop-rail`: Rail tetap berjarak 24px dari tepi kiri/atas/bawah, lebar 62px, dengan offset konten `24px + 62px + 24px = 110px` pada desktop dan padding kanan 24px. Konten desktop memakai lebar fluid tanpa batas maksimum; mobile tetap memakai padding shell 12px.
 
 ---
 

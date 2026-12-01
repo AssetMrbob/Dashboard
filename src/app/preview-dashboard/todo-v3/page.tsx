@@ -51,7 +51,7 @@ export default async function TodoV3PreviewPage({
 
   return (
     <AppShell role={profile.role} activeHref="/todo" initialTheme={isDark ? "dark" : "light"}>
-        <div className="w-full max-w-6xl mx-auto py-5">
+        <div className="w-full min-w-0 py-5">
 
           {/* ── Page Header ──────────────────────────────────────────────── */}
           <div className="mb-6">
