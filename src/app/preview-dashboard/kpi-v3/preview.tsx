@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Clock, CircleDashed, XCircle, Ellipsis, Gauge, Sparkles, Check, X } from "lucide-react";
+import { CheckCircle2, Clock, CircleDashed, XCircle, Ellipsis, Gauge, Check, X } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { KpiGauge } from "@/components/spv3/kpi-gauge";
+import { SmoothAreaChart } from "@/components/spv3/charts";
+import type { TimelinePoint } from "@/lib/kpi-preview-timeline";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -32,21 +34,20 @@ const periodLabel = (p: Period) => `${formatDate(p.start_date)} – ${formatDate
 const numeric = (v: string) => v.trim() !== "" && Number.isFinite(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) >= 0 ? Number(v.replace(",", ".")) : null;
 const editClass = "h-9 w-full max-w-[90px] px-1.5 s3-kpi-input";
 const textareaClass = "s3-focus min-h-20 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px]";
-type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean };
+type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean };
 
-export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, bisaValidasi, initialTheme, fixture = false }: Props) {
+export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false }: Props) {
   const router = useRouter();
   const [fixtureRole, setFixtureRole] = useState(me.role);
   const actingRole = fixture ? fixtureRole : me.role;
   const canValidate = fixture ? actingRole !== "member" : bisaValidasi;
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries<Draft>(indicators.map(i => {
     const r = realisasi.find(x => x.indicator_id === i.id);
-    return [i.id, { value: r ? String(r.nilai) : "", proof: r?.bukti_url ?? "", notes: r?.catatan ?? "", stage: r?.status ?? "kosong", reason: r?.catatan_validasi ?? "", dirty: false }];
+    return [i.id, { value: r ? String(r.nilai) : usulan[i.id] && Number.isFinite(usulan[i.id].nilai) ? String(usulan[i.id].nilai) : "", proof: r?.bukti_url ?? "", notes: r?.catatan ?? "", stage: r?.status ?? "kosong", reason: r?.catatan_validasi ?? "", dirty: false }];
   })));
   const [detail, setDetail] = useState<string | null>(null);
   const [reject, setReject] = useState<string | null>(null);
   const [reason, setReason] = useState("");
-  const [insight, setInsight] = useState(false);
   const [message, setMessage] = useState("");
   const team = teams.find(t => t.id === user.team_id);
   const myTeam = teams.find(t => t.id === me.team_id);
@@ -58,13 +59,18 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     setMessage("");
   };
   const rows = indicators.map(i => {
-    const d = drafts[i.id], ind = { weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: numeric(d.value) };
-    return { i, d, ind, score: skorIndikator(ind), points: skorAkhir(ind) };
+    const d = drafts[i.id];
+    const manual = numeric(d.value);
+    const auto = usulan[i.id]?.nilai;
+    const usesAuto = d.stage !== "valid" && auto !== undefined && Number.isFinite(auto);
+    const ind = { weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: usesAuto ? auto : manual };
+    return { i, d, ind, usesAuto, score: skorIndikator(ind), points: skorAkhir(ind) };
   });
   const total = skorKpi(rows.map(r => r.ind));
   const verified = skorKpi(rows.filter(r => r.d.stage === "valid").map(r => r.ind));
-  const gaps = rows.map(r => ({ ...r, gap: Math.max(0, Number(r.i.weight) - r.points) })).filter(r => r.gap > 0).sort((a,b) => b.gap - a.gap);
-  const gapText = (r: typeof rows[number]) => r.ind.realisasi === null ? "Lengkapi realisasi." : r.i.direction === "min" ? "Tinjau aturan indikator." : `Kurang ${fmt(Math.max(0, Number(r.i.target) - r.ind.realisasi))}${unit(r.i)} dari target.`;
+  const latest = timeline.at(-1);
+  const automatic = indicators.flatMap(i => { const u = usulan[i.id]; return u && Number.isFinite(u.nilai) ? [{ weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: u.nilai }] : []; });
+  const automaticTotal = skorKpi(automatic);
   const selected = rows.find(r => r.i.id === detail);
   const dirtyCount = rows.filter(r => r.d.dirty).length;
   const navigate = (u: string, p: string) => {
@@ -100,15 +106,17 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
       </>} />
       <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card className="flex min-w-0 flex-col p-4 sm:p-5">
-          <div className="flex items-center justify-between"><h2 className="text-[15px] font-semibold">KPI Score</h2><Gauge className="size-4 text-[var(--s3-muted)]" /></div>
+          <div className="flex items-center justify-between"><h2 className="text-[15px] font-semibold">KPI Score sekarang</h2><Gauge className="size-4 text-[var(--s3-muted)]" /></div>
           <div className="flex flex-1 items-center justify-center"><KpiGauge score={total} hasData={rows.length > 0} /></div>
           <div className="flex items-center justify-between border-t border-[var(--s3-border)] pt-3 text-[12px]"><span className="text-[var(--s3-muted)]">Tervalidasi</span><strong className="s3-tnum text-[var(--s3-action-text)]">{rows.length ? fmt(verified) : "—"}</strong></div>
         </Card>
-        <Card className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Sparkles className="size-4 text-[var(--s3-action-text)]" /> AI Insight</h2>
-          <p className="text-[14px] font-semibold">{!rows.length ? "Belum ada indikator untuk periode ini." : total >= 100 ? "Skor KPI sudah mencapai 100." : `Butuh ${fmt(100-total)} poin lagi untuk mencapai 100.`}</p>
-          {gaps.slice(0,2).map(r => <div key={r.i.id} className="flex items-start gap-2.5"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--s3-brand)]" /><div><strong className="text-[13px] font-medium">{r.i.name}</strong><p className="text-[12px] text-[var(--s3-muted)]">{gapText(r)} Potensi +{fmt(r.gap)} poin.</p></div></div>)}
-          <div className="mt-auto border-t border-[var(--s3-border)] pt-3"><Button variant="link" size="sm" className="h-auto w-full justify-between px-0" onClick={() => setInsight(true)}>Lihat insight lengkap <ArrowRight className="size-4" /></Button><p className="mt-1 text-[11px] text-[var(--s3-muted)]">Analisis berbasis kalkulasi · AI API belum aktif</p></div>
+        <Card className="flex min-w-0 flex-col gap-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div><h2 className="text-[15px] font-semibold">KPI Timeline</h2><p className="mt-1 text-[12px] text-[var(--s3-muted)]">Kontribusi skor otomatis per hari</p></div>
+            <div className="text-right"><strong className="s3-tnum text-xl text-[var(--s3-text)]">{automatic.length ? fmt(automaticTotal) : "—"}</strong><p className="text-[11px] text-[var(--s3-muted)]">Otomatis saat ini</p></div>
+          </div>
+          {timeline.length >= 2 ? <div className="min-w-0 flex-1"><SmoothAreaChart data={timeline} xKey="date" yKey="score" label="Skor otomatis terekonstruksi" height={204} xFormatter={v=>formatDate(String(v))} tooltipLabel={v=>formatDate(String(v),{day:"numeric",month:"long",year:"numeric"})+ " · "+(timeline.find(p=>p.date===String(v))?.available??0)+"/"+(latest?.total??0)+" indikator"} valueFormatter={v=>fmt(Number(v))+" poin"} ariaLabel="Grafik kontribusi KPI otomatis harian berdasarkan data yang dapat direkonstruksi" yMax={Math.max(100, ...timeline.map(p=>Math.ceil(p.score/10)*10))} /></div> : <div className="s3-nested flex min-h-[204px] flex-1 flex-col items-center justify-center gap-1 px-4 text-center"><strong className="text-sm">{latest ? fmt(latest.score)+" poin · "+formatDate(latest.date) : "Riwayat belum tersedia"}</strong><p className="text-xs text-[var(--s3-muted)]">Grafik membutuhkan minimal dua tanggal dengan data.</p></div>}
+          <p className="border-t border-[var(--s3-border)] pt-2 text-[11px] text-[var(--s3-muted)]">{fixture ? "Data contoh" : latest ? `Rekonstruksi · ${latest.available}/${latest.total} indikator tersedia pada ${formatDate(latest.date)}. Cakupan bisa berubah per hari; bukan snapshot skor final.` : "Tidak ada riwayat yang dapat direkonstruksi. Skor otomatis saat ini tetap ditampilkan."}</p>
         </Card>
       </div>
       <Card className="min-w-0 overflow-hidden">
@@ -118,7 +126,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
           <table className="s3-kpi-table s3-tnum">
             <colgroup><col /><col style={{ width: 60 }} /><col style={{ width: 75 }} /><col style={{ width: 85 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 60 }} /><col style={{ width: 118 }} /><col style={{ width: 40 }} /></colgroup>
             <thead><tr><th scope="col" className="!pl-4 text-left">Indikator</th><th scope="col" className="text-center">Bobot</th><th scope="col" className="s3-kpi-target text-center">Target</th><th scope="col" className="s3-kpi-auto text-center">Otomatis</th><th scope="col" className="s3-kpi-actual text-center">Realisasi</th><th scope="col" className="text-left">Progress</th><th scope="col" className="text-center">Skor</th><th scope="col" className="text-right">Status</th><th scope="col"><span className="sr-only">Detail</span></th></tr></thead>
-            <tbody>{rows.map(({ i,d,score }) => {
+            <tbody>{rows.map(({ i,d,score,usesAuto }) => {
               const st = STATUS[d.stage], StatusIcon = st.icon;
               return <tr key={i.id}>
                 <td className="!pl-4"><span className="block truncate font-medium" title={i.name}>{i.name}</span></td>
@@ -127,7 +135,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
                 <td className="s3-kpi-auto text-center text-[var(--s3-muted)]">{usulan[i.id] ? fmt(usulan[i.id].nilai)+unit(i) : "—"}</td>
                 <td className="s3-kpi-actual text-center">{editable(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
                 <td><div className="flex items-center gap-2"><div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{width:`${Math.max(0,Math.min(100,score ?? 0))}%`}} /></div><span className="w-11 shrink-0 text-right text-[11px] text-[var(--s3-muted)]">{score === null ? "—" : fmt(score)+"%"}</span></div></td>
-                <td className="text-center font-semibold">{score === null ? "—" : fmt(score)}</td>
+                <td className="text-center font-semibold" title={usesAuto ? "Skor menggunakan nilai otomatis sampai realisasi divalidasi" : "Skor menggunakan realisasi"}>{score === null ? "—" : fmt(score)}</td>
                 <td className="text-right">{canValidate && d.stage === "diajukan" ? <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div> : <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px]" style={{color:st.color}}><StatusIcon className="size-3.5 shrink-0" />{st.label}</span>}</td>
                 <td><Button variant="ghost" size="sm" className="size-7 px-0" aria-label={`Detail ${i.name}`} onClick={() => setDetail(i.id)}><Ellipsis className="size-4" /></Button></td>
               </tr>;
@@ -135,11 +143,10 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
             <tfoot className="bg-[var(--s3-nested)]"><tr><td className="!pl-4 font-semibold">Total KPI</td><td className="text-center font-semibold">{fmt(indicators.reduce((s,i)=>s+Number(i.weight),0))}%</td><td className="s3-kpi-target" /><td className="s3-kpi-auto" /><td className="s3-kpi-actual" /><td /><td className="text-center font-bold text-[var(--s3-action-text)]">{fmt(total)}</td><td /><td /></tr></tfoot>
           </table>
         </div> : <p className="p-8 text-center text-[13px] text-[var(--s3-muted)]">Belum ada target KPI.</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="status" className="text-[12px] text-[var(--s3-muted)]">{message || `${dirtyCount} perubahan lokal · realisasi kosong bernilai 0`}</p>{canFill && <Button size="sm" disabled={!dirtyCount} onClick={submit}>Ajukan validasi</Button>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="status" className="text-[12px] text-[var(--s3-muted)]">{message || `${dirtyCount} perubahan lokal · otomatis dipakai sampai manual valid`}</p>{canFill && <Button size="sm" disabled={!dirtyCount} onClick={submit}>Ajukan validasi</Button>}</div>
       </Card>
-      <Dialog open={insight} onOpenChange={setInsight}><DialogContent open={insight} title="Prioritas pencapaian KPI"><div className="space-y-3">{gaps.map(r=><div key={r.i.id} className="s3-nested flex items-center justify-between gap-4 p-4"><div><strong className="text-sm">{r.i.name}</strong><p className="text-xs text-[var(--s3-muted)]">{gapText(r)}</p></div><strong className="text-sm text-[var(--s3-action-text)]">+{fmt(r.gap)} poin</strong></div>)}{!gaps.length && <p className="text-sm text-[var(--s3-muted)]">Tidak ada kekurangan poin indikator yang terhitung.</p>}<p className="text-xs text-[var(--s3-muted)]">Analisis deterministik dari rumus existing, bukan respons API AI.</p></div></DialogContent></Dialog>
       <Dialog open={!!selected} onOpenChange={open=>{if(!open)setDetail(null)}}><DialogContent open={!!selected} size="lg" title={selected?.i.name ?? "Detail indikator"} className="lg:w-[620px]">{selected && <div className="space-y-4">
-        <p className="text-sm text-[var(--s3-muted)]">Kontribusi KPI: {fmt(selected.points)} poin · {selected.i.rule || "Tidak ada aturan tambahan."}</p>
+        <p className="text-sm text-[var(--s3-muted)]">Kontribusi KPI: {fmt(selected.points)} poin · {selected.usesAuto ? "Nilai otomatis" : "Realisasi"} · {selected.i.rule || "Tidak ada aturan tambahan."}</p>
         {usulan[selected.i.id] && <div className="s3-nested space-y-2 p-3 text-[13px]"><p>{usulan[selected.i.id].info}</p>{editable(selected.i.id) && <Button size="sm" variant="secondary" onClick={()=>change(selected.i.id,{value:String(usulan[selected.i.id].nilai)})}>Gunakan nilai otomatis</Button>}</div>}
         {selected.d.reason && <p className="text-[13px] text-[var(--s3-bad)]">{selected.d.reason}</p>}
         <label className="block space-y-1 text-[13px]">Link bukti<Input disabled={!editable(selected.i.id)} value={selected.d.proof} placeholder="https://..." onChange={e=>change(selected.i.id,{proof:e.target.value})} /></label>
