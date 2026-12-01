@@ -18,7 +18,7 @@ const seeds: { title: string; type: QcType; format: string; creator: string; lea
 export const fixtureItems: QcItem[] = seeds.map((seed,index) => {
   const id = `fixture-qc-${index+1}`;
   const leader = fixtureLeaders[seed.leader];
-  const rounds: QcRound[] = Array.from({length: seed.revisions + (seed.status === "revisi" ? 0 : 1)}, (_,n) => {
+  const rounds: QcRound[] = Array.from({length: seed.revisions + (seed.status === "revisi" ? 0 : 1)}, (_,n): QcRound => {
     const priorRevision = n < seed.revisions;
     const decision = priorRevision ? "revisi" : seed.status === "menunggu" ? null : seed.status === "acc" ? "acc" : "ditolak";
     return { id:`${id}-round-${n+1}`,item_id:id,layer:1,round_no:n+1,file_url:"https://example.invalid/fixture-qc",note:"Data simulasi QC; tidak ada file asli.",submitted_at:created,decision,jenis:priorRevision?"minor":null,kategori:priorRevision || decision === "ditolak"?seed.kategori:[],keterangan:priorRevision?"Contoh catatan revisi.":"",annotations:[],reviewed_at:decision?reviewed:null };
