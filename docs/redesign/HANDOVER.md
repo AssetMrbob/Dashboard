@@ -155,3 +155,9 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Preview mengikuti header Daily Report dengan indikator fixture/read-only dan kontrol peran/tema terpisah, kartu identitas dan progres, susunan desktop 3:2, pekerjaan hari ini, rencana besok, kendala radio, catatan opsional, konfirmasi, serta dialog review. Leader mendapat Team Issue Report di bawah form dengan tab Aktif/Histori dan dialog pelaporan.
 - Simulasi kirim, tambah tugas, dan lapor issue hanya mengubah state browser. Sesi Staff/Leader tetap memuat data aktual via SELECT dalam scope sendiri; SPV memakai fixture berlabel tanpa impersonasi. Tidak ada perubahan query, role guard, `carry_over_todos`, business logic, database, permissions, atau rute produksi.
 - Komposisi dan interaksi perlu Visual QC owner bersama ChatGPT. Integrasi penyimpanan rencana besok dan Team Issue Report masih menunggu schema serta otorisasi terpisah.
+
+### Phase 09B.2 — Form control visual refinement via GitHub
+
+- Shared opt-in `s3-choice` in `src/components/spv3/theme.css` gives native radio and checkbox controls explicit unselected outline, Turkish Blue selection, focus-visible, hover and disabled states in both themes. Applied to all four choice inputs in reporting-v3. Native input semantics and existing state handlers are unchanged.
+- Review CTA still uses shared Button; disabled appearance uses neutral surface/text rather than translucent brand fill. Enabled CTA remains canonical Turkish Blue. No change to validation, role guards, data, dialogs, or layout.
+- Changes applied on development branch only. Source comparison checked remotely; local typecheck, diff check, authenticated runtime and visual QC remain pending on owner's MacBook. No merge, production deployment or database mutation requested. Portable design-system package not yet synchronized.
