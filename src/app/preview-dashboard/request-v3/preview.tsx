@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, Plus, Search, Sun, Moon } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
+import { CircularProgress } from "@/components/spv3/circular-progress";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -39,9 +40,9 @@ function Summary({rows}:{rows:RequestTracking[]}) {
   return <Card className="grid min-w-0 grid-cols-2 xl:grid-cols-4">{GROUPS.map(g=>{
     const count=rows.filter(r=>group(r)===g.id).length;
     const pct=rows.length?count/rows.length*100:0;
-    return <div key={g.id} className="min-w-0 space-y-2.5 px-3 py-3 sm:px-4 even:border-l border-[var(--s3-border)] [&:nth-child(n+3)]:border-t xl:[&:nth-child(n+3)]:border-t-0 xl:[&:not(:first-child)]:border-l">
-      <div className="flex min-w-0 items-baseline gap-2.5"><strong className="s3-tnum shrink-0 text-[clamp(23px,1.8vw,30px)] font-bold leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong><span className="min-w-0 text-[clamp(12px,1vw,15px)] font-bold leading-tight">{g.label}</span></div>
-      <div className="grid grid-cols-[minmax(0,1fr)_4ch] items-center gap-3"><div role="progressbar" aria-label={g.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} className="h-2 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full transition-[width] duration-300" style={{width:`${pct}%`,background:g.color}} /></div><span className="s3-tnum text-right text-[12px] font-semibold">{Math.round(pct)}%</span></div>
+    return <div key={g.id} className="flex min-w-0 items-center justify-between gap-2 px-3 py-3 sm:px-4 even:border-l border-[var(--s3-border)] [&:nth-child(n+3)]:border-t xl:[&:nth-child(n+3)]:border-t-0 xl:[&:not(:first-child)]:border-l">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1"><strong className="s3-tnum shrink-0 text-[clamp(23px,1.8vw,30px)] font-bold leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong><span className="min-w-0 text-[clamp(12px,1vw,15px)] font-bold leading-tight">{g.label}</span></div>
+      <CircularProgress value={count} total={rows.length} label={g.label} size={48} stroke={5} color={g.color} hint={false} center={<span className="s3-tnum text-[10px] font-bold leading-none">{Math.round(pct)}%</span>} />
     </div>;
   })}</Card>;
 }
