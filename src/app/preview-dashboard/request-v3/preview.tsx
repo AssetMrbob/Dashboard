@@ -36,14 +36,14 @@ function Filter({ label, value, onChange, options }: {label:string;value:string;
   return <Select value={value} onValueChange={onChange}><SelectTrigger aria-label={label} className="h-10 w-full min-w-0 text-[12px] [&>span]:truncate"><SelectValue /></SelectTrigger><SelectContent className="max-w-[calc(100vw-32px)]">{options.map(o=><SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent></Select>;
 }
 function Summary({rows}:{rows:RequestTracking[]}) {
-  return <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{GROUPS.map(g=>{
+  return <Card className="grid min-w-0 grid-cols-2 xl:grid-cols-4">{GROUPS.map(g=>{
     const count=rows.filter(r=>group(r)===g.id).length;
     const pct=rows.length?count/rows.length*100:0;
-    return <Card key={g.id} className="min-w-0 space-y-3 p-4">
-      <div className="flex min-w-0 items-baseline gap-2.5"><strong className="s3-tnum shrink-0 text-[clamp(26px,2.2vw,34px)] font-bold leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong><span className="min-w-0 text-[clamp(14px,1.2vw,18px)] font-bold leading-tight">{g.label}</span></div>
+    return <div key={g.id} className="min-w-0 space-y-2.5 px-3 py-3 sm:px-4 even:border-l border-[var(--s3-border)] [&:nth-child(n+3)]:border-t xl:[&:nth-child(n+3)]:border-t-0 xl:[&:not(:first-child)]:border-l">
+      <div className="flex min-w-0 items-baseline gap-2.5"><strong className="s3-tnum shrink-0 text-[clamp(23px,1.8vw,30px)] font-bold leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong><span className="min-w-0 text-[clamp(12px,1vw,15px)] font-bold leading-tight">{g.label}</span></div>
       <div className="grid grid-cols-[minmax(0,1fr)_4ch] items-center gap-3"><div role="progressbar" aria-label={g.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} className="h-2 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full transition-[width] duration-300" style={{width:`${pct}%`,background:g.color}} /></div><span className="s3-tnum text-right text-[12px] font-semibold">{Math.round(pct)}%</span></div>
-    </Card>;
-  })}</div>;
+    </div>;
+  })}</Card>;
 }
 
 type Props={me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean};
@@ -126,12 +126,12 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
 
       {publicView&&<Button size="sm" variant="secondary" aria-label="Ganti tema" onClick={()=>setTheme(t=>t==="light"?"dark":"light")}>{theme==="dark"?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button>}
     </>}/>
-    <div className="grid min-w-0 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_190px] xl:gap-5">
+    <div className="grid min-w-0 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-4">
       <Summary rows={tab==="tracking"?periodRows:calendarRows}/>
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 xl:flex-col xl:items-stretch xl:justify-center xl:border-l xl:border-[var(--s3-border)] xl:pl-4">
-        {!publicView&&<Button asChild variant="secondary" className="h-10 xl:w-full"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button>}
-        <Button asChild className="h-10 xl:w-full"><Link href="/form-request"><Plus className="size-4"/>Isi Form Request</Link></Button>
-      </div>
+      <Card className="flex min-w-0 flex-wrap items-center justify-center gap-2 p-3 sm:flex-nowrap xl:px-4">
+        {!publicView&&<Button asChild variant="secondary" className="h-10 whitespace-nowrap"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button>}
+        <Button asChild className="h-10 whitespace-nowrap"><Link href="/form-request"><Plus className="size-4"/>Isi Form Request</Link></Button>
+      </Card>
     </div>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-3">
       {!publicView&&<div className="s3-nested flex flex-wrap gap-1 p-1">{(isMarketing?["antrean","kalender","tracking"] as const:["tracking"] as const).map(t=><Button key={t} size="sm" variant={tab===t?"secondary":"ghost"} className={tab===t?"bg-[var(--s3-card)] shadow-sm":""} onClick={()=>{setTab(t);setSelected(null);resetLimits()}}>{t==="antrean"?"Request Masuk":t==="kalender"?"Kalender":"Tracking"}</Button>)}</div>}
