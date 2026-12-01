@@ -12,7 +12,6 @@ import {
   Plus,
   RotateCcw,
   Send,
-  Tag,
   Video,
   X,
 } from "lucide-react";
@@ -152,7 +151,7 @@ export function QcDashboardPreview({
       )}
 
       {active && (
-        <div className="fixed inset-0 z-50 bg-[#0c0e12] text-[var(--s3-text)] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-[#0c0e12] text-main flex flex-col overflow-hidden">
           {/* Floating Back / Close Button */}
           <div className="absolute top-3 left-3 z-50 flex items-center gap-2">
             <button
@@ -404,7 +403,7 @@ export function QcDashboardPreview({
 
                       {/* 7. Aksi */}
                       <td className="py-3.5 px-4 text-right">
-                        <span className="btn btn-outline !h-8 !px-2.5 text-xs font-bold gap-1 text-[var(--s3-action-text)] group-hover:bg-kobalt group-hover:text-white dark:group-hover:text-black transition-colors whitespace-nowrap inline-flex items-center">
+                        <span className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--s3-border)] px-2.5 text-[12px] font-semibold text-[var(--s3-action-text)] group-hover:bg-[var(--s3-soft)]">
                           Review <ChevronRight className="size-3.5" />
                         </span>
                       </td>
