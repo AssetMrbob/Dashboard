@@ -167,3 +167,9 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Extracted the approved Team Report issue table into `src/components/spv3/team-issue-report.tsx`. Both Team Report and Leader Daily Report reuse it: five columns, PIC avatar, semantic priority/status, expandable details/history, active/history counts, pagination of five, responsive rows, content-height card. Leader alone retains its existing local issue creation button/dialog; Staff still has no issue section.
 - Existing issue selection/filtering, role guards and draft-only behavior remain unchanged. Full fixture details are preserved; unavailable draft fields show a dash and empty history is explicit. No schema, write path, production route, or reporting logic changes.
 - GitHub source comparison verified; local typecheck, diff check, light/dark/mobile and authenticated interaction QC pending. No merge or production deployment requested.
+
+### Lock Phase 09B.2 — Desktop Daily Report (1 Desember 2026)
+
+- Owner gave visual ACC for Staff/Leader Daily Report with corrected choice controls and shared TeamIssueReport (checkpoint d7810d1). Preserve approved desktop layout and interaction design. PIC in fixture is a role label; future real integration must resolve member name/avatar from a stable profile user ID within authorized team scope.
+- Pending: local typecheck and authenticated interaction/mobile/dark QA, production reporting submission, tomorrow plan persistence, Team Issue schema/history and authorization, and portable design-system synchronization. No DB changes, merge, or deploy authorized.
+- Next Phase 09C: design-first KPI Target and Weekly Target, preserving existing KPI definitions, period/member selection, edit policy, project status, archive and table/board modes. KPI realization remains separate in Scorecard. Obtain owner prototype approval before implementation.
