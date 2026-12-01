@@ -161,3 +161,9 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Shared opt-in `s3-choice` in `src/components/spv3/theme.css` gives native radio and checkbox controls explicit unselected outline, Turkish Blue selection, focus-visible, hover and disabled states in both themes. Applied to all four choice inputs in reporting-v3. Native input semantics and existing state handlers are unchanged.
 - Review CTA still uses shared Button; disabled appearance uses neutral surface/text rather than translucent brand fill. Enabled CTA remains canonical Turkish Blue. No change to validation, role guards, data, dialogs, or layout.
 - Changes applied on development branch only. Source comparison checked remotely; local typecheck, diff check, authenticated runtime and visual QC remain pending on owner's MacBook. No merge, production deployment or database mutation requested. Portable design-system package not yet synchronized.
+
+### Phase 09B.2 — Shared Team Issue Report
+
+- Extracted the approved Team Report issue table into `src/components/spv3/team-issue-report.tsx`. Both Team Report and Leader Daily Report reuse it: five columns, PIC avatar, semantic priority/status, expandable details/history, active/history counts, pagination of five, responsive rows, content-height card. Leader alone retains its existing local issue creation button/dialog; Staff still has no issue section.
+- Existing issue selection/filtering, role guards and draft-only behavior remain unchanged. Full fixture details are preserved; unavailable draft fields show a dash and empty history is explicit. No schema, write path, production route, or reporting logic changes.
+- GitHub source comparison verified; local typecheck, diff check, light/dark/mobile and authenticated interaction QC pending. No merge or production deployment requested.
