@@ -239,10 +239,10 @@ function AiSectionInsight({
   metrikKunci?: { label: string; value: string; status?: "positif" | "perhatian" | "netral" }[];
 }) {
   return <Card className="min-w-0 space-y-2 px-3 py-2.5 sm:px-4">
-    <div className="flex flex-wrap items-center gap-2"><Sparkles className="size-4 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[15px] font-bold">{judul}</h3><span className="ml-auto text-[10px] text-[var(--s3-muted)]">{badge} · Insight aturan existing</span></div>
+    <div className="flex flex-wrap items-center gap-2"><Sparkles className="size-4 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[15px] font-bold">{judul}</h3><span className="ml-auto text-[10px] text-[var(--s3-muted)]">{badge} · Insight berbasis data</span></div>
     {metrikKunci?.length ? <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">{metrikKunci.map(m=><span key={m.label} className="text-[var(--s3-muted)]">{m.label}: <strong className="s3-tnum" style={{color:m.status==="positif"?"var(--s3-ok)":m.status==="perhatian"?"var(--s3-warn)":"var(--s3-text)"}}>{m.value}</strong></span>)}</div>:null}
     <div className="grid gap-2 sm:grid-cols-2 sm:gap-4"><div><span className="text-[11px] font-medium text-[var(--s3-muted)]">Diagnosis</span><p className="text-[13px] leading-snug">{kenapa}</p></div><div className="sm:border-l sm:border-[var(--s3-border)] sm:pl-4"><span className="text-[11px] font-medium text-[var(--s3-action-text)]">Rekomendasi aksi</span><p className="text-[13px] leading-snug">{rekomendasi}</p></div></div>
-    <p className="text-[10px] text-[var(--s3-muted)]">Interpretasi lama berbasis aturan; belum diverifikasi AI.</p>
+    <p className="text-[10px] text-[var(--s3-muted)]">Rekomendasi eksperimen berbasis aturan; bukan hasil AI.</p>
   </Card>;
 }
 
@@ -642,6 +642,55 @@ export function PerformaPreview({
   async function saveMetric() { setModalItem(null); setMsg("Pratinjau UI — metrik tidak disimpan."); }
   async function saveFollower() { setShowFollowerModal(false); setMsg("Pratinjau UI — follower tidak disimpan."); }
   const selectedContent = baris.find(b=>b.id===focusedContent);
+  // Report includes published-period content even when excluded from KPI.
+  const reportIds = new Set(kontenList.map(k=>k.id));
+  const reportRows = baris.filter(b=>reportIds.has(b.id));
+  const measuredRows = reportRows.filter(b=>b.m!==null);
+  const sumReport = (key:"views"|"reach"|"likes"|"comments"|"shares"|"saves") => measuredRows.reduce((n,b)=>n+(b.m?.[key]??0),0);
+  const reportViews=sumReport("views"), reportReach=sumReport("reach"), reportLikes=sumReport("likes"), reportComments=sumReport("comments"), reportShares=sumReport("shares"), reportSaves=sumReport("saves");
+  const reportInteractions=reportLikes+reportComments+reportShares+reportSaves;
+  const reportBase=reportReach>0?reportReach:reportViews;
+  const reportER=reportBase>0?reportInteractions/reportBase*100:null;
+  const reportVal=(n:number)=>measuredRows.length?fmt(n):"—";
+  const reportMetrics=[
+    {label:"Views",value:reportVal(reportViews)}, ...(ig?[{label:"Reach",value:reportVal(reportReach)}]:[]),
+    {label:"Likes",value:reportVal(reportLikes)},{label:"Komentar",value:reportVal(reportComments)},
+    {label:"Share",value:reportVal(reportShares)},...(ig?[{label:"Save",value:reportVal(reportSaves)}]:[]),
+    {label:"ER",value:reportER===null?"—":fmt(reportER,2)+"%"},{label:"Konten",value:fmt(reportRows.length)}
+  ];
+  const rankedFormats=[...formatBreakdown].sort((a,b)=>b.rataViews-a.rataViews);
+  const formatWin=rankedFormats[0], formatRunner=rankedFormats[1];
+  const formatDelta=formatWin&&formatRunner&&formatRunner.rataViews>0?(formatWin.rataViews/formatRunner.rataViews-1)*100:null;
+  const formatComparable=Boolean(formatWin&&formatRunner&&formatWin.jumlah>=2&&formatRunner.jumlah>=2&&formatDelta!==null);
+  const topViews=[...dipakai].sort((a,b)=>b.views-a.views)[0];
+  const topER=[...dipakai].filter(k=>Number.isFinite(k.er)).sort((a,b)=>b.er-a.er)[0];
+  const topShare=bagikanPer1000(kontenList)[0];
+  const shortTitle=(v:string)=>v.length>75?v.slice(0,72)+"…":v;
+  const passedER=dipakai.filter(k=>k.er>=TARGET_ER).length;
+  const peakLoss=[...hari].filter(h=>h.lost!==null).sort((a,b)=>(b.lost??0)-(a.lost??0))[0];
+  const peakGain=[...hari].filter(h=>h.gained!==null).sort((a,b)=>(b.gained??0)-(a.gained??0))[0];
+  const lossRatio=r.totalMasuk!==null&&r.totalMasuk>0&&r.totalKeluar!==null?r.totalKeluar/r.totalMasuk*100:null;
+  const rawTargetPct=targetKpi>0?capaianKpi/targetKpi*100:null;
+  const formatFinding=formatComparable&&formatWin&&formatRunner
+    ? `${formatWin.nama} rata-rata ${fmt(formatWin.rataViews)} views/konten, ${fmt(formatDelta!,1)}% lebih tinggi dari ${formatRunner.nama} (${fmt(formatRunner.rataViews)}). Sampel ${formatWin.jumlah} vs ${formatRunner.jumlah}.`
+    : formatWin?`${formatWin.nama}: ${fmt(formatWin.rataViews)} views/konten dari ${formatWin.jumlah} konten; pembanding format belum cukup.`:"Belum ada metrik konten yang bisa dibandingkan.";
+  const formatAction=formatComparable&&formatWin&&formatRunner
+    ? `Uji 2 publikasi ${formatWin.nama} tambahan menggantikan 2 ${formatRunner.nama} pada periode berikutnya. Pertahankan tema dan slot tayang sebanding; ukur views/konten dan ER sebelum menetapkan porsi baru.`
+    : topViews?`Buat 2 variasi dari format dan angle “${shortTitle(topViews.title)}”; ubah satu elemen hook/cover per variasi, bandingkan views dan ER.`:"Lengkapi sinkronisasi metrik dan kumpulkan minimal 2 konten per format sebelum mengubah strategi.";
+  const followerFinding=r.totalMasuk!==null&&r.totalKeluar!==null
+    ? `Gain ${fmt(r.totalMasuk)}; loss ${fmt(r.totalKeluar)}${lossRatio===null?"":` (${fmt(lossRatio,1)}% dari gain)`}. Net KPI ${plus(netGrowth)}${peakLoss?`; loss tertinggi ${fmt(peakLoss.lost??0)} pada ${tgl(peakLoss.date)}`:""}.`
+    : "Data gain/loss harian belum lengkap; net KPI tetap mengikuti catatan periode.";
+  const followerAction=peakLoss&&peakGain&&r.totalMasuk!==null&&r.totalKeluar!==null
+    ? `Uji 2 konten bertema manfaat belajar seperti konten pada ${tgl(peakGain.date)} (gain ${fmt(peakGain.gained??0)}), dan uji pembatasan frekuensi promosi pada slot ${tgl(peakLoss.date)} berikutnya. Pantau gain/loss per hari; hubungan konten dan unfollow belum terbukti.`
+    : "Pastikan sinkronisasi gain/loss lengkap, lalu jalankan uji 2 konten dengan CTA follow dan bandingkan pertumbuhan bersih per hari.";
+  const engagementFinding=dipakai.length
+    ? `ER periode ${fmt(avgER,2)}%; ${passedER}/${dipakai.length} mencapai ${TARGET_ER}%. ${topER?`ER tertinggi ${fmt(topER.er,2)}% pada “${shortTitle(topER.title)}”.`:""}`
+    : "Belum ada data ER yang bisa dinilai.";
+  const engagementAction=topShare&&topER
+    ? `Buat 2 variasi konten dari “${shortTitle(topShare.title)}” (share+save ${fmt(topShare.skor,1)}/1.000 ${dasarKonten(kontenList)}). Tambahkan satu CTA simpan atau bagikan yang relevan; targetkan ER ≥ ${TARGET_ER}% dan skor share+save tidak turun.`
+    : topER?`Uji ulang angle “${shortTitle(topER.title)}” dengan hook/cover berbeda. Targetkan ER ≥ ${TARGET_ER}% dengan jumlah views sebanding.`:"Sinkronkan metrik interaksi sebelum menetapkan target per format.";
+  const metricInsight=selectedOverviewMetric==="followers"?{title:"Pertumbuhan & retensi",finding:followerFinding,action:followerAction}:selectedOverviewMetric==="engagement"?{title:"Kualitas interaksi",finding:engagementFinding,action:engagementAction}:selectedOverviewMetric==="konten"?{title:"Efisiensi produksi",finding:formatFinding,action:formatAction}:{title:"Efektivitas format",finding:formatFinding,action:formatAction};
+
   const bestPosting = useMemo(()=>[...waktuPosting(kontenList)].sort((a,b)=>b.rata-a.rata)[0], [kontenList]);
 
   return (
@@ -704,10 +753,10 @@ export function PerformaPreview({
           ========================================================================= */}
       {activeTab === "overview" && (
         <div className="space-y-3">
-          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(155px,0.95fr)_minmax(0,3.4fr)]">
+          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(145px,0.9fr)_minmax(0,2.6fr)_minmax(210px,1.45fr)]">
             <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-1 lg:grid-rows-4">
               {[
-                {id:"reach" as const,label:ig?"Reach":"Views",value:fmt(ig ? totalReach || totalViews : totalViews),Icon:Eye},
+                {id:"reach" as const,label:"Views konten",value:fmt(totalViews),Icon:Eye},
                 {id:"followers" as const,label:"Followers",value:plus(netGrowth),Icon:Users},
                 {id:"engagement" as const,label:"Engagement",value:fmt(avgER,2)+"%",Icon:Flame},
                 {id:"konten" as const,label:"Konten",value:fmt(dipakai.length),Icon:Film},
@@ -718,7 +767,7 @@ export function PerformaPreview({
             </div>
             <Card className="min-w-0 space-y-1.5 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(ig?"Jangkauan & Views":"Views"):selectedOverviewMetric==="followers"?"Followers":selectedOverviewMetric==="engagement"?"Engagement Rate":"Konten Terbit"}</h3>
+                <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(ig?"Views & Reach akun":"Views akun"):selectedOverviewMetric==="followers"?"Followers":selectedOverviewMetric==="engagement"?"Engagement Rate":"Konten Terbit"}</h3>
                 <Button variant="ghost" size="sm" onClick={()=>switchTab(selectedOverviewMetric==="followers"?"follower":"konten")}>Buka detail <ArrowRight className="size-3.5"/></Button>
               </div>
               {selectedOverviewMetric==="reach"&&<GrafikWaktu label="Tren views dan reach harian" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[{nama:"Views",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"views")},...(ig?[{nama:"Reach",warna:"var(--s3-social-purple)",jenis:"garis" as const,nilai:kol(hari,"reach")}]:[])]}/>}
@@ -730,25 +779,25 @@ export function PerformaPreview({
               {selectedOverviewMetric==="engagement"&&<GrafikWaktu label="Rata-rata ER konten menurut tanggal terbit" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} target={{nilai:TARGET_ER,label:`Target ER ${TARGET_ER}%`}} seri={[{nama:"ER",warna:"var(--s3-brand)",jenis:"garis",nilai:hariKonten.map(h=>rataRata(dipakai.filter(k=>tanggalWib(k.publishAt)===h.date).map(k=>k.er))),format:n=>fmt(n,2)+"%"}]}/>}
               {selectedOverviewMetric==="konten"&&<GrafikWaktu label="Jumlah konten terbit per hari" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Konten terbit",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hariKonten,"posts")}]}/>}
             </Card>
-          </div>
-          <Card className="min-w-0 space-y-2 px-3 py-2.5 sm:px-4">
-            <div className="flex items-center gap-2"><Sparkles className="size-4 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[15px] font-bold">Insight · {selectedOverviewMetric==="reach"?(ig?"Reach & Views":"Views"):selectedOverviewMetric==="followers"?"Followers":selectedOverviewMetric==="engagement"?"Engagement":"Konten"}</h3><span className="ml-auto text-[10px] text-[var(--s3-muted)]">Berbasis data</span></div>
-            <div className="grid gap-2 sm:grid-cols-2 sm:gap-4">
-              <div className="min-w-0"><span className="text-[11px] font-medium text-[var(--s3-muted)]">Diagnosis</span><p className="text-[13px] leading-snug">{selectedOverviewMetric==="reach"?(formatBreakdown.length&&totalViews>0?`${formatBreakdown[0].nama} menyumbang ${fmt(formatBreakdown[0].views)} views (${fmt(formatBreakdown[0].views/totalViews*100,1)}% dari total views konten).`:"Belum ada data views konten."):selectedOverviewMetric==="followers"?`Net periode ${plus(netGrowth)} followers. Gain tercatat ${atau(r.totalMasuk)}, loss tercatat ${atau(r.totalKeluar)}.`:selectedOverviewMetric==="engagement"?`ER ${fmt(avgER,2)}%; ${dipakai.filter(k=>k.er>=TARGET_ER).length} dari ${dipakai.length} konten mencapai target ${TARGET_ER}%.`:`${dipakai.length} konten dihitung; ${formatBreakdown.map(f=>f.jumlah+" "+f.nama).join(", ")||"belum ada format"}; ${viralCount} viral.`}</p></div>
-              <div className="min-w-0 sm:border-l sm:border-[var(--s3-border)] sm:pl-4"><span className="text-[11px] font-medium text-[var(--s3-action-text)]">Rekomendasi aksi</span><p className="text-[13px] leading-snug">{selectedOverviewMetric==="reach"?"Bandingkan konten dengan views tertinggi, reach dan share sebelum mengulang format.":selectedOverviewMetric==="followers"?"Evaluasi konten di tanggal gain tertinggi dan pantau tanggal dengan loss tinggi.":selectedOverviewMetric==="engagement"?"Bandingkan konten yang memenuhi target ER dengan konten ber-ER rendah.":"Evaluasi format dan PIC berdasarkan views, ER serta jumlah publikasi."}</p></div>
-            </div>
-          </Card>
-          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(240px,1fr)_minmax(0,3fr)]">
-            <Card className="flex min-w-0 flex-col justify-center gap-2 p-3 sm:p-4">
-              <span className="text-[13px] font-medium text-[var(--s3-muted)]">Target {ig?"followers":"likes"}</span>
-              <div className="flex items-center gap-3">
-                <CircularProgress value={Math.max(0,capaianKpi)} total={targetKpi} size={68} stroke={6} hint={false} label={ig?"Target followers":"Target likes"} center={<strong className="s3-tnum text-[17px] font-semibold">{Math.max(0,targetPct)}%</strong>}/>
-                <div className="min-w-0"><strong className="s3-tnum block text-[22px] font-semibold leading-tight">{fmt(capaianKpi)}</strong><span className="text-xs text-[var(--s3-muted)]">dari {fmt(targetKpi)}</span></div>
-              </div>
-              <div className="border-t border-[var(--s3-border)] pt-2">
-                <button type="button" className="s3-focus flex w-full items-center gap-2 text-left" onClick={()=>switchTab("tim")}><Clock className="size-4 shrink-0 text-[var(--s3-action-text)]"/><div className="min-w-0 flex-1"><span className="block text-[12px] font-medium">Waktu tayang</span><span className="block text-[11px] text-[var(--s3-muted)]">{bestPosting ? `${HARI_SINGKAT[bestPosting.hari]} · ${SLOT_JAM[bestPosting.slot]?.label} WIB`:"Belum ada data"}</span></div><ArrowUpRight className="size-4 shrink-0 text-[var(--s3-muted)]"/></button>
-              </div>
+            <Card className="min-w-0 space-y-2 p-3">
+              <div className="flex items-center gap-1.5"><Sparkles className="size-4 text-[var(--s3-action-text)]"/><h3 className="text-[14px] font-bold">Performance insight</h3></div>
+              <strong className="block text-[13px] font-semibold">{metricInsight.title}</strong>
+              <p className="text-[12px] leading-relaxed text-[var(--s3-muted)]">{metricInsight.finding}</p>
+              <div className="border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] font-semibold text-[var(--s3-action-text)]">Rekomendasi eksperimen</span><p className="mt-1 text-[12px] leading-relaxed">{metricInsight.action}</p></div>
+              <p className="text-[10px] text-[var(--s3-muted)]">Berbasis aturan & data; bukan hasil AI.</p>
             </Card>
+          </div>
+          <Card className="min-w-0 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
+            <div className="grid grid-cols-2 gap-y-2 sm:grid-cols-4 xl:grid-cols-8">{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
+            <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Data kosong tidak diasumsikan nol.</p>
+          </Card>
+          <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+            <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Content efficiency</h3>{rankedFormats.map((f,i)=><div key={f.format} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{f.nama} · {f.jumlah} konten</span><strong className="s3-tnum">{fmt(f.rataViews)} / konten</strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${formatWin?.rataViews?f.rataViews/formatWin.rataViews*100:0}%`,background:i===0?"var(--s3-brand)":"var(--s3-social-purple)"}}/></div></div>)}{!rankedFormats.length&&<p className="text-xs text-muted">Belum ada data.</p>}</Card>
+            <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Target performance</h3>{[{label:ig?"Followers":"Likes",actual:fmt(capaianKpi)+" / "+fmt(targetKpi),pct:rawTargetPct},{label:"Engagement",actual:fmt(avgER,2)+"% / "+TARGET_ER+"%",pct:avgER/TARGET_ER*100}].map(t=><div key={t.label} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{t.label}</span><strong className="s3-tnum">{t.actual} · <span style={{color:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}>{t.pct===null?"—":fmt(t.pct,1)+"%"}</span></strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${Math.min(100,Math.max(0,t.pct??0))}%`,background:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}/></div></div>)}</Card>
+          </div>
+          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(210px,1fr)_minmax(0,2fr)]">
+            <Card className="min-w-0 space-y-2 p-3"><h3 className="text-[16px] font-bold">Content opportunities</h3><div><span className="text-[11px] font-semibold text-[var(--s3-ok)]">Scale · format</span><p className="text-[12px] leading-snug">{formatAction}</p></div><div className="border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] font-semibold text-[var(--s3-warn)]">Improve · engagement</span><p className="text-[12px] leading-snug">{engagementAction}</p></div></Card>
             <Card className="min-w-0 p-3 sm:p-4">
               <div className="flex items-center justify-between gap-2 pb-1"><h3 className="text-[16px] font-bold">Top Content</h3><Button variant="ghost" size="sm" onClick={()=>{setFocusedContent(null);switchTab("konten");}}>Semua konten <ArrowRight className="size-3.5"/></Button></div>
               <div className="divide-y divide-[var(--s3-border)]">
@@ -767,6 +816,11 @@ export function PerformaPreview({
 
       {activeTab === "konten" && (
         <div className="space-y-3">
+          <Card className="min-w-0 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
+            <div className="grid grid-cols-2 gap-y-2 sm:grid-cols-4 xl:grid-cols-8">{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
+            <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Data kosong tidak diasumsikan nol.</p>
+          </Card>
           {selectedContent && <Card className="space-y-3 p-3 sm:p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0"><h3 className="text-[16px] font-bold">Detail konten</h3><p className="break-words text-[13px] font-medium">{selectedContent.title}</p><p className="text-[12px] text-muted">{selectedContent.formatLabel} · {tgl(selectedContent.publishAt)} · PIC: {selectedContent.pic ?? "—"}{selectedContent.pillar ? ` · Pillar: ${selectedContent.pillar}` : ""}{selectedContent.talent ? ` · Talent: ${selectedContent.talent}` : ""}{selectedContent.publicationStatus ? ` · ${selectedContent.publicationStatus}` : ""}</p></div>
@@ -786,10 +840,10 @@ export function PerformaPreview({
           <AiSectionInsight
             badge={ig?"Konten & Reels":"Konten & Video"}
             judul="Analisis & Kinerja Format Konten"
-            kenapa={`Format ${formatBreakdown[0]?.nama ?? "Reels"} menjadi motor penayangan utama (${fmt(formatBreakdown[0]?.views ?? totalViews)} views). Rata-rata ER berada di angka ${avgER.toFixed(2)}% (${avgER >= TARGET_ER ? `melampaui target ${TARGET_ER}%` : `mendekati target ${TARGET_ER}%`}), dengan konten tips edukasi dan kuis mencatatkan rasio simpan serta share tertinggi.`}
-            rekomendasi="Pertahankan durasi video di rentang 15–30 detik dengan hook kuat pada 3 detik awal. Gunakan cover bergradasi kontras tinggi untuk memicu klik di tab Reels/Explore."
+            kenapa={formatFinding+" "+engagementFinding}
+            rekomendasi={formatAction+" "+engagementAction}
             metrikKunci={[
-              { label: "Format Juara", value: formatBreakdown[0]?.nama ?? "Reels", status: "positif" },
+              { label: "Views/konten tertinggi", value: formatWin?.nama ?? "—", status: "positif" },
               { label: "Rata-rata ER", value: `${avgER.toFixed(2)}%`, status: avgER >= TARGET_ER ? "positif" : "perhatian" },
               { label: "Lolos Target ER", value: `${dipakai.filter((k) => k.er >= TARGET_ER).length}/${dipakai.length} konten`, status: "positif" },
             ]}
@@ -927,11 +981,11 @@ export function PerformaPreview({
           <AiSectionInsight
             badge="Followers & Akun"
             judul="Dinamika Pertumbuhan & Retensi Audiens"
-            kenapa={`Penambahan follower bersih mencapai ${netGrowth > 0 ? `+${fmt(netGrowth)}` : fmt(netGrowth)} follower (${targetPct}% dari target periode). Puncak pertumbuhan follower masuk terbukti linear dengan penayangan Reels terpopuler, sedangkan rasio unfollow harian tetap stabil di bawah batas normal.`}
-            rekomendasi="Jadwalkan minimal 4 Story kuis/polling interaktif harian secara konsisten. Story aktif efektif mengonversi penonton Reels non-follower menjadi pengikut baru dan menjaga akun tetap relevan di feed audiens."
+            kenapa={followerFinding}
+            rekomendasi={followerAction}
             metrikKunci={[
               { label: "Followers Bersih", value: `+${fmt(netGrowth)}`, status: netGrowth > 0 ? "positif" : "perhatian" },
-              { label: "Capaian Target", value: `${targetPct}%`, status: targetPct >= 70 ? "positif" : "perhatian" },
+              { label: "Capaian Target", value: ig&&rawTargetPct!==null?`${fmt(rawTargetPct,1)}%`:"—", status: targetPct >= 70 ? "positif" : "perhatian" },
               { label: "Total Follower", value: fmt(terakhir(hari, "followers")?.followers ?? 0), status: "netral" },
             ]}
           />
@@ -1025,51 +1079,13 @@ export function PerformaPreview({
 
           </div>
 
-          {/* Views dan reach akun per hari */}
-          <Kartu judul="Views dan reach akun per hari" keterangan="Views = berapa kali konten tampil. Reach = berapa akun yang dijangkau.">
-            <GrafikWaktu
-              label="Grafik views dan reach akun per hari"
-              x={x}
-              judulTitik={xLengkap}
-              seri={[
-                { nama: "Views", warna: "var(--color-kobalt)", jenis: "garis", nilai: kol(hari, "views") },
-                { nama: "Reach", warna: "#8b5cf6", jenis: "garis", nilai: kol(hari, "reach") },
-              ]}
-              kosong={ig ? "Belum ada data views dan reach akun." : "Metricool belum memberi views dan reach harian untuk akun TikTok ini."}
-            />
-          </Kartu>
-
-          {/* Akun berinteraksi & Story per hari */}
-          <div className="grid grid-cols-1 2xl:grid-cols-2 gap-4">
-            <Kartu judul="Akun yang berinteraksi per hari">
-              <GrafikWaktu
-                label="Grafik akun yang berinteraksi per hari"
-                x={x}
-                judulTitik={xLengkap}
-                seri={[{ nama: "Akun berinteraksi", warna: "var(--color-hijau)", jenis: "garis", nilai: kol(hari, "engaged"), label: "atas" }]}
-                kosong="Belum ada data."
-              />
-            </Kartu>
-            {ig && (
-              <Kartu judul="Story per hari" keterangan={`Garis putus-putus: minimal ${TARGET_STORY} story per hari.`}>
-                <GrafikWaktu
-                  label="Grafik jumlah story per hari"
-                  x={x}
-                  judulTitik={xLengkap}
-                  target={{ nilai: TARGET_STORY, label: `Target ${TARGET_STORY}` }}
-                  seri={[{ nama: "Story", warna: "#8b5cf6", jenis: "batang", nilai: kol(hari, "stories"), label: "atas" }]}
-                />
-              </Kartu>
-            )}
-          </div>
-
           {/* Tabel Angka Harian Akun */}
           <Kartu judul="Angka harian" keterangan="Terbaru di atas. Tanda – berarti datanya belum ada.">
             <div className="overflow-x-auto rounded-2xl border border-line">
               <table className="w-full min-w-[520px] text-sm tabular-nums">
                 <thead className="bg-sunken text-xs text-muted">
                   <tr>
-                    {["Tanggal", "Total", "Masuk", "Keluar", "Bersih", ...(ig ? [`Story (min ${TARGET_STORY})`] : []), "Konten"].map((h, i) => (
+                    {["Tanggal", "Total", "Masuk", "Keluar", "Bersih", ...(ig ? [`Story (min ${TARGET_STORY})`] : []), "Konten", "Views akun", ...(ig?["Reach akun"]:[]), "Akun berinteraksi"].map((h, i) => (
                       <th key={h} scope="col" className={`px-3 py-2.5 font-semibold ${i ? "text-right" : "text-left"}`}>{h}</th>
                     ))}
                   </tr>
@@ -1087,11 +1103,11 @@ export function PerformaPreview({
                           {h.stories === null ? "–" : `${h.date >= today ? "" : h.stories >= TARGET_STORY ? "✓ " : "✗ "}${h.stories}`}
                         </td>
                       )}
-                      <td className="px-3 py-2.5 text-right font-semibold text-main">{h.posts}</td>
+                      <td className="px-3 py-2.5 text-right font-semibold text-main">{h.posts}</td><td className="px-3 py-2.5 text-right">{atau(h.views)}</td>{ig&&<td className="px-3 py-2.5 text-right">{atau(h.reach)}</td>}<td className="px-3 py-2.5 text-right">{atau(h.engaged)}</td>
                     </tr>
                   ))}
                   {!hari.length && (
-                    <tr><td colSpan={ig ? 7 : 6} className="px-3 py-8 text-left text-muted">Belum ada data.</td></tr>
+                    <tr><td colSpan={ig ? 10 : 8} className="px-3 py-8 text-left text-muted">Belum ada data.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -1114,12 +1130,8 @@ export function PerformaPreview({
           <AiSectionInsight
             badge="Tim & Jam Tayang"
             judul="Efektivitas Jadwal Posting & Kontribusi PIC"
-            kenapa="Waktu tayang malam (18.00–24.00 WIB) mencatatkan jangkauan rata-rata tertinggi karena audiens sedang santai berselancar sepulang beraktivitas. Postingan di luar jam ini memiliki jangkauan lebih rendah karena terdistribusi di tengah kesibukan jam kerja/sekolah."
-            rekomendasi="Tetapkan jadwal rilis konten tim tepat di rentang 18.30–21.00 WIB setiap hari kerja. Pastikan seluruh konten diisi nama PIC di Kalender Konten agar tracking produktivitas tim terpantau transparan."
-            metrikKunci={[
-              { label: "Prime Time", value: "18.00–24.00 WIB", status: "positif" },
-              { label: "Hari Teramai", value: "Kamis & Jumat", status: "positif" },
-            ]}
+            kenapa={bestPosting?`Slot ${HARI_SINGKAT[bestPosting.hari]} · ${SLOT_JAM[bestPosting.slot]?.label} WIB rata-rata ${fmt(bestPosting.rata)} ${dasarKonten(kontenList)} dari ${bestPosting.jumlah} konten. ${dipakai.filter(k=>!k.pic).length} konten tanpa PIC.`:"Belum ada data waktu tayang."}
+            rekomendasi={bestPosting?`Jadwalkan 2 publikasi uji pada slot ${HARI_SINGKAT[bestPosting.hari]} ${SLOT_JAM[bestPosting.slot]?.label} WIB dan 2 pada slot pembanding dengan format setara. Catat PIC dan bandingkan rata-rata reach/views; sampel kecil belum membuktikan jam terbaik.`:"Lengkapi tanggal publikasi dan PIC sebelum memilih slot tayang."}
           />
 
           <CapaianPic konten={kontenList} />
@@ -1136,12 +1148,8 @@ export function PerformaPreview({
           <AiSectionInsight
             badge="Audiens & Hashtag"
             judul="Profil Demografi & Kinerja Hashtag"
-            kenapa="Penonton mayoritas terkonsentrasi di kelompok usia 18–34 tahun dengan dominasi penonton Indonesia. Hashtag spesifik berniche edukasi bahasa Inggris mendatangkan impresi tertarget dengan conversion rate tertinggi."
-            rekomendasi="Fokuskan gaya visual, studi kasus percakapan sehari-hari, dan nada narasi pada rentang usia 18–34 tahun. Gunakan kombinasi 3–5 hashtag spesifik dan hindari hashtag terlalu luas yang memudarkan segmentasi algoritma."
-            metrikKunci={[
-              { label: "Segmen Usia Utama", value: "18–24 & 25–34 Thn", status: "positif" },
-              { label: "Negara Teratas", value: "Indonesia (ID)", status: "positif" },
-            ]}
+            kenapa={umurData.length?`Kelompok umur terbesar pada snapshot ${tgl(umurGender.tanggal)}: ${[...umurData].sort((a,b)=>b.nilai-a.nilai)[0].label} (${[...umurData].sort((a,b)=>b.nilai-a.nilai)[0].teks}). ${daftarNegara.length?`Negara teratas: ${daftarNegara[0].label} (${daftarNegara[0].teks}).`:"Data negara belum tersedia."}`:"Data demografi belum tersedia pada sinkronisasi."}
+            rekomendasi={umurData.length?`Uji 2 variasi angle untuk kelompok ${[...umurData].sort((a,b)=>b.nilai-a.nilai)[0].label}: konteks studi/karier dan percakapan praktis. Bandingkan ER dan share per 1.000 views sebelum memilih angle. Jangan simpulkan konversi hashtag tanpa data.`:"Sinkronkan demografi sebelum mengubah segmentasi konten."}
           />
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -1199,12 +1207,12 @@ export function PerformaPreview({
           <AiSectionInsight
             badge="Interaksi & Inbox"
             judul="Keterlibatan Audiens & Respon Pelayanan (SLA)"
-            kenapa={`Interaksi periode ini mencatatkan total ${fmt(totalInteraksi)} aktivitas, didominasi oleh Like (${fmt(totalLikes)}) dan Komentar/Share (${fmt(totalComments + totalShares + totalSaves)}). Tingginya angka simpan dan bagikan membuktikan materi video memiliki nilai guna referensi yang ingin disebarkan penonton.`}
-            rekomendasi="Pertahankan respon komentar dan pesan masuk di bawah 2 jam pertama setelah konten terbit (Target SLA ≤ 24 jam). Balas komentar dengan pertanyaan lanjutan untuk melipatgandakan interaksi di kolom komentar."
+            kenapa={`Total ${fmt(totalInteraksi)} interaksi: ${fmt(totalLikes)} likes, ${fmt(totalComments)} komentar, ${fmt(totalShares)} share${ig?`, ${fmt(totalSaves)} save`:""}. ${inbox.filter(i=>i.reply_status!=="replied").length} dari ${inbox.length} interaksi inbox belum berstatus dibalas.`}
+            rekomendasi={engagementAction+` Prioritaskan balasan ${inbox.filter(i=>i.reply_status!=="replied").length} interaksi pending, mulai dari yang tertua; cek timestamp sebelum mengklaim SLA tercapai.`}
             metrikKunci={[
               { label: "Total Interaksi", value: fmt(totalInteraksi), status: "positif" },
               { label: "Pesan Masuk", value: `${inbox.length} Percakapan`, status: "netral" },
-              { label: "SLA Respon", value: "≤ 24 Jam", status: "positif" },
+              { label: "Target SLA", value: "≤ 24 Jam", status: "netral" },
             ]}
           />
 
@@ -1239,28 +1247,7 @@ export function PerformaPreview({
             </ul>
           </Kartu>
 
-          {/* Like & Komen/Share/Save per Hari Terbit */}
-          <div className="grid grid-cols-1 2xl:grid-cols-2 gap-4">
-            <Kartu judul="Like per hari terbit" keterangan="Dijumlah menurut tanggal konten terbit.">
-              <GrafikWaktu
-                label="Grafik like menurut tanggal terbit"
-                x={hariKonten.map((h) => tgl(h.date))}
-                seri={[{ nama: "Like", warna: "#ec4899", jenis: "garis", nilai: kol(hariKonten, "likes"), label: "atas" }]}
-              />
-            </Kartu>
-
-            <Kartu judul="Komentar, share, dan save per hari terbit" keterangan="Dipisah dari like supaya angkanya terbaca.">
-              <GrafikWaktu
-                label="Grafik komentar, share, dan save menurut tanggal terbit"
-                x={hariKonten.map((h) => tgl(h.date))}
-                seri={[
-                  { nama: "Komentar", warna: "var(--color-kobalt)", jenis: "garis", nilai: kol(hariKonten, "comments") },
-                  { nama: "Share", warna: "#f59e0b", jenis: "garis", nilai: kol(hariKonten, "shares") },
-                  ...(ig ? [{ nama: "Save", warna: "var(--color-hijau)", jenis: "garis" as const, nilai: kol(hariKonten, "saves") }] : []),
-                ]}
-              />
-            </Kartu>
-          </div>
+          <Kartu judul="Interaksi per tanggal terbit"><div className="overflow-x-auto rounded-lg border border-[var(--s3-border)]"><table className="w-full min-w-[450px] text-[12px] s3-tnum"><thead className="bg-[var(--s3-nested)]"><tr>{["Tanggal","Like","Komentar","Share",...(ig?["Save"]:[])].map((h,i)=><th key={h} className={clsx("px-2.5 py-2 font-medium",i?"text-right":"text-left")}>{h}</th>)}</tr></thead><tbody>{[...hariKonten].reverse().filter(h=>h.posts>0).map(h=><tr key={h.date} className="border-t border-[var(--s3-border)]"><td className="px-2.5 py-2">{tgl(h.date)}</td>{[h.likes,h.comments,h.shares,...(ig?[h.saves]:[])].map((v,i)=><td key={i} className="px-2.5 py-2 text-right">{atau(v)}</td>)}</tr>)}</tbody></table></div></Kartu>
 
           {/* Inbox List */}
           <div className="space-y-3">
