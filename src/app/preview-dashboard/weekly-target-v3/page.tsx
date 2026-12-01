@@ -18,7 +18,7 @@ export default async function WeeklyTargetV3Page({searchParams}: {searchParams: 
   if(profile.role==="super_admin"&&sp.mode==="fixture"){
     return <WeeklyPreview key="fixture" {...fixtureData()} initialTheme={initialTheme} fixture />;
   }
-  const members=profile.role==="member"?[profile]:(await visibleMembers(supabase,false)).filter(m=>profile.role==="super_admin"||m.id===profile.id||m.team_id===profile.team_id);
+  const members=profile.role==="member"?[profile]:(await visibleMembers(supabase,false)).filter(m=>profile.role==="super_admin"||m.id===profile.id||(!!profile.team_id&&m.team_id===profile.team_id));
   let q=supabase.from("projects").select(PROJECT_FIELDS).order("sort_order",{ascending:true});
   if(profile.role==="member") q=q.eq("user_id",profile.id);
   else if(profile.role==="leader") q=q.in("user_id",[...new Set([profile.id,...members.map(m=>m.id)])]);
