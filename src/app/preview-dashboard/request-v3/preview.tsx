@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, Search, Sun, Moon } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, Plus, Search, Sun, Moon } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { CircularProgress } from "@/components/spv3/circular-progress";
@@ -41,7 +41,7 @@ function Summary({rows}:{rows:RequestTracking[]}) {
     const count=rows.filter(r=>group(r)===g.id).length;
     const pct=rows.length?count/rows.length*100:0;
     return <Card key={g.id} className="grid min-w-0 grid-rows-[auto_56px] content-center gap-2 px-2 py-3 sm:px-3">
-      <span className="min-w-0 text-center text-[15px] font-extrabold uppercase leading-tight tracking-tight">{g.label}</span>
+      <span className="min-w-0 text-center text-[clamp(17px,1.45vw,23px)] font-extrabold uppercase leading-tight tracking-tight">{g.label}</span>
       <div className="mx-auto grid w-full max-w-[148px] min-w-0 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-1 sm:gap-2">
         <strong className="s3-tnum min-w-0 text-center text-[32px] font-medium leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong>
         <span aria-hidden="true" className="h-11 w-px bg-[var(--s3-border)]"/>
@@ -131,14 +131,12 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
 
       {publicView&&<Button size="sm" variant="secondary" aria-label="Ganti tema" onClick={()=>setTheme(t=>t==="light"?"dark":"light")}>{theme==="dark"?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button>}
     </>}/>
-    <div className={`grid min-w-0 grid-cols-2 items-stretch gap-3 md:grid-cols-3 ${publicView?"xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,0.8fr)]":"xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,minmax(0,0.8fr))]"}`}>
+    <div className="grid min-w-0 grid-cols-2 items-stretch gap-3 lg:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(180px,0.85fr)]">
       <Summary rows={tab==="tracking"?periodRows:calendarRows}/>
-      {!publicView&&<Card className="flex min-w-0 overflow-hidden">
-        <Button asChild variant="ghost" className="h-auto min-h-[76px] w-full flex-1 whitespace-normal rounded-none px-2 text-center text-[14px] font-bold hover:bg-[var(--s3-soft)] hover:text-[var(--s3-action-text)] active:text-[var(--s3-brand)] focus-visible:text-[var(--s3-action-text)]"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button>
-      </Card>}
-      <Card className="flex min-w-0 overflow-hidden">
-        <Button asChild variant="ghost" className="h-auto min-h-[76px] w-full flex-1 whitespace-normal rounded-none px-2 text-center text-[14px] font-bold hover:bg-[var(--s3-soft)] hover:text-[var(--s3-action-text)] active:text-[var(--s3-brand)] focus-visible:text-[var(--s3-action-text)]"><Link href="/form-request">Isi Form Request</Link></Button>
-      </Card>
+      <div className="col-span-2 flex min-w-0 flex-col justify-center gap-2 lg:col-span-4 xl:col-span-1">
+        {!publicView&&<Button asChild variant="secondary" className="h-11 w-full border border-[var(--s3-border)] bg-[var(--s3-card)] text-[14px] font-semibold hover:bg-[var(--s3-soft)]"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button>}
+        <Button asChild variant="primary" className="h-11 w-full text-[14px] font-semibold"><Link href="/form-request"><Plus className="size-4"/>Isi Form Request</Link></Button>
+      </div>
     </div>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-3">
       {!publicView&&<div className="s3-nested flex flex-wrap gap-1 p-1">{(isMarketing?["antrean","kalender","tracking"] as const:["tracking"] as const).map(t=><Button key={t} size="sm" variant={tab===t?"secondary":"ghost"} className={tab===t?"bg-[var(--s3-card)] shadow-sm":""} onClick={()=>{setTab(t);setSelected(null);resetLimits()}}>{t==="antrean"?"Request Masuk":t==="kalender"?"Kalender":"Tracking"}</Button>)}</div>}
