@@ -23,6 +23,7 @@ const GROUPS = [
   { id: "revisi", label: "Revision", color: "var(--s3-warn)" },
   { id: "selesai", label: "Deal Done", color: "var(--s3-ok)" },
 ] as const;
+const SUMMARY_GROUPS = [...GROUPS, { id: "ditolak", label: "Ditolak", color: "var(--s3-bad)" }] as const;
 const QUEUE = [
   { id: "menunggu", label: "Crosscheck", color: "var(--s3-warn)" },
   { id: "perlu_info", label: "Perlu tindak lanjut", color: "var(--s3-warn)" },
@@ -37,11 +38,11 @@ function Filter({ label, value, onChange, options }: {label:string;value:string;
   return <Select value={value} onValueChange={onChange}><SelectTrigger aria-label={label} className="h-10 w-full min-w-0 text-[12px] [&>span]:truncate"><SelectValue /></SelectTrigger><SelectContent className="max-w-[calc(100vw-32px)]">{options.map(o=><SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent></Select>;
 }
 function Summary({rows}:{rows:RequestTracking[]}) {
-  return <>{GROUPS.map(g=>{
-    const count=rows.filter(r=>group(r)===g.id).length;
+  return <>{SUMMARY_GROUPS.map(g=>{
+    const count=rows.filter(r=>(r.review_status==="ditolak"?"ditolak":group(r))===g.id).length;
     const pct=rows.length?count/rows.length*100:0;
     return <Card key={g.id} className="grid min-w-0 grid-rows-[auto_56px] content-center gap-2 px-2 py-3 sm:px-3">
-      <span className="min-w-0 text-center text-[clamp(17px,1.45vw,23px)] font-extrabold uppercase leading-tight tracking-tight">{g.label}</span>
+      <span className="min-w-0 text-center text-[clamp(15px,1.25vw,21px)] font-extrabold uppercase leading-tight tracking-tight">{g.label}</span>
       <div className="mx-auto grid w-full max-w-[148px] min-w-0 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-1 sm:gap-2">
         <strong className="s3-tnum min-w-0 text-center text-[32px] font-medium leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong>
         <span aria-hidden="true" className="h-11 w-px bg-[var(--s3-border)]"/>
@@ -131,11 +132,11 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
 
       {publicView&&<Button size="sm" variant="secondary" aria-label="Ganti tema" onClick={()=>setTheme(t=>t==="light"?"dark":"light")}>{theme==="dark"?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button>}
     </>}/>
-    <div className="grid min-w-0 grid-cols-2 items-stretch gap-3 lg:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(180px,0.85fr)]">
+    <div className="grid min-w-0 grid-cols-2 items-stretch gap-3 md:grid-cols-3 2xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(156px,0.85fr)] xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(146px,0.85fr)]">
       <Summary rows={tab==="tracking"?periodRows:calendarRows}/>
-      <div className="col-span-2 flex min-w-0 flex-col justify-center gap-2 lg:col-span-4 xl:col-span-1">
-        {!publicView&&<Button asChild variant="secondary" className="h-11 w-full border border-[var(--s3-border)] bg-[var(--s3-card)] text-[14px] font-semibold hover:bg-[var(--s3-soft)]"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button>}
-        <Button asChild variant="primary" className="h-11 w-full text-[14px] font-semibold"><Link href="/form-request"><Plus className="size-4"/>Isi Form Request</Link></Button>
+      <div className="flex min-w-0 flex-col self-stretch gap-2">
+        {!publicView&&<Button asChild variant="secondary" className="h-auto min-h-10 w-full flex-1 border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-[13px] font-semibold hover:bg-[var(--s3-soft)]"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button>}
+        <Button asChild variant="primary" className="h-auto min-h-10 w-full flex-1 px-2 text-[13px] font-semibold"><Link href="/form-request"><Plus className="size-4"/>Isi Form Request</Link></Button>
       </div>
     </div>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-3">
