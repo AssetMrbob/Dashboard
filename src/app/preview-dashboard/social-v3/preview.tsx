@@ -80,7 +80,7 @@ import {
   WaktuPosting,
 } from "./additional";
 import { Angka, Kartu, Pil } from "./ui";
-import { DaftarKonten, KOLOM_IG, KOLOM_TIKTOK, type BarisKonten } from "./content-list";
+import { DaftarKonten, KOLOM_IG, KOLOM_TIKTOK, ContentThumb, type BarisKonten } from "./content-list";
 
 const fmt = (n: number, d = 0) =>
   new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);
@@ -773,12 +773,23 @@ export function PerformaPreview({
             <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Target performance</h3>{[{label:ig?"Followers":"Likes",actual:fmt(capaianKpi)+" / "+fmt(targetKpi),pct:rawTargetPct},{label:"Engagement",actual:fmt(avgER,2)+"% / "+TARGET_ER+"%",pct:avgER/TARGET_ER*100}].map(t=><div key={t.label} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{t.label}</span><strong className="s3-tnum">{t.actual} · <span style={{color:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}>{t.pct===null?"—":fmt(t.pct,1)+"%"}</span></strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${Math.min(100,Math.max(0,t.pct??0))}%`,background:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}/></div></div>)}</Card>
           </div>
           <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(210px,1fr)_minmax(0,2fr)]">
-            <Card className="min-w-0 space-y-2 p-3"><h3 className="text-[16px] font-bold">Content opportunities</h3><div><span className="text-[11px] font-semibold text-[var(--s3-ok)]">Scale · konten terbaik</span><p className="text-[12px] leading-snug">{topViews&&totalViews>0?`“${shortTitle(topViews.title)}” menyumbang ${fmt(topViews.views/totalViews*100,1)}% views KPI. Buat 1 sekuel dengan angle baru dan 1 versi format lain; pertahankan pesan utama.`:"Belum ada data untuk menentukan konten unggulan."}</p></div><div className="border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] font-semibold text-[var(--s3-warn)]">Improve · kualitas interaksi</span><p className="text-[12px] leading-snug">{topShare?`Adaptasi “${shortTitle(topShare.title)}” menjadi materi praktis yang layak dibagikan${ig?" atau disimpan":""}. Target uji minimal ${fmt(topShare.skor,1)} share+save per 1.000 ${dasarKonten(kontenList)}.`:engagementAction}</p></div></Card>
+            <Card className="min-w-0 space-y-2 p-3">
+              <h3 className="text-[16px] font-bold">Content Opportunities</h3>
+              {topViews&&<button type="button" onClick={()=>{setFocusedContent(topViews.id);switchTab("konten");}} className="s3-focus flex w-full min-w-0 items-start gap-2 rounded-xl bg-[var(--s3-nested)] p-2 text-left hover:bg-[var(--s3-soft)]">
+                <ContentThumb src={topViews.thumb??null} reels={topViews.format==="reels_video"}/>
+                <span className="min-w-0 flex-1 space-y-0.5"><span className="block text-[10px] font-semibold text-[var(--s3-ok)]">Scale</span><strong className="block truncate text-[12px]" title={topViews.title}>{topViews.title}</strong><span className="block text-[11px] text-muted">{fmt(topViews.views)} views · ER {fmt(topViews.er,2)}%</span><span className="block text-[11px]">Buat 1 sekuel + 1 variasi hook</span></span><ChevronRight className="size-4 shrink-0 self-center"/>
+              </button>}
+              {topShare&&<button type="button" onClick={()=>{setFocusedContent(topShare.id);switchTab("konten");}} className="s3-focus flex w-full min-w-0 items-start gap-2 rounded-xl bg-[var(--s3-nested)] p-2 text-left hover:bg-[var(--s3-soft)]">
+                <ContentThumb src={topShare.thumb??null} reels={topShare.format==="reels_video"}/>
+                <span className="min-w-0 flex-1 space-y-0.5"><span className="block text-[10px] font-semibold text-[var(--s3-action-text)]">Improve</span><strong className="block truncate text-[12px]" title={topShare.title}>{topShare.title}</strong><span className="block text-[11px] text-muted">{fmt(topShare.skor,1)} share+save / 1.000 {dasarKonten(kontenList)}</span><span className="block text-[11px]">Adaptasi jadi seri materi praktis</span></span><ChevronRight className="size-4 shrink-0 self-center"/>
+              </button>}
+              {!topViews&&!topShare&&<p className="text-xs text-muted">Belum ada data konten.</p>}
+            </Card>
             <Card className="min-w-0 p-3 sm:p-4">
               <div className="flex items-center justify-between gap-2 pb-1"><h3 className="text-[16px] font-bold">Top Content</h3><Button variant="ghost" size="sm" onClick={()=>{setFocusedContent(null);switchTab("konten");}}>Semua konten <ArrowRight className="size-3.5"/></Button></div>
               <div className="divide-y divide-[var(--s3-border)]">
                 {[...urutTerbit].sort((a,b)=>b.views-a.views).slice(0,3).map((item,i)=><button key={item.id} type="button" title={item.title} onClick={()=>{setFocusedContent(item.id);switchTab("konten");window.scrollTo({top:0,behavior:"smooth"});}} className="s3-focus flex w-full min-w-0 items-center gap-2 rounded-md py-2 text-left hover:bg-[var(--s3-soft)]">
-                  <div className="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-[var(--s3-nested)]">{item.thumb?<Image src={item.thumb} alt="" fill sizes="36px" className="object-cover"/>:<Video className="size-4 text-[var(--s3-muted)]"/>}</div>
+                  <ContentThumb src={item.thumb??null} reels={item.format==="reels_video"}/>
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{item.title}</span>
                   <div className="shrink-0 text-right"><strong className="s3-tnum block text-[13px] font-semibold">{fmt(item.views)}</strong><span className="text-[10px] text-[var(--s3-muted)]">Views</span></div>
                   <div className="w-[52px] shrink-0 text-right"><strong className="s3-tnum block text-[13px] font-semibold" style={{color:item.er>=TARGET_ER?"var(--s3-ok)":"var(--s3-text)"}}>{fmt(item.er,1)}%</strong><span className="text-[10px] text-[var(--s3-muted)]">ER</span></div>
@@ -1101,17 +1112,17 @@ export function PerformaPreview({
           {/* Komposisi Interaksi */}
           <Kartu judul="Komposisi interaksi" keterangan="Bagian tiap jenis interaksi dari seluruh konten.">
             <div className="flex h-5 gap-0.5 overflow-hidden rounded-full border border-line bg-sunken" aria-hidden>
-              <div style={{ width: `${totalInteraksi ? (totalLikes / totalInteraksi) * 100 : 0}%`, background: "#ec4899" }} />
-              <div style={{ width: `${totalInteraksi ? (totalComments / totalInteraksi) * 100 : 0}%`, background: "var(--color-kobalt)" }} />
-              <div style={{ width: `${totalInteraksi ? (totalShares / totalInteraksi) * 100 : 0}%`, background: "#f59e0b" }} />
-              <div style={{ width: `${totalInteraksi ? (totalSaves / totalInteraksi) * 100 : 0}%`, background: "var(--color-hijau)" }} />
+              <div style={{ width: `${totalInteraksi ? (totalLikes / totalInteraksi) * 100 : 0}%`, background: "var(--s3-brand)" }} />
+              <div style={{ width: `${totalInteraksi ? (totalComments / totalInteraksi) * 100 : 0}%`, background: "var(--s3-social-purple)" }} />
+              <div style={{ width: `${totalInteraksi ? (totalShares / totalInteraksi) * 100 : 0}%`, background: "var(--s3-warn)" }} />
+              <div style={{ width: `${totalInteraksi ? (totalSaves / totalInteraksi) * 100 : 0}%`, background: "var(--s3-ok)" }} />
             </div>
             <ul className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
               {[
-                { nama: "Like", nilai: totalLikes, warna: "#ec4899", Ikon: Heart },
-                { nama: "Komentar", nilai: totalComments, warna: "var(--color-kobalt)", Ikon: MessageCircle },
-                { nama: "Share", nilai: totalShares, warna: "#f59e0b", Ikon: Share2 },
-                { nama: "Save", nilai: totalSaves, warna: "var(--color-hijau)", Ikon: Bookmark },
+                { nama: "Like", nilai: totalLikes, warna: "var(--s3-brand)", Ikon: Heart },
+                { nama: "Komentar", nilai: totalComments, warna: "var(--s3-social-purple)", Ikon: MessageCircle },
+                { nama: "Share", nilai: totalShares, warna: "var(--s3-warn)", Ikon: Share2 },
+                { nama: "Save", nilai: totalSaves, warna: "var(--s3-ok)", Ikon: Bookmark },
               ].map(({ nama, nilai, warna, Ikon }) => {
                 const pct = totalInteraksi ? (nilai / totalInteraksi) * 100 : 0;
                 return (
@@ -1129,7 +1140,28 @@ export function PerformaPreview({
             </ul>
           </Kartu>
 
-          <Kartu judul="Interaksi per tanggal terbit"><div className="overflow-x-auto rounded-lg border border-[var(--s3-border)]"><table className="w-full min-w-[450px] text-[12px] s3-tnum"><thead className="bg-[var(--s3-nested)]"><tr>{["Tanggal","Like","Komentar","Share",...(ig?["Save"]:[])].map((h,i)=><th key={h} className={clsx("px-2.5 py-2 font-medium",i?"text-right":"text-left")}>{h}</th>)}</tr></thead><tbody>{[...hariKonten].reverse().filter(h=>h.posts>0).map(h=><tr key={h.date} className="border-t border-[var(--s3-border)]"><td className="px-2.5 py-2">{tgl(h.date)}</td>{[h.likes,h.comments,h.shares,...(ig?[h.saves]:[])].map((v,i)=><td key={i} className="px-2.5 py-2 text-right">{atau(v)}</td>)}</tr>)}</tbody></table></div></Kartu>
+          {/* Like & Komen/Share/Save per Hari Terbit */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+            <Kartu judul="Like per hari terbit" keterangan="Dijumlah menurut tanggal konten terbit.">
+              <GrafikWaktu
+                label="Grafik like menurut tanggal terbit"
+                x={hariKonten.map((h) => tgl(h.date))}
+                seri={[{ nama: "Like", warna: "var(--s3-brand)", jenis: "garis", nilai: kol(hariKonten, "likes"), label: "atas" }]}
+              />
+            </Kartu>
+
+            <Kartu judul="Komentar, share, dan save per hari terbit" keterangan="Dipisah dari like supaya angkanya terbaca.">
+              <GrafikWaktu
+                label="Grafik komentar, share, dan save menurut tanggal terbit"
+                x={hariKonten.map((h) => tgl(h.date))}
+                seri={[
+                  { nama: "Komentar", warna: "var(--s3-social-purple)", jenis: "garis", nilai: kol(hariKonten, "comments") },
+                  { nama: "Share", warna: "var(--s3-warn)", jenis: "garis", nilai: kol(hariKonten, "shares") },
+                  ...(ig ? [{ nama: "Save", warna: "var(--s3-ok)", jenis: "garis" as const, nilai: kol(hariKonten, "saves") }] : []),
+                ]}
+              />
+            </Kartu>
+          </div>
 
           {/* Inbox List */}
           <div className="space-y-3">
