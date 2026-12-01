@@ -11,10 +11,12 @@ import { DisciplineDetail, OutputDetail, PendingDetail, PeriodTodoDetail, Report
 import { MemberDetail, TeamDetail } from "./details/people-details";
 import { ActivityDetail, DayReportsDetail, ReportDetail } from "./details/report-details";
 import { InsightDetail } from "./details/insight-detail";
+import { useSpvData } from "./data-context";
+import type { Profile } from "@/lib/types";
 
 const nick = (id: string) => MEMBERS.find((m) => m.id === id)?.nickname ?? "";
 
-function meta(r: DetailRoute): { title: string; description: string; size?: "lg" | "xl" } {
+function meta(r: DetailRoute, members: Profile[]): { title: string; description: string; size?: "lg" | "xl" } {
   switch (r.kind) {
     case "today": return { title: "To-do hari ini", description: dayLabel(TODAY, { weekday: "long", day: "numeric", month: "long" }) };
     case "period": return { title: "To-do periode", description: "Periode 10 Nov – 7 Des 2026" };
@@ -26,7 +28,7 @@ function meta(r: DetailRoute): { title: string; description: string; size?: "lg"
     case "member": return { title: nick(r.id), description: "Detail anggota" };
     case "activity": return { title: "Riwayat aktivitas", description: "Urut dari yang terbaru", size: "lg" };
     case "insight": { const i = INSIGHTS.find((x) => x.id === r.id)!; return { title: i.title, description: "Insight performa" }; }
-    case "report": return { title: `Laporan ${nick(r.userId)}`, description: dayLabel(r.date, { weekday: "long", day: "numeric", month: "long" }), size: "lg" };
+    case "report": return { title: `Laporan ${members.find((m) => m.id === r.userId)?.nickname ?? nick(r.userId)}`, description: dayLabel(r.date, { weekday: "long", day: "numeric", month: "long" }), size: "lg" };
     case "day": return { title: `Laporan tim · ${dayLabel(r.date, { weekday: "long", day: "numeric", month: "long" })}`, description: "Klik baris untuk membuka laporan", size: "lg" };
   }
 }
@@ -51,8 +53,9 @@ function Body({ r }: { r: DetailRoute }) {
 /** Satu modal analitis untuk semua detail. Membuka detail lain dari dalam modal = tumpukan; tombol Kembali. */
 export function DetailHost() {
   const { stack, back, close, returnFocus } = useDetail();
+  const spv = useSpvData();
   const cur = stack[stack.length - 1];
-  const m = cur ? meta(cur) : { title: "", description: "" };
+  const m = cur ? meta(cur, spv.members) : { title: "", description: "" };
   return (
     <Dialog open={!!cur} onOpenChange={(o) => { if (!o) close(); }}>
       <DialogContent onCloseAutoFocus={returnFocus} open={!!cur} size={m.size ?? "xl"} title={m.title} description={m.description}>

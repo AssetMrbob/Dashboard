@@ -96,11 +96,11 @@ export function SpvDataProvider({
   value,
   children,
 }: {
-  value?: SpvDataContextValue;
+  value?: Partial<SpvDataContextValue>;
   children: React.ReactNode;
 }) {
   return (
-    <SpvDataContext.Provider value={value ?? defaultFixtureContext}>
+    <SpvDataContext.Provider value={value ? { ...defaultFixtureContext, ...value } : defaultFixtureContext}>
       {children}
     </SpvDataContext.Provider>
   );

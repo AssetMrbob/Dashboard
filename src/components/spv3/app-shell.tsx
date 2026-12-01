@@ -88,6 +88,8 @@ export function AppShell({
           : "/preview-dashboard/todo-v3";
         const memberId = searchParams.get("u");
         if (destination.endsWith("todo-v3-fixture") && memberId) destination += `?u=${encodeURIComponent(memberId)}`;
+      } else if (isPreview && href === "/laporan") {
+        destination = "/preview-dashboard/laporan-v3";
       }
       if (isPreview && theme === "dark" && destination.startsWith("/preview-dashboard/")) {
         destination += `${destination.includes("?") ? "&" : "?"}tema=gelap`;

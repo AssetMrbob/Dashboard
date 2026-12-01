@@ -3,7 +3,7 @@
 Tanggal: 1 Desember 2026 (WIB)
 Branch aktif: `desain/spv-v3-refinements`
 Commit desain final yang disetujui owner: `ec78887`
-Fase selesai: **09A — Shared Preview Shell**
+Fase selesai: **09B — Preview Laporan Harian & Tim**
 Fase berikutnya: **10 — AI Insight** (roadmap saja; implementasi atas instruksi owner).
 
 ## Keputusan desain
@@ -23,6 +23,7 @@ Fase berikutnya: **10 — AI Insight** (roadmap saja; implementasi atas instruks
 | `/preview-dashboard/spv-live` | Data aktual read-only, butuh sesi berwenang |
 | `/preview-dashboard/todo-v3` | To-do read-only, butuh Leader/Super Admin |
 | `/preview-dashboard/todo-v3-fixture` | Data contoh To-do terisolasi, tanpa kueri database dan tanpa aksi tulis |
+| `/preview-dashboard/laporan-v3` | Laporan Harian/Tim read-only dengan data aktual; wajib login, scope menurut role |
 | `/preview-dashboard/leader-v3?mode=fixture&tim=sosmed` | Fixture Leader; `tim=marketing` untuk tim lain |
 | `/preview-dashboard/staff-v3?mode=fixture&u=m-a` | Fixture Staff; `u=m-b`, `m-c`, `m-f` untuk anggota lain |
 | `/dev/design-system` | Katalog komponen pengembangan |
@@ -91,3 +92,11 @@ Mulai dari `AGENTS.md`, `docs/design-system/spv-v3.md`, lalu periksa `git status
 | Claude Schedule | Tetap dipakai untuk Metricool. |
 
 Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alur data pada Phase 09A.
+
+## Phase 09B — Laporan Harian & Laporan Tim (1 Desember 2026)
+
+- Preview baru: `http://localhost:3000/preview-dashboard/laporan-v3` setelah server lokal berjalan; tambahkan `?tema=gelap` untuk tema gelap. Wajib login resmi. Member melihat laporan sendiri, Leader melihat anggota timnya, Super Admin melihat seluruh anggota yang diizinkan RLS.
+- Form preview menampilkan snapshot To-do, catatan, problem, referensi desain jika relevan, status pengiriman, riwayat, dan label alur WhatsApp. Semua kontrol penyimpanan dinonaktifkan. Halaman produksi `/laporan`, validasi tanggal, rumus, dan workflow kirimnya tetap utuh.
+- Laporan Tim mempertahankan enam kolom rekap resmi, memakai perhitungan `loadDashboard` tanpa perubahan rumus, serta menampilkan angka ringkas dan `ReportingTimeline` dengan data aktual. Sel laporan membuka `DetailHost`/`ReportDetail` SPV yang sama.
+- Loader preview hanya memakai SELECT dan RPC dashboard yang sudah ada; tidak memanggil `carry_over_todos`, INSERT, UPDATE, DELETE, atau UPSERT. Scope anggota ditegakkan di server sebelum kueri laporan, ditambah RLS Supabase.
+- Pemeriksaan terarah: typecheck, diff check, dan lint file terdampak lulus tanpa error; dua warning lama di `data-context.tsx`. Smoke runtime tanpa sesi mengembalikan 307 ke `/login` untuk tema terang dan gelap. Tampilan setelah login menunggu Visual QC owner bersama ChatGPT; tidak ada screenshot otomatis.

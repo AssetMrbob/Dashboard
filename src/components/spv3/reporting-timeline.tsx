@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { ELAPSED, MEMBERS, REPORTS, TODAY } from "./fixtures";
-import type { DailyReport } from "@/lib/types";
+import type { DailyReport, Profile } from "@/lib/types";
 import { dayLabel, hhmm } from "./stats";
 
 export type TimelineCellData = {
@@ -17,10 +17,10 @@ export type TimelineCellData = {
   delayText?: string;
 };
 
-export function getMemberTimelineData(userId: string): TimelineCellData[] {
-  return ELAPSED.map((date) => {
-    const report = REPORTS.find((r) => r.user_id === userId && r.date === date);
-    const isToday = date === TODAY;
+export function getMemberTimelineData(userId: string, dates = ELAPSED, reports = REPORTS, today = TODAY): TimelineCellData[] {
+  return dates.map((date) => {
+    const report = reports.find((r) => r.user_id === userId && r.date === date);
+    const isToday = date === today;
 
     if (report) {
       if (report.on_time) {
@@ -66,14 +66,22 @@ export function ReportingTimeline({
   userIds,
   onSelectReport,
   onSelectDate,
+  membersData = MEMBERS,
+  dates = ELAPSED,
+  reports = REPORTS,
+  today = TODAY,
 }: {
   userIds: string[];
   onSelectReport: (userId: string, date: string) => void;
   onSelectDate?: (date: string) => void;
+  membersData?: Profile[];
+  dates?: string[];
+  reports?: DailyReport[];
+  today?: string;
 }) {
   const members = userIds
-    .map((id) => MEMBERS.find((m) => m.id === id))
-    .filter(Boolean) as (typeof MEMBERS)[number][];
+    .map((id) => membersData.find((m) => m.id === id))
+    .filter((member): member is Profile => Boolean(member));
 
   return (
     <TooltipProvider delayDuration={100}>
@@ -87,8 +95,8 @@ export function ReportingTimeline({
                   <th scope="col" className="sticky left-0 z-10 w-[140px] bg-[var(--s3-nested)] px-4 py-3 shadow-[1px_0_0_var(--s3-border)]">
                     Anggota
                   </th>
-                  {ELAPSED.map((d) => {
-                    const isToday = d === TODAY;
+                  {dates.map((d) => {
+                    const isToday = d === today;
                     return (
                       <th
                         key={d}
@@ -123,7 +131,7 @@ export function ReportingTimeline({
               </thead>
               <tbody className="divide-y divide-[var(--s3-border)]">
                 {members.map((m) => {
-                  const timeline = getMemberTimelineData(m.id);
+                  const timeline = getMemberTimelineData(m.id, dates, reports, today);
                   return (
                     <tr key={m.id} className="transition-colors hover:bg-[var(--s3-nested)]/50">
                       <td className="sticky left-0 z-10 bg-[var(--s3-card)] px-4 py-3 shadow-[1px_0_0_var(--s3-border)]">
@@ -133,7 +141,7 @@ export function ReportingTimeline({
                         </div>
                       </td>
                       {timeline.map((cell) => {
-                        const isToday = cell.date === TODAY;
+                        const isToday = cell.date === today;
                         const hasReport = !!cell.report;
 
                         const content = (
@@ -216,7 +224,7 @@ export function ReportingTimeline({
           </div>
           <div className="flex items-center gap-1.5">
             <span className="size-3 rounded border-1.5 border-[var(--s3-brand)]" />
-            <span>Hari ini (30 Nov)</span>
+            <span>Hari ini ({dayLabel(today, { day: "numeric", month: "short" })})</span>
           </div>
           <span className="text-[11px] italic ml-auto max-sm:ml-0">
             *Klik sel bertanggal untuk membaca dokumen laporan asli.
