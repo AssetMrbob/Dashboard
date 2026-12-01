@@ -36,6 +36,9 @@ type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; pe
 
 export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, bisaValidasi, initialTheme, fixture = false }: Props) {
   const router = useRouter();
+  const [fixtureRole, setFixtureRole] = useState(me.role);
+  const actingRole = fixture ? fixtureRole : me.role;
+  const canValidate = fixture ? actingRole !== "member" : bisaValidasi;
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries<Draft>(indicators.map(i => {
     const r = realisasi.find(x => x.indicator_id === i.id);
     return [i.id, { value: r ? String(r.nilai) : "", proof: r?.bukti_url ?? "", notes: r?.catatan ?? "", stage: r?.status ?? "kosong", reason: r?.catatan_validasi ?? "", dirty: false }];
@@ -47,8 +50,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const [message, setMessage] = useState("");
   const team = teams.find(t => t.id === user.team_id);
   const myTeam = teams.find(t => t.id === me.team_id);
-  const canFill = user.id === me.id || me.role === "super_admin" || (me.role === "leader" && !!user.team_id && user.team_id === me.team_id);
-  const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || bisaValidasi);
+  const canFill = fixture || user.id === me.id || me.role === "super_admin" || (me.role === "leader" && !!user.team_id && user.team_id === me.team_id);
+  const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || canValidate);
   const change = (id: string, next: Partial<Draft>) => {
     if (!editable(id)) return;
     setDrafts(old => ({ ...old, [id]: { ...old[id], ...next, dirty: true, stage: "draft" } }));
@@ -70,8 +73,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     router.push(`/preview-dashboard/kpi-v3?${params}`);
   };
   const fixtureLink = (role: "staff" | "leader" | "spv") => {
-    const dark = document.documentElement.dataset.spv3 === "dark";
-    router.push(`/preview-dashboard/kpi-v3?mode=fixture&role=${role}${dark ? "&tema=gelap" : ""}`);
+    setFixtureRole(role === "staff" ? "member" : role === "leader" ? "leader" : "super_admin");
+    setDetail(null); setReject(null); setReason(""); setMessage("");
   };
   const submit = () => {
     if (rows.some(r => r.d.dirty && numeric(r.d.value) === null)) return setMessage("Isi angka realisasi 0 atau lebih pada setiap perubahan.");
@@ -80,17 +83,19 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     setMessage("Pengajuan simulasi berhasil. Tidak ada data yang disimpan ke database.");
   };
   const validate = (id: string, stage: "valid" | "ditolak", note = "") => {
-    if (!bisaValidasi || drafts[id].stage !== "diajukan" || (stage === "ditolak" && !note.trim())) return;
+    if (!canValidate || drafts[id].stage !== "diajukan" || (stage === "ditolak" && !note.trim())) return;
     setDrafts(old => ({ ...old, [id]: { ...old[id], stage, reason: note, dirty: false } }));
     setReject(null); setReason(""); setMessage("Validasi simulasi — database tidak berubah.");
   };
   return (
-    <AppShell role={me.role} teamSlug={myTeam?.slug} activeHref="/target-kpi" initialTheme={initialTheme}>
+    <AppShell role={actingRole} teamSlug={myTeam?.slug} activeHref="/target-kpi" initialTheme={initialTheme}>
       <PageHeader title="KPI" date={period ? periodLabel(period) : undefined} indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : "DATA AKTUAL · SIMULASI"}</PreviewIndicator>} action={<>
-        {fixture ? <div className="flex flex-wrap gap-1">{(["staff","leader","spv"] as const).map(role => <Button key={role} size="sm" variant={(role === "staff" ? me.role === "member" : role === "leader" ? me.role === "leader" : me.role === "super_admin") ? "primary" : "secondary"} onClick={() => fixtureLink(role)}>{role === "spv" ? "SPV" : role === "staff" ? "Staff" : "Leader"}</Button>)}</div> : <>
+        {fixture ? <div className="flex flex-wrap gap-1">{(["staff","leader","spv"] as const).map(role => <Button key={role} size="sm" variant={(role === "staff" ? actingRole === "member" : role === "leader" ? actingRole === "leader" : actingRole === "super_admin") ? "primary" : "secondary"} onClick={() => fixtureLink(role)}>{role === "spv" ? "SPV" : role === "staff" ? "Staff" : "Leader"}</Button>)}</div> : <>
           {members.length > 1 && <Select value={user.id} onValueChange={id => navigate(id, period?.id ?? "")}><SelectTrigger aria-label="Anggota"><SelectValue /></SelectTrigger><SelectContent>{members.map(m => <SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select>}
           {periods.length > 0 && <Select value={period?.id ?? ""} onValueChange={id => navigate(user.id, id)}><SelectTrigger aria-label="Periode"><SelectValue placeholder="Periode" /></SelectTrigger><SelectContent>{periods.map(p => <SelectItem key={p.id} value={p.id}>{periodLabel(p)}</SelectItem>)}</SelectContent></Select>}
         </>}
+        {!fixture && me.role === "super_admin" && <Button size="sm" variant="secondary" onClick={() => router.push(`/preview-dashboard/kpi-v3?mode=fixture&role=staff${document.documentElement.dataset.spv3 === "dark" ? "&tema=gelap" : ""}`)}>Data contoh</Button>}
+        {fixture && <Button size="sm" variant="secondary" onClick={() => router.push(`/preview-dashboard/kpi-v3${document.documentElement.dataset.spv3 === "dark" ? "?tema=gelap" : ""}`)}>Data aktual</Button>}
         {me.role !== "member" && !fixture && <Button asChild size="sm" variant="secondary"><a href={`/target-kpi?u=${encodeURIComponent(user.id)}&p=${encodeURIComponent(period?.id ?? "")}`}>Pengaturan target (lama)</a></Button>}
       </>} />
       <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -112,18 +117,18 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         {rows.length ? <div className="max-w-full overflow-x-auto" tabIndex={0} aria-label="Tabel KPI, geser horizontal jika diperlukan">
           <table className="s3-kpi-table s3-tnum">
             <colgroup><col /><col style={{ width: 60 }} /><col style={{ width: 75 }} /><col style={{ width: 85 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 60 }} /><col style={{ width: 118 }} /><col style={{ width: 40 }} /></colgroup>
-            <thead><tr><th scope="col" className="!pl-4 text-left">Indikator</th><th scope="col">Bobot</th><th scope="col" className="s3-kpi-target">Target</th><th scope="col" className="s3-kpi-auto">Otomatis</th><th scope="col" className="s3-kpi-actual">Realisasi</th><th scope="col" className="text-left">Progress</th><th scope="col">Skor</th><th scope="col" className="text-right">Status</th><th scope="col"><span className="sr-only">Detail</span></th></tr></thead>
+            <thead><tr><th scope="col" className="!pl-4 text-left">Indikator</th><th scope="col" className="text-center">Bobot</th><th scope="col" className="s3-kpi-target text-center">Target</th><th scope="col" className="s3-kpi-auto text-center">Otomatis</th><th scope="col" className="s3-kpi-actual text-center">Realisasi</th><th scope="col" className="text-left">Progress</th><th scope="col" className="text-center">Skor</th><th scope="col" className="text-right">Status</th><th scope="col"><span className="sr-only">Detail</span></th></tr></thead>
             <tbody>{rows.map(({ i,d,score }) => {
               const st = STATUS[d.stage], StatusIcon = st.icon;
               return <tr key={i.id}>
-                <td className="!pl-4"><span className="block font-medium" title={i.name}>{i.name}</span></td>
+                <td className="!pl-4"><span className="block truncate font-medium" title={i.name}>{i.name}</span></td>
                 <td className="text-center text-[var(--s3-muted)]">{fmt(i.weight)}%</td>
                 <td className="s3-kpi-target text-center font-semibold">{i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)}</td>
                 <td className="s3-kpi-auto text-center text-[var(--s3-muted)]">{usulan[i.id] ? fmt(usulan[i.id].nilai)+unit(i) : "—"}</td>
                 <td className="s3-kpi-actual text-center">{editable(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
                 <td><div className="flex items-center gap-2"><div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{width:`${Math.max(0,Math.min(100,score ?? 0))}%`}} /></div><span className="w-11 shrink-0 text-right text-[11px] text-[var(--s3-muted)]">{score === null ? "—" : fmt(score)+"%"}</span></div></td>
                 <td className="text-center font-semibold">{score === null ? "—" : fmt(score)}</td>
-                <td className="text-right">{bisaValidasi && d.stage === "diajukan" ? <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div> : <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px]" style={{color:st.color}}><StatusIcon className="size-3.5 shrink-0" />{st.label}</span>}</td>
+                <td className="text-right">{canValidate && d.stage === "diajukan" ? <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div> : <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px]" style={{color:st.color}}><StatusIcon className="size-3.5 shrink-0" />{st.label}</span>}</td>
                 <td><Button variant="ghost" size="sm" className="size-7 px-0" aria-label={`Detail ${i.name}`} onClick={() => setDetail(i.id)}><Ellipsis className="size-4" /></Button></td>
               </tr>;
             })}</tbody>
