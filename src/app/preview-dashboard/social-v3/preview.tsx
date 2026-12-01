@@ -574,8 +574,16 @@ export function PerformaPreview({
   const baris: BarisKonten[] = useMemo(() => {
     return platformItems.map((item) => {
       const m = metricsMap.get(item.id);
+      const info=postInfo[item.id];
+      const video=item.format==="reels_video";
+      const skip=info?.skipRate;
+      const manualHook=m?.retention_rate_3s;
+      const manualWatch=m?.watch_time_seconds;
+      const hookRate=video?(ig&&skip!=null&&Number.isFinite(skip)&&skip>=0&&skip<=100?100-skip:manualHook!=null&&Number.isFinite(Number(manualHook))&&Number(manualHook)>0&&Number(manualHook)<=100?Number(manualHook):null):null;
+      const watchSeconds=video?(info?.watchSeconds!=null&&Number.isFinite(info.watchSeconds)&&info.watchSeconds>=0?info.watchSeconds:manualWatch!=null&&Number.isFinite(Number(manualWatch))&&Number(manualWatch)>0?Number(manualWatch):null):null;
       return {
         id: item.id,
+        hookRate,watchSeconds,
         title: item.title,
         format: item.format ?? "lainnya",
         formatLabel: item.format ? FORMAT_LABEL[item.format] : ig ? "Instagram" : "TikTok",
@@ -664,6 +672,12 @@ export function PerformaPreview({
   const reportIds = new Set(kontenList.map(k=>k.id));
   const reportRows = baris.filter(b=>reportIds.has(b.id));
   const measuredRows = reportRows.filter(b=>b.m!==null);
+  const retentionRows=reportRows.filter(b=>b.format==="reels_video");
+  const retentionMean=(values:(number|null|undefined)[])=>{const measured=values.filter((v):v is number=>v!=null&&Number.isFinite(v));return {mean:measured.length?measured.reduce((n,v)=>n+v,0)/measured.length:null,count:measured.length};};
+  const reportHook=retentionMean(retentionRows.map(b=>b.hookRate));
+  const reportWatch=retentionMean(retentionRows.map(b=>b.watchSeconds));
+  const retentionMetrics=[{label:"Hook Retention 3s",value:reportHook.mean===null?"—":fmt(reportHook.mean,1)+"%",coverage:reportHook.count},{label:"Avg. Watch Time",value:reportWatch.mean===null?"—":fmt(reportWatch.mean,1)+" dtk",coverage:reportWatch.count},{label:"Retention Rate",value:"—",coverage:0},...(!ig?[{label:"Completion Rate",value:"—",coverage:0}]:[])];
+
   const sumReport = (key:"views"|"reach"|"likes"|"comments"|"shares"|"saves") => measuredRows.reduce((n,b)=>n+(b.m?.[key]??0),0);
   const reportViews=sumReport("views"), reportReach=sumReport("reach"), reportLikes=sumReport("likes"), reportComments=sumReport("comments"), reportShares=sumReport("shares"), reportSaves=sumReport("saves");
   const reportInteractions=reportLikes+reportComments+reportShares+reportSaves;
@@ -856,6 +870,11 @@ export function PerformaPreview({
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
             <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[var(--s3-border)] pt-2 text-[11px] text-muted"><span>Rata-rata views KPI</span>{ig?<><span>Grafis + Carousel <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(grafisKpi)}</strong> · {grafisKpi.length} konten</span><span>Reels <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(reelsKpi)}</strong> · {reelsKpi.length} konten</span></>:<span>Video <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(dipakai)}</strong> · {dipakai.length} konten</span>}</div>
+            <div className="border-t border-[var(--s3-border)] pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[12px] font-semibold">Video retention</span><span className="text-[10px] text-muted">Rata-rata per video terukur · termasuk di luar KPI</span></div>
+              <div className={clsx("mt-1 grid grid-cols-2 gap-y-2",ig?"sm:grid-cols-3":"sm:grid-cols-4")}>{retentionMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i>0&&"sm:border-l sm:border-[var(--s3-border)]")}><span className="block text-[11px] text-muted">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong><span className="block text-[10px] text-muted">{m.coverage}/{retentionRows.length} video</span></div>)}</div>
+              <p className="mt-1 text-[10px] text-muted">Retention Rate memerlukan durasi video; Completion Rate memerlukan data penonton sampai akhir. — berarti belum tersedia di sinkronisasi.</p>
+            </div>
             <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p>
           </Card>
           <div className="grid min-w-0 gap-3 lg:grid-cols-2">
@@ -897,6 +916,11 @@ export function PerformaPreview({
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
             <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[var(--s3-border)] pt-2 text-[11px] text-muted"><span>Rata-rata views KPI</span>{ig?<><span>Grafis + Carousel <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(grafisKpi)}</strong> · {grafisKpi.length} konten</span><span>Reels <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(reelsKpi)}</strong> · {reelsKpi.length} konten</span></>:<span>Video <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(dipakai)}</strong> · {dipakai.length} konten</span>}</div>
+            <div className="border-t border-[var(--s3-border)] pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[12px] font-semibold">Video retention</span><span className="text-[10px] text-muted">Rata-rata per video terukur · termasuk di luar KPI</span></div>
+              <div className={clsx("mt-1 grid grid-cols-2 gap-y-2",ig?"sm:grid-cols-3":"sm:grid-cols-4")}>{retentionMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i>0&&"sm:border-l sm:border-[var(--s3-border)]")}><span className="block text-[11px] text-muted">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong><span className="block text-[10px] text-muted">{m.coverage}/{retentionRows.length} video</span></div>)}</div>
+              <p className="mt-1 text-[10px] text-muted">Retention Rate memerlukan durasi video; Completion Rate memerlukan data penonton sampai akhir. — berarti belum tersedia di sinkronisasi.</p>
+            </div>
             <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p>
           </Card>
 
