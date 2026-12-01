@@ -1,0 +1,25 @@
+/* Scope legacy social components to the locked SPV v3 palette; production unchanged. */
+.performa-v3 {
+  --surface: var(--s3-card); --sunken: var(--s3-nested); --bg: var(--s3-canvas);
+  --border: var(--s3-border); --border-control: var(--s3-border);
+  --text: var(--s3-text); --muted: var(--s3-muted);
+  --color-kobalt: var(--s3-action-text); --color-kobalt-soft: var(--s3-soft);
+  --color-hijau: var(--s3-ok); --color-merah: var(--s3-bad);
+  --c-masuk: var(--s3-brand); --c-keluar: var(--s3-bad);
+  --c-hijau: var(--s3-ok); --c-bahaya: var(--s3-bad);
+  --c-target: var(--s3-warn); --c-ungu: var(--s3-output-3);
+  --c-pink: var(--s3-output-2); --c-abu: var(--s3-muted);
+}
+.performa-v3 .bg-surface { border-radius: var(--s3-radius); }
+.performa-v3 .bg-sunken { border-radius: var(--s3-radius-sm); }
+.performa-v3 .bg-surface.border-line { box-shadow: var(--s3-shadow); }
+.performa-v3 .text-emerald-400, .performa-v3 .text-emerald-500, .performa-v3 .text-emerald-600 { color: var(--s3-ok); }
+.performa-v3 .decoration-emerald-400 { text-decoration-color: var(--s3-brand); }
+.performa-v3 .text-amber-500, .performa-v3 .text-amber-600 { color: var(--s3-warn); }
+.performa-v3 .text-rose-500, .performa-v3 .text-rose-600 { color: var(--s3-bad); }
+.performa-v3 .btn-outline { border-radius: 10px; }
+.performa-v3 .overflow-x-auto { max-width: 100%; }
+.performa-v3 :is(input,textarea) { color: var(--s3-text); background: var(--s3-card); }
+.performa-v3 :is(input,textarea):focus-visible { outline-color: var(--s3-brand); }
+.performa-v3 .bg-kobalt.text-white { background: var(--s3-action); color: var(--s3-on-action); }
+.performa-v3 section.bg-surface { padding: 12px; gap: 12px; }
