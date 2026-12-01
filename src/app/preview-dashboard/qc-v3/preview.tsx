@@ -228,32 +228,32 @@ export function QcDashboardPreview({
         {!fixture && <Button variant="secondary" size="sm" asChild><Link href={`/preview-dashboard/qc-v3?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`}>Data Contoh</Link></Button>}
         <Button onClick={() => { setFormError(""); setOpen(true); }}><Plus className="size-4" /> Ajukan QC Baru</Button>
       </div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6 xl:gap-3">
-        {[
-          { key:"semua", label:"Total karya", value:stats.total, color:"#13B7D7" },
-          { key:"menunggu", label:"Menunggu", value:stats.menunggu, color:"#D58C21" },
-          { key:"revisi", label:"Perlu revisi", value:stats.revisi, color:"#E05252" },
-          { key:"acc", label:"ACC", value:stats.acc, color:"#17966B" },
-          { key:"ditolak", label:"Ditolak", value:stats.ditolak, color:"#9298A1" },
-          { key:"score", label:"Nilai revisi", value:stats.nilai, color:"#13B7D7" },
-        ].map((metric) => {
-          const ratio = metric.key === "score" ? (metric.value ?? 0) / 100 : stats.total ? (metric.value ?? 0) / stats.total : 0;
-          const isScore = metric.key === "score";
-          const active = statusFilter === metric.key;
-          const layout = "grid h-full w-full min-w-0 grid-rows-[auto_56px] content-center gap-2 px-2 py-3 sm:px-3";
-          const content = <>
-            <span className="min-w-0 text-center text-[clamp(14px,1.15vw,20px)] font-extrabold uppercase leading-tight tracking-tight">{metric.label}</span>
-            <div className="mx-auto grid w-full max-w-[148px] min-w-0 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-1 sm:gap-2">
-              <div className="min-w-0 text-center">
-                <strong className="s3-tnum block text-[32px] font-medium leading-none tracking-tight">{metric.value === null ? "—" : metric.value.toLocaleString("id-ID")}</strong>
-                {isScore && stats.nilai !== null && <span className="mt-1 block text-[10px] leading-tight text-[var(--s3-muted)]">{labelNilaiRevisi(stats.nilai)}</span>}
-              </div>
-              <span aria-hidden="true" className="h-11 w-px bg-[var(--s3-border)]"/>
-              <div className="flex min-w-0 items-center justify-center"><CircularProgress value={metric.value ?? 0} total={isScore ? 100 : stats.total} label={metric.label} size={56} stroke={6} color={ratio > 0 ? metric.color : "transparent"} hint={false} center={<span className="s3-tnum text-[12px] font-bold leading-none">{metric.value === null ? "—" : `${Math.round(ratio * 100)}%`}</span>} /></div>
-            </div>
-          </>;
-          return <Card key={metric.key} className={clsx("min-w-0 overflow-hidden transition-colors",active && "!border-[var(--s3-brand)] ring-1 ring-[var(--s3-brand)]")}>{isScore ? <div className={layout}>{content}</div> : <button type="button" aria-pressed={active} aria-label={`Filter ${metric.label}, ${metric.value} karya`} onClick={() => setStatusFilter(active ? "semua" : metric.key)} className={clsx(layout,"s3-focus cursor-pointer transition-colors hover:bg-[var(--s3-soft)] hover:text-[var(--s3-action-text)] active:bg-[var(--s3-soft)]",active && "bg-[var(--s3-soft)] text-[var(--s3-action-text)]")}>{content}</button>}</Card>;
-        })}
+      <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+        <Card className="flex min-w-0 overflow-hidden p-2 sm:p-3">
+          <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-y-1 sm:grid-cols-4">
+            {[
+              { key:"semua", label:"Total karya", value:stats.total, color:"var(--s3-action-text)" },
+              { key:"menunggu", label:"Menunggu", value:stats.menunggu, color:"var(--s3-warn)" },
+              { key:"revisi", label:"Perlu revisi", value:stats.revisi, color:"var(--s3-bad)" },
+              { key:"acc", label:"ACC", value:stats.acc, color:"var(--s3-ok)" },
+            ].map((metric,index) => {
+              const active = statusFilter === metric.key;
+              return <div key={metric.key} className={clsx("flex min-w-0 items-stretch px-1.5 sm:px-2",index % 2 === 1 && "border-l border-[var(--s3-border)]",index === 2 && "sm:border-l sm:border-[var(--s3-border)]")}>
+                <button type="button" aria-pressed={active} aria-label={`Filter ${metric.label}, ${metric.value} karya`} onClick={() => setStatusFilter(active ? "semua" : metric.key)} className={clsx("s3-focus flex min-h-[64px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-[var(--s3-soft)]",active && "bg-[var(--s3-soft)]")}>
+                  <span className="text-[13px] font-medium leading-tight text-[var(--s3-muted)]">{metric.label}</span>
+                  <strong className="s3-tnum text-[30px] font-semibold leading-none tracking-tight sm:text-[32px]" style={{ color:metric.color }}>{metric.value.toLocaleString("id-ID")}</strong>
+                </button>
+              </div>;
+            })}
+          </div>
+        </Card>
+        <Card className="flex min-w-0 items-center justify-center gap-3 px-3 py-2.5">
+          <div className="min-w-0">
+            <span className="block text-[13px] font-medium leading-tight text-[var(--s3-muted)]">Nilai revisi</span>
+            <span className="mt-1.5 block text-[12px] font-medium leading-tight" style={{color:stats.nilai === null ? "var(--s3-muted)" : stats.nilai >= 75 ? "var(--s3-ok)" : stats.nilai >= 50 ? "var(--s3-warn)" : "var(--s3-bad)"}}>{stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)}</span>
+          </div>
+          <CircularProgress value={stats.nilai ?? 0} total={100} label="Nilai revisi" size={72} stroke={6} color={stats.nilai ? "var(--s3-brand)" : "transparent"} hint={false} center={<span className="s3-tnum flex flex-col items-center justify-center leading-none"><strong className="text-[23px] font-semibold tracking-tight">{stats.nilai ?? "—"}</strong><span className="mt-1 text-[10px] text-[var(--s3-muted)]">/100</span></span>} />
+        </Card>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
         <Input aria-label="Cari karya" placeholder="Cari karya atau anggota..." className="min-w-[160px] flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
