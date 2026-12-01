@@ -68,13 +68,17 @@ const issueStatusClass: Record<TeamIssue["status"], string> = {
   Solved: "text-[var(--s3-ok)]",
 };
 
-function IssueRow({ issue, onToggle }: { issue: TeamIssue; onToggle: (open: boolean) => void }) {
+const issueColumns = "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_90px_130px]";
+
+function IssueRow({ issue }: { issue: TeamIssue }) {
   return (
-    <details name="team-issues" onToggle={(event) => onToggle(event.currentTarget.open)} className="group min-w-0 border-b border-[var(--s3-border)] last:border-b-0">
-      <summary className="s3-focus grid min-h-[60px] cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-[var(--s3-nested)] md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0"><strong className="block truncate text-[13px]">{issue.title}</strong><span className="block text-[11px] text-[var(--s3-muted)]">{issue.teamSlug === "sosmed" ? "Sosmed" : "Marketing"} · {issue.category}</span></span>
-        <span className="hidden min-w-0 items-center gap-2 text-[12px] md:flex"><Avatar name={issue.pic} size={24} /><span className="truncate">{issue.pic}</span></span>
-        <span className="flex items-center gap-2 text-[11px] font-semibold"><span className={issue.priority === "Tinggi" ? "text-[var(--s3-bad)]" : issue.priority === "Sedang" ? "text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}>{issue.priority}</span><span className={issueStatusClass[issue.status]}>{issue.status}</span><ChevronDown className="size-4 shrink-0 text-[var(--s3-muted)] transition-transform group-open:rotate-180" /></span>
+    <details name="team-issues" className="group min-w-0 border-b border-[var(--s3-border)] last:border-b-0">
+      <summary className={`s3-focus grid min-h-[60px] cursor-pointer list-none grid-cols-2 items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-[var(--s3-nested)] ${issueColumns} [&::-webkit-details-marker]:hidden`}>
+        <span className="col-span-2 min-w-0 lg:col-span-1"><strong className="block truncate text-[13px]">{issue.title}</strong><span className="block text-[11px] text-[var(--s3-muted)]">{issue.teamSlug === "sosmed" ? "Sosmed" : "Marketing"}</span></span>
+        <span className="min-w-0 truncate text-[12px] text-[var(--s3-muted)]">{issue.category}</span>
+        <span className="flex min-w-0 items-center gap-2 text-[12px]"><Avatar name={issue.pic} size={24} /><span className="truncate">{issue.pic}</span></span>
+        <span className={`text-[11px] font-semibold ${issue.priority === "Tinggi" ? "text-[var(--s3-bad)]" : issue.priority === "Sedang" ? "text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}`}>{issue.priority}</span>
+        <span className="flex items-center justify-between gap-2 text-[11px] font-semibold"><span className={issueStatusClass[issue.status]}>{issue.status}</span><ChevronDown className="size-4 shrink-0 text-[var(--s3-muted)] transition-transform group-open:rotate-180" /></span>
       </summary>
       <div className="grid gap-3 border-t border-[var(--s3-border)] bg-[var(--s3-card)] p-4 text-[13px] lg:grid-cols-2">
         {[["Deskripsi", issue.description], ["Dampak", issue.impact], ["Solusi", issue.solution], ["Bantuan", issue.help], ["Tanggapan", issue.response]].map(([label, value]) => <div key={label} className="s3-nested p-3"><strong>{label}</strong><p className="mt-1 text-[var(--s3-muted)]">{value}</p></div>)}
@@ -82,20 +86,6 @@ function IssueRow({ issue, onToggle }: { issue: TeamIssue; onToggle: (open: bool
       </div>
     </details>
   );
-}
-
-function CompletionGauge({ done, total }: { done: number; total: number }) {
-  const percent = total ? Math.round((done / total) * 100) : 0;
-  const circumference = 2 * Math.PI * 78;
-  const arc = circumference * (240 / 360);
-  return <div className="relative mx-auto h-[145px] w-[180px]" role="img" aria-label={`Penyelesaian ${percent}%`}>
-    <svg width="180" height="135" viewBox="0 0 180 135" aria-hidden>
-      <circle cx="90" cy="90" r="78" fill="none" stroke="var(--s3-track)" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${arc} ${circumference}`} transform="rotate(150 90 90)" />
-      <circle cx="90" cy="90" r="78" fill="none" stroke="var(--s3-brand)" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${arc * percent / 100} ${circumference}`} transform="rotate(150 90 90)" />
-    </svg>
-    <span className="absolute inset-x-0 top-[58px] text-center"><strong className="s3-tnum block text-[36px] font-bold leading-none tracking-tight">{percent}%</strong><span className="text-[11px] text-[var(--s3-muted)]">Completion rate</span></span>
-    <span className="absolute bottom-0 left-0 text-[11px] text-[var(--s3-muted)]">0%</span><span className="absolute bottom-0 right-0 text-[11px] text-[var(--s3-muted)]">100%</span>
-  </div>;
 }
 
 function ReadOnlyForm({ me, report, todos, showDesignRef }: { me: Profile; report?: DailyReport; todos: Todo[]; showDesignRef: boolean }) {
@@ -116,7 +106,7 @@ function PreviewContent(props: Props) {
   const { open } = useDetail();
   const [teamFilter, setTeamFilter] = React.useState<TeamFilter>("all");
   const [issueTab, setIssueTab] = React.useState<"active" | "history">("active");
-  const [issueExpanded, setIssueExpanded] = React.useState(false);
+  const [issuePage, setIssuePage] = React.useState(1);
   const [memberId, setMemberId] = React.useState<string | null>(null);
   const [date, setDate] = React.useState(today);
   const teamById = React.useMemo(() => new Map(teams.map((team) => [team.id, team.slug])), [teams]);
@@ -132,7 +122,9 @@ function PreviewContent(props: Props) {
     .sort((left, right) => Number(left.status === "Solved") - Number(right.status === "Solved"));
   const activeIssues = visibleIssues.filter((issue) => issue.status !== "Solved");
   const historyIssues = visibleIssues.filter((issue) => issue.status === "Solved");
-  const displayedIssues = issueTab === "active" ? activeIssues : historyIssues;
+  const tabIssues = issueTab === "active" ? activeIssues : historyIssues;
+  const issuePageCount = Math.ceil(tabIssues.length / 5);
+  const displayedIssues = tabIssues.slice((issuePage - 1) * 5, issuePage * 5);
   const reportedTasks = selectedReports.flatMap((report) => Array.isArray(report.todo_summary) ? report.todo_summary : []);
   const finishedTasks = reportedTasks.filter((task) => task.done).length;
   const onTimeCount = selectedReports.filter((report) => report.on_time).length;
@@ -143,30 +135,35 @@ function PreviewContent(props: Props) {
   return <div className="flex min-w-0 flex-col gap-5 py-1">
     <header className="px-1"><p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--s3-action-text)]">Kerja Harian · Data Aktual</p><h1 className="mt-1 text-[26px] font-bold tracking-tight">Laporan Tim</h1><p className="text-[13px] text-[var(--s3-muted)]">{formatLongDate(today)} · Preview read-only berdasarkan role</p></header>
     <div className="s3-surface flex flex-wrap items-center gap-3 p-3" aria-label="Filter laporan">
-      <Tabs value={teamFilter} onValueChange={(value) => { setTeamFilter(value as TeamFilter); setMemberId(null); }}><TabsList aria-label="Filter tim"><TabsTrigger value="all">Semua Tim</TabsTrigger><TabsTrigger value="sosmed" disabled={me.role !== "super_admin" && props.teamSlug !== "sosmed"}>Sosmed</TabsTrigger><TabsTrigger value="marketing" disabled={me.role !== "super_admin" && props.teamSlug !== "marketing"}>Marketing</TabsTrigger></TabsList></Tabs>
+      <Tabs value={teamFilter} onValueChange={(value) => { setTeamFilter(value as TeamFilter); setMemberId(null); setIssuePage(1); }}><TabsList aria-label="Filter tim"><TabsTrigger value="all">Semua Tim</TabsTrigger><TabsTrigger value="sosmed" disabled={me.role !== "super_admin" && props.teamSlug !== "sosmed"}>Sosmed</TabsTrigger><TabsTrigger value="marketing" disabled={me.role !== "super_admin" && props.teamSlug !== "marketing"}>Marketing</TabsTrigger></TabsList></Tabs>
       <label className="flex items-center gap-2 text-[12px] font-semibold text-[var(--s3-muted)]">Tanggal <Input type="date" value={date} min={dates[0]} max={today} onChange={(event) => setDate(event.target.value)} className="w-[160px]" /></label>
       {date && <Button variant="ghost" size="sm" onClick={() => setDate("")}>Semua tanggal</Button>}
       <MemberPicker value={memberId} onChange={setMemberId} membersList={teamMembers} />
     </div>
-    <div className="grid gap-4 md:grid-cols-3" aria-label="Ringkasan laporan">
-      <Card className="flex min-h-[300px] flex-col p-5 md:h-[300px]"><h2 className="text-[14px] font-medium">Pelaporan hari ini</h2>
-        <div className="my-3 flex justify-center"><CircularProgress value={selectedReports.length} total={filteredMembers.length} size={108} stroke={10} hint={false} label="Laporan terkirim" center={<span><strong className="s3-tnum block text-[30px] font-bold leading-none">{selectedReports.length}/{filteredMembers.length}</strong><span className="text-[11px] text-[var(--s3-muted)]">Terkirim</span></span>} /></div>
-        <dl className="space-y-2 text-[12px]"><div className="flex justify-between"><dt className="text-[var(--s3-muted)]">Tepat waktu</dt><dd className="s3-tnum">{onTimeCount}</dd></div><div className="flex justify-between"><dt className="text-[var(--s3-muted)]">Terlambat</dt><dd className="s3-tnum text-[var(--s3-warn)]">{lateCount}</dd></div><div className="flex justify-between"><dt className="text-[var(--s3-muted)]">{neutralMissing ? "Menunggu" : "Belum lapor"}</dt><dd className={`s3-tnum ${neutralMissing ? "text-[var(--s3-muted)]" : "text-[var(--s3-bad)]"}`}>{missing.length}</dd></div></dl>
-        <p className="mt-auto border-t border-[var(--s3-border)] pt-4 text-center text-[12px] text-[var(--s3-muted)]">Batas 16:30 WIB</p>
+    <div className="grid gap-4 lg:grid-cols-3" aria-label="Ringkasan laporan">
+      <Card className="flex min-h-[300px] flex-col p-5 lg:h-[300px]"><h2 className="text-[14px] font-medium">Pelaporan harian</h2>
+        <div className="grid flex-1 items-center justify-items-center gap-4 py-2 lg:grid-cols-[minmax(166px,2fr)_minmax(0,3fr)] lg:gap-3">
+          <CircularProgress value={selectedReports.length} total={filteredMembers.length} size={166} stroke={11} hint={false} label="Laporan terkirim" center={<span><strong className="s3-tnum block text-[38px] font-bold leading-none">{selectedReports.length}/{filteredMembers.length}</strong><span className="text-[12px] text-[var(--s3-muted)]">Terkirim</span></span>} />
+          <dl className="w-full space-y-3 text-[12px]">
+            <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-[var(--s3-muted)]"><span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--s3-brand)]" />Tepat waktu</dt><dd className="s3-tnum text-[18px] font-semibold">{onTimeCount}</dd></div>
+            <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-[var(--s3-muted)]"><span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--s3-warn-fill)]" />Terlambat</dt><dd className="s3-tnum text-[18px] font-semibold text-[var(--s3-warn)]">{lateCount}</dd></div>
+            <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-[var(--s3-muted)]"><span aria-hidden className={`size-2 shrink-0 rounded-full ${neutralMissing ? "bg-[var(--s3-muted)]" : "bg-[var(--s3-bad)]"}`} />{neutralMissing ? "Menunggu" : "Belum lapor"}</dt><dd className={`s3-tnum text-[18px] font-semibold ${neutralMissing ? "text-[var(--s3-text)]" : "text-[var(--s3-bad)]"}`}>{missing.length}</dd></div>
+          </dl>
+        </div>
+        <p className="border-t border-[var(--s3-border)] pt-4 text-center text-[12px] text-[var(--s3-muted)]">Batas 16:30 WIB</p>
       </Card>
-      <Card className="flex min-h-[300px] flex-col p-5 md:h-[300px]"><h2 className="text-[14px] font-medium">Pekerjaan dilaporkan</h2>
+      <Card className="flex min-h-[300px] flex-col p-5 lg:h-[300px]"><h2 className="text-[14px] font-medium">Pekerjaan dilaporkan</h2>
         <p className="s3-tnum mt-5 text-[24px] font-bold leading-none">{reportedTasks.length}</p><p className="mt-1 text-[12px] text-[var(--s3-muted)]">Total pekerjaan</p>
         <div className="mt-5 space-y-3 text-[12px]"><div><div className="mb-2 flex justify-between"><span className="text-[var(--s3-muted)]">Selesai</span><strong className="s3-tnum font-medium">{finishedTasks}</strong></div><Progress value={workPct} className="h-[7px]" aria-label={`Pekerjaan selesai ${workPct}%`} /></div><div><div className="mb-2 flex justify-between"><span className="text-[var(--s3-muted)]">Belum selesai</span><strong className="s3-tnum font-medium">{reportedTasks.length - finishedTasks}</strong></div><div className="h-[7px] rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-muted)]/50" style={{ width: `${reportedTasks.length ? 100 - workPct : 0}%` }} /></div></div></div>
         <div className="mt-auto flex justify-between border-t border-[var(--s3-border)] pt-4 text-[12px]"><span className="text-[var(--s3-muted)]">Kendala individu</span><strong className="s3-tnum font-medium">{individualIssues}</strong></div>
       </Card>
-      <Card className="flex min-h-[300px] flex-col p-5 md:h-[300px]"><h2 className="text-[14px] font-medium">To-do completion</h2>
-        <div className="mt-3"><CompletionGauge done={finishedTasks} total={reportedTasks.length} /></div>
-        <p className="mt-1 text-center text-[13px]">{finishedTasks} dari {reportedTasks.length} tugas selesai</p>
-        <div className="mt-auto flex justify-between border-t border-[var(--s3-border)] pt-4 text-[12px]"><span className="text-[var(--s3-muted)]">Sisa pekerjaan</span><strong className="s3-tnum font-medium">{reportedTasks.length - finishedTasks} tugas</strong></div>
+      <Card className="flex min-h-[300px] flex-col p-5 lg:h-[300px]"><h2 className="text-[14px] font-medium">To-do completion</h2>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-2"><CircularProgress value={finishedTasks} total={reportedTasks.length} size={150} stroke={12} hint={false} label="Completion rate" center={<span><strong className="s3-tnum block text-[36px] font-bold leading-none">{workPct}%</strong><span className="text-[11px] text-[var(--s3-muted)]">Completion rate</span></span>} /><p className="text-center text-[13px]">{finishedTasks} dari {reportedTasks.length} tugas selesai</p></div>
+        <div className="flex justify-between border-t border-[var(--s3-border)] pt-4 text-[12px]"><span className="text-[var(--s3-muted)]">Sisa pekerjaan:</span><strong className="s3-tnum font-medium">{reportedTasks.length - finishedTasks} tugas</strong></div>
       </Card>
     </div>
     {me.fills_daily && <ReadOnlyForm me={me} report={ownReport} todos={todos} showDesignRef={showDesignRef} />}
-    {me.role !== "member" && <section id="team-issues"><Card className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] px-4 py-3"><h2 className="text-[14px] font-medium">Team Issue Report <span className="ml-1 text-[11px] text-[var(--s3-muted)]">Data contoh</span></h2><Tabs value={issueTab} onValueChange={(value) => { setIssueTab(value as "active" | "history"); setIssueExpanded(false); }}><TabsList className="!gap-0 !bg-transparent !p-0" aria-label="Status issue"><TabsTrigger value="active" className="!h-auto !bg-transparent !px-1.5 !py-1 !text-[11px] !shadow-none">Aktif ({activeIssues.length})</TabsTrigger><span className="self-center text-[var(--s3-muted)]">·</span><TabsTrigger value="history" className="!h-auto !bg-transparent !px-1.5 !py-1 !text-[11px] !shadow-none">Histori ({historyIssues.length})</TabsTrigger></TabsList></Tabs></div><div className={issueExpanded ? "" : "max-h-[72px] overflow-y-auto"}>{displayedIssues.map((issue) => <IssueRow key={issue.id} issue={issue} onToggle={setIssueExpanded} />)}{!displayedIssues.length && <p className="px-4 py-8 text-center text-[13px] text-[var(--s3-muted)]">{issueTab === "active" ? "Tidak ada masalah aktif untuk tim ini." : "Belum ada masalah selesai untuk tim ini."}</p>}</div></Card></section>}
+    {me.role !== "member" && <section id="team-issues"><Card><div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] px-4 py-3"><h2 className="text-[14px] font-medium">Team Issue Report <span className="ml-1 text-[11px] text-[var(--s3-muted)]">Data contoh</span></h2><Tabs value={issueTab} onValueChange={(value) => { setIssueTab(value as "active" | "history"); setIssuePage(1); }}><TabsList className="!gap-0 !bg-transparent !p-0" aria-label="Status issue"><TabsTrigger value="active" className="!h-auto !bg-transparent !px-1.5 !py-1 !text-[11px] !shadow-none">Aktif ({activeIssues.length})</TabsTrigger><span className="self-center text-[var(--s3-muted)]">·</span><TabsTrigger value="history" className="!h-auto !bg-transparent !px-1.5 !py-1 !text-[11px] !shadow-none">Histori ({historyIssues.length})</TabsTrigger></TabsList></Tabs></div><div className={`hidden grid-cols-2 gap-3 border-b border-[var(--s3-border)] px-4 py-2 text-[11px] font-semibold text-[var(--s3-muted)] lg:grid ${issueColumns}`}><span>Masalah</span><span>Kategori</span><span>PIC</span><span>Prioritas</span><span>Status</span></div><div>{displayedIssues.map((issue) => <IssueRow key={issue.id} issue={issue} />)}{!tabIssues.length && <p className="px-4 py-8 text-center text-[13px] text-[var(--s3-muted)]">{issueTab === "active" ? "Tidak ada masalah aktif untuk tim ini." : "Belum ada masalah selesai untuk tim ini."}</p>}</div>{issuePageCount > 1 && <div className="flex items-center justify-between gap-3 border-t border-[var(--s3-border)] px-4 py-3 text-[12px]"><Button variant="secondary" size="sm" disabled={issuePage === 1} onClick={() => setIssuePage((page) => page - 1)}>Sebelumnya</Button><span className="s3-tnum text-[var(--s3-muted)]">Halaman {issuePage} dari {issuePageCount}</span><Button variant="secondary" size="sm" disabled={issuePage === issuePageCount} onClick={() => setIssuePage((page) => page + 1)}>Berikutnya</Button></div>}</Card></section>}
     <section id="laporan-anggota" className="space-y-3"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-bold">Laporan anggota</h2><span className="text-[12px] text-[var(--s3-muted)]">{feedReports.length} laporan · {date ? formatLongDate(date) : "14 hari terakhir"}</span></div><div className="flex flex-col gap-3">{feedReports.map((report) => { const member = members.find((item) => item.id === report.user_id); return member ? <ReportCard key={report.id} report={report} member={member} onDetail={() => open({ kind: "report", userId: report.user_id, date: report.date })} /> : null; })}</div>{!feedReports.length && <div className="s3-surface p-5 text-[13px] text-[var(--s3-muted)]">Tidak ada laporan pada pilihan tanggal, tim, dan anggota ini.</div>}</section>
     <section id="belum-lapor" className="space-y-3"><h2 className="text-[17px] font-bold">{neutralMissing ? "Menunggu laporan" : "Anggota belum lapor"} · {formatLongDate(selectedDate)}</h2><div className="s3-surface p-4 text-[13px]">{missing.length ? <ul className="flex flex-wrap gap-x-5 gap-y-2">{missing.map((member) => <li key={member.id} className="flex items-center gap-2"><Avatar name={member.nickname} src={member.avatar_url} size={26} /><span>{member.nickname}</span></li>)}</ul> : <p className="text-[var(--s3-muted)]">{isWeekend(selectedDate) ? "Akhir pekan: tidak ada kewajiban laporan." : filteredMembers.length ? "Semua anggota pada filter ini sudah lapor." : "Tidak ada anggota pada filter ini."}</p>}</div></section>
     <DetailHost />
