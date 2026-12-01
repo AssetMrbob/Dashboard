@@ -3,7 +3,7 @@ import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import type { ContentMetrics, FollowerMetric, Period } from "@/lib/types";
 import type { ContentItem } from "@/lib/content";
-import { mergeSocialPosts, type SocialPost } from "@/lib/social-posts";
+import { erPostingan, mergeSocialPosts, type SocialPost } from "@/lib/social-posts";
 import { muatDataAkun } from "@/lib/performa-data";
 import { todayWib } from "@/lib/date";
 import type { Jaringan } from "@/lib/performa";
@@ -98,10 +98,44 @@ export default async function SocialPreviewPage({
 
   cekError(itemsRes.error, "konten");
   const followers = followersRes.data ?? [];
+  // Preview performance must use synchronized metrics only. Preserve legacy
+  // manual records in storage, but never use them in performance calculations.
+  const posts = postsRes.data ?? [];
+  const apiMetrics = (metricsRes.data ?? []).filter((metric) => metric.sumber === "api");
+  const apiIds = new Set(apiMetrics.map((metric) => metric.content_item_id));
+  const itemIds = new Set((itemsRes.data ?? []).map((item) => item.id));
+
+  // A linked Metricool post can still supply actual metrics when its calendar
+  // item has only a historical manual metric (or no metric row).
+  for (const post of posts) {
+    const itemId = post.content_item_id;
+    if (!itemId || !itemIds.has(itemId) || apiIds.has(itemId)) continue;
+    apiMetrics.push({
+      id: post.id,
+      content_item_id: itemId,
+      team_id: null,
+      views: post.views,
+      reach: post.reach,
+      likes: post.likes,
+      comments: post.comments,
+      shares: post.shares,
+      saves: post.saves,
+      watch_time_seconds: 0,
+      retention_rate_3s: 0,
+      engagement_rate: erPostingan(post),
+      is_viral: post.is_viral,
+      sumber: "api",
+      fetched_at: post.fetched_at,
+      created_at: post.fetched_at,
+      updated_at: post.fetched_at,
+    });
+    apiIds.add(itemId);
+  }
+
   const { items, metrics, postInfo } = mergeSocialPosts(
     itemsRes.data ?? [],
-    metricsRes.data ?? [],
-    postsRes.data ?? []
+    apiMetrics,
+    posts
   );
 
   const inboxData = (inboxRes.data ?? []) as InboxItem[];
