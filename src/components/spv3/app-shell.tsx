@@ -93,6 +93,8 @@ export function AppShell({
       } else if (isPreview && (href === "/target-kpi" || href === "/scorecard")) {
         destination = "/preview-dashboard/kpi-v3";
         if (searchParams.get("mode") === "fixture") destination += `?mode=fixture&role=${role === "member" ? "staff" : role === "leader" ? "leader" : "spv"}`;
+      } else if (isPreview && href === "/request") {
+        destination = "/preview-dashboard/request-v3";
       } else if (isPreview && href === "/target-mingguan") {
         destination = "/preview-dashboard/weekly-target-v3";
         if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
