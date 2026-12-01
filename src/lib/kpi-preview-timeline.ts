@@ -1,13 +1,14 @@
 import { addDays, todayWib } from "@/lib/date";
 import { rentangKonten } from "@/lib/periode-konten";
 import { usulanOtomatis, type Data, type ContentItemMetric, type Usulan } from "@/lib/kpi-otomatis";
-import { skorKpi } from "@/lib/skor";
+import { skorKpi, skorIndikator } from "@/lib/skor";
 import type { KpiIndicator } from "@/lib/types";
 
-export type TimelinePoint = { date: string; score: number; available: number; total: number };
+export type TimelineValue = { value: number; score: number };
+export type TimelinePoint = { date: string; score: number; available: number; total: number; values: Record<string, TimelineValue> };
 type Snapshot = ContentItemMetric & { observedAt: string | null };
 const social = /konten viral|winning content|er ≥4%|er >=4%|er ≥ 4%|er >= 4%|visual impact|save \+ share|hook retention|penambahan likes tiktok|avg views|rata-rata views/i;
-const eligible = (i: KpiIndicator) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name);
+export const isTimelineIndicator = (i: KpiIndicator) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name);
 const dated = (stamp: string | null | undefined) => stamp ? todayWib(new Date(stamp)) : null;
 const finite = (u: Usulan | null | undefined): u is Usulan => !!u && Number.isFinite(u.nilai);
 
@@ -19,7 +20,7 @@ const finite = (u: Usulan | null | undefined): u is Usulan => !!u && Number.isFi
  * All points use original full-period weights/targets (no normalization).
  */
 export function buildKpiTimeline(indicators: KpiIndicator[], data: Data, snapshots: Snapshot[], today: string): TimelinePoint[] {
-  const auto = indicators.filter(eligible);
+  const auto = indicators.filter(isTimelineIndicator);
   if (!auto.length) return [];
   const end = today < data.end ? today : data.end;
   const out: TimelinePoint[] = [];
@@ -40,6 +41,7 @@ export function buildKpiTimeline(indicators: KpiIndicator[], data: Data, snapsho
       qcItems: data.qcItems?.filter(q => { const d = dated(q.acc_at); return d !== null && d <= day; }),
       laporanTanggal: data.laporanTanggal.filter(d => d <= day),
     };
+    const values: Record<string, TimelineValue> = {};
     const rows = auto.flatMap(i => {
       // These sources have dated events; approval history, inbox state, and mutable
       // project/to-do state are not historically reconstructible from current rows.
@@ -52,9 +54,13 @@ export function buildKpiTimeline(indicators: KpiIndicator[], data: Data, snapsho
       if (!follower && !qc && !report && !isSocial) return [];
       const u = usulanOtomatis(i, slice);
       if (!finite(u)) return [];
-      return [{weight:Number(i.weight),target:Number(i.target),direction:i.direction,realisasi:u.nilai}];
+      const row = {weight:Number(i.weight),target:Number(i.target),direction:i.direction,realisasi:u.nilai};
+      const score = skorIndikator(row);
+      if (score === null || !Number.isFinite(score)) return [];
+      values[i.id] = { value: u.nilai, score };
+      return [row];
     });
-    if (rows.length) out.push({ date: day, score: skorKpi(rows), available: rows.length, total: auto.length });
+    if (rows.length) out.push({ date: day, score: skorKpi(rows), available: rows.length, total: auto.length, values });
   }
   return out;
 }
