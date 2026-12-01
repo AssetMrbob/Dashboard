@@ -17,6 +17,7 @@ export function DesktopRail({
   dark,
   onTheme,
   onNav,
+  splitSocial = false,
 }: {
   role?: Role;
   teamSlug?: string;
@@ -24,10 +25,11 @@ export function DesktopRail({
   dark: boolean;
   onTheme: () => void;
   onNav?: (item: NavItemDef) => void;
+  splitSocial?: boolean;
 }) {
   const { mainItems, moreItems } = React.useMemo(
-    () => getRoleNavItems(role, teamSlug),
-    [role, teamSlug]
+    () => getRoleNavItems(role, teamSlug, splitSocial),
+    [role, teamSlug, splitSocial]
   );
 
   const itemClass =
