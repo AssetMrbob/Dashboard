@@ -73,7 +73,6 @@ import type { InboxItem } from "@/app/(app)/performa-clean/page.tsx";
 import { BatangBaris, Donat, GrafikWaktu, angka, ringkas, type Seri } from "./charts";
 import {
   CapaianPic,
-  PalingDibagikan,
   StoryVsFollower,
   TargetFollower,
   TargetLikes,
@@ -494,7 +493,6 @@ export function PerformaPreview({
   const kol = (hs: Hari[], k: keyof Hari) => hs.map((h) => h[k] as number | null);
 
   const formatBreakdown = useMemo(() => perFormat(kontenList), [kontenList]);
-  const reels = useMemo(() => urutTerbit.filter((k) => k.format === "reels_video"), [urutTerbit]);
 
   // Audience
   const potret = (dim: AudienceRow["dimension"]) => {
@@ -822,126 +820,19 @@ export function PerformaPreview({
             <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
             <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p>
           </Card>
-          {selectedContent && <Card className="space-y-3 p-3 sm:p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0"><h3 className="text-[16px] font-bold">Detail konten</h3><p className="break-words text-[13px] font-medium">{selectedContent.title}</p><p className="text-[12px] text-muted">{selectedContent.formatLabel} · {tgl(selectedContent.publishAt)} · PIC: {selectedContent.pic ?? "—"}{selectedContent.pillar ? ` · Pillar: ${selectedContent.pillar}` : ""}{selectedContent.talent ? ` · Talent: ${selectedContent.talent}` : ""}{selectedContent.publicationStatus ? ` · ${selectedContent.publicationStatus}` : ""}</p></div>
-              <Button size="sm" variant="ghost" onClick={()=>setFocusedContent(null)}>Tutup</Button>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {(ig ? KOLOM_IG : KOLOM_TIKTOK).map(k=><div key={k.key} className="s3-nested min-w-0 px-3 py-2"><span className="block text-[11px] text-muted">{k.label}</span><strong className="s3-tnum text-[16px] font-semibold">{k.teks(selectedContent)}</strong></div>)}
-            </div>
-            {ig && selectedContent.format === "reels_video" && <div className="grid grid-cols-2 gap-2">
-              <div className="s3-nested px-3 py-2"><span className="block text-[11px] text-muted">Rata-rata lama ditonton</span><strong className="s3-tnum text-[16px] font-semibold">{postInfo[selectedContent.id]?.watchSeconds == null ? "—" : `${angka(postInfo[selectedContent.id]!.watchSeconds!,1)} dtk`}</strong></div>
-              <div className="s3-nested px-3 py-2"><span className="block text-[11px] text-muted">Skip sebelum 3 detik</span><strong className="s3-tnum text-[16px] font-semibold">{postInfo[selectedContent.id]?.skipRate == null ? "—" : `${angka(postInfo[selectedContent.id]!.skipRate!,1)}%`}</strong></div>
-            </div>}
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><span>Sumber: {selectedContent.m?.sumber ?? "—"}</span><span>· {selectedContent.m?.viral ? "Viral" : "Tidak ditandai viral"}</span><span>· {selectedContent.dikecualikan ? "Dikecualikan dari KPI" : "Termasuk KPI"}</span>{selectedContent.url && <a href={selectedContent.url} target="_blank" rel="noopener noreferrer" className="text-kobalt font-medium">Buka postingan ↗</a>}</div>
-          </Card>}
 
-          {/* Insight aturan existing (Gambar 7) */}
-          <AiSectionInsight
-            badge={ig?"Konten & Reels":"Konten & Video"}
-            judul="Analisis & Kinerja Format Konten"
-            kenapa={formatFinding+" "+engagementFinding}
-            rekomendasi={formatAction+" "+engagementAction}
-            metrikKunci={[
-              { label: "Views/konten tertinggi", value: formatWin?.nama ?? "—", status: "positif" },
-              { label: "Rata-rata ER", value: `${avgER.toFixed(2)}%`, status: avgER >= TARGET_ER ? "positif" : "perhatian" },
-              { label: "Lolos Target ER", value: `${dipakai.filter((k) => k.er >= TARGET_ER).length}/${dipakai.length} konten`, status: "positif" },
-            ]}
-          />
-
-          {/* Metrik ringkas dengan Target Tracking (Gambar 6) */}
-          <div className="social-stat-strip grid grid-cols-2 lg:grid-cols-5 gap-1">
-            <StatCardTarget
-              label="Engagement rate"
-              value={avgER === 0 ? "–" : `${angka(avgER, 2)}%`}
-              pctTarget={Math.round((avgER / TARGET_ER) * 100)}
-              targetLabel={`Target ${TARGET_ER}%`}
-            />
-            <StatCardTarget
-              label="Interaksi"
-              value={angka(totalInteraksi)}
-              subtext={`${angka(totalInteraksi / Math.max(1, dipakai.length), 1)} / konten`}
-              pctTarget={Math.round((totalInteraksi / Math.max(1, totalViews * 0.03)) * 100)}
-              targetLabel="Pace 3% views"
-            />
-            <StatCardTarget
-              label={ig ? "Reach per konten" : "Views per konten"}
-              value={ig && dipakai.length ? angka(totalReach / dipakai.length) : dipakai.length ? angka(totalViews / dipakai.length) : "–"}
-              pctTarget={Math.round(((ig ? totalReach : totalViews) / Math.max(1, dipakai.length) / 5000) * 100)}
-              targetLabel="5k/konten"
-            />
-            <StatCardTarget
-              label="Views konten"
-              value={angka(totalViews)}
-              pctTarget={Math.round((totalViews / Math.max(1, dipakai.length * 5000)) * 100)}
-              targetLabel="Target Views"
-            />
-            <StatCardTarget
-              label="Konten dihitung"
-              value={angka(dipakai.length)}
-              pctTarget={Math.round((dipakai.length / Math.max(1, Math.ceil(periodDays / 2))) * 100)}
-              targetLabel="Target Jadwal"
-            />
-          </div>
-
-          {/* KHUSUS REELS */}
-          {ig && (
-            <div className="space-y-3">
-              <div className="social-stat-strip grid grid-cols-2 lg:grid-cols-4 gap-1">
-                <StatCardTarget
-                  label="Reels"
-                  value={angka(reels.length)}
-                  pctTarget={Math.round((reels.length / Math.max(1, dipakai.length)) * 100)}
-                  targetLabel="Dari Total"
-                />
-                <StatCardTarget
-                  label="Reach per Reels"
-                  value={atau(rataRata(reels.map((k) => k.reach)))}
-                  pctTarget={Math.round((Number(rataRata(reels.map((k) => k.reach)) || 0) / 5000) * 100)}
-                  targetLabel="5k/reels"
-                />
-                <StatCardTarget
-                  label="Views Reels"
-                  value={atau(total(reels.map((k) => k.views)))}
-                  pctTarget={Math.round((Number(total(reels.map((k) => k.views)) || 0) / Math.max(1, totalViews)) * 100)}
-                  targetLabel="Dari Views"
-                />
-                <StatCardTarget
-                  label="ER rata-rata Reels"
-                  value={(() => { const er = rataRata(reels.map((k) => k.er)); return er === null ? "–" : `${angka(er, 2)}%`; })()}
-                  pctTarget={Math.round((Number(rataRata(reels.map((k) => k.er)) || 0) / TARGET_ER) * 100)}
-                  targetLabel={`Target ${TARGET_ER}%`}
-                />
-              </div>
-              <Kartu judul="Performa Reels" keterangan="Bandingkan tiap Reels: views, reach, ER, waktu tonton dan skip 3 detik.">
-                <div className="overflow-x-auto rounded-lg border border-[var(--s3-border)]"><table className="w-full min-w-[640px] text-[12px] s3-tnum"><thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]"><tr>{["Reels","Views","Reach","ER","Tonton","Skip < 3 dtk"].map((h,i)=><th key={h} className={clsx("px-2.5 py-2 font-medium",i?"text-right":"text-left")}>{h}</th>)}</tr></thead><tbody>{[...reels].sort((a,b)=>b.views-a.views).map(k=><tr key={k.id} className="border-t border-[var(--s3-border)]"><td className="max-w-[280px] px-2.5 py-2"><button title={k.title} onClick={()=>{setFocusedContent(k.id);window.scrollTo({top:0,behavior:"smooth"});}} className="block max-w-full truncate text-left font-medium hover:text-[var(--s3-action-text)]">{k.title}</button><span className="text-[10px] text-muted">{tgl(tanggalWib(k.publishAt))}</span></td><td className="px-2.5 py-2 text-right">{fmt(k.views)}</td><td className="px-2.5 py-2 text-right">{fmt(k.reach)}</td><td className="px-2.5 py-2 text-right">{fmt(k.er,2)}%</td><td className="px-2.5 py-2 text-right">{k.watchSeconds==null?"—":fmt(k.watchSeconds,1)+" dtk"}</td><td className="px-2.5 py-2 text-right">{k.skipRate==null?"—":fmt(k.skipRate,1)+"%"}</td></tr>)}</tbody></table>{!reels.length&&<p className="p-3 text-center text-xs text-muted">Belum ada Reels.</p>}</div>
-              </Kartu>
-            </div>
-          )}
-
-          <Kartu judul="Performa format">
-            <div className="space-y-2">{formatBreakdown.map((f,i)=><div key={f.format} className="grid grid-cols-[minmax(90px,1fr)_minmax(0,2fr)_auto] items-center gap-2 text-[12px]">
-              <div className="min-w-0"><strong className="block truncate font-medium">{f.nama}</strong><span className="text-[11px] text-muted">{f.jumlah} konten</span></div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full" style={{width:`${totalViews>0?Math.min(100,f.views/totalViews*100):0}%`,background:i===0?"var(--s3-brand)":"var(--s3-social-purple)"}}/></div>
-              <div className="text-right"><strong className="s3-tnum font-semibold">{fmt(f.views)}</strong><span className="block text-[10px] text-muted">{totalViews>0?fmt(f.views/totalViews*100,1):"0"}% views</span></div>
-            </div>)}{!formatBreakdown.length&&<p className="text-xs text-muted">Belum ada data format.</p>}</div>
-          </Kartu>
-
-          {/* Paling Dibagikan */}
-          <PalingDibagikan konten={kontenList} platform={platform} />
 
           {/* DAFTAR KONTEN LENGKAP DENGAN AKSI ASLI */}
-          <div className="pt-2">
+          <div className="min-w-0">
             <DaftarKonten
-              judul={`Daftar konten ${ig ? "Instagram" : "TikTok"}`}
+              judul="All Content"
               baris={baris}
               kolom={ig ? KOLOM_IG : KOLOM_TIKTOK}
               aksi={(b) => {
                 const item = platformItems.find((it) => it.id === b.id);
                 return (
                   <div className="flex flex-wrap items-center justify-end gap-1">
-                    <Button size="sm" variant="ghost" onClick={()=>{setFocusedContent(b.id);window.scrollTo({top:0,behavior:"smooth"});}}>Detail</Button>
+                    <Button size="sm" variant="ghost" onClick={()=>setFocusedContent(b.id)}>Detail</Button>
                     {canEdit && item && (
                       <button
                         type="button"
@@ -970,6 +861,23 @@ export function PerformaPreview({
               kosong="Belum ada konten pada periode ini."
             />
           </div>
+          <Dialog open={Boolean(selectedContent)} onOpenChange={open=>{if(!open)setFocusedContent(null);}}>
+            <DialogContent open={Boolean(selectedContent)} title="Detail konten" size="lg">
+              {selectedContent && <div className="space-y-3">
+            <div className="min-w-0">
+              <div className="min-w-0"><p className="break-words text-[13px] font-medium">{selectedContent.title}</p><p className="text-[12px] text-muted">{selectedContent.formatLabel} · {tgl(selectedContent.publishAt)} · PIC: {selectedContent.pic ?? "—"}{selectedContent.pillar ? ` · Pillar: ${selectedContent.pillar}` : ""}{selectedContent.talent ? ` · Talent: ${selectedContent.talent}` : ""}{selectedContent.publicationStatus ? ` · ${selectedContent.publicationStatus}` : ""}</p></div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {(ig ? KOLOM_IG : KOLOM_TIKTOK).map(k=><div key={k.key} className="s3-nested min-w-0 px-3 py-2"><span className="block text-[11px] text-muted">{k.label}</span><strong className="s3-tnum text-[16px] font-semibold">{k.teks(selectedContent)}</strong></div>)}
+            </div>
+            {ig && selectedContent.format === "reels_video" && <div className="grid grid-cols-2 gap-2">
+              <div className="s3-nested px-3 py-2"><span className="block text-[11px] text-muted">Rata-rata lama ditonton</span><strong className="s3-tnum text-[16px] font-semibold">{postInfo[selectedContent.id]?.watchSeconds == null ? "—" : `${angka(postInfo[selectedContent.id]!.watchSeconds!,1)} dtk`}</strong></div>
+              <div className="s3-nested px-3 py-2"><span className="block text-[11px] text-muted">Skip sebelum 3 detik</span><strong className="s3-tnum text-[16px] font-semibold">{postInfo[selectedContent.id]?.skipRate == null ? "—" : `${angka(postInfo[selectedContent.id]!.skipRate!,1)}%`}</strong></div>
+            </div>}
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><span>Sumber: {selectedContent.m?.sumber ?? "—"}</span><span>· {selectedContent.m?.viral ? "Viral" : "Tidak ditandai viral"}</span><span>· {selectedContent.dikecualikan ? "Dikecualikan dari KPI" : "Termasuk KPI"}</span>{selectedContent.url && <a href={selectedContent.url} target="_blank" rel="noopener noreferrer" className="text-kobalt font-medium">Buka postingan ↗</a>}</div>
+              </div>}
+            </DialogContent>
+          </Dialog>
         </div>
       )}
 
