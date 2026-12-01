@@ -117,11 +117,13 @@ export function ContentThumb({ src, reels, fallbackSrc, title }: { src: string |
 }
 function ContentThumbImage({src,fallbackSrc,reels,title}:{src:string|null;fallbackSrc?:string|null;reels:boolean;title?:string}){
   const [attempt,setAttempt]=useState(0);
-  const candidates=[...new Set([src,fallbackSrc].filter((v):v is string=>!!v?.trim()))];
+  const directStorage=(v:string)=>{try{const u=new URL(v);return u.protocol==="https:"&&u.origin===new URL(process.env.NEXT_PUBLIC_SUPABASE_URL??"").origin;}catch{return false;}};
+  const supported=(v:string)=>{if(v.startsWith("/")&&!v.startsWith("//"))return true;if(directStorage(v))return true;try{const u=new URL(v);return u.protocol==="https:"&&["cdninstagram.com","fbcdn.net","tiktokcdn.com","tiktokcdn-us.com","tiktokcdn-eu.com"].some(h=>u.hostname.endsWith("."+h));}catch{return false;}};
+  const candidates=[...new Set([src,fallbackSrc].filter((v):v is string=>!!v?.trim()).map(v=>v.trim()).filter(supported))];
   const current=candidates[attempt];
   const Ikon = reels ? Video : Images;
   return <div className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-surface" title={current?title:"Cover belum tersedia"}>
-    {current?<Image key={current} src={current} alt={title??""} fill sizes="40px" className="object-cover" onError={()=>setAttempt(v=>v+1)}/>:<div className="flex flex-col items-center gap-0.5 text-muted"><Ikon className="size-4" aria-hidden/><span className="text-[7px] leading-none">Cover —</span></div>}
+    {current?<Image key={current} src={current} alt={title??""} fill sizes="40px" unoptimized={directStorage(current)} className="object-cover" onError={()=>setAttempt(v=>v+1)}/>:<div className="flex flex-col items-center gap-0.5 text-muted"><Ikon className="size-4" aria-hidden/><span className="text-[7px] leading-none">Cover —</span></div>}
   </div>;
 }
 
