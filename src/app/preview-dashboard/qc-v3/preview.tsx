@@ -34,6 +34,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { AppShell } from "@/components/spv3/app-shell";
+import { CircularProgress } from "@/components/spv3/circular-progress";
+import { Card } from "@/components/ui/card";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import Link from "next/link";
 import { QcRevisionPanelPreview } from "./revision-panel";
@@ -236,15 +238,21 @@ export function QcDashboardPreview({
           { key:"score", label:"Nilai revisi", value:stats.nilai, color:"#13B7D7" },
         ].map((metric) => {
           const ratio = metric.key === "score" ? (metric.value ?? 0) / 100 : stats.total ? (metric.value ?? 0) / stats.total : 0;
-          const content = <div className="mx-auto flex w-fit max-w-full flex-col gap-1.5">
-            <span className="block whitespace-nowrap text-[13px] font-medium text-[var(--s3-muted)]">{metric.label}</span>
-            <div className="flex items-center justify-start gap-3">
-              <strong className="s3-tnum text-[30px] font-semibold leading-none" style={{ color: metric.key === "score" ? "var(--s3-text)" : metric.color }}>{metric.value ?? "—"}</strong>
-              <svg viewBox="0 0 44 44" className="size-10 shrink-0" aria-hidden><circle cx="22" cy="22" r="17" fill="none" stroke={metric.color} strokeOpacity={0.15} strokeWidth="5"/>{ratio > 0 && <circle cx="22" cy="22" r="17" fill="none" stroke={metric.color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${106.81 * ratio} 106.81`} transform="rotate(-90 22 22)" />}</svg>
+          const isScore = metric.key === "score";
+          const active = statusFilter === metric.key;
+          const layout = "grid h-full w-full min-w-0 grid-rows-[auto_56px] content-center gap-2 px-2 py-3 sm:px-3";
+          const content = <>
+            <span className="min-w-0 text-center text-[clamp(14px,1.15vw,20px)] font-extrabold uppercase leading-tight tracking-tight">{metric.label}</span>
+            <div className="mx-auto grid w-full max-w-[148px] min-w-0 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-1 sm:gap-2">
+              <div className="min-w-0 text-center">
+                <strong className="s3-tnum block text-[32px] font-medium leading-none tracking-tight">{metric.value === null ? "—" : metric.value.toLocaleString("id-ID")}</strong>
+                {isScore && stats.nilai !== null && <span className="mt-1 block text-[10px] leading-tight text-[var(--s3-muted)]">{labelNilaiRevisi(stats.nilai)}</span>}
+              </div>
+              <span aria-hidden="true" className="h-11 w-px bg-[var(--s3-border)]"/>
+              <div className="flex min-w-0 items-center justify-center"><CircularProgress value={metric.value ?? 0} total={isScore ? 100 : stats.total} label={metric.label} size={56} stroke={6} color={ratio > 0 ? metric.color : "transparent"} hint={false} center={<span className="s3-tnum text-[12px] font-bold leading-none">{metric.value === null ? "—" : `${Math.round(ratio * 100)}%`}</span>} /></div>
             </div>
-            <span className="block text-[11px] text-[var(--s3-muted)]">{metric.key === "score" ? (stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)) : `${Math.round(ratio * 100)}%`}</span>
-          </div>;
-          return metric.key === "score" ? <div key={metric.key} className="s3-surface min-w-0 px-2.5 py-2.5">{content}</div> : <button key={metric.key} type="button" aria-pressed={statusFilter === metric.key} onClick={() => setStatusFilter(statusFilter === metric.key ? "semua" : metric.key)} className={clsx("s3-surface s3-focus min-w-0 px-2.5 py-2.5 text-left hover:border-[var(--s3-brand-border)]",statusFilter === metric.key && "ring-1 ring-[var(--s3-brand)]")}>{content}</button>;
+          </>;
+          return <Card key={metric.key} className={clsx("min-w-0 overflow-hidden transition-colors",active && "!border-[var(--s3-brand)] ring-1 ring-[var(--s3-brand)]")}>{isScore ? <div className={layout}>{content}</div> : <button type="button" aria-pressed={active} aria-label={`Filter ${metric.label}, ${metric.value} karya`} onClick={() => setStatusFilter(active ? "semua" : metric.key)} className={clsx(layout,"s3-focus cursor-pointer transition-colors hover:bg-[var(--s3-soft)] hover:text-[var(--s3-action-text)] active:bg-[var(--s3-soft)]",active && "bg-[var(--s3-soft)] text-[var(--s3-action-text)]")}>{content}</button>}</Card>;
         })}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
