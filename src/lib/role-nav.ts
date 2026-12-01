@@ -6,8 +6,8 @@ import {
   CalendarDays,
   ShieldCheck,
   ChartNoAxesCombined,
-  Instagram,
-  Music2,
+  Images,
+  Video,
   Users,
   BadgeCheck,
   Trophy,
@@ -70,8 +70,8 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
     mainItems.push({ href: "/qc", label: "Quality Control", icon: ShieldCheck });
     if (isSosmed) {
       if (splitSocial) {
-        mainItems.push({ href: "/performa-clean?platform=instagram", label: "Performa Instagram", icon: Instagram });
-        mainItems.push({ href: "/performa-clean?platform=tiktok", label: "Performa TikTok", icon: Music2 });
+        mainItems.push({ href: "/performa-clean?platform=instagram", label: "Performa Instagram", icon: Images });
+        mainItems.push({ href: "/performa-clean?platform=tiktok", label: "Performa TikTok", icon: Video });
       } else mainItems.push({ href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined });
     }
     mainItems.push({ href: "/anggota", label: "Anggota", icon: Users });
