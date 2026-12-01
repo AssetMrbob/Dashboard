@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { Clock, ExternalLink, Images, Video } from "lucide-react";
 import clsx from "clsx";
 import { formatDate } from "@/lib/date";
@@ -20,6 +19,7 @@ import {
 } from "@/lib/performa";
 import { angka, GrafikWaktu, ringkas } from "./charts";
 import { Kartu } from "./ui";
+import { ContentThumb } from "./content-list";
 
 const KOSONG = "grid min-h-32 place-items-center rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted";
 
@@ -226,19 +226,7 @@ function DaftarSkor({ data, dasar, warna, maks }: { data: ReturnType<typeof bagi
       {data.map((d, i) => (
         <li key={d.id} className="p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-sunken/40 transition-colors">
           <div className="flex items-center gap-3 min-w-0">
-            {/* Thumbnail */}
-            <div className="relative size-12 shrink-0 rounded-xl overflow-hidden border border-line bg-sunken grid place-items-center">
-              {d.thumb ? (
-                <Image src={d.thumb} alt="" fill sizes="48px" className="object-cover" />
-              ) : d.format === "reels_video" ? (
-                <Video className="size-5 text-muted" aria-hidden />
-              ) : (
-                <Images className="size-5 text-muted" aria-hidden />
-              )}
-              <span className="absolute bottom-0.5 right-0.5 bg-black/75 text-white text-[9px] font-semibold px-1 rounded">
-                0{i + 1}
-              </span>
-            </div>
+            <div className="relative shrink-0"><ContentThumb src={d.thumb??null} title={d.title} reels={d.format==="reels_video"}/><span className="absolute bottom-0.5 right-0.5 rounded bg-black/75 px-1 text-[9px] font-semibold text-white">{i+1}</span></div>
 
             <div className="min-w-0 space-y-0.5">
               {d.url ? (
