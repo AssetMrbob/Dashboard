@@ -3,19 +3,21 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, CalendarDays, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Share2, Users } from "lucide-react";
+import { ArrowLeft, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Users, Target, SquareCheck, Crosshair, Plus } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PreviewIndicator } from "@/components/spv3/page-header";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { blocksToText } from "@/lib/block-text";
-import { PLATFORM_LABEL, SCRIPT_LABEL, isHttpUrl, type ContentItem } from "@/lib/content";
+import { SCRIPT_LABEL, isHttpUrl, type ContentItem } from "@/lib/content";
 import type { Profile } from "@/lib/types";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), { ssr: false, loading: () => <div className="h-64" /> });
 type Reply = { id: string; author: string; authorId: string; text: string; at: string };
 type Comment = { id: string; blockId: string; quote: string; start?: number; author: string; authorId: string; text: string; at: string; resolved: boolean; replies: Reply[] };
 type Anchor = { blockId: string; quote: string; start?: number };
+type LocalProperties = { finalVideo: string; target: string; archived: boolean; angle: string; script: string; custom: { id: string; label: string; value: string }[] };
+const emptyProperties: LocalProperties = { finalVideo: "", target: "", archived: false, angle: "", script: "", custom: [] };
 
 function rangeForQuote(block: HTMLElement, quote: string, start?: number): Range | null {
   const content = block.querySelector(".bn-inline-content") ?? block;
@@ -61,6 +63,10 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [positions, setPositions] = useState<Record<string, number>>({});
   const [railHeight, setRailHeight] = useState(0);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [properties, setProperties] = useState<LocalProperties>(emptyProperties);
+  const [discussions, setDiscussions] = useState<Reply[]>([]);
+  const [discussionText, setDiscussionText] = useState("");
+  const [newProperty, setNewProperty] = useState<string | null>(null);
   const person = (id: string | null) => id ? people.find((p) => p.id === id)?.nickname ?? (id === me.id ? me.nickname : "—") : "—";
   const date = (value: string | null) => value ? new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) + " WIB" : "—";
 
@@ -68,6 +74,10 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     try {
       const draft = localStorage.getItem(`${base}:draft`);
       const savedComments = localStorage.getItem(`${base}:comments`);
+      const savedProperties = localStorage.getItem(`${base}:properties`);
+      const savedDiscussions = localStorage.getItem(`${base}:discussions`);
+      if (savedProperties) setProperties({ ...emptyProperties, ...JSON.parse(savedProperties) });
+      if (savedDiscussions) { const parsed = JSON.parse(savedDiscussions); if (Array.isArray(parsed)) setDiscussions(parsed); }
       if (draft && canEdit) {
         const parsed = JSON.parse(draft) as { title?: string; blocks?: unknown[] };
         if (typeof parsed.title === "string") setTitle(parsed.title);
@@ -160,14 +170,31 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${blocksToText(blocks)}`); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
   const back = `/preview-dashboard/scripts-v3${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : theme === "dark" ? "?tema=gelap" : ""}`;
   const pic = people.find((entry) => entry.id === item.pic_id);
+  const persistProperties = (next: LocalProperties) => {
+    if (!canEdit) return;
+    setProperties(next);
+    try { localStorage.setItem(`${base}:properties`, JSON.stringify(next)); } catch { setSaveState("Properti lokal gagal disimpan"); }
+  };
+  const addDiscussion = () => {
+    const text = discussionText.trim();
+    if (!text) return;
+    const next = [...discussions, { id: crypto.randomUUID(), author: me.nickname, authorId: me.id, text, at: new Date().toISOString() }];
+    setDiscussions(next); setDiscussionText("");
+    try { localStorage.setItem(`${base}:discussions`, JSON.stringify(next)); } catch { setSaveState("Diskusi lokal gagal disimpan"); }
+  };
+  const localInput = (key: "finalVideo" | "target" | "angle" | "script", label: string) => <input aria-label={label} value={properties[key]} readOnly={!canEdit} onChange={(event) => persistProperties({ ...properties, [key]: event.target.value })} placeholder="Empty" className="w-full min-w-0 rounded bg-transparent px-1.5 py-1 text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" />;
+  const existingValue = (value: string | null) => value ? isHttpUrl(value) ? <a href={value} target="_blank" rel="noreferrer" className="break-all underline decoration-[var(--s3-muted)] underline-offset-2">{value}</a> : value : <span className="font-normal text-[var(--s3-muted)]">Empty</span>;
   const metadata = [
-    { label: "Status", icon: CircleDot, value: <span className={`inline-flex rounded-full px-2.5 py-1 text-[12px] font-semibold ${item.script_status === "naskah_acc" ? "bg-[var(--s3-soft)] text-[var(--s3-ok)]" : item.script_status === "revisi" ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]" : "bg-[var(--s3-nested)] text-[var(--s3-text)]"}`}>{SCRIPT_LABEL[item.script_status]}</span> },
-    { label: "PIC", icon: Users, value: item.pic_id ? <span className="inline-flex items-center gap-2"><Avatar name={person(item.pic_id)} src={pic?.avatar_url} size={23} />{person(item.pic_id)}</span> : "—" },
-    { label: "Platform", icon: Share2, value: PLATFORM_LABEL[item.platform] ?? item.platform },
-    { label: "Jadwal", icon: CalendarDays, value: date(item.publish_at) },
-    { label: "Referensi", icon: Link2, value: item.reference || "—" },
-    { label: "Files & media", icon: Paperclip, value: item.assets || "—" },
-    ...(item.post_url && isHttpUrl(item.post_url) ? [{ label: "Link postingan", icon: Link2, value: <a href={item.post_url} target="_blank" rel="noreferrer" className="break-all text-[var(--s3-action-text)]">{item.post_url}</a> }] : []),
+    { label: "Status", icon: CircleDot, value: <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${item.script_status === "naskah_acc" || item.script_status === "revisi" ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]" : "bg-[var(--s3-nested)] text-[var(--s3-text)]"}`}><span className="size-2 rounded-full bg-current" />{item.script_status === "naskah_acc" ? "ACC Naskah" : SCRIPT_LABEL[item.script_status]}</span> },
+    { label: "Final Video", icon: Link2, value: localInput("finalVideo", "Final Video") },
+    { label: "PIC", icon: Users, value: item.pic_id ? <span className="inline-flex items-center gap-2"><Avatar name={person(item.pic_id)} src={pic?.avatar_url} size={23} />{person(item.pic_id)}</span> : existingValue(null) },
+    { label: "Referensi", icon: Link2, value: existingValue(item.reference) },
+    { label: "Target", icon: Target, value: localInput("target", "Target") },
+    { label: "Archive", icon: SquareCheck, value: <input type="checkbox" aria-label="Archive" checked={properties.archived} disabled={!canEdit} onChange={(event) => persistProperties({ ...properties, archived: event.target.checked })} className="size-4 accent-[var(--s3-brand)]" /> },
+    { label: "Angle", icon: Crosshair, value: localInput("angle", "Angle") },
+    { label: "Naskah", icon: Link2, value: localInput("script", "Naskah") },
+    { label: "Files & media", icon: Paperclip, value: existingValue(item.assets) },
+    ...properties.custom.map((entry) => ({ label: entry.label, icon: CircleDot, value: <input aria-label={entry.label} value={entry.value} readOnly={!canEdit} placeholder="Empty" onChange={(event) => persistProperties({ ...properties, custom: properties.custom.map((property) => property.id === entry.id ? { ...property, value: event.target.value } : property) })} className="w-full min-w-0 rounded bg-transparent px-1.5 py-1 outline-none placeholder:text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" /> })),
   ];
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme}>
@@ -179,22 +206,30 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         <Button size="sm" variant="secondary" onClick={copy}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? "Disalin" : "Salin seluruh isi"}</Button>
       </div>
     </header>
-    <div className={`script-document grid min-w-0 gap-0 ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_320px]" : "grid-cols-1"}`}>
-      <article ref={documentRef} className="script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 bg-[var(--s3-card)] px-5 py-8 sm:px-10 lg:px-16">
+    <div className={`script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
+      <article ref={documentRef} className={`script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 px-5 py-10 sm:px-8 lg:py-14 ${comments.length || composerOpen ? "2xl:col-start-2" : ""}`}>
+        <div className="mx-auto w-full max-w-[740px]">
         <input aria-label="Judul naskah" value={title} readOnly={!canEdit} onChange={(event) => { setTitle(event.target.value); saveDraft(event.target.value, blocks); }}
-          className="w-full bg-transparent text-[30px] font-bold tracking-tight text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)] sm:text-[36px]" placeholder="Tanpa judul" />
-        <dl className="mt-6 max-w-[760px] space-y-1 border-b border-[var(--s3-border)] pb-6 text-[13px]">
-          {metadata.map(({ label, icon: Icon, value }) => <div key={label} className="grid min-h-9 min-w-0 grid-cols-[126px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[190px_minmax(0,1fr)]">
+          className="w-full bg-transparent text-[30px] font-bold tracking-tight text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)] sm:text-[40px]" placeholder="Tanpa judul" />
+        <dl className="mt-4 space-y-0.5 text-[14px]">
+          {metadata.map(({ label, icon: Icon, value }) => <div key={label} className="grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
             <dt className="flex min-w-0 items-center gap-2.5 text-[var(--s3-muted)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />{label}</dt>
-            <dd className="m-0 min-w-0 break-words font-medium text-[var(--s3-text)]">{value}</dd>
+            <dd className="m-0 min-w-0 break-words text-[var(--s3-text)]">{value}</dd>
           </div>)}
         </dl>
-        <p className="mt-3 text-[12px] text-[var(--s3-muted)]">{saveState} · Ketik / untuk perintah. Pilih teks untuk memberi komentar.</p>
+        {canEdit && (newProperty === null ? <button type="button" onClick={() => setNewProperty("")} className="mt-2 flex items-center gap-2.5 text-[14px] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><Plus className="size-4" /> Add a property</button> : <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); const label = newProperty.trim(); if (!label) return; persistProperties({ ...properties, custom: [...properties.custom, { id: crypto.randomUUID(), label, value: "" }] }); setNewProperty(null); }}><input aria-label="Nama properti baru" autoFocus value={newProperty} onChange={(event) => setNewProperty(event.target.value)} placeholder="Property name" maxLength={60} className="min-w-0 rounded border border-[var(--s3-border)] bg-transparent px-2 py-1 text-[13px]" /><Button type="submit" size="sm" disabled={!newProperty.trim()}>Add</Button><Button type="button" size="sm" variant="ghost" onClick={() => setNewProperty(null)}>Cancel</Button></form>)}
+        <section className="mt-8 border-b border-[var(--s3-border)] pb-4">
+          <h2 className="mb-3 text-[14px] font-medium text-[var(--s3-muted)]">Discussions</h2>
+          {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
+          <form className="flex items-center gap-2.5" onSubmit={(event) => { event.preventDefault(); addDiscussion(); }}><Avatar name={me.nickname} src={me.avatar_url} size={25} /><input aria-label="Add a comment" value={discussionText} onChange={(event) => setDiscussionText(event.target.value)} placeholder="Add a comment..." className="min-w-0 flex-1 bg-transparent py-1 text-[14px] outline-none placeholder:text-[var(--s3-muted)]" />{discussionText.trim() && <Button type="submit" size="sm">Send</Button>}</form>
+        </section>
+        <p className="mt-3 text-[11px] text-[var(--s3-muted)]">{saveState} · Properti tambahan & diskusi hanya lokal.</p>
         <div className="mt-7">{ready && <BlockEditor key={editorKey} initial={blocks} userId={me.id} editable={canEdit} allowUpload={false} useSpvTheme
           onSelection={setAnchor} onComment={(selected) => { if (selected) { setAnchor(selected); setSelectedBlock(""); setComposerOpen(true); } }}
           onReady={editorReady} onChange={(next) => { setBlocks(next); saveDraft(title, next); }} />}</div>
+        </div>
       </article>
-      {(comments.length > 0 || composerOpen) && <aside className="script-comments-rail relative min-w-0 border-l border-[var(--s3-border)] bg-[var(--s3-card)] p-3 sm:p-4"
+      {(comments.length > 0 || composerOpen) && <aside className="script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 2xl:w-full 2xl:max-w-[320px]"
         style={{ "--script-comment-rail-height": `${railHeight + 24}px` } as CSSProperties} aria-label="Komentar naskah">
         <p className="mb-3 text-[11px] leading-relaxed text-[var(--s3-muted)] xl:sr-only">Komentar hanya tersimpan di browser ini, belum terkirim ke tim.</p>
         {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className="script-comment-card s3-nested mb-3 p-3 text-[12px] xl:absolute xl:left-3 xl:right-3 xl:mb-0" style={{ top: positions.composer ?? 0 }}>
