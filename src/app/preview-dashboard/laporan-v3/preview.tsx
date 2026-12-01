@@ -20,6 +20,7 @@ import { formatLongDate, formatTime, isWeekend } from "@/lib/date";
 import { hasProblem } from "@/lib/insight";
 import type { DailyReport, Profile, Team, Todo } from "@/lib/types";
 import type { TeamIssue } from "./issue-fixtures";
+import { TeamIssueReport } from "@/components/spv3/team-issue-report";
 
 type TeamFilter = "all" | "sosmed" | "marketing";
 type Props = {
@@ -62,33 +63,6 @@ function ReportCard({ report, member, onDetail }: { report: DailyReport; member:
   );
 }
 
-const issueStatusClass: Record<TeamIssue["status"], string> = {
-  Open: "text-[var(--s3-muted)]",
-  "On Progress": "text-[var(--s3-action-text)]",
-  "On Hold": "text-[var(--s3-warn)]",
-  Solved: "text-[var(--s3-ok)]",
-};
-
-const issueColumns = "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_90px_130px]";
-
-function IssueRow({ issue }: { issue: TeamIssue }) {
-  return (
-    <details name="team-issues" className="group min-w-0 border-b border-[var(--s3-border)] last:border-b-0">
-      <summary className={`s3-focus grid min-h-[60px] cursor-pointer list-none grid-cols-2 items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-[var(--s3-nested)] ${issueColumns} [&::-webkit-details-marker]:hidden`}>
-        <span className="col-span-2 min-w-0 lg:col-span-1"><strong className="block truncate text-[13px]">{issue.title}</strong><span className="block text-[11px] text-[var(--s3-muted)]">{issue.teamSlug === "sosmed" ? "Sosmed" : "Marketing"}</span></span>
-        <span className="min-w-0 truncate text-[12px] text-[var(--s3-muted)]">{issue.category}</span>
-        <span className="flex min-w-0 items-center gap-2 text-[12px]"><Avatar name={issue.pic} size={24} /><span className="truncate">{issue.pic}</span></span>
-        <span className={`text-[11px] font-semibold ${issue.priority === "Tinggi" ? "text-[var(--s3-bad)]" : issue.priority === "Sedang" ? "text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}`}>{issue.priority}</span>
-        <span className="flex items-center justify-between gap-2 text-[11px] font-semibold"><span className={issueStatusClass[issue.status]}>{issue.status}</span><ChevronDown className="size-4 shrink-0 text-[var(--s3-muted)] transition-transform group-open:rotate-180" /></span>
-      </summary>
-      <div className="grid gap-3 border-t border-[var(--s3-border)] bg-[var(--s3-card)] p-4 text-[13px] lg:grid-cols-2">
-        {[["Deskripsi", issue.description], ["Dampak", issue.impact], ["Solusi", issue.solution], ["Bantuan", issue.help], ["Tanggapan", issue.response]].map(([label, value]) => <div key={label} className="s3-nested p-3"><strong>{label}</strong><p className="mt-1 text-[var(--s3-muted)]">{value}</p></div>)}
-        <div className="s3-nested p-3"><strong>Histori status</strong><ol className="mt-1 space-y-2">{issue.history.map((event, index) => <li key={index}><span className="s3-tnum text-[var(--s3-muted)]">{event.at}</span> · <strong>{event.status}</strong><span className="block text-[var(--s3-muted)]">{event.note}</span></li>)}</ol></div>
-      </div>
-    </details>
-  );
-}
-
 function ReadOnlyForm({ me, report, todos, showDesignRef }: { me: Profile; report?: DailyReport; todos: Todo[]; showDesignRef: boolean }) {
   const done = todos.filter((todo) => todo.done).length;
   return <details className="s3-surface group p-4"><summary className="s3-focus flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden"><span><strong className="block text-[15px]">Form Laporan Harian Saya</strong><span className="text-[12px] text-[var(--s3-muted)]">Preview hanya lihat · workflow pengiriman tetap di halaman produksi</span></span><ChevronDown className="size-4 transition-transform group-open:rotate-180" /></summary>
@@ -121,11 +95,6 @@ function PreviewContent(props: Props) {
   const neutralMissing = isWeekend(selectedDate) || (selectedDate === today && !isPastDeadline);
   const visibleIssues = issues.filter((issue) => teamFilter === "all" || issue.teamSlug === teamFilter)
     .sort((left, right) => Number(left.status === "Solved") - Number(right.status === "Solved"));
-  const activeIssues = visibleIssues.filter((issue) => issue.status !== "Solved");
-  const historyIssues = visibleIssues.filter((issue) => issue.status === "Solved");
-  const tabIssues = issueTab === "active" ? activeIssues : historyIssues;
-  const issuePageCount = Math.ceil(tabIssues.length / 5);
-  const displayedIssues = tabIssues.slice((issuePage - 1) * 5, issuePage * 5);
   const reportedTasks = selectedReports.flatMap((report) => Array.isArray(report.todo_summary) ? report.todo_summary : []);
   const finishedTasks = reportedTasks.filter((task) => task.done).length;
   const onTimeCount = selectedReports.filter((report) => report.on_time).length;
@@ -164,7 +133,7 @@ function PreviewContent(props: Props) {
       </Card>
     </div>
     {me.fills_daily && <ReadOnlyForm me={me} report={ownReport} todos={todos} showDesignRef={showDesignRef} />}
-    {me.role !== "member" && <section id="team-issues"><Card><div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] px-4 py-3"><h2 className="text-[14px] font-medium">Team Issue Report <span className="ml-1 text-[11px] text-[var(--s3-muted)]">Data contoh</span></h2><Tabs value={issueTab} onValueChange={(value) => { setIssueTab(value as "active" | "history"); setIssuePage(1); }}><TabsList className="!gap-0 !bg-transparent !p-0" aria-label="Status issue"><TabsTrigger value="active" className="!h-auto !bg-transparent !px-1.5 !py-1 !text-[11px] !shadow-none">Aktif ({activeIssues.length})</TabsTrigger><span className="self-center text-[var(--s3-muted)]">·</span><TabsTrigger value="history" className="!h-auto !bg-transparent !px-1.5 !py-1 !text-[11px] !shadow-none">Histori ({historyIssues.length})</TabsTrigger></TabsList></Tabs></div><div className={`hidden grid-cols-2 gap-3 border-b border-[var(--s3-border)] px-4 py-2 text-[11px] font-semibold text-[var(--s3-muted)] lg:grid ${issueColumns}`}><span>Masalah</span><span>Kategori</span><span>PIC</span><span>Prioritas</span><span>Status</span></div><div>{displayedIssues.map((issue) => <IssueRow key={issue.id} issue={issue} />)}{!tabIssues.length && <p className="px-4 py-8 text-center text-[13px] text-[var(--s3-muted)]">{issueTab === "active" ? "Tidak ada masalah aktif untuk tim ini." : "Belum ada masalah selesai untuk tim ini."}</p>}</div>{issuePageCount > 1 && <div className="flex items-center justify-between gap-3 border-t border-[var(--s3-border)] px-4 py-3 text-[12px]"><Button variant="secondary" size="sm" disabled={issuePage === 1} onClick={() => setIssuePage((page) => page - 1)}>Sebelumnya</Button><span className="s3-tnum text-[var(--s3-muted)]">Halaman {issuePage} dari {issuePageCount}</span><Button variant="secondary" size="sm" disabled={issuePage === issuePageCount} onClick={() => setIssuePage((page) => page + 1)}>Berikutnya</Button></div>}</Card></section>}
+    {me.role !== "member" && <TeamIssueReport issues={visibleIssues} issueTab={issueTab} issuePage={issuePage} onTabChange={setIssueTab} onPageChange={setIssuePage} />}
     <section id="laporan-anggota" className="space-y-3"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-bold">Laporan anggota</h2><span className="text-[12px] text-[var(--s3-muted)]">{feedReports.length} laporan · {date ? formatLongDate(date) : "14 hari terakhir"}</span></div><div className="flex flex-col gap-3">{feedReports.map((report) => { const member = members.find((item) => item.id === report.user_id); return member ? <ReportCard key={report.id} report={report} member={member} onDetail={() => open({ kind: "report", userId: report.user_id, date: report.date })} /> : null; })}</div>{!feedReports.length && <div className="s3-surface p-5 text-[13px] text-[var(--s3-muted)]">Tidak ada laporan pada pilihan tanggal, tim, dan anggota ini.</div>}</section>
     <section id="belum-lapor" className="space-y-3"><h2 className="text-[17px] font-bold">{neutralMissing ? "Menunggu laporan" : "Anggota belum lapor"} · {formatLongDate(selectedDate)}</h2><div className="s3-surface p-4 text-[13px]">{missing.length ? <ul className="flex flex-wrap gap-x-5 gap-y-2">{missing.map((member) => <li key={member.id} className="flex items-center gap-2"><Avatar name={member.nickname} src={member.avatar_url} size={26} /><span>{member.nickname}</span></li>)}</ul> : <p className="text-[var(--s3-muted)]">{isWeekend(selectedDate) ? "Akhir pekan: tidak ada kewajiban laporan." : filteredMembers.length ? "Semua anggota pada filter ini sudah lapor." : "Tidak ada anggota pada filter ini."}</p>}</div></section>
     <DetailHost />
