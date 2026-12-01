@@ -99,6 +99,9 @@ export function AppShell({
         if (searchParams.get("mode") === "fixture") destination += `?mode=fixture&role=${role === "member" ? "staff" : role === "leader" ? "leader" : "spv"}`;
       } else if (isPreview && href === "/request") {
         destination = "/preview-dashboard/request-v3";
+      } else if (isPreview && href === "/qc") {
+        destination = "/preview-dashboard/qc-v3";
+        if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
       } else if (isPreview && href === "/kalender") {
         destination = "/preview-dashboard/calendar-v3";
         if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
