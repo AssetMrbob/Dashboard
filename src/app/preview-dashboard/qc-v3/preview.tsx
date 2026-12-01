@@ -236,8 +236,15 @@ export function QcDashboardPreview({
           { key:"score", label:"Nilai revisi", value:stats.nilai, color:"#13B7D7" },
         ].map((metric) => {
           const ratio = metric.key === "score" ? (metric.value ?? 0) / 100 : stats.total ? (metric.value ?? 0) / stats.total : 0;
-          const content = <><span className="block text-[13px] font-medium text-[var(--s3-muted)]">{metric.label}</span><div className="mt-2 flex items-center justify-between gap-2"><strong className="s3-tnum text-[30px] font-semibold leading-none" style={{ color: metric.key === "score" ? "var(--s3-text)" : metric.color }}>{metric.value ?? "—"}</strong><svg viewBox="0 0 44 44" className="size-11 shrink-0" aria-hidden><circle cx="22" cy="22" r="17" fill="none" stroke={metric.color} strokeOpacity={0.15} strokeWidth="5"/><circle cx="22" cy="22" r="17" fill="none" stroke={metric.color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${106.81 * ratio} 106.81`} transform="rotate(-90 22 22)" /></svg></div><span className="mt-1 block text-[11px] text-[var(--s3-muted)]">{metric.key === "score" ? (stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)) : `${Math.round(ratio * 100)}%`}</span></>;
-          return metric.key === "score" ? <div key={metric.key} className="s3-surface min-w-0 px-3 py-3">{content}</div> : <button key={metric.key} type="button" aria-pressed={statusFilter === metric.key} onClick={() => setStatusFilter(statusFilter === metric.key ? "semua" : metric.key)} className={clsx("s3-surface s3-focus min-w-0 px-3 py-3 text-left hover:border-[var(--s3-brand-border)]",statusFilter === metric.key && "ring-1 ring-[var(--s3-brand)]")}>{content}</button>;
+          const content = <div className="mx-auto flex w-fit max-w-full flex-col gap-1.5">
+            <span className="block whitespace-nowrap text-[13px] font-medium text-[var(--s3-muted)]">{metric.label}</span>
+            <div className="flex items-center justify-start gap-3">
+              <strong className="s3-tnum text-[30px] font-semibold leading-none" style={{ color: metric.key === "score" ? "var(--s3-text)" : metric.color }}>{metric.value ?? "—"}</strong>
+              <svg viewBox="0 0 44 44" className="size-10 shrink-0" aria-hidden><circle cx="22" cy="22" r="17" fill="none" stroke={metric.color} strokeOpacity={0.15} strokeWidth="5"/>{ratio > 0 && <circle cx="22" cy="22" r="17" fill="none" stroke={metric.color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${106.81 * ratio} 106.81`} transform="rotate(-90 22 22)" />}</svg>
+            </div>
+            <span className="block text-[11px] text-[var(--s3-muted)]">{metric.key === "score" ? (stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)) : `${Math.round(ratio * 100)}%`}</span>
+          </div>;
+          return metric.key === "score" ? <div key={metric.key} className="s3-surface min-w-0 px-2.5 py-2.5">{content}</div> : <button key={metric.key} type="button" aria-pressed={statusFilter === metric.key} onClick={() => setStatusFilter(statusFilter === metric.key ? "semua" : metric.key)} className={clsx("s3-surface s3-focus min-w-0 px-2.5 py-2.5 text-left hover:border-[var(--s3-brand-border)]",statusFilter === metric.key && "ring-1 ring-[var(--s3-brand)]")}>{content}</button>;
         })}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
