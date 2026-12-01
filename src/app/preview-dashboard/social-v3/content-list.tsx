@@ -20,6 +20,7 @@ export interface BarisKonten {
   publishAt: string | null;
   url: string | null;
   thumb: string | null;
+  fallbackThumb?: string | null;
   pic: string | null;
   pillar?: string | null;
   talent?: string | null;
@@ -110,18 +111,18 @@ function PilUrut({ label, k, sort, onSort, className }: { label: string; k: stri
   );
 }
 
-export function ContentThumb({ src, reels }: { src: string | null; reels: boolean }) {
-  const [rusak, setRusak] = useState(false);
+// Keep the Next image optimizer: direct remote images violate the app's img-src CSP.
+export function ContentThumb({ src, reels, fallbackSrc, title }: { src: string | null; reels: boolean; fallbackSrc?: string | null; title?: string }) {
+  return <ContentThumbImage key={JSON.stringify([src,fallbackSrc])} src={src} fallbackSrc={fallbackSrc} reels={reels} title={title}/>;
+}
+function ContentThumbImage({src,fallbackSrc,reels,title}:{src:string|null;fallbackSrc?:string|null;reels:boolean;title?:string}){
+  const [attempt,setAttempt]=useState(0);
+  const candidates=[...new Set([src,fallbackSrc].filter((v):v is string=>!!v?.trim()))];
+  const current=candidates[attempt];
   const Ikon = reels ? Video : Images;
-  return (
-    <div className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-surface">
-      {src && !rusak ? (
-        <Image src={src} alt="" fill sizes="40px" unoptimized className="object-cover" onError={() => setRusak(true)} />
-      ) : (
-        <Ikon className="size-5 text-muted" aria-hidden />
-      )}
-    </div>
-  );
+  return <div className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-surface" title={current?title:"Cover belum tersedia"}>
+    {current?<Image key={current} src={current} alt={title??""} fill sizes="40px" className="object-cover" onError={()=>setAttempt(v=>v+1)}/>:<div className="flex flex-col items-center gap-0.5 text-muted"><Ikon className="size-4" aria-hidden/><span className="text-[7px] leading-none">Cover —</span></div>}
+  </div>;
 }
 
 type Saring = "semua" | "er" | "viral" | "dikecualikan";
@@ -218,7 +219,7 @@ export function DaftarKonten({
               {tabel.sorted.map(b=><tr key={b.id} className={clsx("border-t border-[var(--s3-border)] transition-colors hover:bg-[var(--s3-nested)]",b.dikecualikan&&"bg-[var(--s3-warn-soft)]")}>
                 <td className="px-3 py-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <ContentThumb src={b.thumb} reels={b.format==="reels_video"}/>
+                    <ContentThumb src={b.thumb} fallbackSrc={b.fallbackThumb} title={b.title} reels={b.format==="reels_video"}/>
                     <div className="min-w-0 flex-1">
                       <h3 title={b.title} className="line-clamp-2 max-w-[360px] break-words text-[13px] font-medium leading-snug text-[var(--s3-text)]">{b.title}</h3>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[var(--s3-muted)]">
