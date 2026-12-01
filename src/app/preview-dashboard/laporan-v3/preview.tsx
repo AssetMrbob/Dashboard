@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ChevronDown, Check, Circle, Send } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
+import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { DetailProvider, useDetail } from "@/components/spv3/detail-context";
 import { DetailHost } from "@/components/spv3/detail-host";
 import { SpvDataProvider } from "@/components/spv3/data-context";
@@ -133,7 +134,7 @@ function PreviewContent(props: Props) {
   const individualIssues = selectedReports.filter((report) => hasProblem(report.problems)).length;
   const ownReport = reports.find((report) => report.user_id === me.id && report.date === today);
   return <div className="flex min-w-0 flex-col gap-5 py-1">
-    <header className="px-1"><p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--s3-action-text)]">Kerja Harian · Data Aktual</p><h1 className="mt-1 text-[26px] font-bold tracking-tight">Laporan Tim</h1><p className="text-[13px] text-[var(--s3-muted)]">{formatLongDate(today)} · Preview read-only berdasarkan role</p></header>
+    <PageHeader title="Team Report" date={formatLongDate(today)} indicator={<PreviewIndicator>PREVIEW READ-ONLY</PreviewIndicator>} />
     <div className="s3-surface flex flex-wrap items-center gap-3 p-3" aria-label="Filter laporan">
       <Tabs value={teamFilter} onValueChange={(value) => { setTeamFilter(value as TeamFilter); setMemberId(null); setIssuePage(1); }}><TabsList aria-label="Filter tim"><TabsTrigger value="all">Semua Tim</TabsTrigger><TabsTrigger value="sosmed" disabled={me.role !== "super_admin" && props.teamSlug !== "sosmed"}>Sosmed</TabsTrigger><TabsTrigger value="marketing" disabled={me.role !== "super_admin" && props.teamSlug !== "marketing"}>Marketing</TabsTrigger></TabsList></Tabs>
       <label className="flex items-center gap-2 text-[12px] font-semibold text-[var(--s3-muted)]">Tanggal <Input type="date" value={date} min={dates[0]} max={today} onChange={(event) => setDate(event.target.value)} className="w-[160px]" /></label>

@@ -17,6 +17,7 @@ import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { SpvDataProvider, type SpvDataContextValue } from "./data-context";
 import { AppShell } from "./app-shell";
+import { PageHeader, PreviewIndicator } from "./page-header";
 import { fadeUp, stagger } from "./motion";
 import { dayLabel, hhmm, disciplineLabel } from "./stats";
 import { ReportingSummaryBar } from "./reporting-summary-bar";
@@ -57,13 +58,6 @@ function LeaderDashboardInner({
     url.searchParams.set("tim", slug);
     router.push(`${url.pathname}${url.search}`);
   };
-
-  const periodLabel = data.period
-    ? `Periode ${dayLabel(data.period.start_date, { day: "numeric", month: "short" })} – ${dayLabel(
-        data.period.end_date,
-        { day: "numeric", month: "short" }
-      )} · Hari ke-${data.elapsed.length} dari ${data.workdays.length} hari kerja`
-    : `Bulan Berjalan`;
 
   return (
     <AppShell
@@ -112,17 +106,7 @@ function LeaderDashboardInner({
     >
       <motion.div initial="hidden" animate="show" variants={stagger} className="flex flex-col gap-4">
         {/* 1. Header Judul & Ringkasan Tim */}
-        <motion.header {...sectionAnim} className="flex flex-wrap items-center justify-between gap-3 px-1">
-          <div>
-            <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em]">
-              Dashboard Leader Tim {team.name}
-            </h1>
-            <p className="m-0 mt-0.5 text-[13px] text-[var(--s3-muted)]">{periodLabel}</p>
-          </div>
-          <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action-text)]">
-            {isFixture ? "DATA CONTOH" : "DATA AKTUAL (LIVE)"}
-          </span>
-        </motion.header>
+        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(data.today, { weekday: "long", day: "numeric", month: "long" })} indicator={<PreviewIndicator>{isFixture ? "DATA CONTOH" : "DATA AKTUAL (LIVE)"}</PreviewIndicator>} /></motion.div>
 
         {/* 2. Ringkasan pelaporan hari ini, sama dengan SPV */}
         <ReportingSummaryBar

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check, Circle, Plus } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
+import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { Section, Pill } from "@/components/spv3/kit";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { buildTomorrowPlan, keyOf } from "./plan";
 type Props = {
   me: Profile; teamSlug?: string; today: string; tomorrow: string; todayTodos: Todo[];
   tomorrowTodos: Todo[]; overdueTodos: Todo[]; report: DailyReport | null;
-  picOptions: Profile[]; initialTheme: "light" | "dark";
+  picOptions: Profile[]; initialTheme: "light" | "dark"; fixture?: boolean;
 };
 type IssueStatus = "Open" | "On Progress" | "On Hold" | "Solved";
 const inputClass = "s3-focus mt-1.5 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px] text-[var(--s3-text)]";
@@ -23,7 +24,7 @@ function Field({ label, value, onChange, rows = 2, required = false }: { label: 
   return <label className="block text-[13px] font-semibold">{label}{required && " *"}<textarea className={inputClass} rows={rows} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
-export function ReportingPreview({ me, teamSlug, today, tomorrow, todayTodos, tomorrowTodos, overdueTodos, report, picOptions, initialTheme }: Props) {
+export function ReportingPreview({ me, teamSlug, today, tomorrow, todayTodos, tomorrowTodos, overdueTodos, report, picOptions, initialTheme, fixture = false }: Props) {
   const plan = React.useMemo(() => buildTomorrowPlan(tomorrowTodos, todayTodos, overdueTodos), [tomorrowTodos, todayTodos, overdueTodos]);
   const [newTask, setNewTask] = React.useState("");
   const [localTasks, setLocalTasks] = React.useState<string[]>([]);
@@ -42,7 +43,7 @@ export function ReportingPreview({ me, teamSlug, today, tomorrow, todayTodos, to
   };
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/laporan" initialTheme={initialTheme}>
     <div className="flex min-w-0 flex-col gap-5 py-1">
-      <header className="px-1"><p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--s3-action-text)]">Kerja Harian · Data Aktual</p><h1 className="mt-1 text-[26px] font-bold tracking-tight">Staff & Leader Reporting</h1><p className="text-[13px] text-[var(--s3-muted)]">{formatLongDate(today)} · Preview interaktif, tanpa penyimpanan atau pengiriman</p></header>
+      <PageHeader title={me.role === "leader" ? "Team Report" : "Daily Report"} date={formatLongDate(today)} indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : "PREVIEW READ-ONLY"}</PreviewIndicator>} />
       {me.fills_daily && <Card className="space-y-5 p-5">
         <div><h2 className="text-[17px] font-bold">Laporan harian saya</h2><p className="text-[12px] text-[var(--s3-muted)]">{report ? "Laporan hari ini sudah tersimpan. Isian di bawah hanya simulasi lokal." : "Tinjau snapshot sebelum mengirim di alur produksi."}</p></div>
         <Section title={`Pekerjaan hari ini (${todayTodos.filter((todo) => todo.done).length}/${todayTodos.length} selesai)`}>

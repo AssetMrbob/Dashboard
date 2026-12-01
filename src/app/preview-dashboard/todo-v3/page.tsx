@@ -5,6 +5,7 @@ import { formatLongDate } from "@/lib/date";
 import { loadTodoV3 } from "@/lib/todo-v3-loader";
 import { TodoV3Board } from "@/components/spv3/todo-v3-board";
 import { AppShell } from "@/components/spv3/app-shell";
+import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import "@/components/spv3/theme.css";
 
 export const metadata = { title: "To-do V3 — Pratinjau Phase 07A" };
@@ -53,20 +54,7 @@ export default async function TodoV3PreviewPage({
     <AppShell role={profile.role} activeHref="/todo" initialTheme={isDark ? "dark" : "light"}>
         <div className="w-full min-w-0 py-5">
 
-          {/* ── Page Header ──────────────────────────────────────────────── */}
-          <div className="mb-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold text-[var(--s3-action-text)] uppercase tracking-widest mb-1">
-                  Kerja Harian · Phase 07A
-                </p>
-                <h1 className="text-2xl font-black tracking-tight text-[var(--s3-text)]">
-                  {isOwn ? "To-do Saya" : `To-do ${data.target.nickname}`}
-                </h1>
-                <p className="text-sm text-[var(--s3-muted)] mt-0.5">
-                  {formatLongDate(date)} · Manajemen daftar tugas dan progres target kerja harian
-                </p>
-              </div>
+          <div className="mb-6"><PageHeader title="To-do List" date={formatLongDate(date)} indicator={<PreviewIndicator>{isOwn ? "PREVIEW READ-ONLY" : `ANGGOTA: ${data.target.nickname}`}</PreviewIndicator>} action={<>
               <div className="flex items-center gap-2">
                 {/* Dark mode toggle */}
                 <a
@@ -83,8 +71,7 @@ export default async function TodoV3PreviewPage({
                   Buka /todo Resmi →
                 </a>
               </div>
-            </div>
-          </div>
+            </>} /></div>
 
           {/* ── Board ────────────────────────────────────────────────────── */}
           <TodoV3Board

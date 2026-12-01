@@ -17,6 +17,7 @@ import { MetricCard, MemberCard, TeamCard, InsightPanel } from "./cards";
 import { ReportCalendar, CalendarLegend } from "./report-calendar";
 import { OptionSelect } from "./filters";
 import { AppShell } from "./app-shell";
+import { PageHeader, PreviewIndicator } from "./page-header";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { outputSlices } from "./output-slices";
@@ -36,13 +37,7 @@ function Overview() {
     <>
       <motion.main initial="hidden" animate="show" variants={stagger} className="flex min-w-0 flex-1 flex-col gap-4">
         {/* 1. Judul halaman */}
-        <motion.header {...sectionAnim} className="flex flex-wrap items-center justify-between gap-3 px-1">
-          <div>
-            <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em]">Creative Marketing Overview</h1>
-            <p className="m-0 mt-0.5 text-[13px] text-[var(--s3-muted)]">{dayLabel(TODAY, { weekday: "long", day: "numeric", month: "long" })} · Periode 10 Nov – 7 Des</p>
-          </div>
-          <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action-text)]">{FIXTURE_LABEL}</span>
-        </motion.header>
+        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(TODAY, { weekday: "long", day: "numeric", month: "long" })} indicator={<PreviewIndicator>{FIXTURE_LABEL}</PreviewIndicator>} /></motion.div>
 
         {/* 2. Ringkasan laporan harian */}
         <ReportingSummaryBar

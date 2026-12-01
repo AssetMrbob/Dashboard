@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Avatar } from "@/components/ui/avatar";
 import { AppShell } from "./app-shell";
+import { PageHeader, PreviewIndicator } from "./page-header";
 import { MetricCard } from "./cards";
 import { CircularProgress } from "./circular-progress";
 import { CountUp } from "./count-up";
@@ -55,7 +56,6 @@ export function StaffDashboard({
   const {
     profile,
     team,
-    period,
     today,
     nowTime,
     isPastDeadline,
@@ -67,7 +67,6 @@ export function StaffDashboard({
     kpiProgress,
     days,
     workdays,
-    elapsed,
     insights,
     isFixture,
     fixtureMemberId,
@@ -83,18 +82,6 @@ export function StaffDashboard({
 
   // Hitung grade resmi skor KPI
   const kpiGrade = summary.overallKpiScore !== null ? grade(summary.overallKpiScore) : null;
-
-  const periodLabel = period
-    ? `Periode ${dayLabel(period.start_date, { day: "numeric", month: "short" })} – ${dayLabel(
-        period.end_date,
-        { day: "numeric", month: "short" }
-      )} · Hari ke-${elapsed.length} dari ${workdays.length} hari kerja`
-    : `Bulan Berjalan`;
-
-  // Sapaan berdasarkan jam WIB saat ini
-  const hour = Number(nowTime.split(":")[0]) || 12;
-  const greeting =
-    hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 18 ? "Selamat sore" : "Selamat malam";
 
   return (
     <AppShell
@@ -168,32 +155,7 @@ export function StaffDashboard({
     >
       <motion.div initial="hidden" animate="show" variants={stagger} className="flex flex-col gap-4">
         {/* 1. Header Personal Workspace */}
-        <motion.header {...sectionAnim} className="flex flex-wrap items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-3">
-            <Avatar name={profile.nickname} src={profile.avatar_url} size={46} />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[12px] font-bold text-[var(--s3-action-text)]">
-                  {profile.job_title || "Anggota Tim"}
-                </span>
-                <span className="text-[12px] text-[var(--s3-muted)]">•</span>
-                <span className="text-[12px] text-[var(--s3-muted)] font-medium">
-                  {team ? `Tim ${team.name}` : "Semua Tim"}
-                </span>
-              </div>
-              <h1 className="m-0 text-[22px] md:text-[26px] font-bold tracking-[-0.02em] text-[var(--s3-text)]">
-                {greeting}, {profile.nickname}!
-              </h1>
-              <p className="m-0 mt-0.5 text-[12.5px] text-[var(--s3-muted)]">{periodLabel}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[var(--s3-nested)] px-3 py-1 text-[12px] font-semibold text-[var(--s3-muted)]">
-              {nowTime}
-            </span>
-          </div>
-        </motion.header>
+        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(today, { weekday: "long", day: "numeric", month: "long" })} indicator={<PreviewIndicator>{isFixture ? "DATA CONTOH" : "DATA AKTUAL (LIVE)"}</PreviewIndicator>} action={<span className="rounded-full bg-[var(--s3-nested)] px-3 py-1 text-[12px] font-semibold text-[var(--s3-muted)]">{nowTime}</span>} /></motion.div>
 
         {/* 2. Hero Action Card: Status Laporan & Pengingat Batas Jam 16:30 WIB */}
         <motion.section {...sectionAnim}>

@@ -97,3 +97,9 @@ Ketika Anda menerima tugas terkait dashboard ini:
 2. Jangan mengimpor komponen dari prototype versi lama (`v1`, `v2`, atau Figma mentah).
 3. Ikuti protokol pengujian pada bagian 2.4 sesuai risiko dan cakupan perubahan.
 4. Semua commit harus deskriptif dan menjaga kestabilan build produksi.
+
+## 6. Standar PageHeader global (Phase 09B.2 hotfix)
+
+- Gunakan header bersama `src/components/spv3/page-header.tsx` pada halaman preview SPV V3; terapkan standar yang sama saat halaman lain dimigrasi. Jangan ubah layout yang sudah ACC atau rute produksi hanya untuk penyeragaman ini.
+- Judul harus singkat (1–3 kata), misalnya **Daily Report**, **Team Report**, **Dashboard**, **To-do List**, **KPI Target**, **Weekly Target**. Hilangkan eyebrow seperti “KERJA HARIAN · DATA AKTUAL”.
+- Subtitle hanya tanggal bila relevan. Status development, fixture, dan live masuk `PreviewIndicator` terpisah dari judul/subtitle. Gunakan tipografi dan spacing `PageHeader` yang sama di semua preview.

@@ -19,6 +19,7 @@ import { ReportingTimeline } from "./reporting-timeline";
 import { DisciplineComparison } from "./discipline-comparison";
 import { OptionSelect } from "./filters";
 import { AppShell } from "./app-shell";
+import { PageHeader, PreviewIndicator } from "./page-header";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { fadeUp, stagger } from "./motion";
@@ -78,31 +79,11 @@ function LiveOverview({
 
   const sectionAnim = reduce ? {} : { variants: fadeUp };
 
-  const periodLabel = data.period
-    ? `Periode ${dayLabel(data.period.start_date, { day: "numeric", month: "short" })} – ${dayLabel(
-        data.period.end_date,
-        { day: "numeric", month: "short", year: "numeric" }
-      )}`
-    : `Bulan Berjalan`;
-
   return (
     <>
       <motion.main initial="hidden" animate="show" variants={stagger} className="flex min-w-0 flex-1 flex-col gap-4">
         {/* 1. Header Judul & Status Live */}
-        <motion.header {...sectionAnim} className="flex flex-wrap items-center justify-between gap-3 px-1">
-          <div>
-            <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em]">Creative Marketing SPV Dashboard</h1>
-            <p className="m-0 mt-0.5 text-[13px] text-[var(--s3-muted)]">
-              {dayLabel(data.today, { weekday: "long", day: "numeric", month: "long" })} · {periodLabel} (Hari kerja ke-
-              {data.elapsed.length} dari {data.workdays.length})
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-action-text)]">
-              DATA AKTUAL (LIVE)
-            </span>
-          </div>
-        </motion.header>
+        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(data.today, { weekday: "long", day: "numeric", month: "long" })} indicator={<PreviewIndicator>DATA AKTUAL (LIVE)</PreviewIndicator>} /></motion.div>
 
         {/* 2. Hero Ringkasan Laporan Hari Ini */}
         <ReportingSummaryBar

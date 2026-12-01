@@ -18,3 +18,20 @@ describe("rencana besok preview", () => {
     ]);
   });
 });
+
+// Fixture SPV harus tetap terisolasi dari data pengguna login.
+import { reportingFixture } from "../src/app/preview-dashboard/reporting-v3/fixtures";
+
+describe("preview SPV", () => {
+  it("menyediakan Staff dan Leader dengan role serta PIC contoh", () => {
+    const staff = reportingFixture("staff");
+    const leader = reportingFixture("leader");
+    expect(staff.me.role).toBe("member");
+    expect(staff.picOptions).toHaveLength(0);
+    expect(leader.me.role).toBe("leader");
+    expect(leader.picOptions.length).toBeGreaterThan(0);
+    expect(staff.fixture).toBe(true);
+    expect(leader.fixture).toBe(true);
+    expect(staff.todayTodos.every((todo) => todo.user_id === staff.me.id)).toBe(true);
+  });
+});
