@@ -41,7 +41,7 @@ import { CircularProgress } from "@/components/spv3/circular-progress";
 import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import type { ContentMetrics, FollowerMetric, Period, Profile, Team } from "@/lib/types";
-import { type ContentItem, FORMAT_LABEL, calculateER } from "@/lib/content";
+import { type ContentItem, FORMAT_LABEL, CONTENT_LABEL, calculateER } from "@/lib/content";
 import { formatDate, formatTime } from "@/lib/date";
 import { pesanError } from "@/lib/errors";
 import {
@@ -380,6 +380,9 @@ export function PerformaPreview({
           dikecualikan: Boolean(postInfo[item.id]?.kecualikan),
           adaMetrik,
           pic: item.pic_id ? memberMap.get(item.pic_id)?.nickname ?? null : null,
+        pillar: item.pillar,
+        talent: item.talent || null,
+        publicationStatus: item.content_status ? CONTENT_LABEL[item.content_status] : null,
         },
       ];
     });
@@ -766,7 +769,7 @@ export function PerformaPreview({
         <div className="space-y-3">
           {selectedContent && <Card className="space-y-3 p-3 sm:p-4">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0"><h3 className="text-[16px] font-bold">Detail konten</h3><p className="break-words text-[13px] font-medium">{selectedContent.title}</p><p className="text-[12px] text-muted">{selectedContent.formatLabel} · {tgl(selectedContent.publishAt)} · PIC: {selectedContent.pic ?? "—"}</p></div>
+              <div className="min-w-0"><h3 className="text-[16px] font-bold">Detail konten</h3><p className="break-words text-[13px] font-medium">{selectedContent.title}</p><p className="text-[12px] text-muted">{selectedContent.formatLabel} · {tgl(selectedContent.publishAt)} · PIC: {selectedContent.pic ?? "—"}{selectedContent.pillar ? ` · Pillar: ${selectedContent.pillar}` : ""}{selectedContent.talent ? ` · Talent: ${selectedContent.talent}` : ""}{selectedContent.publicationStatus ? ` · ${selectedContent.publicationStatus}` : ""}</p></div>
               <Button size="sm" variant="ghost" onClick={()=>setFocusedContent(null)}>Tutup</Button>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
@@ -781,8 +784,8 @@ export function PerformaPreview({
 
           {/* Insight aturan existing (Gambar 7) */}
           <AiSectionInsight
-            badge="Konten & Reels"
-            judul="Analisis & Kinerja Format Video"
+            badge={ig?"Konten & Reels":"Konten & Video"}
+            judul="Analisis & Kinerja Format Konten"
             kenapa={`Format ${formatBreakdown[0]?.nama ?? "Reels"} menjadi motor penayangan utama (${fmt(formatBreakdown[0]?.views ?? totalViews)} views). Rata-rata ER berada di angka ${avgER.toFixed(2)}% (${avgER >= TARGET_ER ? `melampaui target ${TARGET_ER}%` : `mendekati target ${TARGET_ER}%`}), dengan konten tips edukasi dan kuis mencatatkan rasio simpan serta share tertinggi.`}
             rekomendasi="Pertahankan durasi video di rentang 15–30 detik dengan hook kuat pada 3 detik awal. Gunakan cover bergradasi kontras tinggi untuk memicu klik di tab Reels/Explore."
             metrikKunci={[
@@ -793,7 +796,7 @@ export function PerformaPreview({
           />
 
           {/* Metrik ringkas dengan Target Tracking (Gambar 6) */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="social-stat-strip grid grid-cols-2 lg:grid-cols-5 gap-1">
             <StatCardTarget
               label="Engagement rate"
               value={avgER === 0 ? "–" : `${angka(avgER, 2)}%`}
@@ -830,7 +833,7 @@ export function PerformaPreview({
           {/* KHUSUS REELS */}
           {ig && (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="social-stat-strip grid grid-cols-2 lg:grid-cols-4 gap-1">
                 <StatCardTarget
                   label="Reels"
                   value={angka(reels.length)}
@@ -882,13 +885,13 @@ export function PerformaPreview({
               aksi={(b) => {
                 const item = platformItems.find((it) => it.id === b.id);
                 return (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-end gap-1">
                     <Button size="sm" variant="ghost" onClick={()=>{setFocusedContent(b.id);window.scrollTo({top:0,behavior:"smooth"});}}>Detail</Button>
                     {canEdit && item && (
                       <button
                         type="button"
                         onClick={() => openMetricModal(item)}
-                        className="btn-outline h-8 px-2.5 text-xs inline-flex items-center gap-1 rounded-xl"
+                        className="btn-outline h-7 px-2 text-[11px] inline-flex items-center gap-1 rounded-lg"
                       >
                         <Pencil className="size-3" /> Metrik
                       </button>
@@ -899,7 +902,7 @@ export function PerformaPreview({
                         onClick={() => toggleKecualikan(b.id)}
                         disabled={busy === b.id}
                         className={clsx(
-                          "btn-outline h-8 px-2.5 text-xs inline-flex items-center gap-1 rounded-xl",
+                          "btn-outline h-7 px-2 text-[11px] inline-flex items-center gap-1 rounded-lg",
                           b.dikecualikan ? "text-amber-600 border-amber-500/40" : "text-muted"
                         )}
                       >
@@ -934,7 +937,7 @@ export function PerformaPreview({
           />
 
           {/* Metrik ringkas dengan Target Tracking (Gambar 6) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div className="social-stat-strip grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1">
             <StatCardTarget
               label="Followers bersih"
               value={plus(r.totalBersih)}
