@@ -21,6 +21,9 @@ export interface BarisKonten {
   url: string | null;
   thumb: string | null;
   pic: string | null;
+  pillar?: string | null;
+  talent?: string | null;
+  publicationStatus?: string | null;
   /** null = metrik belum diisi. */
   m: {
     views: number;
@@ -222,7 +225,7 @@ export function DaftarKonten({
                         <span className="rounded bg-[var(--s3-soft)] px-1.5 py-0.5 font-medium text-[var(--s3-action-text)]">{b.formatLabel}</span>
                         <span>{b.publishAt?formatDate(b.publishAt):"—"}</span>
                         {b.url&&<a href={b.url} target="_blank" rel="noopener noreferrer" className="s3-focus inline-flex items-center gap-0.5 text-[var(--s3-action-text)] hover:underline"><ExternalLink className="size-3"/>Buka</a>}
-                        <span>{b.m?.sumber?.toUpperCase()??"—"}</span>
+                        <span>{b.m?.sumber?.toUpperCase()??"—"}</span>{b.pillar&&<span title="Content pillar">{b.pillar}</span>}{b.publicationStatus&&<span>{b.publicationStatus}</span>}{b.talent&&<span title="Talent">Talent: {b.talent}</span>}
                         {b.m?.viral&&<span className="inline-flex items-center gap-0.5 font-medium text-[var(--s3-warn)]"><Flame className="size-3"/>Viral</span>}
                         {b.dikecualikan&&<span className="font-medium text-[var(--s3-warn)]">Di luar KPI</span>}
                       </div>
