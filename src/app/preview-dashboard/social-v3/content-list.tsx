@@ -119,18 +119,18 @@ export function ContentSourceLink({url,compact=false}:{url?:string|null;compact?
 }
 
 // Keep the Next image optimizer: direct remote images violate the app's img-src CSP.
-export function ContentThumb({ src, reels, fallbackSrc, title }: { src: string | null; reels: boolean; fallbackSrc?: string | null; title?: string }) {
-  return <ContentThumbImage key={JSON.stringify([src,fallbackSrc])} src={src} fallbackSrc={fallbackSrc} reels={reels} title={title}/>;
+export function ContentThumb({ src, reels, fallbackSrc, title, large = false }: { src: string | null; reels: boolean; fallbackSrc?: string | null; title?: string; large?: boolean }) {
+  return <ContentThumbImage key={JSON.stringify([src,fallbackSrc])} src={src} fallbackSrc={fallbackSrc} reels={reels} title={title} large={large}/>;
 }
-function ContentThumbImage({src,fallbackSrc,reels,title}:{src:string|null;fallbackSrc?:string|null;reels:boolean;title?:string}){
+function ContentThumbImage({src,fallbackSrc,reels,title,large}:{src:string|null;fallbackSrc?:string|null;reels:boolean;title?:string;large:boolean}){
   const [attempt,setAttempt]=useState(0);
   const directStorage=(v:string)=>{try{const u=new URL(v);return u.protocol==="https:"&&u.origin===new URL(process.env.NEXT_PUBLIC_SUPABASE_URL??"").origin;}catch{return false;}};
   const supported=(v:string)=>{if(v.startsWith("/")&&!v.startsWith("//"))return true;if(directStorage(v))return true;try{const u=new URL(v);return u.protocol==="https:"&&["cdninstagram.com","fbcdn.net","tiktokcdn.com","tiktokcdn-us.com","tiktokcdn-eu.com"].some(h=>u.hostname.endsWith("."+h));}catch{return false;}};
   const candidates=[...new Set([src,fallbackSrc].filter((v):v is string=>!!v?.trim()).map(v=>v.trim()).filter(supported))];
   const current=candidates[attempt];
   const Ikon = reels ? Video : Images;
-  return <div className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-surface" title={current?title:"Cover belum tersedia"}>
-    {current?<Image key={current} src={current} alt={title??""} fill sizes="40px" unoptimized={directStorage(current)} className="object-cover" onError={()=>setAttempt(v=>v+1)}/>:<div className="flex flex-col items-center gap-0.5 text-muted"><Ikon className="size-4" aria-hidden/><span className="text-[7px] leading-none">Cover —</span></div>}
+  return <div className={clsx("relative grid shrink-0 place-items-center overflow-hidden rounded-md border border-line bg-[var(--s3-nested)]",large?"size-24 sm:size-32":"size-12")} title={current?title:"Cover belum tersedia"}>
+    {current?<Image key={current} src={current} alt={title??""} fill sizes={large?"128px":"48px"} unoptimized={directStorage(current)} className="object-contain" onError={()=>setAttempt(v=>v+1)}/>:<div className="flex flex-col items-center gap-0.5 text-muted"><Ikon className="size-4" aria-hidden/><span className="text-[7px] leading-none">Cover —</span></div>}
   </div>;
 }
 
