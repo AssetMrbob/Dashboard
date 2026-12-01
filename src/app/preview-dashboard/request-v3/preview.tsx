@@ -37,13 +37,13 @@ function Filter({ label, value, onChange, options }: {label:string;value:string;
   return <Select value={value} onValueChange={onChange}><SelectTrigger aria-label={label} className="h-10 w-full min-w-0 text-[12px] [&>span]:truncate"><SelectValue /></SelectTrigger><SelectContent className="max-w-[calc(100vw-32px)]">{options.map(o=><SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent></Select>;
 }
 function Summary({rows}:{rows:RequestTracking[]}) {
-  return <Card className="grid min-w-0 grid-cols-2 xl:grid-cols-4">{GROUPS.map(g=>{
+  return <Card className="grid w-full min-w-0 grid-cols-2 sm:max-w-[440px] xl:w-auto xl:max-w-none xl:grid-cols-4">{GROUPS.map(g=>{
     const count=rows.filter(r=>group(r)===g.id).length;
     const pct=rows.length?count/rows.length*100:0;
-    return <div key={g.id} className="grid min-w-0 grid-rows-[auto_60px] content-center gap-2 px-2 py-3 sm:px-4 even:border-l border-[var(--s3-border)] [&:nth-child(n+3)]:border-t xl:[&:nth-child(n+3)]:border-t-0 xl:[&:not(:first-child)]:border-l">
-      <span className="min-w-0 text-center text-[clamp(12px,1.1vw,17px)] font-bold uppercase leading-tight tracking-wide">{g.label}</span>
-      <div className="mx-auto grid w-full max-w-[180px] min-w-0 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-1 sm:gap-2">
-        <strong className="s3-tnum min-w-0 text-center text-[clamp(26px,2.3vw,42px)] font-bold leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong>
+    return <div key={g.id} className="grid min-w-0 grid-rows-[auto_56px] content-center gap-2 px-2 py-3 sm:px-3 xl:w-[184px] even:border-l border-[var(--s3-border)] [&:nth-child(n+3)]:border-t xl:[&:nth-child(n+3)]:border-t-0 xl:[&:not(:first-child)]:border-l">
+      <span className="min-w-0 text-center text-[15px] font-extrabold uppercase leading-tight tracking-tight">{g.label}</span>
+      <div className="mx-auto grid w-full max-w-[148px] min-w-0 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-1 sm:gap-2">
+        <strong className="s3-tnum min-w-0 text-center text-[32px] font-medium leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong>
         <span aria-hidden="true" className="h-11 w-px bg-[var(--s3-border)]"/>
         <div className="flex min-w-0 items-center justify-center"><CircularProgress value={count} total={rows.length} label={g.label} size={56} stroke={6} color={g.color} hint={false} center={<span className="s3-tnum text-[12px] font-bold leading-none">{Math.round(pct)}%</span>} /></div>
       </div>
@@ -131,7 +131,7 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
 
       {publicView&&<Button size="sm" variant="secondary" aria-label="Ganti tema" onClick={()=>setTheme(t=>t==="light"?"dark":"light")}>{theme==="dark"?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button>}
     </>}/>
-    <div className="grid min-w-0 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-4">
+    <div className="grid min-w-0 items-stretch gap-3 xl:grid-cols-[auto_auto] xl:justify-start xl:gap-4">
       <Summary rows={tab==="tracking"?periodRows:calendarRows}/>
       <Card className="flex min-w-0 items-center justify-center px-3 py-3 sm:px-4">
         {!publicView&&<><Button asChild variant="ghost" className="h-12 min-w-0 rounded-none px-3 text-[13px] hover:bg-transparent hover:text-[var(--s3-action-text)] active:bg-transparent active:text-[var(--s3-brand)] focus-visible:text-[var(--s3-action-text)]"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button><span aria-hidden="true" className="h-10 w-px shrink-0 bg-[var(--s3-border)]"/></>}
