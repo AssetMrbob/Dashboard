@@ -6,6 +6,8 @@ import {
   CalendarDays,
   ShieldCheck,
   ChartNoAxesCombined,
+  Instagram,
+  Music2,
   Users,
   BadgeCheck,
   Trophy,
@@ -27,7 +29,7 @@ export type NavItemDef = {
   teams?: ("sosmed" | "marketing")[];
 };
 
-export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string) {
+export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, splitSocial = false) {
   const isMember = role === "member";
   const isLeader = role === "leader";
   const isSosmed = !teamSlug || teamSlug === "sosmed";
@@ -67,7 +69,10 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string) {
     }
     mainItems.push({ href: "/qc", label: "Quality Control", icon: ShieldCheck });
     if (isSosmed) {
-      mainItems.push({ href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined });
+      if (splitSocial) {
+        mainItems.push({ href: "/performa-clean?platform=instagram", label: "Performa Instagram", icon: Instagram });
+        mainItems.push({ href: "/performa-clean?platform=tiktok", label: "Performa TikTok", icon: Music2 });
+      } else mainItems.push({ href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined });
     }
     mainItems.push({ href: "/anggota", label: "Anggota", icon: Users });
     mainItems.push({ href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck });
