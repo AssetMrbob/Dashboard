@@ -223,3 +223,40 @@
 .s3-kpi-table input.s3-kpi-input { text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
 .s3-kpi-table input.s3-kpi-input::-webkit-inner-spin-button,
 .s3-kpi-table input.s3-kpi-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Script Editor: halaman dokumen penuh, warna BlockNote mengikuti token SPV v3. */
+.script-document .bn-container {
+  --bn-colors-editor-background: transparent;
+  --bn-colors-editor-text: var(--s3-text);
+  --bn-colors-menu-background: var(--s3-card);
+  --bn-colors-menu-text: var(--s3-text);
+  --bn-colors-tooltip-background: var(--s3-nested);
+  --bn-colors-tooltip-text: var(--s3-text);
+  --bn-colors-hovered-background: var(--s3-soft);
+  --bn-colors-hovered-text: var(--s3-text);
+  --bn-colors-selected-background: var(--s3-soft);
+  --bn-colors-selected-text: var(--s3-text);
+  --bn-colors-border: var(--s3-border);
+}
+.script-document .block-editor .bn-container[data-color-scheme="dark"] {
+  --bn-colors-menu-background: var(--s3-card);
+  --bn-colors-menu-text: var(--s3-text);
+  --bn-colors-tooltip-background: var(--s3-nested);
+  --bn-colors-tooltip-text: var(--s3-text);
+}
+.script-document .bn-editor { color: var(--s3-text); }
+.script-document .bn-toolbar { border: 1px solid var(--s3-border); box-shadow: var(--s3-shadow); }
+.script-comment-toolbar-button {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  min-height: 30px; padding: 0 9px; border-radius: 6px;
+  background: var(--s3-card); color: var(--s3-text);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.script-comment-toolbar-button:hover, .script-comment-toolbar-button:focus-visible {
+  background: var(--s3-soft); color: var(--s3-action-text);
+}
+.script-comments-rail { min-height: 0; }
+@media (min-width: 1280px) { .script-comments-rail { min-height: var(--script-comment-rail-height); } }
+.script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.56); color: #18181b; }
+[data-spv3="dark"] .script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.72); color: #18181b; }
+.script-document [data-script-commented="true"] .bn-inline-content { background: rgb(250 204 21 / 0.45); }

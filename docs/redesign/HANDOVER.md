@@ -231,3 +231,9 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Setelah login dengan sesi resmi, buka `/preview-dashboard/calendar-v3?mode=fixture`, `/preview-dashboard/scripts-v3?mode=fixture`, atau editor `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture`. Tambahkan `&tema=gelap` untuk tema gelap.
 - Fixture Desember 2026 menampilkan contoh lintas platform, tahap produksi, PIC/pembuat, dan naskah BlockNote. Editor contoh `fixture-ig-reels` berisi komentar berjangkar serta balasan; tombol selesai/buka kembali hanya menyimpan perubahan di browser.
 - Mode fixture dipilih eksplisit, tetap terbawa melalui navigasi kalender, scripts, editor, dan draft template. Setelah guard sesi/role, jalur fixture tidak mengambil konten atau profil contoh dari database. ID contoh tidak pernah diteruskan ke kueri konten produksi; unggah tetap nonaktif.
+
+### Revisi Script Editor bergaya Notion
+
+- Canvas dokumen preview kini memenuhi area shell tanpa kartu besar. Metadata konten aktual ditampilkan di bawah judul dari kolom `content_items` yang sudah ada, dengan nama PIC/pembuat dari loader anggota read-only. Mode Data Contoh tersedia langsung dari editor untuk QC.
+- Toolbar format BlockNote menambahkan tombol Comment saat teks diseleksi. Komentar memakai ID blok dan posisi rentang teks; highlight kuning menggunakan CSS Highlight API tanpa mengubah JSON blok. Kartu komentar diposisikan di kanan sejajar dengan teks, lalu ditumpuk bila berdekatan; pada layar kecil tampil setelah dokumen. Sidebar hilang jika tidak ada komentar dan composer ditutup. Reply dan Resolve tetap lokal di browser.
+- Tema BlockNote mengikuti `data-spv3` untuk kontras teks dan toolbar light/dark. Slash command, format JSON, autosave lokal, dan pembatasan upload preview tetap. Belum ada penyimpanan komentar untuk tim, migrasi, perubahan RLS/auth, atau write Supabase pada preview.

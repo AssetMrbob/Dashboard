@@ -36,8 +36,10 @@ const seeds: Seed[] = [
 
 export const fixtureItems: ContentItem[] = seeds.map(({ hook, detail, ...seed }) => ({
   ...seed, team_id: "fixture-sosmed", revision_count: seed.script_status === "revisi" ? 1 : 0,
-  is_idea: false, post_url: null, talent: "Tim Sosmed Mr.BOB", reference: "", assets: "", thumbnail_url: null,
-  template: "", content: content(seed.id, hook, detail), created_at: "2026-11-27T09:00:00+07:00", updated_at: "2026-12-01T10:00:00+07:00",
+  is_idea: false, post_url: null,
+  talent: "Tim Sosmed Mr.BOB", reference: "Referensi visual kelas dan suasana Pare", assets: "Footage kelas, logo Mr.BOB",
+  thumbnail_url: null, template: seed.platform === "youtube" ? "youtube" : seed.platform === "ig_story" ? "instastory" : seed.format === "carousel" ? "carousel_edu" : "reels_hook", content: content(seed.id, hook, detail),
+  created_at: "2026-11-27T09:00:00+07:00", updated_at: "2026-12-01T10:00:00+07:00",
 }));
 
 export function fixtureItem(id: string) { return fixtureItems.find((item) => item.id === id); }
