@@ -1,0 +1,27 @@
+import { getMe } from "@/lib/auth";
+import { todayWib } from "@/lib/date";
+import { cekError } from "@/lib/query-error";
+import type { Profile } from "@/lib/types";
+import type { MarketingRequest, RequestTracking } from "@/lib/requests";
+import { RequestPreview } from "./preview";
+import "@/components/spv3/theme.css";
+
+export const metadata = { title: "Marketing Request — Preview", robots: { index: false, follow: false } };
+
+export default async function RequestPage({ searchParams }: { searchParams: Promise<{ r?: string; tema?: string }> }) {
+  const { supabase, profile, team, teams } = await getMe();
+  const sp = await searchParams;
+  const marketing = teams.find((t) => t.slug === "marketing");
+  const isMarketing = profile.role === "super_admin" || team?.slug === "marketing";
+  const canManage = profile.role === "super_admin" || (profile.role === "leader" && team?.slug === "marketing");
+  const [trackingRes, requestsRes, membersRes] = await Promise.all([
+    supabase.from("marketing_request_tracking").select("*").order("created_at", { ascending: false }).returns<RequestTracking[]>(),
+    isMarketing ? supabase.from("marketing_requests").select("*").order("created_at", { ascending: false }).returns<MarketingRequest[]>() : Promise.resolve({ data: [], error: null }),
+    isMarketing && marketing ? supabase.from("profiles").select("*").eq("team_id", marketing.id).eq("active", true).order("nickname").returns<Profile[]>() : Promise.resolve({ data: [], error: null }),
+  ]);
+  cekError(trackingRes.error, "tracking request");
+  cekError(requestsRes.error, "request marketing");
+  cekError(membersRes.error, "PIC marketing");
+  return <RequestPreview me={profile} teamSlug={team?.slug} initialTheme={sp.tema === "gelap" ? "dark" : "light"} isMarketing={isMarketing} canManage={canManage} initialRequestId={sp.r ?? null}
+    today={todayWib()} requests={requestsRes.data ?? []} tracking={trackingRes.data ?? []} members={membersRes.data ?? []} />;
+}
