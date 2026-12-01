@@ -19,7 +19,6 @@ import {
   Flame,
   Clock,
   Plus,
-  Pencil,
   X,
   Target,
   Sparkles,
@@ -40,7 +39,6 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { CircularProgress } from "@/components/spv3/circular-progress";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import type { ContentMetrics, FollowerMetric, Period, Profile, Team } from "@/lib/types";
 import { type ContentItem, FORMAT_LABEL, CONTENT_LABEL, calculateER } from "@/lib/content";
@@ -117,18 +115,6 @@ const WARNA_FORMAT: Record<string, string> = {
   reels_video: "#8b5cf6",
   grafis: "#10b981",
   story: "#f59e0b",
-};
-
-type DraftMetric = {
-  views: string;
-  reach: string;
-  likes: string;
-  comments: string;
-  shares: string;
-  saves: string;
-  watch_time_seconds: string;
-  retention_rate_3s: string;
-  sumber: "api" | "manual";
 };
 
 type DraftFollower = {
@@ -299,19 +285,6 @@ export function PerformaPreview({
   const [semuaHari, setSemuaHari] = useState(false);
 
   // Modals
-  const [modalItem, setModalItem] = useState<ContentItem | null>(null);
-  const [draftMetric, setDraftMetric] = useState<DraftMetric>({
-    views: "0",
-    reach: "0",
-    likes: "0",
-    comments: "0",
-    shares: "0",
-    saves: "0",
-    watch_time_seconds: "0",
-    retention_rate_3s: "0",
-    sumber: "manual",
-  });
-
   const [showFollowerModal, setShowFollowerModal] = useState(false);
   const [draftFollower, setDraftFollower] = useState<DraftFollower>({
     recorded_date: new Date().toISOString().slice(0, 10),
@@ -560,10 +533,6 @@ export function PerformaPreview({
     };
   }, [ig, hari, today]);
 
-  const canEdit =
-    me.role === "super_admin" ||
-    (me.team_id && teams.find((t) => t.id === me.team_id)?.name === "Sosmed");
-
   const canKecualikan =
     me.role === "super_admin" ||
     (me.role === "leader" && teams.find((t) => t.id === me.team_id)?.name === "Sosmed");
@@ -635,23 +604,6 @@ export function PerformaPreview({
     window.history.replaceState(null, "", `/preview-dashboard/social-v3?${params.toString()}`);
   }
 
-  function openMetricModal(item: ContentItem) {
-    const m = metricsMap.get(item.id);
-    setModalItem(item);
-    setDraftMetric({
-      views: m ? String(m.views) : "0",
-      reach: m ? String(m.reach) : "0",
-      likes: m ? String(m.likes) : "0",
-      comments: m ? String(m.comments) : "0",
-      shares: m ? String(m.shares) : "0",
-      saves: m ? String(m.saves) : "0",
-      watch_time_seconds: m ? String(m.watch_time_seconds) : "0",
-      retention_rate_3s: m ? String(m.retention_rate_3s) : "0",
-      sumber: m ? m.sumber : "manual",
-    });
-  }
-
-  async function saveMetric() { setModalItem(null); setMsg("Pratinjau UI — metrik tidak disimpan."); }
   async function saveFollower() { setShowFollowerModal(false); setMsg("Pratinjau UI — follower tidak disimpan."); }
   const selectedContent = baris.find(b=>b.id===focusedContent);
   const uploadSlots=[{label:"00–09",from:0,to:9},{label:"09–12",from:9,to:12},{label:"12–15",from:12,to:15},{label:"15–18",from:15,to:18},{label:"18–24",from:18,to:24}];
@@ -933,19 +885,9 @@ export function PerformaPreview({
               onDetail={setFocusedContent}
               kolom={ig ? KOLOM_IG : KOLOM_TIKTOK}
               aksi={(b) => {
-                const item = platformItems.find((it) => it.id === b.id);
                 return (
                   <div className="flex flex-wrap items-center justify-end gap-1">
                     <Button size="sm" variant="ghost" onClick={()=>setFocusedContent(b.id)}>Detail</Button>
-                    {canEdit && item && (
-                      <button
-                        type="button"
-                        onClick={() => openMetricModal(item)}
-                        className="btn-outline h-7 px-2 text-[11px] inline-flex items-center gap-1 rounded-lg"
-                      >
-                        <Pencil className="size-3" /> Edit metrik
-                      </button>
-                    )}
                     {canKecualikan && (
                       <button
                         type="button"
@@ -1289,19 +1231,6 @@ export function PerformaPreview({
           </div>
         </div>
       )}
-
-      {/* Separate edit form: preserve the preview-only save behavior. */}
-      <Dialog open={Boolean(modalItem)} onOpenChange={open=>{if(!open)setModalItem(null);}}>
-        <DialogContent open={Boolean(modalItem)} title="Edit metrik" description="Input manual · pratinjau, perubahan tidak disimpan" size="lg" className="performa-v3 !max-w-[660px]">
-          {modalItem&&<div className="space-y-4">
-            <div className="flex items-start gap-3"><ContentThumb src={postInfo[modalItem.id]?.thumb??modalItem.thumbnail_url} fallbackSrc={modalItem.thumbnail_url} title={modalItem.title} reels={modalItem.format==="reels_video"}/><div className="min-w-0"><h3 className="break-words text-[14px] font-semibold">{modalItem.title}</h3><ContentSourceLink url={modalItem.post_url}/></div></div>
-            <div className="grid grid-cols-2 gap-3">
-              {([{key:"views",label:"Views"},{key:"reach",label:"Reach"},{key:"likes",label:"Likes"},{key:"comments",label:"Komentar"},{key:"shares",label:"Share"},...(ig?[{key:"saves",label:"Save"}] as const:[]),...(modalItem.format==="reels_video"?[{key:"watch_time_seconds",label:"Waktu tonton (detik)"},{key:"retention_rate_3s",label:"Retensi 3 detik (%)"}] as const:[])] as {key:Exclude<keyof DraftMetric,"sumber">;label:string}[]).map(f=><label key={f.key} className="min-w-0 space-y-1"><span className="block text-[12px] text-muted">{f.label}</span><Input type="number" min={0} max={f.key==="retention_rate_3s"?100:undefined} step={f.key==="retention_rate_3s"||f.key==="watch_time_seconds"?"0.1":"1"} value={draftMetric[f.key]} onChange={e=>setDraftMetric(prev=>({...prev,[f.key]:e.target.value}))}/></label>)}
-            </div>
-            <div className="flex items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-3"><Button variant="ghost" size="sm" onClick={()=>{const id=modalItem.id;setModalItem(null);setFocusedContent(id);}}>Lihat analisis lengkap <ChevronRight className="size-4"/></Button><div className="flex gap-2"><Button variant="secondary" onClick={()=>setModalItem(null)}>Batal</Button><Button variant="primary" onClick={saveMetric}>Simpan</Button></div></div>
-          </div>}
-        </DialogContent>
-      </Dialog>
 
       {/* Modal Catat Follower */}
       {showFollowerModal && (
