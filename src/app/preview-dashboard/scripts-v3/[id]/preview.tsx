@@ -3,12 +3,13 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Check, Copy, MessageSquare } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Share2, Users } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
-import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
+import { PreviewIndicator } from "@/components/spv3/page-header";
 import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
 import { blocksToText } from "@/lib/block-text";
-import { CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, type ContentItem } from "@/lib/content";
+import { PLATFORM_LABEL, SCRIPT_LABEL, isHttpUrl, type ContentItem } from "@/lib/content";
 import type { Profile } from "@/lib/types";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), { ssr: false, loading: () => <div className="h-64" /> });
@@ -158,49 +159,35 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   };
   const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${blocksToText(blocks)}`); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
   const back = `/preview-dashboard/scripts-v3${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : theme === "dark" ? "?tema=gelap" : ""}`;
-  const metadata: [string, string][] = [
-    ["Platform", PLATFORM_LABEL[item.platform] ?? item.platform],
-    ["Format", item.format ? FORMAT_LABEL[item.format] : "—"],
-    ["Status naskah", SCRIPT_LABEL[item.script_status]],
-    ["Produksi", item.production_status ? PRODUCTION_LABEL[item.production_status] : "—"],
-    ["Thumbnail", item.thumbnail_status ? THUMB_LABEL[item.thumbnail_status] : "—"],
-    ["Konten", item.content_status ? CONTENT_LABEL[item.content_status] : "—"],
-    ["Pillar", item.pillar || "—"],
-    ["PIC", person(item.pic_id)],
-    ["Pembuat", person(item.created_by)],
-    ["Tim", fixture ? "Sosmed (contoh)" : item.team_id || "—"],
-    ["Jadwal publish", date(item.publish_at)],
-    ["Revisi", String(item.revision_count)],
-    ["Sumber", item.source || "—"],
-    ["Template", item.template || "—"],
-    ["Talent", item.talent || "—"],
-    ["Referensi", item.reference || "—"],
-    ["Aset", item.assets || "—"],
-    ["Ide", item.is_idea ? "Ya" : "Tidak"],
-    ["Dibuat", date(item.created_at)],
-    ["Diperbarui", date(item.updated_at)],
+  const pic = people.find((entry) => entry.id === item.pic_id);
+  const metadata = [
+    { label: "Status", icon: CircleDot, value: <span className={`inline-flex rounded-full px-2.5 py-1 text-[12px] font-semibold ${item.script_status === "naskah_acc" ? "bg-[var(--s3-soft)] text-[var(--s3-ok)]" : item.script_status === "revisi" ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]" : "bg-[var(--s3-nested)] text-[var(--s3-text)]"}`}>{SCRIPT_LABEL[item.script_status]}</span> },
+    { label: "PIC", icon: Users, value: item.pic_id ? <span className="inline-flex items-center gap-2"><Avatar name={person(item.pic_id)} src={pic?.avatar_url} size={23} />{person(item.pic_id)}</span> : "—" },
+    { label: "Platform", icon: Share2, value: PLATFORM_LABEL[item.platform] ?? item.platform },
+    { label: "Jadwal", icon: CalendarDays, value: date(item.publish_at) },
+    { label: "Referensi", icon: Link2, value: item.reference || "—" },
+    { label: "Files & media", icon: Paperclip, value: item.assets || "—" },
+    ...(item.post_url && isHttpUrl(item.post_url) ? [{ label: "Link postingan", icon: Link2, value: <a href={item.post_url} target="_blank" rel="noreferrer" className="break-all text-[var(--s3-action-text)]">{item.post_url}</a> }] : []),
   ];
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
-  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme}>
-    <PageHeader title="Script Editor" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH · KOMENTAR LOKAL" : "PRATINJAU · KOMENTAR LOKAL"}</PreviewIndicator>} />
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <Link href={back} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--s3-action-text)]"><ArrowLeft className="size-4" /> Semua scripts</Link>
+  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme} focusMode>
+    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[var(--s3-border)] bg-[var(--s3-card)] py-2 pl-16 pr-3 sm:pr-5">
+      <div className="flex min-w-0 flex-wrap items-center gap-3"><Link href={back} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--s3-action-text)]"><ArrowLeft className="size-4" /> Semua scripts</Link><PreviewIndicator>{fixture ? "DATA CONTOH · KOMENTAR LOKAL" : "PRATINJAU · KOMENTAR LOKAL"}</PreviewIndicator></div>
       <div className="flex flex-wrap gap-2">
         {!fixture && <Button size="sm" variant="secondary" asChild><Link href={fixtureHref}>Data Contoh</Link></Button>}
         <Button size="sm" variant="secondary" onClick={() => setComposerOpen(true)}><MessageSquare className="size-4" /> Comment</Button>
         <Button size="sm" variant="secondary" onClick={copy}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? "Disalin" : "Salin seluruh isi"}</Button>
       </div>
-    </div>
+    </header>
     <div className={`script-document grid min-w-0 gap-0 ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_320px]" : "grid-cols-1"}`}>
       <article ref={documentRef} className="script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 bg-[var(--s3-card)] px-5 py-8 sm:px-10 lg:px-16">
         <input aria-label="Judul naskah" value={title} readOnly={!canEdit} onChange={(event) => { setTitle(event.target.value); saveDraft(event.target.value, blocks); }}
           className="w-full bg-transparent text-[30px] font-bold tracking-tight text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)] sm:text-[36px]" placeholder="Tanpa judul" />
-        <dl className="mt-5 grid gap-x-6 gap-y-2 border-b border-[var(--s3-border)] pb-6 text-[12px] sm:grid-cols-2 2xl:grid-cols-3">
-          {metadata.map(([label, value]) => <div key={label} className="grid min-w-0 grid-cols-[104px_minmax(0,1fr)] gap-2">
-            <dt className="font-medium text-[var(--s3-muted)]">{label}</dt><dd className="m-0 min-w-0 break-words font-medium text-[var(--s3-text)]">{value}</dd>
+        <dl className="mt-6 max-w-[760px] space-y-1 border-b border-[var(--s3-border)] pb-6 text-[13px]">
+          {metadata.map(({ label, icon: Icon, value }) => <div key={label} className="grid min-h-9 min-w-0 grid-cols-[126px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[190px_minmax(0,1fr)]">
+            <dt className="flex min-w-0 items-center gap-2.5 text-[var(--s3-muted)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />{label}</dt>
+            <dd className="m-0 min-w-0 break-words font-medium text-[var(--s3-text)]">{value}</dd>
           </div>)}
-          <div className="grid min-w-0 grid-cols-[104px_minmax(0,1fr)] gap-2"><dt className="font-medium text-[var(--s3-muted)]">Link postingan</dt><dd className="m-0 min-w-0 break-all font-medium">{item.post_url && isHttpUrl(item.post_url) ? <a href={item.post_url} target="_blank" rel="noreferrer" className="text-[var(--s3-action-text)]">{item.post_url}</a> : "—"}</dd></div>
-          <div className="grid min-w-0 grid-cols-[104px_minmax(0,1fr)] gap-2"><dt className="font-medium text-[var(--s3-muted)]">Thumbnail URL</dt><dd className="m-0 min-w-0 break-all font-medium text-[var(--s3-text)]">{item.thumbnail_url || "—"}</dd></div>
         </dl>
         <p className="mt-3 text-[12px] text-[var(--s3-muted)]">{saveState} · Ketik / untuk perintah. Pilih teks untuk memberi komentar.</p>
         <div className="mt-7">{ready && <BlockEditor key={editorKey} initial={blocks} userId={me.id} editable={canEdit} allowUpload={false} useSpvTheme

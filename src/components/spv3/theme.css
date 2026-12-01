@@ -130,6 +130,7 @@
       calc(var(--s3-rail-edge) + var(--s3-rail-width) + var(--s3-rail-gap));
   }
 }
+.s3-shell-layout.s3-shell-layout--focus { padding: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   [data-spv3] *, [data-spv3] *::before, [data-spv3] *::after {

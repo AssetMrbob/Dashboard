@@ -237,3 +237,8 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Canvas dokumen preview kini memenuhi area shell tanpa kartu besar. Metadata konten aktual ditampilkan di bawah judul dari kolom `content_items` yang sudah ada, dengan nama PIC/pembuat dari loader anggota read-only. Mode Data Contoh tersedia langsung dari editor untuk QC.
 - Toolbar format BlockNote menambahkan tombol Comment saat teks diseleksi. Komentar memakai ID blok dan posisi rentang teks; highlight kuning menggunakan CSS Highlight API tanpa mengubah JSON blok. Kartu komentar diposisikan di kanan sejajar dengan teks, lalu ditumpuk bila berdekatan; pada layar kecil tampil setelah dokumen. Sidebar hilang jika tidak ada komentar dan composer ditutup. Reply dan Resolve tetap lokal di browser.
 - Tema BlockNote mengikuti `data-spv3` untuk kontras teks dan toolbar light/dark. Slash command, format JSON, autosave lokal, dan pembatasan upload preview tetap. Belum ada penyimpanan komentar untuk tim, migrasi, perubahan RLS/auth, atau write Supabase pada preview.
+
+### Penyederhanaan properti dan fokus dokumen
+
+- Properti di bawah judul menjadi baris vertikal ringkas: status naskah, PIC, platform, jadwal, referensi, files/media, serta link postingan hanya bila tersedia. Nilainya tetap berasal dari kolom yang sudah ada; properti teknis dan kosong yang tidak membantu penulisan disembunyikan.
+- Saat dokumen script dibuka, shell memakai lebar layar penuh tanpa rail dan navigasi bawah. Tombol kiri atas membuka panel navigasi samping berisi menu sesuai role serta sakelar tema. Daftar Scripts dan halaman lain tetap memakai shell biasa. Komentar kanan tetap hanya muncul bila ada komentar atau composer terbuka.
