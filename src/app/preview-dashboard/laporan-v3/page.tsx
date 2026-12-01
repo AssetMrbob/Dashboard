@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
-import { loadDashboard } from "@/lib/dashboard";
-import { addDays, isWeekend, todayWib } from "@/lib/date";
+import { addDays, isWeekend, nowWib, REPORT_DEADLINE_MIN, todayWib } from "@/lib/date";
 import { cekError } from "@/lib/query-error";
 import type { DailyReport, Todo } from "@/lib/types";
 import { LaporanPreview } from "./preview";
+import { ISSUE_FIXTURES } from "./issue-fixtures";
 import "@/components/spv3/theme.css";
 
 export const metadata: Metadata = {
@@ -42,7 +42,6 @@ export default async function LaporanV3Page({
         .order("done", { ascending: false }).order("sort_order").returns<Todo[]>()
     : { data: [] as Todo[], error: null };
   cekError(ownTodosRes.error, "to-do laporan pratinjau");
-  const dashboard = profile.role === "member" || !members.length ? null : await loadDashboard(supabase, members, teams);
   const dates: string[] = [];
   for (let day = from; day <= today; day = addDays(day, 1)) if (!isWeekend(day)) dates.push(day);
 
@@ -54,7 +53,8 @@ export default async function LaporanV3Page({
       members={members}
       reports={reports}
       todos={ownTodosRes.data ?? []}
-      stats={dashboard?.stats ?? []}
+      issues={profile.role === "member" ? [] : ISSUE_FIXTURES.filter((issue) => profile.role === "super_admin" || issue.teamSlug === team?.slug)}
+      isPastDeadline={nowWib().minutes >= REPORT_DEADLINE_MIN}
       dates={dates}
       today={today}
       showDesignRef={team?.slug === "marketing" && /desain/i.test(profile.job_title)}
