@@ -90,6 +90,12 @@ export function AppShell({
         if (destination.endsWith("todo-v3-fixture") && memberId) destination += `?u=${encodeURIComponent(memberId)}`;
       } else if (isPreview && href === "/laporan") {
         destination = "/preview-dashboard/laporan-v3";
+      } else if (isPreview && (href === "/target-kpi" || href === "/scorecard")) {
+        destination = "/preview-dashboard/kpi-v3";
+        if (searchParams.get("mode") === "fixture") destination += `?mode=fixture&role=${role === "member" ? "staff" : role === "leader" ? "leader" : "spv"}`;
+      } else if (isPreview && href === "/target-mingguan") {
+        destination = "/preview-dashboard/weekly-target-v3";
+        if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
       }
       if (isPreview && theme === "dark" && destination.startsWith("/preview-dashboard/")) {
         destination += `${destination.includes("?") ? "&" : "?"}tema=gelap`;
