@@ -218,3 +218,10 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Pending typecheck and actual browser drag/desktop/mobile QC; production unchanged.
 
 - Owner follow-up: Request Masuk now has four equally sized columns matching Tracking: Crosscheck, Perlu tindak lanjut, Siap dijadwalkan, Ditolak. Each maps directly to its existing review_status; rejected requests no longer share the attention column. Drag into Perlu tindak lanjut or Ditolak opens the detail dialog for explicit review action; other queue moves are local simulation. No persistence or permission change.
+
+## Phase 09E — Content Calendar & Scripts (1 Desember 2026)
+
+- Preview terautentikasi: `/preview-dashboard/calendar-v3`, `/preview-dashboard/scripts-v3`, dan `/preview-dashboard/scripts-v3/[id]`; `?tema=gelap` tersedia. Kalender mempertahankan guard Super Admin/tim Sosmed, platform, bulan, status, kalender/agenda mobile, tabel, dan konten belum dijadwalkan. Scripts mempertahankan filter kategori/pembuat, grid/list, serta empat template asli.
+- Editor preview memakai BlockNote dan format JSON blok yang sama. Alias slash Bahasa Indonesia/Inggris serta Code diaktifkan. Draft dari template, autosave, komentar berjangkar, balasan, dan resolve hanya tersimpan di browser; tidak ada upload atau write Supabase di preview. Penyalinan naskah kini mencakup isi blok, bukan hanya judul.
+- Komentar hardcoded pada editor produksi dihapus; teks UI tidak lagi mengklaim komentar langsung terkirim. Handler autosave naskah produksi tetap ada. Usulan skema, RLS, dan integrasi komentar tim dicatat di `PHASE-09E-COMMENTS-INTEGRATION.md`; komentar belum sampai ke tim sampai integrasi itu diotorisasi dan selesai.
+- Belum ada migrasi database, perubahan RLS/auth, perubahan route produksi lain, merge, atau deploy. Visual QC oleh owner bersama ChatGPT; pemeriksaan teknis tercatat pada commit fase ini.

@@ -1,0 +1,20 @@
+import { getMe } from "@/lib/auth";
+import { visibleMembers } from "@/lib/members";
+import { cekError } from "@/lib/query-error";
+import type { ContentItem } from "@/lib/content";
+import { ScriptsPreview } from "./preview";
+import "@/components/spv3/theme.css";
+
+export const metadata = { title: "Scripts — Preview", robots: { index: false, follow: false } };
+
+export default async function ScriptsPage({ searchParams }: { searchParams: Promise<{ tema?: string }> }) {
+  const { supabase, profile, team } = await getMe();
+  const [members, result, sp] = await Promise.all([
+    visibleMembers(supabase, false),
+    supabase.from("content_items").select("id,team_id,created_by,title,platform,format,pic_id,pillar,script_status,production_status,thumbnail_status,content_status,revision_count,is_idea,publish_at,post_url,talent,reference,assets,thumbnail_url,template,source,created_at,updated_at")
+      .order("updated_at", { ascending: false }).limit(500).returns<ContentItem[]>(),
+    searchParams,
+  ]);
+  cekError(result.error, "naskah");
+  return <ScriptsPreview me={profile} teamSlug={team?.slug} members={members} items={result.data ?? []} theme={sp.tema === "gelap" ? "dark" : "light"} />;
+}

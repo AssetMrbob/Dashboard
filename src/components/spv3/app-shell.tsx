@@ -95,6 +95,10 @@ export function AppShell({
         if (searchParams.get("mode") === "fixture") destination += `?mode=fixture&role=${role === "member" ? "staff" : role === "leader" ? "leader" : "spv"}`;
       } else if (isPreview && href === "/request") {
         destination = "/preview-dashboard/request-v3";
+      } else if (isPreview && href === "/kalender") {
+        destination = "/preview-dashboard/calendar-v3";
+      } else if (isPreview && href === "/naskah") {
+        destination = "/preview-dashboard/scripts-v3";
       } else if (isPreview && href === "/target-mingguan") {
         destination = "/preview-dashboard/weekly-target-v3";
         if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
@@ -146,6 +150,8 @@ export function AppShell({
               ? "To-do"
               : activeHref.includes("laporan")
               ? "Laporan"
+              : activeHref.includes("kalender")
+              ? "Kalender"
               : activeHref.includes("target")
               ? "Target"
               : "Lainnya"

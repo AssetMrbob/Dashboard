@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FileText, LayoutGrid, List, Search } from "lucide-react";
+import { AppShell } from "@/components/spv3/app-shell";
+import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
+import { Pill, Section } from "@/components/spv3/kit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PLATFORM_LABEL, SCRIPT_LABEL, type ContentItem } from "@/lib/content";
+import type { Profile } from "@/lib/types";
+import { TEMPLATES } from "@/app/(app)/naskah/naskah-dashboard";
+
+const categories = ["semua", "instagram", "tiktok", "youtube", "iklan", "request"] as const;
+type LocalSeed = { id: string; title: string; platform: string; blocks: unknown[]; template: string };
+
+export function ScriptsPreview({ me, teamSlug, members, items, theme }: { me: Profile; teamSlug?: string; members: Profile[]; items: ContentItem[]; theme: "light" | "dark" }) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string>("semua");
+  const [creator, setCreator] = useState("semua");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [localDrafts, setLocalDrafts] = useState<LocalSeed[]>([]);
+  useEffect(() => {
+    const prefix = `phase09e:${me.id}:local:`;
+    const drafts: LocalSeed[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(prefix) || !key.endsWith(":seed")) continue;
+      try {
+        const seed = JSON.parse(localStorage.getItem(key) ?? "") as LocalSeed;
+        const saved = localStorage.getItem(`phase09e:${me.id}:local:${seed.id}:draft`);
+        drafts.push({ ...seed, title: saved ? (JSON.parse(saved) as { title?: string }).title ?? seed.title : seed.title });
+      } catch { /* ignore invalid browser draft */ }
+    }
+    setLocalDrafts(drafts);
+  }, [me.id]);
+  const createLocal = (template: typeof TEMPLATES[number]) => {
+    const id = crypto.randomUUID();
+    const seed: LocalSeed = { id, title: template.title, platform: template.defaultPlatform, blocks: template.blocks, template: template.id };
+    localStorage.setItem(`phase09e:${me.id}:local:${id}:seed`, JSON.stringify(seed));
+    router.push(`/preview-dashboard/scripts-v3/new?draft=${id}${theme === "dark" ? "&tema=gelap" : ""}`);
+  };
+  const names = useMemo(() => new Map(members.map((m) => [m.id, m.nickname])), [members]);
+  const cat = (c: ContentItem) => c.source === "request" ? "request" : c.platform === "ig_story" ? "instagram" : c.platform;
+  const filtered = items.filter((c) => (category === "semua" || category === cat(c)) && (creator === "semua" || creator === c.created_by)
+    && (!query || `${c.title} ${c.pillar ?? ""} ${names.get(c.created_by ?? "") ?? ""}`.toLowerCase().includes(query.toLowerCase())));
+  const href = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${theme === "dark" ? "?tema=gelap" : ""}`;
+  const calendarHref = `/preview-dashboard/calendar-v3${theme === "dark" ? "?tema=gelap" : ""}`;
+  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme}>
+    <PageHeader title="Scripts" indicator={<PreviewIndicator>PRATINJAU · BACA SAJA</PreviewIndicator>} />
+    <div className="flex flex-wrap items-center gap-3"><div className="relative min-w-[240px] flex-1"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]" /><Input aria-label="Cari naskah" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari judul, topik, atau pembuat" className="w-full pl-9" /></div><Link href={calendarHref} className="text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Content Calendar →</Link></div>
+    <Section title="Template naskah"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{TEMPLATES.map((template) => <button key={template.id} type="button" onClick={() => createLocal(template)} className="s3-focus s3-surface min-h-24 p-4 text-left hover:border-[var(--s3-brand-border)]"><FileText className="mb-2 size-5 text-[var(--s3-action-text)]" /><strong className="text-[13px]">{template.title}</strong></button>)}</div><p className="mt-2 text-[12px] text-[var(--s3-muted)]">Template membuat draft di browser ini saja; belum masuk daftar tim.</p></Section>
+    {!!localDrafts.length && <Section title="Draft lokal"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{localDrafts.map((draft) => <Link key={draft.id} href={`/preview-dashboard/scripts-v3/new?draft=${draft.id}${theme === "dark" ? "&tema=gelap" : ""}`} className="s3-surface p-4 text-[13px] font-semibold hover:border-[var(--s3-brand-border)]">{draft.title}<span className="mt-1 block text-[11px] font-normal text-[var(--s3-muted)]">Hanya di browser ini</span></Link>)}</div></Section>}
+    <div className="flex flex-wrap items-center gap-2">{categories.map((c) => <Button key={c} size="sm" variant={category === c ? "primary" : "secondary"} onClick={() => setCategory(c)} className="capitalize">{c}</Button>)}<select aria-label="Filter pembuat" value={creator} onChange={(e) => setCreator(e.target.value)} className="s3-focus ml-auto h-9 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-[13px]"><option value="semua">Semua pembuat</option>{members.map((m) => <option key={m.id} value={m.id}>{m.nickname}</option>)}</select><Button size="sm" variant={view === "grid" ? "primary" : "secondary"} onClick={() => setView("grid")} aria-label="Tampilan grid"><LayoutGrid className="size-4" /></Button><Button size="sm" variant={view === "list" ? "primary" : "secondary"} onClick={() => setView("list")} aria-label="Tampilan list"><List className="size-4" /></Button></div>
+    {view === "grid" ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{filtered.map((c) => <Link key={c.id} href={href(c)} className="s3-surface flex min-h-40 flex-col justify-between p-4 hover:border-[var(--s3-brand-border)]"><div><FileText className="mb-3 size-5 text-[var(--s3-action-text)]" /><strong className="block text-[14px]">{c.title}</strong><p className="mt-1 text-[12px] text-[var(--s3-muted)]">{names.get(c.created_by ?? "") ?? "Tim"} · {c.source === "request" ? "Request" : PLATFORM_LABEL[c.platform]}</p></div><div className="mt-3 flex items-center justify-between"><Pill tone={c.script_status === "revisi" ? "warn" : c.script_status === "naskah_acc" ? "ok" : "neutral"}>{SCRIPT_LABEL[c.script_status]}</Pill><span className="text-[11px] text-[var(--s3-muted)]">{c.publish_at ? "Kalender" : "Mandiri"}</span></div></Link>)}</div> : <div className="s3-surface overflow-x-auto"><table className="w-full min-w-[600px] text-left text-[13px]"><thead className="border-b border-[var(--s3-border)] text-[var(--s3-muted)]"><tr><th className="p-3">Naskah</th><th className="p-3">Kategori</th><th className="p-3">Pembuat</th><th className="p-3">Sumber</th><th className="p-3">Status</th><th className="p-3">Diperbarui</th></tr></thead><tbody>{filtered.map((c) => <tr key={c.id} className="border-b border-[var(--s3-border)]"><td className="p-3 font-semibold"><Link href={href(c)}>{c.title}</Link></td><td className="p-3 capitalize">{cat(c)}</td><td className="p-3">{names.get(c.created_by ?? "") ?? "Tim"}</td><td className="p-3">{c.publish_at ? "Kalender" : "Mandiri"}</td><td className="p-3">{SCRIPT_LABEL[c.script_status]}</td><td className="p-3">{new Date(c.updated_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" })}</td></tr>)}</tbody></table></div>}
+    {!filtered.length && <div className="s3-surface p-8 text-center text-[13px] text-[var(--s3-muted)]">Belum ada naskah untuk filter ini.</div>}
+  </AppShell>;
+}
