@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, Plus, Search, Sun, Moon } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, Search, Sun, Moon } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { CircularProgress } from "@/components/spv3/circular-progress";
@@ -40,9 +40,12 @@ function Summary({rows}:{rows:RequestTracking[]}) {
   return <Card className="grid min-w-0 grid-cols-2 xl:grid-cols-4">{GROUPS.map(g=>{
     const count=rows.filter(r=>group(r)===g.id).length;
     const pct=rows.length?count/rows.length*100:0;
-    return <div key={g.id} className="flex min-w-0 items-center justify-between gap-2 px-3 py-3 sm:px-4 even:border-l border-[var(--s3-border)] [&:nth-child(n+3)]:border-t xl:[&:nth-child(n+3)]:border-t-0 xl:[&:not(:first-child)]:border-l">
-      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1"><strong className="s3-tnum shrink-0 text-[clamp(23px,1.8vw,30px)] font-bold leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong><span className="min-w-0 text-[clamp(12px,1vw,15px)] font-bold leading-tight">{g.label}</span></div>
-      <CircularProgress value={count} total={rows.length} label={g.label} size={48} stroke={5} color={g.color} hint={false} center={<span className="s3-tnum text-[10px] font-bold leading-none">{Math.round(pct)}%</span>} />
+    return <div key={g.id} className="grid min-w-0 grid-rows-[auto_48px] gap-2 px-3 py-3 sm:px-4 even:border-l border-[var(--s3-border)] [&:nth-child(n+3)]:border-t xl:[&:nth-child(n+3)]:border-t-0 xl:[&:not(:first-child)]:border-l">
+      <span className="min-w-0 text-center text-[12px] font-bold uppercase leading-tight tracking-wide">{g.label}</span>
+      <div className="grid min-w-0 grid-cols-2 items-center">
+        <strong className="s3-tnum min-w-0 text-center text-[clamp(23px,1.8vw,30px)] font-bold leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong>
+        <div className="flex min-w-0 items-center justify-center border-l border-[var(--s3-border)]"><CircularProgress value={count} total={rows.length} label={g.label} size={48} stroke={5} color={g.color} hint={false} center={<span className="s3-tnum text-[10px] font-bold leading-none">{Math.round(pct)}%</span>} /></div>
+      </div>
     </div>;
   })}</Card>;
 }
@@ -129,9 +132,9 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
     </>}/>
     <div className="grid min-w-0 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-4">
       <Summary rows={tab==="tracking"?periodRows:calendarRows}/>
-      <Card className="flex min-w-0 flex-wrap items-center justify-center gap-2 p-3 sm:flex-nowrap xl:px-4">
-        {!publicView&&<Button asChild variant="secondary" className="h-10 whitespace-nowrap"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button>}
-        <Button asChild className="h-10 whitespace-nowrap"><Link href="/form-request"><Plus className="size-4"/>Isi Form Request</Link></Button>
+      <Card className="flex min-w-0 items-center justify-center px-3 py-3 sm:px-4">
+        {!publicView&&<><Button asChild variant="ghost" className="h-12 min-w-0 rounded-none px-3 text-[13px] hover:bg-transparent hover:text-[var(--s3-action-text)] active:bg-transparent active:text-[var(--s3-action-pressed)] focus-visible:text-[var(--s3-action-text)]"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button><span aria-hidden="true" className="h-10 w-px shrink-0 bg-[var(--s3-border)]"/></>}
+        <Button asChild variant="ghost" className="h-12 min-w-0 rounded-none px-3 text-[13px] hover:bg-transparent hover:text-[var(--s3-action-text)] active:bg-transparent active:text-[var(--s3-action-pressed)] focus-visible:text-[var(--s3-action-text)]"><Link href="/form-request">Isi Form Request</Link></Button>
       </Card>
     </div>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-3">
