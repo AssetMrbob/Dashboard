@@ -935,7 +935,7 @@ export function PerformaPreview({
                     <Sparkles className="size-3" />
                   </div>
                   <span className="text-[11px] font-black uppercase tracking-wider text-[var(--s3-action-text)]">
-                    Insight AI Otomatis Metrik: {selectedOverviewMetric === "reach" ? "Jangkauan" : selectedOverviewMetric === "followers" ? "Followers" : selectedOverviewMetric === "engagement" ? "Engagement Rate" : "Produksi Konten"}
+                    Insight otomatis (aturan existing): {selectedOverviewMetric === "reach" ? "Jangkauan" : selectedOverviewMetric === "followers" ? "Followers" : selectedOverviewMetric === "engagement" ? "Engagement Rate" : "Produksi Konten"}
                   </span>
                 </div>
 
@@ -1005,7 +1005,7 @@ export function PerformaPreview({
                   }}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-kobalt hover:underline cursor-pointer"
                 >
-                  Buka Detail {selectedOverviewMetric === "reach" ? "Konten & Reels" : selectedOverviewMetric === "followers" ? "Followers & Akun" : selectedOverviewMetric === "engagement" ? "Interaksi & Inbox" : "Konten & Reels"} <ArrowRight className="size-3.5" />
+                  Buka Detail {selectedOverviewMetric === "reach" || selectedOverviewMetric === "konten" ? (ig ? "Konten & Reels" : "Konten & Video") : selectedOverviewMetric === "followers" ? "Followers & Akun" : "Interaksi & Inbox"} <ArrowRight className="size-3.5" />
                 </button>
               </div>
             </div>
@@ -1066,7 +1066,7 @@ export function PerformaPreview({
                   </button>
                 </div>
                 <p className="text-xs text-muted mt-0.5">
-                  Rata-rata jangkauan tertinggi berdasarkan riwayat jam tayang
+                  Ringkasan waktu tayang existing; lihat heatmap untuk data riil.
                 </p>
               </div>
 
@@ -1084,7 +1084,7 @@ export function PerformaPreview({
               </div>
 
               <div className="pt-2 border-t border-line flex items-center justify-between text-xs text-muted">
-                <span>Dihitung dari seluruh riwayat postingan</span>
+                <span>Ringkasan lama · verifikasi di heatmap</span>
                 <span className="font-semibold text-main">WIB (Waktu Indonesia Barat)</span>
               </div>
             </div>
@@ -1128,7 +1128,7 @@ export function PerformaPreview({
                       </div>
 
                       <div className="min-w-0 space-y-1">
-                        <button type="button" className="s3-focus block max-w-full truncate text-left text-sm font-semibold text-main hover:text-kobalt hover:underline" title={item.title} onClick={()=>{setFocusedContent(item.id);switchTab("konten");}}>{item.title}</button>
+                        <button type="button" className="s3-focus block max-w-full truncate text-left text-sm font-semibold text-main hover:text-kobalt hover:underline" title={item.title} onClick={()=>{setFocusedContent(item.id);switchTab("konten");window.scrollTo({top:0,behavior:"smooth"});}}>{item.title}</button>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                           <span className="rounded-full border border-kobalt/40 bg-kobalt/10 px-2 py-0.5 text-[10px] font-bold text-kobalt capitalize">
                             {item.format.replaceAll("_", " ")}
@@ -1197,6 +1197,10 @@ export function PerformaPreview({
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
               {(ig ? KOLOM_IG : KOLOM_TIKTOK).map(k=><div key={k.key} className="s3-nested min-w-0 px-3 py-2"><span className="block text-[11px] text-muted">{k.label}</span><strong className="s3-tnum text-[16px] font-semibold">{k.teks(selectedContent)}</strong></div>)}
             </div>
+            {ig && selectedContent.format === "reels_video" && <div className="grid grid-cols-2 gap-2">
+              <div className="s3-nested px-3 py-2"><span className="block text-[11px] text-muted">Rata-rata lama ditonton</span><strong className="s3-tnum text-[16px] font-semibold">{postInfo[selectedContent.id]?.watchSeconds == null ? "—" : `${angka(postInfo[selectedContent.id]!.watchSeconds!,1)} dtk`}</strong></div>
+              <div className="s3-nested px-3 py-2"><span className="block text-[11px] text-muted">Skip sebelum 3 detik</span><strong className="s3-tnum text-[16px] font-semibold">{postInfo[selectedContent.id]?.skipRate == null ? "—" : `${angka(postInfo[selectedContent.id]!.skipRate!,1)}%`}</strong></div>
+            </div>}
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><span>Sumber: {selectedContent.m?.sumber ?? "—"}</span><span>· {selectedContent.m?.viral ? "Viral" : "Tidak ditandai viral"}</span><span>· {selectedContent.dikecualikan ? "Dikecualikan dari KPI" : "Termasuk KPI"}</span>{selectedContent.url && <a href={selectedContent.url} target="_blank" rel="noopener noreferrer" className="text-kobalt font-medium">Buka postingan ↗</a>}</div>
           </Card>}
 
@@ -1745,7 +1749,7 @@ export function PerformaPreview({
 
           {/* Inbox List */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs text-muted pb-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted pb-1">
               <span>{inbox.length} interaksi masuk tercatat (Target SLA respon: ≤ 24 jam)</span>
               <a href="https://app.metricool.com" target="_blank" rel="noopener noreferrer" className="text-kobalt font-semibold hover:underline">
                 Buka Metricool Inbox ↗
