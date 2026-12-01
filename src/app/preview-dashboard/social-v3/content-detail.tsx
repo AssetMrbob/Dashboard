@@ -64,9 +64,9 @@ export function ContentDetail({row,item,metric,info,peers,ig,period}:{row:BarisK
   const shareRate=m?ratio(m.shares,base):null;
   const saveRate=m&&ig?ratio(m.saves,base):null;
   const video=row.format==="reels_video";
-  const watch=video?(info?.watchSeconds??(m&&m.watch>0?m.watch:null)):null;
-  const skip=video?(info?.skipRate??null):null;
-  const hook=video&&m&&m.hook>0?m.hook:null;
+  const watch=video?(row.watchSeconds??null):null;
+  const skip=video&&ig&&info?.skipRate!=null&&Number.isFinite(info.skipRate)&&info.skipRate>=0&&info.skipRate<=100?info.skipRate:null;
+  const hook=video?(row.hookRate??null):null;
   const peerWatch=mean(cohort.flatMap(k=>k.watchSeconds!=null?[k.watchSeconds]:[]));
   const peerSkip=mean(cohort.flatMap(k=>k.skipRate!=null?[k.skipRate]:[]));
   const erPass=!!m&&m.er>=TARGET_ER;
@@ -103,7 +103,7 @@ export function ContentDetail({row,item,metric,info,peers,ig,period}:{row:BarisK
         <h3 className="text-[16px] font-bold">Interaksi</h3>
         <InteractionDonut parts={parts} total={interaction??0}/>
         <div className="border-t border-[var(--s3-border)] pt-2"><MetricStrip data={[{label:"Share / 1k "+baseLabel,value:shareRate===null?"—":fmt(shareRate*10,1)},...(ig?[{label:"Save / 1k "+baseLabel,value:saveRate===null?"—":fmt(saveRate*10,1)},{label:"Views / Reach",value:m.reach>0?fmt(m.views/m.reach,2)+"×":"—"}]:[{label:"Likes / 1k views",value:m.views>0?fmt(m.likes/m.views*1000,1):"—"}])]}/></div>
-        {video&&<div className="space-y-2 border-t border-[var(--s3-border)] pt-3"><h4 className="text-[14px] font-semibold">Retensi video</h4><MetricStrip data={[{label:"Waktu tonton",value:watch===null?"—":fmt(watch,1)+" dtk"},{label:"Skip < 3 detik",value:pct(skip)},{label:"Hook 3 detik",value:pct(hook)}]}/>{watch===null&&skip===null&&hook===null&&<p className="text-[11px] text-[var(--s3-muted)]">Metrik retensi belum tersedia dari sumber.</p>}</div>}
+        {video&&<div className="space-y-2 border-t border-[var(--s3-border)] pt-3"><h4 className="text-[14px] font-semibold">Retensi video</h4><MetricStrip data={[{label:"Hook Retention 3s",value:pct(hook)},{label:"Avg. Watch Time",value:watch===null?"—":fmt(watch,1)+" dtk"},{label:"Retention Rate",value:"—"},...(!ig?[{label:"Completion Rate",value:"—"}]:[])]}/>{skip!==null&&<div className="space-y-1"><div className="flex items-center justify-between gap-2 text-[11px]"><span className="text-[var(--s3-action-text)]">Bertahan {pct(100-skip)}</span><span className="text-[var(--s3-warn)]">Skip {pct(skip)}</span></div><div className="flex h-2.5 overflow-hidden rounded-full bg-[var(--s3-nested)]" role="img" aria-label={"Hook retention "+pct(100-skip)+", skip "+pct(skip)}><span style={{width:(100-skip)+"%",background:"var(--s3-brand)"}}/><span className="flex-1" style={{background:"var(--s3-warn)"}}/></div></div>}<p className="text-[11px] text-[var(--s3-muted)]">Retention Rate perlu durasi video.{!ig?" Completion Rate perlu data tontonan sampai akhir.":""} — berarti data belum tersedia.</p></div>}
         <div className="space-y-3 border-t border-[var(--s3-border)] pt-3"><h3 className="text-[16px] font-bold">Rekomendasi strategi</h3>{actions.length?actions.map((a,i)=><div key={i} className="flex min-w-0 items-start gap-2.5"><span className="s3-tnum grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--s3-soft)] text-[12px] font-semibold text-[var(--s3-action-text)]">{String(i+1).padStart(2,"0")}</span><div className="min-w-0 flex-1"><h4 className="text-[13px] font-semibold leading-snug">{a.title}</h4><p className="mt-0.5 text-[12px] leading-relaxed text-[var(--s3-muted)]">{a.text}</p></div></div>):<p className="text-[12px] text-[var(--s3-muted)]">Belum ada data untuk rekomendasi berbasis performa.</p>}</div>
       </section>
     </div>}
