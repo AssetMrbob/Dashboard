@@ -3,21 +3,25 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, ChevronDown } from "lucide-react";
+import { ArrowLeft, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, ChevronDown, Loader, Pencil, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PreviewIndicator } from "@/components/spv3/page-header";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { blocksToText } from "@/lib/block-text";
-import { SCRIPT_LABEL, isHttpUrl, type ContentItem } from "@/lib/content";
+import { isHttpUrl, type ContentItem } from "@/lib/content";
 import type { Profile } from "@/lib/types";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), { ssr: false, loading: () => <div className="h-64" /> });
 type Reply = { id: string; author: string; authorId: string; text: string; at: string };
 type Comment = { id: string; blockId: string; quote: string; start?: number; author: string; authorId: string; text: string; at: string; resolved: boolean; replies: Reply[] };
 type Anchor = { blockId: string; quote: string; start?: number };
-type LocalProperties = { status: ContentItem["script_status"]; picId: string | null; reference: string; assets: string; finalVideo: string; target: string; angle: string; script: string; custom: { id: string; label: string; value: string }[] };
-const initialProperties = (item: ContentItem): LocalProperties => ({ status: item.script_status, picId: item.pic_id, reference: item.reference ?? "", assets: item.assets ?? "", finalVideo: "", target: "", angle: "", script: "", custom: [] });
+type StatusOption = { id: string; label: string; color: StatusColor };
+const statusColors = { gray: "#8A9099", brown: "#A97850", orange: "#D97706", yellow: "#D4A017", green: "#15945F", blue: "#0A94BC", purple: "#8B5CF6", pink: "#DB67A0", red: "#DC4446" } as const;
+type StatusColor = keyof typeof statusColors;
+const defaultStatusOptions: StatusOption[] = [{ id: "draft", label: "Draft", color: "gray" }, { id: "revisi", label: "Revisi", color: "orange" }, { id: "naskah_acc", label: "ACC Naskah", color: "green" }];
+type LocalProperties = { status: string; statusOptions: StatusOption[]; labels: Record<string, string>; picId: string | null; reference: string; assets: string; finalVideo: string; target: string; angle: string; script: string; custom: { id: string; label: string; value: string }[] };
+const initialProperties = (item: ContentItem): LocalProperties => ({ status: item.script_status, statusOptions: defaultStatusOptions, labels: {}, picId: item.pic_id, reference: item.reference ?? "", assets: item.assets ?? "", finalVideo: "", target: "", angle: "", script: "", custom: [] });
 
 function rangeForQuote(block: HTMLElement, quote: string, start?: number): Range | null {
   const content = block.querySelector(".bn-inline-content") ?? block;
@@ -67,6 +71,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [discussions, setDiscussions] = useState<Reply[]>([]);
   const [discussionText, setDiscussionText] = useState("");
   const [newProperty, setNewProperty] = useState<string | null>(null);
+  const [editingProperty, setEditingProperty] = useState<string | null>(null);
+  const [newStatus, setNewStatus] = useState("");
   const person = (id: string | null) => id ? people.find((p) => p.id === id)?.nickname ?? (id === me.id ? me.nickname : "—") : "—";
   const date = (value: string | null) => value ? new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) + " WIB" : "—";
 
@@ -76,7 +82,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
       const savedComments = localStorage.getItem(`${base}:comments`);
       const savedProperties = localStorage.getItem(`${base}:properties`);
       const savedDiscussions = localStorage.getItem(`${base}:discussions`);
-      if (savedProperties) { const { status, picId, reference, assets, finalVideo, target, angle, script, custom } = { ...initialProperties(item), ...JSON.parse(savedProperties) } as LocalProperties; setProperties({ status, picId, reference, assets, finalVideo, target, angle, script, custom }); }
+      if (savedProperties) { const { status, statusOptions, labels, picId, reference, assets, finalVideo, target, angle, script, custom } = { ...initialProperties(item), ...JSON.parse(savedProperties) } as LocalProperties; setProperties({ status, statusOptions, labels, picId, reference, assets, finalVideo, target, angle, script, custom }); }
       else setProperties(initialProperties(item));
       if (savedDiscussions) { const parsed = JSON.parse(savedDiscussions); if (Array.isArray(parsed)) setDiscussions(parsed); }
       if (draft && canEdit) {
@@ -186,19 +192,28 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   };
   const localInput = (key: "finalVideo" | "target" | "angle" | "script" | "reference" | "assets", label: string) => <input aria-label={label} value={properties[key]} readOnly={!canEdit} onChange={(event) => persistProperties({ ...properties, [key]: event.target.value })} placeholder="Empty" className="w-full min-w-0 rounded bg-transparent px-1.5 py-1 text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" />;
   const existingValue = (value: string | null) => value ? isHttpUrl(value) ? <a href={value} target="_blank" rel="noreferrer" className="break-all underline decoration-[var(--s3-muted)] underline-offset-2">{value}</a> : value : <span className="font-normal text-[var(--s3-muted)]">Empty</span>;
-  const statusLabel = (value: ContentItem["script_status"]) => value === "naskah_acc" ? "ACC Naskah" : SCRIPT_LABEL[value];
-  const statusOptions = Object.keys(SCRIPT_LABEL) as ContentItem["script_status"][];
-  const statusClass = properties.status === "naskah_acc" || properties.status === "revisi" ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]" : "bg-[var(--s3-nested)] text-[var(--s3-text)]";
+  const selectedStatus = properties.statusOptions.find((option) => option.id === properties.status) ?? defaultStatusOptions.find((option) => option.id === properties.status) ?? defaultStatusOptions[0];
+  const statusStyle = (option: StatusOption): CSSProperties => ({ backgroundColor: statusColors[option.color] + "29", color: "var(--s3-text)" });
+  const updateStatus = (id: string, patch: Partial<Pick<StatusOption, "label" | "color">>) => persistProperties({ ...properties, statusOptions: properties.statusOptions.map((option) => option.id === id ? { ...option, ...patch } : option) });
+  const addStatus = () => {
+    const label = newStatus.trim();
+    if (!label || properties.statusOptions.some((option) => option.label.toLowerCase() === label.toLowerCase())) return;
+    persistProperties({ ...properties, statusOptions: [...properties.statusOptions, { id: crypto.randomUUID(), label, color: "gray" }] }); setNewStatus("");
+  };
+  const deleteStatus = (id: string) => {
+    if (defaultStatusOptions.some((option) => option.id === id)) return;
+    persistProperties({ ...properties, status: properties.status === id ? "draft" : properties.status, statusOptions: properties.statusOptions.filter((option) => option.id !== id) });
+  };
   const metadata = [
-    { label: "Status", icon: CircleDot, value: canEdit ? <div className={`relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${statusClass}`}><span className="size-2 rounded-full bg-current" /><select aria-label="Status" value={properties.status} onChange={(event) => persistProperties({ ...properties, status: event.target.value as ContentItem["script_status"] })} className="cursor-pointer appearance-none bg-transparent pr-5 outline-none">{statusOptions.map((status) => <option key={status} value={status} className="bg-[var(--s3-card)] text-[var(--s3-text)]">{statusLabel(status)}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2 size-3" /></div> : <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${statusClass}`}><span className="size-2 rounded-full bg-current" />{statusLabel(properties.status)}</span> },
-    { label: "Final Video", icon: Link2, value: localInput("finalVideo", "Final Video") },
-    { label: "PIC", icon: Users, value: canEdit ? <div className="flex w-fit max-w-full items-center gap-2 rounded px-1 py-1 hover:bg-[var(--s3-nested)]">{properties.picId && <Avatar name={person(properties.picId)} src={pic?.avatar_url} size={23} />}<select aria-label="PIC" value={properties.picId ?? ""} onChange={(event) => persistProperties({ ...properties, picId: event.target.value || null })} className="min-w-0 cursor-pointer bg-transparent pr-2 text-[var(--s3-text)] outline-none"><option value="" className="bg-[var(--s3-card)]">Empty</option>{properties.picId && !picOptions.some((entry) => entry.id === properties.picId) && <option value={properties.picId} className="bg-[var(--s3-card)]">PIC saat ini</option>}{picOptions.map((entry) => <option key={entry.id} value={entry.id} className="bg-[var(--s3-card)]">{entry.nickname}</option>)}</select></div> : properties.picId ? <span className="inline-flex items-center gap-2"><Avatar name={person(properties.picId)} src={pic?.avatar_url} size={23} />{person(properties.picId)}</span> : existingValue(null) },
-    { label: "Referensi", icon: Link2, value: canEdit ? localInput("reference", "Referensi") : existingValue(properties.reference) },
-    { label: "Target", icon: Target, value: localInput("target", "Target") },
-    { label: "Angle", icon: Crosshair, value: localInput("angle", "Angle") },
-    { label: "Naskah", icon: Link2, value: localInput("script", "Naskah") },
-    { label: "Files & media", icon: Paperclip, value: canEdit ? localInput("assets", "Files & media") : existingValue(properties.assets) },
-    ...properties.custom.map((entry) => ({ label: entry.label, icon: CircleDot, value: <input aria-label={entry.label} value={entry.value} readOnly={!canEdit} placeholder="Empty" onChange={(event) => persistProperties({ ...properties, custom: properties.custom.map((property) => property.id === entry.id ? { ...property, value: event.target.value } : property) })} className="w-full min-w-0 rounded bg-transparent px-1.5 py-1 outline-none placeholder:text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" /> })),
+    { id: "status", label: "Status", icon: Loader, value: canEdit ? <div style={statusStyle(selectedStatus)} className="relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium"><span style={{ backgroundColor: statusColors[selectedStatus.color] }} className="size-2 shrink-0 rounded-full" /><select aria-label="Status" value={selectedStatus.id} onChange={(event) => persistProperties({ ...properties, status: event.target.value })} className="max-w-[200px] cursor-pointer appearance-none bg-transparent pr-5 outline-none">{properties.statusOptions.map((option) => <option key={option.id} value={option.id} className="bg-[var(--s3-card)] text-[var(--s3-text)]">{option.label || "Tanpa nama"}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2 size-3" /></div> : <span style={statusStyle(selectedStatus)} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium"><span style={{ backgroundColor: statusColors[selectedStatus.color] }} className="size-2 rounded-full" />{selectedStatus.label}</span> },
+    { id: "finalVideo", label: "Final Video", icon: Link2, value: localInput("finalVideo", "Final Video") },
+    { id: "pic", label: "PIC", icon: Users, value: canEdit ? <div className="flex w-fit max-w-full items-center gap-2 rounded px-1 py-1 hover:bg-[var(--s3-nested)]">{properties.picId && <Avatar name={person(properties.picId)} src={pic?.avatar_url} size={23} />}<select aria-label="PIC" value={properties.picId ?? ""} onChange={(event) => persistProperties({ ...properties, picId: event.target.value || null })} className="min-w-0 cursor-pointer bg-transparent pr-2 text-[var(--s3-text)] outline-none"><option value="" className="bg-[var(--s3-card)]">Empty</option>{properties.picId && !picOptions.some((entry) => entry.id === properties.picId) && <option value={properties.picId} className="bg-[var(--s3-card)]">PIC saat ini</option>}{picOptions.map((entry) => <option key={entry.id} value={entry.id} className="bg-[var(--s3-card)]">{entry.nickname}</option>)}</select></div> : properties.picId ? <span className="inline-flex items-center gap-2"><Avatar name={person(properties.picId)} src={pic?.avatar_url} size={23} />{person(properties.picId)}</span> : existingValue(null) },
+    { id: "reference", label: "Referensi", icon: Link2, value: canEdit ? localInput("reference", "Referensi") : existingValue(properties.reference) },
+    { id: "target", label: "Target", icon: Target, value: localInput("target", "Target") },
+    { id: "angle", label: "Angle", icon: Crosshair, value: localInput("angle", "Angle") },
+    { id: "script", label: "Naskah", icon: Link2, value: localInput("script", "Naskah") },
+    { id: "assets", label: "Files & media", icon: Paperclip, value: canEdit ? localInput("assets", "Files & media") : existingValue(properties.assets) },
+    ...properties.custom.map((entry) => ({ id: entry.id, label: entry.label, icon: CircleDot, value: <input aria-label={entry.label} value={entry.value} readOnly={!canEdit} placeholder="Empty" onChange={(event) => persistProperties({ ...properties, custom: properties.custom.map((property) => property.id === entry.id ? { ...property, value: event.target.value } : property) })} className="w-full min-w-0 rounded bg-transparent px-1.5 py-1 outline-none placeholder:text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" /> })),
   ];
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme}>
@@ -216,9 +231,28 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         <input aria-label="Judul naskah" value={title} readOnly={!canEdit} onChange={(event) => { setTitle(event.target.value); saveDraft(event.target.value, blocks); }}
           className="w-full bg-transparent text-[30px] font-bold tracking-tight text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)] sm:text-[40px]" placeholder="Tanpa judul" />
         <dl className="mt-4 space-y-0.5 text-[14px]">
-          {metadata.map(({ label, icon: Icon, value }) => <div key={label} className="grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
-            <dt className="flex min-w-0 items-center gap-2.5 text-[var(--s3-muted)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />{label}</dt>
-            <dd className="m-0 min-w-0 break-words text-[var(--s3-text)]">{value}</dd>
+          {metadata.map(({ id, label, icon: Icon, value }) => <div key={id}>
+            <div className="group grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
+              <dt className="min-w-0 text-[var(--s3-muted)]">{canEdit ? <button type="button" aria-label={`Edit property ${properties.labels[id] ?? label}`} title="Edit property" aria-expanded={editingProperty === id} onClick={() => { setEditingProperty(editingProperty === id ? null : id); setNewStatus(""); }} className="flex w-full min-w-0 items-center gap-2 rounded px-1 py-1.5 text-left hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden /><span className="min-w-0 flex-1 truncate">{properties.labels[id] ?? label}</span><Pencil className="size-3 shrink-0 opacity-70" aria-hidden /></button> : <span className="flex items-center gap-2.5"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />{properties.labels[id] ?? label}</span>}</dt>
+              <dd className="m-0 min-w-0 break-words text-[var(--s3-text)]">{value}</dd>
+            </div>
+            {canEdit && editingProperty === id && <dd className="my-2 max-w-[440px] rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px] shadow-sm">
+              <div className="mb-3 flex items-center justify-between"><strong>Edit property</strong><button type="button" aria-label="Tutup Edit property" onClick={() => setEditingProperty(null)} className="rounded p-1 hover:bg-[var(--s3-nested)]"><X className="size-4" /></button></div>
+              <label className="mb-1 block text-[12px] text-[var(--s3-muted)]" htmlFor={`property-label-${id}`}>Property name</label>
+              <input id={`property-label-${id}`} value={properties.labels[id] ?? label} maxLength={60} onChange={(event) => persistProperties({ ...properties, labels: { ...properties.labels, [id]: event.target.value } })} onBlur={() => { if (!(properties.labels[id] ?? label).trim()) persistProperties({ ...properties, labels: { ...properties.labels, [id]: label } }); }} className="w-full rounded-md border border-[var(--s3-border)] bg-transparent px-2 py-1.5 outline-none" />
+              {id === "status" && <div className="mt-4 border-t border-[var(--s3-border)] pt-3">
+                <div className="mb-2 font-semibold">Status options</div>
+                <div className="space-y-2">{properties.statusOptions.map((option) => <div key={option.id} className="flex min-w-0 items-center gap-2">
+                  <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: statusColors[option.color] }} />
+                  <input aria-label={`Nama status ${option.label}`} value={option.label} maxLength={40} onChange={(event) => updateStatus(option.id, { label: event.target.value })} onBlur={() => { if (!option.label.trim()) updateStatus(option.id, { label: defaultStatusOptions.find((entry) => entry.id === option.id)?.label ?? "Status baru" }); }} className="min-w-0 flex-1 rounded-md border border-[var(--s3-border)] bg-transparent px-2 py-1.5 outline-none" />
+                  <select aria-label={`Warna status ${option.label}`} value={option.color} onChange={(event) => updateStatus(option.id, { color: event.target.value as StatusColor })} className="max-w-[94px] rounded-md border border-[var(--s3-border)] bg-[var(--s3-card)] px-1.5 py-1.5 capitalize">{(Object.keys(statusColors) as StatusColor[]).map((color) => <option key={color} value={color}>{color}</option>)}</select>
+                  {!defaultStatusOptions.some((entry) => entry.id === option.id) && <button type="button" aria-label={`Hapus status ${option.label}`} onClick={() => deleteStatus(option.id)} className="rounded p-1 text-[var(--s3-bad)] hover:bg-[var(--s3-bad-soft)]"><Trash2 className="size-4" /></button>}
+                </div>)}</div>
+                <form className="mt-3 flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); addStatus(); }}><input aria-label="Nama status baru" value={newStatus} onChange={(event) => setNewStatus(event.target.value)} maxLength={40} placeholder="Nama status baru" className="min-w-0 flex-1 rounded-md border border-[var(--s3-border)] bg-transparent px-2 py-1.5" /><Button type="submit" size="sm" disabled={!newStatus.trim() || properties.statusOptions.some((option) => option.label.toLowerCase() === newStatus.trim().toLowerCase())}><Plus className="size-3.5" /> Add status</Button></form>
+                <p className="mt-2 text-[11px] text-[var(--s3-muted)]">Opsi tambahan dan warna hanya untuk preview lokal; tidak mengubah status workflow database.</p>
+              </div>}
+              {properties.custom.some((entry) => entry.id === id) && <button type="button" onClick={() => { persistProperties({ ...properties, custom: properties.custom.filter((entry) => entry.id !== id) }); setEditingProperty(null); }} className="mt-3 flex items-center gap-2 text-[var(--s3-bad)]"><Trash2 className="size-4" /> Delete property</button>}
+            </dd>}
           </div>)}
         </dl>
         {canEdit && (newProperty === null ? <button type="button" onClick={() => setNewProperty("")} className="mt-2 flex items-center gap-2.5 text-[14px] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><Plus className="size-4" /> Add a property</button> : <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); const label = newProperty.trim(); if (!label) return; persistProperties({ ...properties, custom: [...properties.custom, { id: crypto.randomUUID(), label, value: "" }] }); setNewProperty(null); }}><input aria-label="Nama properti baru" autoFocus value={newProperty} onChange={(event) => setNewProperty(event.target.value)} placeholder="Property name" maxLength={60} className="min-w-0 rounded border border-[var(--s3-border)] bg-transparent px-2 py-1 text-[13px]" /><Button type="submit" size="sm" disabled={!newProperty.trim()}>Add</Button><Button type="button" size="sm" variant="ghost" onClick={() => setNewProperty(null)}>Cancel</Button></form>)}
