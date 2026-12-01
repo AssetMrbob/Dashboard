@@ -242,3 +242,9 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 
 - Properti di bawah judul menjadi baris vertikal ringkas: status naskah, PIC, platform, jadwal, referensi, files/media, serta link postingan hanya bila tersedia. Nilainya tetap berasal dari kolom yang sudah ada; properti teknis dan kosong yang tidak membantu penulisan disembunyikan.
 - Saat dokumen script dibuka, shell memakai lebar layar penuh tanpa rail dan navigasi bawah. Tombol kiri atas membuka panel navigasi samping berisi menu sesuai role serta sakelar tema. Daftar Scripts dan halaman lain tetap memakai shell biasa. Komentar kanan tetap hanya muncul bila ada komentar atau composer terbuka.
+
+
+## Phase 09F — Quality Control (UI-only preview)
+- Owner approved existing workflow unchanged; six compact summary cards desktop, horizontal filters, table/grid and review panel styling refreshed. `/preview-dashboard/qc-v3` uses existing authenticated read loader, `/preview-dashboard/qc-v3?mode=fixture` uses isolated dummy rows. Existing DriveAnnotator imported unchanged; no edits to its toolbar, timestamp, player or stream route.
+- Existing production QC page, action handlers, RLS, database, scoring helpers and review panel untouched. Preview copies the panel with mutation stubs; submission/review/resubmit/forward intentionally cannot send data. Dummy file URLs are nonfunctional placeholders; use authorized actual data for playback/timestamp QC. No merge/deploy.
+- Pending local typecheck/lint, diff and authenticated visual/runtime QC (light/dark/mobile); preview styling to migrate only after owner acceptance. Phase 09E comment persistence and additional property persistence remain pending before release.
