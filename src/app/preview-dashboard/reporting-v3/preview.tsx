@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatLongDate } from "@/lib/date";
 import type { DailyReport, Profile, Todo } from "@/lib/types";
 import { ISSUE_FIXTURES } from "../laporan-v3/issue-fixtures";
+import { TeamIssueReport, type TeamIssueItem } from "@/components/spv3/team-issue-report";
 import { buildTomorrowPlan, keyOf } from "./plan";
 
 type Props = {
@@ -22,12 +23,8 @@ type Props = {
   tomorrowTodos: Todo[]; overdueTodos: Todo[]; report: DailyReport | null;
   picOptions: Profile[]; initialTheme: "light" | "dark"; fixture?: boolean;
 };
-type Issue = {
-  id: string; title: string; category: string; priority: string; pic: string;
-  description: string; solution: string; help: string; status: string;
-};
 const fieldClass = "s3-focus mt-1.5 w-full resize-y rounded-[10px] border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 py-2.5 text-[13px] text-[var(--s3-text)] placeholder:text-[var(--s3-muted)]";
-const initialIssues: Issue[] = ISSUE_FIXTURES.map((item) => ({ id: item.id, title: item.title, category: item.category, priority: item.priority, pic: item.pic, description: item.description, solution: item.solution, help: item.help, status: item.status }));
+const initialIssues: TeamIssueItem[] = ISSUE_FIXTURES;
 const emptyIssue = { title: "", category: "Internal", priority: "Sedang", pic: "", description: "", solution: "", help: "", status: "Open" };
 
 function Field({ label, value, onChange, placeholder, rows = 3, required = false }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; required?: boolean }) {
@@ -53,14 +50,13 @@ export function ReportingPreview({ me, teamSlug, today, tomorrow, todayTodos, to
   const [simulated, setSimulated] = React.useState(false);
   const [issueOpen, setIssueOpen] = React.useState(false);
   const [issueTab, setIssueTab] = React.useState<"active" | "history">("active");
-  const [issues, setIssues] = React.useState<Issue[]>(initialIssues.filter((item) => fixture ? ["issue-sosmed-platform", "issue-marketing-resource", "issue-sosmed-internal"].includes(item.id) : item.id.includes(teamSlug ?? "")));
+  const [issuePage, setIssuePage] = React.useState(1);
+  const [issues, setIssues] = React.useState<TeamIssueItem[]>(initialIssues.filter((item) => fixture ? ["issue-sosmed-platform", "issue-marketing-resource", "issue-sosmed-internal"].includes(item.id) : item.id.includes(teamSlug ?? "")));
   const [issue, setIssue] = React.useState(emptyIssue);
   const [planNotice, setPlanNotice] = React.useState("");
   const ready = planConfirmed && Boolean(obstacle) && (obstacle === "tidak" || Boolean(problems.trim())) && (plan.length + localTasks.length > 0 || noNewPlan);
   const role = me.role === "leader" ? "leader" : "staff";
   const themeQuery = initialTheme === "dark" ? "&tema=gelap" : "";
-  const activeIssues = issues.filter((item) => item.status !== "Solved");
-  const shownIssues = issues.filter((item) => issueTab === "history" ? item.status === "Solved" : item.status !== "Solved");
   function addTask(event?: React.FormEvent) {
     event?.preventDefault();
     const title = newTask.trim();
@@ -71,8 +67,8 @@ export function ReportingPreview({ me, teamSlug, today, tomorrow, todayTodos, to
   function addIssue(event: React.FormEvent) {
     event.preventDefault();
     if (!issue.title.trim() || !issue.pic || !issue.description.trim()) return;
-    setIssues((items) => [...items, { ...issue, id: `draft-${items.length}`, pic: picOptions.find((person) => person.id === issue.pic)?.nickname ?? issue.pic }]);
-    setIssueTab(issue.status === "Solved" ? "history" : "active"); setIssue(emptyIssue); setIssueOpen(false);
+    setIssues((items) => [...items, { ...issue, id: `draft-${items.length}`, teamSlug, pic: picOptions.find((person) => person.id === issue.pic)?.nickname ?? issue.pic }]);
+    setIssueTab(issue.status === "Solved" ? "history" : "active"); setIssuePage(1); setIssue(emptyIssue); setIssueOpen(false);
   }
   const label = fixture ? "DATA CONTOH · READ-ONLY" : "DATA AKTUAL · READ-ONLY";
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/laporan" initialTheme={initialTheme}>
@@ -87,7 +83,7 @@ export function ReportingPreview({ me, teamSlug, today, tomorrow, todayTodos, to
         <Card className="rounded-[16px] p-4 sm:p-5"><h2 className="text-[15px] font-semibold">Catatan tambahan</h2><div className="mt-3"><Field label="Opsional" value={notes} onChange={setNotes} placeholder="Tulis catatan untuk Leader atau SPV..." rows={4} /></div></Card>
         <Card className="grid gap-3.5 p-4 sm:p-5"><h2 className="text-[15px] font-semibold">Konfirmasi laporan</h2><label className="flex cursor-pointer items-center gap-2.5 text-[13px]"><input type="checkbox" checked={planConfirmed} onChange={(event) => setPlanConfirmed(event.target.checked)} className="s3-choice" />Rencana besok sudah sesuai</label><Button className="w-full disabled:opacity-100 disabled:bg-[var(--s3-nested)] disabled:text-[var(--s3-muted)] disabled:border disabled:border-[var(--s3-border)]" disabled={!ready} onClick={() => { setSimulated(false); setReviewOpen(true); }}>Tinjau laporan <span aria-hidden>→</span></Button><p className="text-center text-[12px] text-[var(--s3-muted)]">Review sebelum dikirim</p></Card>
       </div></div></> : <Card className="p-5 text-[13px] text-[var(--s3-muted)]">Akun ini tidak mengisi laporan harian.</Card>}
-      {role === "leader" && <Card className="rounded-[16px] p-4 sm:p-5"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-[15px] font-semibold">Team Issue Report</h2><p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">{activeIssues.length} masalah aktif · Data contoh</p></div><Button variant="secondary" size="sm" onClick={() => setIssueOpen(true)}><Plus className="size-4" />Laporkan masalah</Button></div><div className="flex gap-3"><button type="button" onClick={() => setIssueTab("active")} aria-pressed={issueTab === "active"} className={`s3-focus py-1 text-[12px] ${issueTab === "active" ? "font-semibold text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"}`}>Aktif</button><button type="button" onClick={() => setIssueTab("history")} aria-pressed={issueTab === "history"} className={`s3-focus py-1 text-[12px] ${issueTab === "history" ? "font-semibold text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"}`}>Histori</button></div>{shownIssues.length ? shownIssues.map((item) => <div key={item.id} className="flex items-center gap-3 border-t border-[var(--s3-border)] py-3 first:mt-2"><div className="min-w-0 flex-1"><strong className="text-[13px]">{item.title}</strong><small className="mt-0.5 block text-[12px] text-[var(--s3-muted)]">{item.category} · PIC {item.pic} · {item.priority}</small></div><span className="text-[12px] font-semibold text-[var(--s3-action-text)]">{item.status}</span></div>) : <p className="mt-3 text-[12px] text-[var(--s3-muted)]">Tidak ada masalah.</p>}</Card>}
+      {role === "leader" && <TeamIssueReport issues={issues} issueTab={issueTab} issuePage={issuePage} onTabChange={setIssueTab} onPageChange={setIssuePage} action={<Button variant="secondary" size="sm" onClick={() => setIssueOpen(true)}><Plus className="size-4" />Laporkan masalah</Button>} />}
     </div>
     <Dialog open={reviewOpen} onOpenChange={setReviewOpen}><DialogContent open={reviewOpen} size="lg" title="Tinjau laporan" className="lg:w-[620px] lg:max-w-[620px]"><p className="text-[12px] text-[var(--s3-muted)]">{me.nickname} · {formatLongDate(today)}</p><div className="my-4 border-t border-[var(--s3-border)]" /><div className="space-y-3 text-[13px]"><div><h3 className="text-[12px] font-semibold">Pekerjaan hari ini · {done.length}/{todayTodos.length} selesai</h3><ul className="ml-5 mt-2 list-disc">{todayTodos.map((todo) => <li key={todo.id} className="py-0.5">{todo.title} · {todo.progress}%</li>)}</ul></div><div><h3 className="text-[12px] font-semibold">Rencana besok</h3><ul className="ml-5 mt-2 list-disc">{plan.map((todo) => <li key={todo.id} className="py-0.5">{todo.title} · {todo.source}</li>)}{localTasks.map((title) => <li key={title} className="py-0.5">{title} · Draft lokal</li>)}{noNewPlan && !plan.length && !localTasks.length && <li>Belum ada rencana baru</li>}</ul></div><div><h3 className="text-[12px] font-semibold">Kendala</h3><p className="mt-1 whitespace-pre-wrap">{obstacle === "ada" ? problems : "Tidak ada kendala"}</p></div><div><h3 className="text-[12px] font-semibold">Catatan tambahan</h3><p className="mt-1 whitespace-pre-wrap">{notes.trim() || "—"}</p></div></div><p className="mt-4 text-[12px] text-[var(--s3-muted)]">Snapshot simulasi. Tidak ada penyimpanan atau pengiriman aktual.</p><div className="mt-5 flex flex-wrap justify-end gap-2"><Button variant="secondary" onClick={() => setReviewOpen(false)}>Kembali mengedit</Button><Button onClick={() => setSimulated(true)}>Simulasi kirim</Button></div>{simulated && <p role="status" className="mt-3 text-[12px] text-[var(--s3-action-text)]">Simulasi selesai. Tidak ada data yang dikirim.</p>}</DialogContent></Dialog>
     {role === "leader" && <Dialog open={issueOpen} onOpenChange={setIssueOpen}><DialogContent open={issueOpen} size="lg" title="Laporkan Masalah Tim" className="lg:w-[620px] lg:max-w-[620px]"><form onSubmit={addIssue} className="space-y-3"><label className="block text-[12px] font-semibold">Judul masalah *<Input className="mt-1.5" required placeholder="Masukkan judul masalah" value={issue.title} onChange={(event) => setIssue({ ...issue, title: event.target.value })} /></label><div className="grid gap-3 sm:grid-cols-2">{([ ["Kategori", "category", ["Internal", "Eksternal", "Platform", "Resource", "Lainnya"]], ["Prioritas", "priority", ["Rendah", "Sedang", "Tinggi", "Urgent"]], ["PIC", "pic", picOptions.map((person) => person.id)], ["Status", "status", ["Open", "On Progress", "On Hold", "Solved"]] ] as const).map(([label, key, options]) => <label key={key} className="block text-[12px] font-semibold">{label}{key === "pic" && " *"}<Select value={issue[key]} onValueChange={(value) => setIssue({ ...issue, [key]: value })}><SelectTrigger className="mt-1.5 w-full"><SelectValue placeholder={key === "pic" ? "Pilih anggota" : undefined} /></SelectTrigger><SelectContent>{options.map((option) => <SelectItem key={option} value={option}>{key === "pic" ? picOptions.find((person) => person.id === option)?.nickname : option}</SelectItem>)}</SelectContent></Select></label>)}</div><Field label="Deskripsi masalah & dampak" value={issue.description} onChange={(value) => setIssue({ ...issue, description: value })} placeholder="Apa masalah dan dampaknya?" required /><Field label="Solusi yang sudah dicoba (opsional)" value={issue.solution} onChange={(value) => setIssue({ ...issue, solution: value })} placeholder="Tindakan yang sudah dilakukan..." /><Field label="Bantuan yang dibutuhkan (opsional)" value={issue.help} onChange={(value) => setIssue({ ...issue, help: value })} placeholder="Bantuan dari SPV atau divisi lain..." /><p className="text-[12px] text-[var(--s3-muted)]">Data contoh. Masalah baru hanya ditambahkan ke daftar simulasi.</p><div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setIssueOpen(false)}>Batal</Button><Button type="submit">Simulasi laporkan</Button></div></form></DialogContent></Dialog>}
