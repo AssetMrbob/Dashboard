@@ -8,7 +8,7 @@ import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { KpiGauge } from "@/components/spv3/kpi-gauge";
 import { SmoothAreaChart } from "@/components/spv3/charts";
 import type { TimelinePoint } from "@/lib/kpi-preview-timeline";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +49,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const [reject, setReject] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
+  const [timelineFilter, setTimelineFilter] = useState("all");
   const team = teams.find(t => t.id === user.team_id);
   const myTeam = teams.find(t => t.id === me.team_id);
   const canFill = fixture || user.id === me.id || me.role === "super_admin" || (me.role === "leader" && !!user.team_id && user.team_id === me.team_id);
@@ -68,7 +69,15 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   });
   const total = skorKpi(rows.map(r => r.ind));
   const verified = skorKpi(rows.filter(r => r.d.stage === "valid").map(r => r.ind));
-  const latest = timeline[timeline.length - 1];
+  const timelineOptions = indicators.filter(i => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name) || !!usulan[i.id]);
+  const timelineIndicator = timelineOptions.find(i => i.id === timelineFilter);
+  const chartData = timelineIndicator ? timeline.flatMap(p => {
+    const v = p.values[timelineIndicator.id];
+    return v ? [{ date: p.date, score: v.score, raw: v.value, available: 1, total: 1 }] : [];
+  }) : timeline.map(p => ({ date: p.date, score: p.score, raw: p.score, available: p.available, total: p.total }));
+  const latest = chartData[chartData.length - 1];
+  const currentProposal = timelineIndicator ? usulan[timelineIndicator.id] : undefined;
+  const currentIndicatorScore = timelineIndicator && currentProposal ? skorIndikator({ weight: Number(timelineIndicator.weight), target: Number(timelineIndicator.target), direction: timelineIndicator.direction, realisasi: currentProposal.nilai }) : null;
   const automatic = indicators.flatMap(i => { const u = usulan[i.id]; return u && Number.isFinite(u.nilai) ? [{ weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: u.nilai }] : []; });
   const automaticTotal = skorKpi(automatic);
   const selected = rows.find(r => r.i.id === detail);
@@ -107,23 +116,33 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         {me.role !== "member" && !fixture && <Button asChild size="sm" variant="secondary"><a href={`/target-kpi?u=${encodeURIComponent(user.id)}&p=${encodeURIComponent(period?.id ?? "")}`}>Pengaturan target (lama)</a></Button>}
       </>} />
       <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <Card className="flex min-w-0 flex-col p-4 sm:p-5">
-          <div className="flex items-center justify-between"><h2 className="text-[15px] font-semibold">KPI Score sekarang</h2><Gauge className="size-4 text-[var(--s3-muted)]" /></div>
+        <Card className="flex min-w-0 flex-col p-4 font-sans sm:p-5">
+          <div className="flex items-center justify-between"><CardTitle>KPI Score sekarang</CardTitle><Gauge className="size-4 text-[var(--s3-muted)]" /></div>
           <div className="flex flex-1 items-center justify-center"><KpiGauge score={total} hasData={rows.length > 0} /></div>
           <div className="flex items-center justify-between border-t border-[var(--s3-border)] pt-3 text-[12px]"><span className="text-[var(--s3-muted)]">Tervalidasi</span><strong className="s3-tnum text-[var(--s3-action-text)]">{rows.length ? fmt(verified) : "—"}</strong></div>
         </Card>
-        <Card className="flex min-w-0 flex-col gap-3 p-4 sm:p-5">
+        <Card className="flex min-w-0 flex-col gap-3 p-4 font-sans sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div><h2 className="text-[15px] font-semibold">KPI Timeline</h2><p className="mt-1 text-[12px] text-[var(--s3-muted)]">Kontribusi skor otomatis per hari</p></div>
-            <div className="text-right"><strong className="s3-tnum text-xl text-[var(--s3-text)]">{automatic.length ? fmt(automaticTotal) : "—"}</strong><p className="text-[11px] text-[var(--s3-muted)]">Otomatis saat ini</p></div>
+            <div><CardTitle>KPI Timeline</CardTitle><p className="mt-1 text-[12px] text-[var(--s3-muted)]">{timelineIndicator ? timelineIndicator.name : "Kontribusi skor otomatis per hari"}</p></div>
+            <div className="text-right"><strong className="s3-tnum text-xl font-bold text-[var(--s3-text)]">{timelineIndicator ? currentIndicatorScore === null ? "—" : fmt(currentIndicatorScore) : automatic.length ? fmt(automaticTotal) : "—"}</strong><p className="text-[11px] text-[var(--s3-muted)]">{timelineIndicator && currentProposal ? `${fmt(currentProposal.nilai)}${unit(timelineIndicator)} · otomatis` : "Otomatis saat ini"}</p></div>
           </div>
-          {timeline.length >= 2 ? <div className="min-w-0 flex-1"><SmoothAreaChart data={timeline} xKey="date" yKey="score" label="Skor otomatis terekonstruksi" height={204} xFormatter={v=>formatDate(String(v))} tooltipLabel={v=>formatDate(String(v),{day:"numeric",month:"long",year:"numeric"})+ " · "+(timeline.find(p=>p.date===String(v))?.available??0)+"/"+(latest?.total??0)+" indikator"} valueFormatter={v=>fmt(Number(v))+" poin"} ariaLabel="Grafik kontribusi KPI otomatis harian berdasarkan data yang dapat direkonstruksi" yMax={Math.max(100, ...timeline.map(p=>Math.ceil(p.score/10)*10))} /></div> : <div className="s3-nested flex min-h-[204px] flex-1 flex-col items-center justify-center gap-1 px-4 text-center"><strong className="text-sm">{latest ? fmt(latest.score)+" poin · "+formatDate(latest.date) : "Riwayat belum tersedia"}</strong><p className="text-xs text-[var(--s3-muted)]">Grafik membutuhkan minimal dua tanggal dengan data.</p></div>}
-          <p className="border-t border-[var(--s3-border)] pt-2 text-[11px] text-[var(--s3-muted)]">{fixture ? "Data contoh" : latest ? `Rekonstruksi · ${latest.available}/${latest.total} indikator tersedia pada ${formatDate(latest.date)}. Cakupan bisa berubah per hari; bukan snapshot skor final.` : "Tidak ada riwayat yang dapat direkonstruksi. Skor otomatis saat ini tetap ditampilkan."}</p>
+          <div role="group" aria-label="Filter indikator KPI" className="flex min-w-0 flex-wrap gap-1.5">
+            {[{id:"all",name:"All"},...timelineOptions].map(i => {
+              const active = timelineFilter === i.id;
+              return <button key={i.id} type="button" aria-pressed={active} title={i.name} onClick={()=>setTimelineFilter(i.id)} className={`s3-focus max-w-full cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${active ? "border-[var(--s3-brand)] bg-[var(--s3-action)] text-[var(--s3-on-action)]" : "border-[var(--s3-border)] bg-[var(--s3-nested)] text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"}`}>{i.name}</button>;
+            })}
+          </div>
+          {chartData.length >= 2 ? <div className="min-w-0 flex-1"><SmoothAreaChart key={timelineFilter} data={chartData} xKey="date" yKey="score" label={timelineIndicator ? "Skor indikator" : "Skor otomatis terekonstruksi"} height={204} xFormatter={v=>formatDate(String(v))} tooltipLabel={v=>{
+            const point = chartData.find(p=>p.date===String(v));
+            const date = formatDate(String(v),{day:"numeric",month:"long",year:"numeric"});
+            return timelineIndicator && point ? `${date} · Realisasi ${fmt(point.raw)}${unit(timelineIndicator)}` : `${date} · ${point?.available??0}/${point?.total??0} indikator`;
+          }} valueFormatter={v=>fmt(Number(v))+" poin"} ariaLabel={timelineIndicator ? `Grafik skor otomatis ${timelineIndicator.name}` : "Grafik kontribusi KPI otomatis harian berdasarkan data yang dapat direkonstruksi"} yMax={Math.max(100,...chartData.map(p=>Math.ceil(p.score/10)*10))} /></div> : <div className="s3-nested flex min-h-[204px] flex-1 flex-col items-center justify-center gap-1 px-4 text-center"><strong className="text-sm font-semibold">{latest ? fmt(latest.score)+" poin · "+formatDate(latest.date) : "Riwayat belum tersedia"}</strong><p className="text-xs text-[var(--s3-muted)]">Grafik membutuhkan minimal dua tanggal dengan data.</p></div>}
+          <p className="border-t border-[var(--s3-border)] pt-2 text-[11px] text-[var(--s3-muted)]">{fixture ? "Data contoh" : latest ? timelineIndicator ? "Rekonstruksi dari tanggal yang memiliki data. Skor indikator 0–100+ sebelum bobot." : `Rekonstruksi · ${latest.available}/${latest.total} indikator tersedia pada ${formatDate(latest.date)}. Cakupan bisa berubah per hari.` : "Riwayat belum tersedia. Nilai otomatis saat ini tetap ditampilkan."}</p>
         </Card>
       </div>
-      <Card className="min-w-0 overflow-hidden">
-        <div className="flex items-center gap-3 p-4 sm:p-5"><Avatar name={user.nickname} src={fixture ? null : user.avatar_url} size={38} /><div className="min-w-0 flex-1"><h2 className="text-[14px] font-semibold">{user.nickname}</h2><p className="text-[12px] text-[var(--s3-muted)]">{user.job_title}{team ? ` · ${team.name}` : ""}</p></div><span className="shrink-0 text-[12px] text-[var(--s3-muted)]">{rows.length} indikator</span></div>
-        <div className="flex items-center justify-between border-t border-[var(--s3-border)] px-4 py-3 sm:px-5"><h2 className="text-[15px] font-semibold">KPI Scorecard</h2><span className="text-[12px] text-[var(--s3-muted)]">Simulasi lokal</span></div>
+      <Card className="min-w-0 overflow-hidden font-sans">
+        <div className="flex items-center gap-3 p-4 sm:p-5"><Avatar name={user.nickname} src={fixture ? null : user.avatar_url} size={38} /><div className="min-w-0 flex-1"><h2 className="text-[14px] font-bold">{user.nickname}</h2><p className="text-[12px] text-[var(--s3-muted)]">{user.job_title}{team ? ` · ${team.name}` : ""}</p></div><span className="shrink-0 text-[12px] text-[var(--s3-muted)]">{rows.length} indikator</span></div>
+        <div className="flex items-center justify-between border-t border-[var(--s3-border)] px-4 py-3 sm:px-5"><CardTitle>KPI Scorecard</CardTitle><span className="text-[12px] text-[var(--s3-muted)]">Simulasi lokal</span></div>
         {rows.length ? <div className="max-w-full overflow-x-auto" tabIndex={0} aria-label="Tabel KPI, geser horizontal jika diperlukan">
           <table className="s3-kpi-table s3-tnum">
             <colgroup><col /><col style={{ width: 60 }} /><col style={{ width: 75 }} /><col style={{ width: 85 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 60 }} /><col style={{ width: 118 }} /><col style={{ width: 40 }} /></colgroup>
@@ -131,13 +150,13 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
             <tbody>{rows.map(({ i,d,score,usesAuto }) => {
               const st = STATUS[d.stage], StatusIcon = st.icon;
               return <tr key={i.id}>
-                <td className="!pl-4"><span className="block truncate font-medium" title={i.name}>{i.name}</span></td>
+                <td className="!pl-4"><span className="block truncate font-semibold" title={i.name}>{i.name}</span></td>
                 <td className="text-center text-[var(--s3-muted)]">{fmt(i.weight)}%</td>
                 <td className="s3-kpi-target text-center font-semibold">{i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)}</td>
                 <td className="s3-kpi-auto text-center text-[var(--s3-muted)]">{usulan[i.id] ? fmt(usulan[i.id].nilai)+unit(i) : "—"}</td>
                 <td className="s3-kpi-actual text-center">{editable(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
                 <td><div className="flex items-center gap-2"><div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{width:`${Math.max(0,Math.min(100,score ?? 0))}%`}} /></div><span className="w-11 shrink-0 text-right text-[11px] text-[var(--s3-muted)]">{score === null ? "—" : fmt(score)+"%"}</span></div></td>
-                <td className="text-center font-semibold" title={usesAuto ? "Skor menggunakan nilai otomatis sampai realisasi divalidasi" : "Skor menggunakan realisasi"}>{score === null ? "—" : fmt(score)}</td>
+                <td className="text-center font-bold" title={usesAuto ? "Skor menggunakan nilai otomatis sampai realisasi divalidasi" : "Skor menggunakan realisasi"}>{score === null ? "—" : fmt(score)}</td>
                 <td className="text-right">{canValidate && d.stage === "diajukan" ? <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div> : <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px]" style={{color:st.color}}><StatusIcon className="size-3.5 shrink-0" />{st.label}</span>}</td>
                 <td><Button variant="ghost" size="sm" className="size-7 px-0" aria-label={`Detail ${i.name}`} onClick={() => setDetail(i.id)}><Ellipsis className="size-4" /></Button></td>
               </tr>;
