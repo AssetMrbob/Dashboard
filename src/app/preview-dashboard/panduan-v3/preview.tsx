@@ -5,7 +5,6 @@ import { Calculator } from "lucide-react";
 import { skorIndikator, skorAkhir } from "@/lib/skor";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 
 const fmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
@@ -80,15 +79,7 @@ function CalculatorExample() {
 export function GuidePreview() {
   return <div className="min-w-0 space-y-3 pb-3">
     <PageHeader title="Panduan KPI" date="Standar penilaian Creative Marketing" indicator={<PreviewIndicator>PRATINJAU</PreviewIndicator>}/>
-    <Tabs defaultValue="rumus" className="min-w-0">
-      <TabsList aria-label="Topik panduan KPI" className="max-w-full">
-        <TabsTrigger value="rumus" className="px-2.5 sm:px-4">Rumus skor</TabsTrigger>
-        <TabsTrigger value="grade" className="px-2.5 sm:px-4">Grade</TabsTrigger>
-        <TabsTrigger value="project" className="px-2.5 sm:px-4">Project</TabsTrigger>
-        <TabsTrigger value="validasi" className="px-2.5 sm:px-4">Validasi</TabsTrigger>
-      </TabsList>
-      <TabsContent value="rumus" className="mt-3">
-        <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <GuideSection title="Perhitungan skor KPI">
             <div className="divide-y divide-[var(--s3-border)]">
               {STEPS.map((step, i) => <div key={step.title} className="flex items-start gap-3 py-2.5 first:pt-0">
@@ -100,27 +91,19 @@ export function GuidePreview() {
                 </div>
               </div>)}
             </div>
-            <div className="s3-nested space-y-1.5 p-3 text-[12px] leading-relaxed">
-              <h3 className="text-[13px] font-semibold">Ketentuan khusus</h3>
-              <p>Untuk indikator minimal dengan target 0 (misalnya revisi atau kendala), realisasi 0 mendapat skor 100; realisasi di atas 0 mendapat skor 0.</p>
-              <p className="text-[var(--s3-muted)]">Realisasi kosong berkontribusi 0. Bobot indikator tetap diperhitungkan.</p>
-            </div>
           </GuideSection>
           <CalculatorExample/>
         </div>
-      </TabsContent>
-      <TabsContent value="grade" className="mt-3 max-w-[760px]">
+      <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-3">
         <GuideSection title="Standar grade rapor">
           <div className="divide-y divide-[var(--s3-border)]">
             {GRADES.map(g => <div key={g.grade} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--s3-nested)] text-[24px] font-bold" style={{color:g.color}}>{g.grade}</span>
-              <div className="min-w-0 flex-1 space-y-0.5"><h3 className="text-[14px] font-semibold">{g.title}</h3><p className="text-[12px] text-[var(--s3-muted)]">{g.desc}</p></div>
-              <div className="s3-tnum shrink-0 text-right text-[13px] font-semibold">{g.range}</div>
+              <div className="min-w-0 flex-1 space-y-0.5"><div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5"><h3 className="text-[14px] font-semibold">{g.title}</h3><span className="s3-tnum text-[12px] font-semibold">{g.range}</span></div><p className="text-[12px] text-[var(--s3-muted)]">{g.desc}</p></div>
             </div>)}
           </div>
         </GuideSection>
-      </TabsContent>
-      <TabsContent value="project" className="mt-3 max-w-[760px]">
+
         <GuideSection title="Ketepatan waktu project">
           <p className="text-[12px] text-[var(--s3-muted)]">Penilaian penyelesaian target mingguan berdasarkan tanggal deadline (WIB).</p>
           <div className="divide-y divide-[var(--s3-border)]">
@@ -130,8 +113,7 @@ export function GuidePreview() {
             </div>)}
           </div>
         </GuideSection>
-      </TabsContent>
-      <TabsContent value="validasi" className="mt-3 max-w-[760px]">
+
         <GuideSection title="Alur pengisian & validasi">
           <ol className="space-y-3">
             {VALIDATION.map((v,i) => <li key={v.title} className="relative flex items-start gap-3">
@@ -142,7 +124,6 @@ export function GuidePreview() {
           </ol>
           <div className="s3-nested p-3 text-[12px] leading-relaxed"><strong className="font-semibold">Perhatian:</strong> Leader tidak dapat memvalidasi realisasi KPI sendiri. Validasi KPI Leader dilakukan SPV.</div>
         </GuideSection>
-      </TabsContent>
-    </Tabs>
+      </div>
   </div>;
 }
