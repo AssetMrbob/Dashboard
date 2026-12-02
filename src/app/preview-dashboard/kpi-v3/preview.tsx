@@ -17,6 +17,9 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { skorIndikator, skorAkhir, skorKpi } from "@/lib/skor";
 import { isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { formatDate } from "@/lib/date";
+import { createClient } from "@/lib/supabase/client";
+import { pesanError } from "@/lib/errors";
+import { canEditTodoScope } from "@/lib/todo-operational";
 import type { KpiIndicator, KpiRealisasi, KpiStatus, Period, Profile, Team } from "@/lib/types";
 import type { Usulan } from "@/lib/kpi-otomatis";
 
@@ -35,10 +38,15 @@ const periodLabel = (p: Period) => `${formatDate(p.start_date)} – ${formatDate
 const numeric = (v: string) => v.trim() !== "" && Number.isFinite(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) >= 0 ? Number(v.replace(",", ".")) : null;
 const editClass = "h-9 w-full max-w-[90px] px-1.5 s3-kpi-input";
 const textareaClass = "s3-focus min-h-20 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px]";
-type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean; reviewIndicator?: string; fromValidation?: boolean; followerBaseline?: FollowerBaseline | null };
+type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean; operational?: boolean; reviewIndicator?: string; fromValidation?: boolean; followerBaseline?: FollowerBaseline | null };
 
-export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false, reviewIndicator, fromValidation = false, followerBaseline }: Props) {
+export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false, operational = false, reviewIndicator, fromValidation = false, followerBaseline }: Props) {
   const router = useRouter();
+  const writable = operational && !fixture && period?.status === "berjalan";
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  type Stored = KpiRealisasi & { updated_at?: string };
+  const [stored, setStored] = useState<Stored[]>(realisasi);
   const reviewRow = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
     if (!reviewIndicator || !reviewRow.current) return;
@@ -47,7 +55,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   }, [reviewIndicator]);
   const [fixtureRole, setFixtureRole] = useState(me.role);
   const actingRole = fixture ? fixtureRole : me.role;
-  const canValidate = fixture ? actingRole !== "member" : bisaValidasi;
+  const canValidate = !saving && (fixture ? actingRole !== "member" : bisaValidasi && (!operational || writable));
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries<Draft>(indicators.map(i => {
     const r = realisasi.find(x => x.indicator_id === i.id);
     return [i.id, { value: r ? String(r.nilai) : usulan[i.id] && Number.isFinite(usulan[i.id].nilai) ? String(usulan[i.id].nilai) : "", proof: r?.bukti_url ?? "", notes: r?.catatan ?? "", stage: r?.status ?? "kosong", reason: r?.catatan_validasi ?? "", dirty: false }];
@@ -59,8 +67,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const [timelineFilter, setTimelineFilter] = useState("all");
   const team = teams.find(t => t.id === user.team_id);
   const myTeam = teams.find(t => t.id === me.team_id);
-  const canFill = fixture || user.id === me.id || me.role === "super_admin" || (me.role === "leader" && !!user.team_id && user.team_id === me.team_id);
-  const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || canValidate);
+  const canFill = !saving && (fixture || (canEditTodoScope(me,user) && (!operational || writable)));
+  const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || (!operational && canValidate));
   const change = (id: string, next: Partial<Draft>) => {
     if (!editable(id)) return;
     setDrafts(old => ({ ...old, [id]: { ...old[id], ...next, dirty: true, stage: "draft" } }));
@@ -70,7 +78,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     const d = drafts[i.id];
     const manual = numeric(d.value);
     const auto = usulan[i.id]?.nilai;
-    const usesAuto = d.stage !== "valid" && typeof auto === "number" && Number.isFinite(auto);
+    const usesAuto = (operational ? d.stage === "kosong" && !d.dirty : d.stage !== "valid") && typeof auto === "number" && Number.isFinite(auto);
     const ind = { weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: usesAuto && auto !== undefined ? auto : manual };
     return { i, d, ind, usesAuto, score: skorIndikator(ind), points: skorAkhir(ind) };
   });
@@ -89,10 +97,13 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const automaticTotal = skorKpi(automatic);
   const selected = rows.find(r => r.i.id === detail);
   const dirtyCount = rows.filter(r => r.d.dirty).length;
-  const canSubmitRow = (d: Draft) => d.dirty || ((d.stage === "kosong" || d.stage === "draft") && numeric(d.value) !== null);
+  const canSubmitRow = (d: Draft) => d.stage !== "valid" && (d.dirty || ((d.stage === "kosong" || d.stage === "draft" || (operational && d.stage === "ditolak")) && numeric(d.value) !== null));
   const submitCount = rows.filter(r => canSubmitRow(r.d)).length;
   const navigate = (u: string, p: string) => {
+    if (busy.current) return;
+    if (dirtyCount && !window.confirm("Buang perubahan yang belum disimpan?")) return;
     const params = new URLSearchParams({ u, p });
+    if (operational) params.set("mode","operasional");
     if (document.documentElement.dataset.spv3 === "dark") params.set("tema", "gelap");
     router.push(`/preview-dashboard/kpi-v3?${params}`);
   };
@@ -100,21 +111,72 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     setFixtureRole(role === "staff" ? "member" : role === "leader" ? "leader" : "super_admin");
     setDetail(null); setReject(null); setReason(""); setMessage("");
   };
-  const submit = () => {
+  const submit = async () => {
+    if (!canFill || busy.current) return;
     if (rows.some(r => canSubmitRow(r.d) && numeric(r.d.value) === null)) return setMessage("Isi angka realisasi 0 atau lebih pada setiap perubahan.");
     if (rows.some(r => canSubmitRow(r.d) && r.d.proof.trim() && !/^https?:\/\/\S+$/i.test(r.d.proof.trim()))) return setMessage("Link bukti harus diawali http:// atau https://.");
+    if (writable) {
+      if (!period) return;
+      const pending = rows.filter(r=>canSubmitRow(r.d));
+      if (!pending.length) return;
+      busy.current = true; setSaving(true); setMessage("");
+      let completed = 0;
+      try {
+        const db = createClient();
+        const check = await db.from("periods").select("status").eq("id",period.id).single();
+        if(check.error || check.data?.status !== "berjalan") throw new Error("Periode tidak aktif");
+        for (const row of pending) {
+          const original = stored.find(x=>x.indicator_id===row.i.id);
+          const payload = {nilai:numeric(row.d.value)!,bukti_url:row.d.proof.trim()||null,catatan:row.d.notes.trim(),status:"diajukan" as const};
+          if (original && (original.status === "valid" || !original.updated_at)) throw new Error("Data berubah");
+          const res = original
+            ? await db.from("kpi_realisasi").update(payload).eq("id",original.id).eq("user_id",user.id).eq("indicator_id",row.i.id).eq("updated_at",original.updated_at!).neq("status","valid").select().single<Stored>()
+            : await db.from("kpi_realisasi").insert({indicator_id:row.i.id,...payload}).select().single<Stored>();
+          if(res.error || !res.data) throw res.error ?? new Error("Data tidak dikembalikan");
+          const saved = res.data;
+          setStored(old=>[...old.filter(x=>x.indicator_id!==saved.indicator_id),saved]);
+          setDrafts(old=>({...old,[saved.indicator_id]:{value:String(saved.nilai),proof:saved.bukti_url??"",notes:saved.catatan??"",stage:saved.status,reason:saved.catatan_validasi??"",dirty:false}}));
+          completed++;
+        }
+        setMessage(completed+" indikator tersimpan dan diajukan.");
+      } catch(err) { setMessage(completed+" dari "+pending.length+" tersimpan. Pengajuan berikutnya berhenti. "+pesanError(err)+" Muat ulang bila data berubah."); }
+      finally {busy.current=false;setSaving(false);}
+      return;
+    }
+    if (operational) return;
     setDrafts(old => Object.fromEntries<Draft>(Object.entries(old).map(([id,d]) => [id, canSubmitRow(d) ? { ...d, stage: "diajukan", dirty: false } : d])));
     setMessage("Pengajuan simulasi berhasil. Tidak ada data yang disimpan ke database.");
   };
-  const validate = (id: string, stage: "valid" | "ditolak", note = "") => {
+  const validate = async (id: string, stage: "valid" | "ditolak", note = "") => {
     if (!canValidate || drafts[id].stage !== "diajukan" || (stage === "ditolak" && !note.trim())) return;
+    if (writable) {
+      if (busy.current || !period) return;
+      const original = stored.find(x=>x.indicator_id===id);
+      if (!original || original.status!=="diajukan" || !original.updated_at || drafts[id].dirty) return setMessage("Muat ulang data pengajuan terlebih dahulu.");
+      busy.current=true;setSaving(true);setMessage("");
+      try {
+        const db=createClient();
+        const check=await db.from("periods").select("status").eq("id",period.id).single();
+        if(check.error||check.data?.status!=="berjalan") throw new Error("Periode tidak aktif");
+        const res=await db.from("kpi_realisasi").update({status:stage,catatan_validasi:note.trim()}).eq("id",original.id).eq("user_id",user.id).eq("indicator_id",id).eq("status","diajukan").eq("updated_at",original.updated_at).select().single<Stored>();
+        if(res.error||!res.data) throw res.error??new Error("Data tidak dikembalikan");
+        const saved=res.data;
+        setStored(old=>old.map(x=>x.id===saved.id?saved:x));
+        setDrafts(old=>({...old,[id]:{value:String(saved.nilai),proof:saved.bukti_url??"",notes:saved.catatan??"",stage:saved.status,reason:saved.catatan_validasi??"",dirty:false}}));
+        setReject(null);setReason("");setMessage("Hasil validasi tersimpan.");
+      } catch(err){setMessage("Validasi belum tersimpan. "+pesanError(err)+" Muat ulang bila data berubah.");}
+      finally{busy.current=false;setSaving(false);}
+      return;
+    }
+    if (operational) return;
     setDrafts(old => ({ ...old, [id]: { ...old[id], stage, reason: note, dirty: false } }));
     setReject(null); setReason(""); setMessage("Validasi simulasi — database tidak berubah.");
   };
   return (
-    <AppShell role={actingRole} teamSlug={myTeam?.slug} activeHref={fromValidation ? "/validasi" : "/target-kpi"} initialTheme={initialTheme}>
-      {fromValidation && <div><Button variant="ghost" size="sm" onClick={() => { const params = new URLSearchParams({p: period?.id ?? ""}); if (document.documentElement.dataset.spv3 === "dark") params.set("tema","gelap"); router.push(`/preview-dashboard/kpi-management-v3?${params}`); }}><ArrowLeft className="size-4"/>Antrean validasi</Button></div>}
-      <PageHeader title="KPI" date={period ? periodLabel(period) : undefined} indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : "DATA AKTUAL · SIMULASI"}</PreviewIndicator>} action={<>
+    <AppShell role={actingRole} teamSlug={myTeam?.slug} activeHref={fromValidation ? "/validasi" : "/target-kpi"} initialTheme={initialTheme} dataFixture={fixture}>
+      {operational && <p className="s3-nested p-3 text-[12px] text-[var(--s3-warn)]">{writable?"Aksi disimpan ke database terhubung. Gunakan indikator pengujian yang disepakati.":"Hanya periode berjalan yang dapat diubah pada mode ini."}</p>}
+      {fromValidation && <div><Button variant="ghost" size="sm" onClick={() => { const params = new URLSearchParams({p: period?.id ?? ""}); if (operational) params.set("mode","operasional"); if (document.documentElement.dataset.spv3 === "dark") params.set("tema","gelap"); router.push(`/preview-dashboard/kpi-management-v3?${params}`); }}><ArrowLeft className="size-4"/>Antrean validasi</Button></div>}
+      <PageHeader title="KPI" date={period ? periodLabel(period) : undefined} indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : writable ? "OPERASIONAL LOKAL" : operational ? "PERIODE TERKUNCI" : "DATA AKTUAL · SIMULASI"}</PreviewIndicator>} action={<>
         {fixture ? <div className="flex flex-wrap gap-1">{(["staff","leader","spv"] as const).map(role => <Button key={role} size="sm" variant={(role === "staff" ? actingRole === "member" : role === "leader" ? actingRole === "leader" : actingRole === "super_admin") ? "primary" : "secondary"} onClick={() => fixtureLink(role)}>{role === "spv" ? "SPV" : role === "staff" ? "Staff" : "Leader"}</Button>)}</div> : <>
           {members.length > 1 && <Select value={user.id} onValueChange={id => navigate(id, period?.id ?? "")}><SelectTrigger aria-label="Anggota"><SelectValue /></SelectTrigger><SelectContent>{members.map(m => <SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select>}
           {periods.length > 0 && <Select value={period?.id ?? ""} onValueChange={id => navigate(user.id, id)}><SelectTrigger aria-label="Periode"><SelectValue placeholder="Periode" /></SelectTrigger><SelectContent>{periods.map(p => <SelectItem key={p.id} value={p.id}>{periodLabel(p)}</SelectItem>)}</SelectContent></Select>}
@@ -187,7 +249,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         <label className="block space-y-1 text-[13px]">Catatan<textarea className={textareaClass} disabled={!editable(selected.i.id)} value={selected.d.notes} onChange={e=>change(selected.i.id,{notes:e.target.value})} /></label>
         <Button variant="secondary" onClick={()=>setDetail(null)}>Tutup</Button>
       </div>}</DialogContent></Dialog>
-      <Dialog open={!!reject} onOpenChange={open=>{if(!open)setReject(null)}}><DialogContent open={!!reject} size="lg" title="Tolak realisasi" className="lg:w-[520px]"><div className="space-y-3"><label className="block text-sm">Alasan penolakan<textarea className={textareaClass+" mt-2"} value={reason} onChange={e=>setReason(e.target.value)} /></label><div className="flex justify-end gap-2"><Button variant="secondary" onClick={()=>setReject(null)}>Batal</Button><Button variant="danger" disabled={!reason.trim()} onClick={()=>reject && validate(reject,"ditolak",reason)}>Tolak</Button></div></div></DialogContent></Dialog>
+      <Dialog open={!!reject} onOpenChange={open=>{if(!open)setReject(null)}}><DialogContent open={!!reject} size="lg" title="Tolak realisasi" className="lg:w-[520px]"><div className="space-y-3"><label className="block text-sm">Alasan penolakan<textarea className={textareaClass+" mt-2"} value={reason} onChange={e=>setReason(e.target.value)} /></label><div className="flex justify-end gap-2"><Button variant="secondary" onClick={()=>setReject(null)}>Batal</Button><Button variant="danger" disabled={saving || !reason.trim()} onClick={()=>reject && validate(reject,"ditolak",reason)}>Tolak</Button></div></div></DialogContent></Dialog>
     </AppShell>
   );
 }
