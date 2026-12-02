@@ -85,6 +85,7 @@ export function StaffDashboard({
 
   return (
     <AppShell
+      dataFixture={isFixture}
       role="member"
       teamSlug={team?.slug}
       activeHref="/preview-dashboard/staff-v3"
@@ -371,7 +372,7 @@ export function StaffDashboard({
               </div>
 
               <Button variant="link" size="sm" asChild>
-                <Link href="/preview-dashboard/todo-v3">
+                <Link href={isFixture ? "/preview-dashboard/todo-v3-fixture" : "/preview-dashboard/todo-v3"}>
                   Kelola To-do Lengkap <ArrowRight className="size-3.5 ml-1" />
                 </Link>
               </Button>
