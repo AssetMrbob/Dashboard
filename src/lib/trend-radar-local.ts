@@ -27,7 +27,7 @@ async function reserve(day:string,max:number,folder:string){
   }
   return false;
 }
-function dayWib(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).replace(/[^\d-]/g,"-");}
+function dayWib(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(type=>parts.find(p=>p.type===type)?.value).join("-");}
 const ideaSchema=z.object({ideas:z.array(z.object({id:z.string().max(400),idea:z.string().min(1).max(300),hook:z.string().min(1).max(160),format:z.string().min(1).max(60),pic:z.string().min(1).max(80),editing:z.string().max(250)}).strict()).max(12)}).strict();
 async function adapt(items:TrendCandidate[]):Promise<{ideas:TrendIdea[];status:string}>{
   const key=publicGeminiKey();
