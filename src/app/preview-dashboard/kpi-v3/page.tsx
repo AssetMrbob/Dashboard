@@ -1,4 +1,6 @@
 import { getMe } from "@/lib/auth";
+import { effectiveFollowerTarget, isFollowerTarget } from "@/lib/follower-target-yoy";
+import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import { visibleMembers } from "@/lib/members";
 import type { ContentMetrics, FollowerMetric, KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
 import { cekError } from "@/lib/query-error";
@@ -32,11 +34,13 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
   const defaultUser = profile.role === "super_admin" ? members.find((m) => m.id !== profile.id) ?? profile : profile;
   const user = members.find((m) => m.id === sp.u) ?? defaultUser;
 
-  const { data: indicators, error } = period
+  const { data: storedIndicators, error } = period
     ? await supabase.from("kpi_indicators").select("*").eq("user_id", user.id).eq("period_id", period.id)
         .order("sort_order").returns<KpiIndicator[]>()
     : { data: [] as KpiIndicator[], error: null };
   cekError(error, "target KPI");
+  const baseline = (storedIndicators ?? []).some(isFollowerTarget) ? await loadFollowerBaseline(supabase, period) : null;
+  const indicators = (storedIndicators ?? []).map(i => effectiveFollowerTarget(i, baseline));
 
   const ids = (indicators ?? []).map((i) => i.id);
   const { data: realisasi, error: rErr } = ids.length
@@ -161,7 +165,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
       me={profile} members={members} teams={teams} user={user}
       periods={periods ?? []} period={period ?? null}
       indicators={indicators ?? []} realisasi={realisasi ?? []} usulan={usulan} timeline={timeline}
-      bisaValidasi={bisaValidasi} initialTheme={initialTheme}
+      bisaValidasi={bisaValidasi} initialTheme={initialTheme} followerBaseline={baseline}
       reviewIndicator={sp.from === "validation" && sp.u === user.id && sp.p === period?.id && (indicators ?? []).some(i => i.id === sp.review) ? sp.review : undefined}
       fromValidation={sp.from === "validation"}
     />
