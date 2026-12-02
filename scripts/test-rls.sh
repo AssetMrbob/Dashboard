@@ -59,3 +59,7 @@ done
 # Hak akses default Supabase untuk role authenticated
 psql_local -c "grant usage on schema public to authenticated; grant all on all tables in schema public to authenticated; grant all on all sequences in schema public to authenticated;"
 psql_local -f "$ROOT/supabase/tests/rls_test.sql"
+
+# Candidate is tested only in the disposable local cluster; not a production migration.
+psql_local -f "$ROOT/supabase/drafts/v3-booking-notifications.sql"
+psql_local -f "$ROOT/supabase/tests/booking_candidate_test.sql"
