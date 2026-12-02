@@ -61,6 +61,7 @@ function LeaderDashboardInner({
 
   return (
     <AppShell
+      dataFixture={isFixture}
       role="leader"
       teamSlug={team.slug}
       activeHref="/preview-dashboard/leader-v3"
