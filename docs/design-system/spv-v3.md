@@ -100,8 +100,8 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen
 
 - Gunakan `InsightList` dari `@/components/spv3/insight-list` sebagai komponen bersama untuk panel insight naratif dan detail analitis. Acuan tampilan adalah Insight Social Media Performance yang telah ACC: ikon Zap, judul Insight, ringkasan yang ringkas, tombol Detail analisis, dan dialog analitis shared.
 - Isi, bukti, dan rekomendasi mengikuti data serta domain halaman masing-masing; jangan menyalin metrik sosmed ke KPI atau menambahkan target improvement tanpa persetujuan. Analisis deterministik tetap diberi penanda belum AI aktual.
-- Target KPI: strip ringkasan dan Insight sejajar 50:50 pada desktop, sama tinggi dan satu kolom pada layar kecil. Strip validasi memakai proporsi compact sesuai Phase 09F, bukan tinggi dekoratif.
-- Implementasi shared kini dipakai Social Media Performance dan KPI Management. Migrasi panel naratif lain menggunakan komponen ini tanpa merombak layout yang sudah ACC; panel dashboard interaktif dengan workflow khusus tetap dipertahankan sampai migrasi terverifikasi.
+- Validasi KPI dan Pengaturan Target merupakan halaman operasional: langsung tampilkan filter dan tabel, tanpa strip ringkasan atau Insight (revisi final owner Phase 09H). Jumlah pengajuan tetap di header tabel dan total bobot di footer tabel target.
+- Komponen shared tetap dipakai Social Media Performance dan menjadi acuan panel insight naratif lain bila diperlukan. Jangan menambahkan Insight ke halaman operasional tanpa kebutuhan analitis. Panel dashboard interaktif dengan workflow khusus tetap dipertahankan sampai migrasi terverifikasi.
 
 ## 05. Reporting Pattern Timeline / Heatmap (`@/components/spv3/reporting-timeline`)
 
