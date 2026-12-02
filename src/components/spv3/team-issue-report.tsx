@@ -51,6 +51,10 @@ function IssueRow({ issue }: { issue: TeamIssueItem }) {
   );
 }
 
+export function TeamIssueUnavailable() {
+  return <section id="team-issues"><Card><div className="border-b border-[var(--s3-border)] px-4 py-3"><h2 className="text-[14px] font-medium">Team Issue Report</h2></div><p className="px-4 py-4 text-[13px] text-[var(--s3-muted)]">Penyimpanan masalah tim dan histori belum tersedia. Kendala individu tetap dapat dibaca dari laporan harian.</p></Card></section>;
+}
+
 export function TeamIssueReport({ issues, issueTab, issuePage, onTabChange, onPageChange, action }: {
   issues: readonly TeamIssueItem[];
   issueTab: IssueTab;
