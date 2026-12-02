@@ -97,6 +97,8 @@ export function AppShell({
       } else if (isPreview && (href === "/target-kpi" || href === "/scorecard")) {
         destination = "/preview-dashboard/kpi-v3";
         if (searchParams.get("mode") === "fixture") destination += `?mode=fixture&role=${role === "member" ? "staff" : role === "leader" ? "leader" : "spv"}`;
+      } else if (isPreview && href === "/validasi") {
+        destination = "/preview-dashboard/kpi-management-v3";
       } else if (isPreview && href === "/request") {
         destination = "/preview-dashboard/request-v3";
       } else if (isPreview && href === "/qc") {
