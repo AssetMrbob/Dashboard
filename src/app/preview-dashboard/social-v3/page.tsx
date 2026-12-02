@@ -1,4 +1,5 @@
 import { getMe } from "@/lib/auth";
+import { deepInsightLocalEnabled } from "@/lib/deep-insight-local";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import type { ContentMetrics, FollowerMetric, Period, KpiIndicator } from "@/lib/types";
@@ -159,6 +160,7 @@ export default async function SocialPreviewPage({
         key={`${platform}:${currentPeriod?.id ?? ""}`}
         theme={sp.tema === "gelap" ? "dark" : "light"}
         me={profile}
+        deepInsightEnabled={profile.role==="super_admin"&&deepInsightLocalEnabled()}
         team={team}
         members={members}
         teams={teams}
