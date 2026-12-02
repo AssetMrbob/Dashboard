@@ -305,3 +305,14 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - No production, database, RLS, auth, or KPI formula changes. Continue on desain/spv-v3-refinements.
 
 - Owner revision (Phase 10A): shared InsightList dialog uses vertically stacked, independently collapsible topic surfaces instead of analytical tabs. Reuses Daily Report native details/summary pattern, existing theme and analytical content. First topic open on entry; multiple topics can be expanded. Both Detail analisis and Deep Insight use the same layout. Runtime/typecheck pending.
+
+## Phase 10B — Local OpenAI and full-page Deep Insight
+
+- Owner verified a successful live response in local preview (screenshot status Analisis tersedia, GPT-5.4 mini). Actual provider requests require manual click and existing SPV server authorization.
+- Owner-approved full-page view uses existing Social route and AppShell with view=deep, retaining platform/period/tab/metric. Detail analisis remains in the ordinary modal. Full-page topic accordions use separate highlight and comparison containers, desktop 10:90 with minimum 112px highlight, stacked mobile. AI recommendation replaces rather than duplicates the system recommendation; system fallback remains labeled. Technical evidence/limitations are disclosed on demand. No automatic API request or provider budget change.
+- AI output prompt now requests concise interpretation and practical short recommendations. Source readback verified; full project typecheck, authenticated smoke and visual QC pending. Results remain component-local; leaving the page may require a fresh paid request.
+
+## Phase 10C — Credential isolation foundation
+
+- Internal Deep Insight accepts OPENAI_INTERNAL_API_KEY, falling back only to the legacy OPENAI_API_KEY for existing installations. If configured public and internal keys match, AI is disabled; public key is never used as internal fallback. The operator must still verify project data-sharing settings. Env example and focused credential-routing tests added.
+- Public research provider, curated public-only inputs, separate enforceable quota and Gemini integration are NOT connected yet. Design/approve public research workflow before enabling outbound calls. No new credentials, paid calls, database/RLS/auth modifications or production merge performed in this checkpoint.
