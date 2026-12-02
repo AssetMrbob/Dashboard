@@ -10,7 +10,7 @@ import { formatDate } from "@/lib/date";
  */
 export type Usulan = { nilai: number; info: string };
 
-type Indikator = { id: string; name: string; source: string };
+type Indikator = { id: string; name: string; source: string; unit?: string };
 type TodoMini = {
   done: boolean; done_at: string | null; deadline: string | null; date: string;
   output_type: string | null; category: string | null; is_idea: boolean; approval: string;
@@ -190,14 +190,38 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     return { nilai: net, info: `Pertumbuhan bersih +${net} follower di periode ini` };
   }
 
-  // 12. Avg views (Mario, Cindy)
+  // 12. Avg views: BLUEPRINT dan seed menetapkan target 100% = benchmark 17k.
+  // Jangan memasukkan jumlah views mentah ke indikator persen.
   if (/avg views|rata-rata views/.test(nama)) {
-    let cms = kontenDinilai();
-    if (/instagram|ig/.test(nama)) cms = cms.filter((c) => c.platform === "instagram");
-    else if (/tiktok/.test(nama)) cms = cms.filter((c) => c.platform === "tiktok");
-    if (!cms.length) return null;
-    const avg = Math.round(cms.reduce((sum, c) => sum + c.views, 0) / cms.length);
-    return { nilai: avg, info: `Rata-rata ${avg} views dari ${cms.length} konten${ket}` };
+    const cms = kontenDinilai();
+    const avg = (platform: string) => {
+      const posts = cms.filter(c => c.platform === platform);
+      if (!posts.length || posts.some(c => !Number.isFinite(c.views) || c.views < 0)) return null;
+      return posts.reduce((sum, c) => sum + c.views, 0) / posts.length;
+    };
+    const ig = /\b(?:instagram|ig)\b/.test(nama);
+    const tt = /\btiktok\b/.test(nama);
+    // Hanya konversi benchmark yang eksplisit; konfigurasi persen lain tidak ditebak.
+    if (ind.unit === "%") {
+      if (!/(?:≥|>=)\s*17\s*k\b/.test(nama)) return null;
+      if (ig && tt) {
+        if (!/\big\s*60\s*%/.test(nama) || !/tiktok\s*40\s*%/.test(nama)) return null;
+        const a = avg("instagram"), b = avg("tiktok");
+        if (a === null || b === null) return null;
+        const nilai = bulat((a * 0.6 + b * 0.4) / 17000 * 100);
+        return { nilai, info: `IG rata-rata ${Math.round(a)} views (60%); TikTok ${Math.round(b)} views (40%); capaian ${nilai}% dari benchmark 17.000 views${ket}` };
+      }
+      if (!ig && !tt) return null;
+      const a = avg(ig ? "instagram" : "tiktok");
+      if (a === null) return null;
+      const nilai = bulat(a / 17000 * 100);
+      return { nilai, info: `Rata-rata ${Math.round(a)} views; capaian ${nilai}% dari benchmark 17.000 views${ket}` };
+    }
+    if (ig && tt) return null; // bobot gabungan tidak boleh ditebak untuk satuan angka
+    const posts = cms.filter(c => ig ? c.platform === "instagram" : tt ? c.platform === "tiktok" : true);
+    if (!posts.length || posts.some(c => !Number.isFinite(c.views) || c.views < 0)) return null;
+    const value = Math.round(posts.reduce((sum, c) => sum + c.views, 0) / posts.length);
+    return { nilai: value, info: `Rata-rata ${value} views dari ${posts.length} konten${ket}` };
   }
 
   return null;
