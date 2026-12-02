@@ -296,3 +296,10 @@ Phase 10 adalah roadmap; belum ada integrasi API, kredensial, atau perubahan alu
 - Added targeted Vitest cases for same-period net growth, missing history, duplicates, nonpositive baselines, archive and leap dates. Full project typecheck and authenticated runtime QC remain pending.
 - Final KPI Management layout supersedes the earlier strip/insight design: filters and table only, count in validation table header, total weight in target footer. Shared Insight remains the standard for pages that require analytical insight.
 - Next: Phase 10 AI Insight, following the documented Smart Insight / Gemini Free / OpenAI Deep Insight roadmap. No new API key, paid call or production rollout authorized in this checkpoint.
+
+## Phase 10A — Deep Insight UI dry run (2 Desember 2026)
+
+- Owner approved testing the Phase 10 prototype. Shared InsightList adds an opt-in Deep Insight action for SPV on all five Social Media Performance insight sections. Uses existing Button, Card, Dialog and theme tokens. Existing Detail analisis remains unchanged; no extra dashboard cards.
+- Deep Insight opens the shared analytical dialog with an explicit simulation label and existing deterministic period findings/recommendations. No provider request, credentials, external transmission, API cost or claim of AI-generated analysis. Live OpenAI/Gemini integration, enforceable server-side budget/rate limits and provider response validation remain pending.
+- Isolated check of follower-target-yoy function (copied source, actual date helper, TypeScript strict compilation and Node assertions): 15/15 cases passed. Project-wide Vitest, typecheck and authenticated runtime smoke remain unverified.
+- No production, database, RLS, auth, or KPI formula changes. Continue on desain/spv-v3-refinements.
