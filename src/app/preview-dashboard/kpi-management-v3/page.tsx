@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import { todayWib } from "@/lib/date";
@@ -11,7 +12,7 @@ import "@/components/spv3/theme.css";
 
 export const metadata = { title: "KPI Validation — Preview", robots: { index: false, follow: false } };
 
-export default async function KpiManagementPage({ searchParams }: { searchParams: Promise<{ p?: string; u?: string; tab?: string; tema?: string }> }) {
+export default async function KpiManagementPage({ searchParams }: { searchParams: Promise<{ p?: string; u?: string; tab?: string; tema?: string; mode?: string }> }) {
   const { supabase, profile, team } = await getMe();
   if (profile.role === "member") redirect("/preview-dashboard/kpi-v3");
   const sp = await searchParams;
@@ -63,5 +64,5 @@ export default async function KpiManagementPage({ searchParams }: { searchParams
       previousTargets = old ?? [];
     }
   }
-  return <KpiManagement key={`${tab}:${period?.id}:${user.id}`} me={profile} teamSlug={team?.slug} members={members} user={user} periods={periods} period={period} tab={tab} queue={queue} targets={targets} previousTargets={previousTargets} followerBaseline={baseline} canEdit={canEdit} today={todayWib()} initialTheme={sp.tema === "gelap" ? "dark" : "light"} />;
+  return <KpiManagement operational={todoOperationalEnabled(process.env.NODE_ENV, sp.mode)} key={`${tab}:${period?.id}:${user.id}:${sp.mode}`} me={profile} teamSlug={team?.slug} members={members} user={user} periods={periods} period={period} tab={tab} queue={queue} targets={targets} previousTargets={previousTargets} followerBaseline={baseline} canEdit={canEdit} today={todayWib()} initialTheme={sp.tema === "gelap" ? "dark" : "light"} />;
 }
