@@ -80,6 +80,7 @@ import { Angka, Kartu, Pil } from "./ui";
 import { ContentDetail } from "./content-detail";
 import { InsightList as SharedInsightList, type InsightEntry } from "@/components/spv3/insight-list";
 import { runDeepInsight } from "./deep-insight-action";
+import { DeepInsightPage } from "@/components/spv3/deep-insight-page";
 import { DaftarKonten, KOLOM_IG, KOLOM_TIKTOK, ContentThumb, ContentSourceLink, type BarisKonten } from "./content-list";
 
 const fmt = (n: number, d = 0) =>
@@ -186,9 +187,11 @@ function StatCardTarget({
   </div>;
 }
 
-function InsightList(props: {items:InsightEntry[];period?:string;narrative:string;deepInsightPreview?:boolean;deepInsightEnabled?:boolean}) {
-  const {deepInsightEnabled,...rest}=props;
-  return <SharedInsightList {...rest} deepInsightRequest={deepInsightEnabled?runDeepInsight:undefined} dialogClassName="performa-v3" renderPost={post=><div className="flex min-w-0 items-center gap-3 rounded-xl bg-[var(--s3-nested)] p-2.5"><ContentThumb src={post.thumb??null} fallbackSrc={post.fallbackThumb} title={post.title} reels={post.format==="reels_video"}/><div className="min-w-0 flex-1"><p className="break-words text-[13px] font-semibold leading-snug">{post.title}</p><ContentSourceLink url={post.url}/></div></div>}/>;
+function renderInsightPost(post:NonNullable<InsightEntry["post"]>) {
+  return <div className="flex min-w-0 items-center gap-3 rounded-xl bg-[var(--s3-nested)] p-2.5"><ContentThumb src={post.thumb??null} fallbackSrc={post.fallbackThumb} title={post.title} reels={post.format==="reels_video"}/><div className="min-w-0 flex-1"><p className="break-words text-[13px] font-semibold leading-snug">{post.title}</p><ContentSourceLink url={post.url}/></div></div>;
+}
+function InsightList(props: {items:InsightEntry[];period?:string;narrative:string;deepInsightPreview?:boolean;onDeepInsight?:()=>void}) {
+  return <SharedInsightList {...props} dialogClassName="performa-v3" renderPost={renderInsightPost}/>;
 }
 
 export function PerformaPreview({
@@ -201,6 +204,8 @@ export function PerformaPreview({
   currentPeriod,
   platform,
   initialTab = "overview",
+  initialOverviewMetric = "reach",
+  deepView = false,
   items,
   postInfo,
   metrics,
@@ -222,6 +227,8 @@ export function PerformaPreview({
   currentPeriod: Period | null;
   platform: Jaringan;
   initialTab?: string;
+  initialOverviewMetric?: "reach" | "followers" | "engagement" | "konten";
+  deepView?: boolean;
   items: ContentItem[];
   postInfo: Record<string, PostInfo>;
   metrics: ContentMetrics[];
@@ -240,7 +247,7 @@ export function PerformaPreview({
   const [isPending, startTransition] = useTransition();
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
-  const [selectedOverviewMetric, setSelectedOverviewMetric] = useState<"reach" | "followers" | "engagement" | "konten">("reach");
+  const [selectedOverviewMetric, setSelectedOverviewMetric] = useState<"reach" | "followers" | "engagement" | "konten">(initialOverviewMetric);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>(
     currentPeriod?.id ?? periods[0]?.id ?? ""
   );
@@ -561,6 +568,17 @@ export function PerformaPreview({
     router.push(`/preview-dashboard/social-v3?${params.toString()}`);
   }
 
+  function navigateInsight(open: boolean) {
+    const params = new URLSearchParams(window.location.search);
+    params.set("platform",platform);
+    params.set("tab",activeTab);
+    params.set("metric",selectedOverviewMetric);
+    if(selectedPeriodId)params.set("p",selectedPeriodId);
+    if(document.documentElement.dataset.spv3==="dark")params.set("tema","gelap");else params.delete("tema");
+    if(open)params.set("view","deep");else params.delete("view");
+    router.push(`/preview-dashboard/social-v3?${params.toString()}`);
+  }
+
   function switchTab(t: string) {
     setActiveTab(t);
     const params = new URLSearchParams(window.location.search);
@@ -692,6 +710,11 @@ export function PerformaPreview({
   const inboxNarrative=`${engagementNarrative}${inbox.length?` Pada inbox tersinkron, ${pendingInbox} dari ${inbox.length} interaksi belum berstatus dibalas${pendingInbox?"; utamakan pertanyaan program dan pesan tertua.":"; waktu respons masih perlu diperiksa sebelum menilai SLA."}`:" Data inbox belum tersedia pada sinkronisasi ini."}`;
   const overviewNarrative=selectedOverviewMetric==="followers"?(ig?followerNarrative:likeNarrative):selectedOverviewMetric==="engagement"?engagementNarrative:selectedOverviewMetric==="konten"?contentNarrative:formatNarrative;
 
+  if(deepView&&me.role==="super_admin"){
+    const section=activeTab==="follower"?{items:ig?followerInsights:likesInsights,label:ig?"Followers & Akun":"Likes & Akun"}:activeTab==="tim"?{items:postingInsights,label:"Tim & Jam Tayang"}:activeTab==="audiens"?{items:audienceInsights,label:"Audiens & Hashtag"}:activeTab==="inbox"?{items:interactionInsights,label:"Interaksi & Inbox"}:{items:overviewInsights,label:({reach:"Views & Reach",followers:ig?"Followers":"Likes",engagement:"Engagement",konten:"Konten"} as const)[selectedOverviewMetric]};
+    return <AppShell role={me.role} teamSlug={team?.slug} activeHref={ig?"/performa-clean?platform=instagram":"/performa-clean?platform=tiktok"} initialTheme={theme}><div className="performa-v3 min-w-0 w-full"><DeepInsightPage items={section.items} period={periodLabel} scope={(ig?"Instagram":"TikTok")+" · "+section.label} onBack={()=>navigateInsight(false)} request={deepInsightEnabled?runDeepInsight:undefined} renderPost={renderInsightPost}/></div></AppShell>;
+  }
+
   return (
     <AppShell role={me.role} teamSlug={team?.slug} activeHref={ig ? "/performa-clean?platform=instagram" : "/performa-clean?platform=tiktok"} initialTheme={theme}>
     <div className="performa-v3 space-y-3 min-w-0 w-full pb-3">
@@ -781,7 +804,7 @@ export function PerformaPreview({
               {selectedOverviewMetric==="konten"&&<GrafikWaktu label="Jumlah konten terbit per hari" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Konten terbit",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hariKonten,"posts")}]}/>}
             </Card>
           </div>
-          <InsightList deepInsightPreview={me.role==="super_admin"} deepInsightEnabled={deepInsightEnabled} key={selectedOverviewMetric} items={overviewInsights} period={periodLabel} narrative={overviewNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} onDeepInsight={()=>navigateInsight(true)} key={selectedOverviewMetric} items={overviewInsights} period={periodLabel} narrative={overviewNarrative}/>
           <Card className="min-w-0 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
             <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
@@ -885,7 +908,7 @@ export function PerformaPreview({
       {activeTab === "follower" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <InsightList deepInsightPreview={me.role==="super_admin"} deepInsightEnabled={deepInsightEnabled} items={ig?followerInsights:likesInsights} period={periodLabel} narrative={ig?followerNarrative:likeNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} onDeepInsight={()=>navigateInsight(true)} items={ig?followerInsights:likesInsights} period={periodLabel} narrative={ig?followerNarrative:likeNarrative}/>
 
           {ig&&<>
           {/* Metrik ringkas dengan Target Tracking (Gambar 6) */}
@@ -1039,7 +1062,7 @@ export function PerformaPreview({
       {activeTab === "tim" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <InsightList deepInsightPreview={me.role==="super_admin"} deepInsightEnabled={deepInsightEnabled} items={postingInsights} period={periodLabel} narrative={postingNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} onDeepInsight={()=>navigateInsight(true)} items={postingInsights} period={periodLabel} narrative={postingNarrative}/>
 
           <CapaianPic konten={kontenList} />
           <WaktuPosting konten={kontenList} />
@@ -1052,7 +1075,7 @@ export function PerformaPreview({
       {activeTab === "audiens" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <InsightList deepInsightPreview={me.role==="super_admin"} deepInsightEnabled={deepInsightEnabled} items={audienceInsights} period={periodLabel} narrative={audienceNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} onDeepInsight={()=>navigateInsight(true)} items={audienceInsights} period={periodLabel} narrative={audienceNarrative}/>
 
           <div className="grid grid-cols-1 items-start xl:grid-cols-2 gap-3">
             <Kartu judul="Gender" keterangan={umurGender.tanggal ? `Data ${tgl(umurGender.tanggal)}` : undefined}>
@@ -1106,7 +1129,7 @@ export function PerformaPreview({
       {activeTab === "inbox" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <InsightList deepInsightPreview={me.role==="super_admin"} deepInsightEnabled={deepInsightEnabled} items={interactionInsights} period={periodLabel} narrative={inboxNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} onDeepInsight={()=>navigateInsight(true)} items={interactionInsights} period={periodLabel} narrative={inboxNarrative}/>
 
           {/* Komposisi Interaksi */}
           <Kartu judul="Komposisi interaksi" keterangan="Bagian tiap jenis interaksi dari seluruh konten.">
