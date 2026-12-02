@@ -1,7 +1,9 @@
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
-import type { ContentMetrics, FollowerMetric, Period } from "@/lib/types";
+import type { ContentMetrics, FollowerMetric, Period, KpiIndicator } from "@/lib/types";
+import { effectiveFollowerTarget, isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
+import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import type { ContentItem } from "@/lib/content";
 import { erPostingan, mergeSocialPosts, type SocialPost } from "@/lib/social-posts";
 import { muatDataAkun } from "@/lib/performa-data";
@@ -59,6 +61,18 @@ export default async function SocialPreviewPage({
     periods?.[0] ??
     null;
 
+  let followerTarget: number | null = null;
+  let followerBaseline: FollowerBaseline | null = null;
+  const leaderId = teams.find(t=>t.slug==="sosmed")?.leader_id;
+  if (platform==="instagram" && currentPeriod && leaderId) {
+    const {data,error}=await supabase.from("kpi_indicators").select("*").eq("user_id",leaderId).eq("period_id",currentPeriod.id).returns<KpiIndicator[]>();
+    const matches=(data??[]).filter(isFollowerTarget);
+    if (!error && matches.length===1) {
+      followerBaseline=await loadFollowerBaseline(supabase,currentPeriod);
+      const target=Number(effectiveFollowerTarget(matches[0],followerBaseline).target);
+      followerTarget=Number.isFinite(target)&&target>0?target:null;
+    }
+  }
   const platformFilter = platform === "instagram" ? ["instagram", "ig_story"] : ["tiktok"];
 
   const [itemsRes, metricsRes, followersRes, postsRes, akun, inboxRes] = await Promise.all([
@@ -156,6 +170,8 @@ export default async function SocialPreviewPage({
         postInfo={postInfo}
         metrics={metrics}
         followers={followers}
+        followerTarget={followerTarget}
+        followerBaseline={followerBaseline}
         daily={akun.daily}
         audience={akun.audience}
         inbox={inboxData}
