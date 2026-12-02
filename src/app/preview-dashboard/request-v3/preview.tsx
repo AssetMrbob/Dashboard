@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
+import { canOperateRequest } from "@/lib/request-qc-operational";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, Plus, Search, Sun, Moon } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
@@ -56,7 +57,7 @@ function Summary({rows,active,onSelect}:{rows:RequestTracking[];active:string;on
 
 type Props={me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean;operational?:boolean};
 export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequestId,today,requests:initialRequests,tracking:initialTracking,members,initialTheme,publicView=false,operational=false}:Props){
-  const writable=operational&&canManage&&!publicView&&!!me;
+  const writable=canOperateRequest(operational,publicView,canManage,!!me);
   const busy=useRef(false);
   const [saving,setSaving]=useState(false);
   const [requests,setRequests]=useState(initialRequests);

@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { mutateQcPreview } from "./actions";
+import { canOperateQc, canReviewQcItem } from "@/lib/request-qc-operational";
 import clsx from "clsx";
 import {
   Award,
@@ -74,7 +75,7 @@ export function QcDashboardPreview({
   operational?: boolean;
 }) {
   const router=useRouter();
-  const writable=operational&&!fixture&&!loadError;
+  const writable=canOperateQc(operational,fixture,loadError);
   const submitBusy=useRef(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewRound, setViewRound] = useState<string | null>(null);
@@ -100,7 +101,7 @@ export function QcDashboardPreview({
   const active = items.find((i) => i.id === activeId) ?? null;
   const aktifRounds = active?.rounds ?? [];
   const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
-  const bisaMenilai = !!active && (active.layer === 1 ? (me.role === "super_admin" || (me.role === "leader" && active.creator_id !== me.id && (active.target_leader_id===me.id || (!!me.team_id && active.team_id===me.team_id)))) : me.role === "super_admin");
+  const bisaMenilai = !!active && canReviewQcItem(me,active);
   // Penanda hanya bisa diedit pada putaran terbuka yang sedang dinilai oleh penilai yang berhak.
   const shownEditable = !!shown && bisaMenilai && active!.status === "menunggu" && shown.decision === null;
 
