@@ -1,5 +1,5 @@
 import { getMe } from "@/lib/auth";
-import { cekError } from "@/lib/query-error";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { todayWib } from "@/lib/date";
 import { formatLongDate } from "@/lib/date";
 import { loadTodoV3 } from "@/lib/todo-v3-loader";
@@ -26,16 +26,11 @@ export default async function TodoV3PreviewPage({
 
   const sp = await searchParams;
   const isDark = sp.tema === "gelap";
-  const operational = process.env.NODE_ENV === "development" && sp.mode === "operasional";
+  const operational = todoOperationalEnabled(process.env.NODE_ENV, sp.mode);
   const today = todayWib();
   const date = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
   const userId = sp.u ?? profile.id;
 
-  // Same existing own-user carry-over as /todo; only in explicitly enabled local mode.
-  if (operational && userId === profile.id && date === today) {
-    const carry = await supabase.rpc("carry_over_todos", { p_user: profile.id });
-    cekError(carry.error, "pemindahan to-do kemarin");
-  }
   const data = await loadTodoV3(supabase, profile, userId, date);
   const isOwn = data.me.id === data.target.id;
 
@@ -72,7 +67,7 @@ export default async function TodoV3PreviewPage({
             date={data.date}
             today={data.today}
             initial={data.todos}
-            outputTypes={data.outputTypes}
+            outputTypes={operational ? data.outputTypes.filter(o => !o.id.startsWith("def-")) : data.outputTypes}
             categories={data.categories}
             pending={data.pending}
             projects={data.projects}
