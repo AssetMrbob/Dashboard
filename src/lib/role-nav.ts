@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ShieldCheck,
   ChartNoAxesCombined,
+  Radar,
   Users,
   BadgeCheck,
   Trophy,
@@ -73,6 +74,7 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
         mainItems.push({ href: "/performa-clean?platform=tiktok", label: "Performa TikTok", icon: TikTokMark });
       } else mainItems.push({ href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined });
     }
+    if (splitSocial && role === "super_admin") mainItems.push({ href: "/preview-dashboard/trend-radar", label: "Trend Radar", icon: Radar });
     mainItems.push({ href: "/anggota", label: "Anggota", icon: Users });
     mainItems.push({ href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck });
   } else {
