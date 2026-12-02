@@ -1,4 +1,5 @@
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import type { ContentItem } from "@/lib/content";
@@ -18,5 +19,5 @@ export default async function ScriptsPage({ searchParams }: { searchParams: Prom
       .order("updated_at", { ascending: false }).limit(500).returns<ContentItem[]>(),
   ]);
   cekError(result.error, "naskah");
-  return <ScriptsPreview me={profile} teamSlug={team?.slug} members={members} items={result.data ?? []} theme={sp.tema === "gelap" ? "dark" : "light"} />;
+  return <ScriptsPreview operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} members={members} items={result.data ?? []} theme={sp.tema === "gelap" ? "dark" : "light"} />;
 }

@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
+import type { Person } from "@/lib/content";
 import type { ContentItem } from "@/lib/content";
 import { cekError } from "@/lib/query-error";
 import { visibleMembers } from "@/lib/members";
@@ -23,6 +25,10 @@ export default async function ScriptPage({ params, searchParams }: { params: Pro
   if (error?.code === "22P02") notFound();
   cekError(error, "naskah");
   if (!data) notFound();
+  const operational=todoOperationalEnabled(process.env.NODE_ENV,sp.mode);
   const people = await visibleMembers(supabase, false);
-  return <ScriptDocumentPreview me={profile} teamSlug={team?.slug} item={data} people={people} theme={sp.tema === "gelap" ? "dark" : "light"} />;
+  const picRes=operational&&(profile.role==="super_admin"||team?.slug==="sosmed")?await supabase.rpc("sosmed_people"):{data:[],error:null};
+  cekError(picRes.error,"PIC Sosmed");
+  const eligiblePeople=(picRes.data??[]) as Person[];
+  return <ScriptDocumentPreview key={`${data.id}-${operational}`} operational={operational} eligiblePeople={eligiblePeople} me={profile} teamSlug={team?.slug} item={data} people={people} theme={sp.tema === "gelap" ? "dark" : "light"} />;
 }

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { todayWib } from "@/lib/date";
 import { CONTENT_FIELDS, type ContentItem, type Person, type Platform } from "@/lib/content";
 import { cekError } from "@/lib/query-error";
@@ -38,7 +39,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   cekError(scheduled.error, "konten");
   cekError(unscheduled.error, "konten belum dijadwalkan");
   cekError(people.error, "daftar PIC");
-  return <CalendarPreview role={profile.role} teamSlug={team?.slug} theme={sp.tema === "gelap" ? "dark" : "light"}
+  return <CalendarPreview operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} role={profile.role} teamSlug={team?.slug} theme={sp.tema === "gelap" ? "dark" : "light"}
     platform={platform} month={month} today={today} gridStart={iso(start)} gridEnd={iso(end)}
     items={scheduled.data ?? []} unscheduled={unscheduled.data ?? []} people={(people.data ?? []) as Person[]} />;
 }

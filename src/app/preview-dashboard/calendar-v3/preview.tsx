@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { pesanError } from "@/lib/errors";
+import { canOperateContent } from "@/lib/content-operational";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Table2 } from "lucide-react";
@@ -9,7 +12,7 @@ import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { Pill, Section } from "@/components/spv3/kit";
 import { Button } from "@/components/ui/button";
 import { addDays, formatDate } from "@/lib/date";
-import { CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, stage, type ContentItem, type Person, type Platform } from "@/lib/content";
+import { TEMPLATES, CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, stage, type ContentItem, type Person, type Platform } from "@/lib/content";
 import type { Role } from "@/lib/types";
 
 const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
@@ -18,11 +21,27 @@ const localDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { t
 const localTime = (iso: string) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
 type Filter = "semua" | "draft" | "produksi" | "scheduled" | "published";
 
-export function CalendarPreview({ role, teamSlug, theme, platform, month, today, gridStart, gridEnd, items, unscheduled, people, fixture = false }: {
+export function CalendarPreview({ role, teamSlug, theme, platform, month, today, gridStart, gridEnd, items, unscheduled, people, fixture = false, operational = false }: {
   role: Role; teamSlug?: string; theme: "light" | "dark"; platform: Platform; month: string; today: string;
-  gridStart: string; gridEnd: string; items: ContentItem[]; unscheduled: ContentItem[]; people: Person[]; fixture?: boolean;
+  gridStart: string; gridEnd: string; items: ContentItem[]; unscheduled: ContentItem[]; people: Person[]; fixture?: boolean; operational?:boolean;
 }) {
   const router = useRouter();
+  const writable=canOperateContent(operational,fixture,teamSlug,role);
+  const busy=useRef(false);
+  const [creating,setCreating]=useState(false);
+  const [notice,setNotice]=useState("");
+  const suffix=(fixture?"mode=fixture":writable?"mode=operasional":"")+(theme==="dark"?`${fixture||writable?"&":""}tema=gelap`:"");
+  async function createContent(){
+    const template=TEMPLATES.find(t=>t.platform===platform);
+    if(!writable||!template||busy.current||!window.confirm("Buat konten baru tanpa jadwal di database aktual?"))return;
+    busy.current=true;setCreating(true);setNotice("");
+    try{
+      const result=await createClient().from("content_items").insert({platform:template.platform,format:template.format,template:template.key,content:template.blocks,publish_at:null,title:"Tanpa judul"}).select("id").single();
+      if(result.error||!result.data)throw result.error??new Error("Konten tidak dikembalikan.");
+      router.push(`/preview-dashboard/scripts-v3/${result.data.id}?${suffix}`);
+    }catch(err){setNotice("Pembuatan belum dapat dikonfirmasi. "+pesanError(err)+" Muat ulang sebelum mencoba lagi.");}
+    finally{busy.current=false;setCreating(false);}
+  }
   const [view, setView] = useState<"kalender" | "tabel">("kalender");
   const [filter, setFilter] = useState<Filter>("semua");
   const [sort, setSort] = useState<"date" | "title">("date");
@@ -35,7 +54,7 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
   const days = useMemo(() => { const out: string[] = []; for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) out.push(d); return out; }, [gridStart, gridEnd]);
   const who = (id: string | null) => people.find((p) => p.id === id)?.nickname ?? "—";
   const monthLabel = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
-  const nav = (m: string, p = platform) => router.push(`/preview-dashboard/calendar-v3?p=${p}&m=${m}${fixture ? "&mode=fixture" : ""}${theme === "dark" ? "&tema=gelap" : ""}`);
+  const nav = (m: string, p = platform) => router.push(`/preview-dashboard/calendar-v3?p=${p}&m=${m}${suffix?"&"+suffix:""}`);
   const shift = (delta: number) => { const d = new Date(`${month}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + delta); nav(d.toISOString().slice(0, 7)); };
   const counts: { key: Filter; label: string; value: number }[] = [
     { key: "semua", label: "Total", value: all.length },
@@ -44,15 +63,16 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
     { key: "scheduled", label: "Terjadwal", value: all.filter((c) => category(c) === "scheduled").length },
     { key: "published", label: "Published", value: all.filter((c) => category(c) === "published").length },
   ];
-  const link = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : theme === "dark" ? "?tema=gelap" : ""}`;
+  const link = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${suffix?"?"+suffix:""}`;
   const item = (c: ContentItem) => <Link key={c.id} href={link(c)} className="s3-focus block rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 py-1.5 text-[12px] hover:border-[var(--s3-brand-border)]" title={c.title}>
     <span className="block truncate font-semibold">{c.title}</span><span className="flex items-center gap-1 text-[11px] text-[var(--s3-muted)]">{c.publish_at && localTime(c.publish_at)} <Pill tone={c.content_status === "published" ? "ok" : c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill></span>
   </Link>;
-  return <AppShell role={role} teamSlug={teamSlug} activeHref="/kalender" initialTheme={theme}>
-    <PageHeader title="Content Calendar" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
+  return <AppShell role={role} teamSlug={teamSlug} activeHref="/kalender" initialTheme={theme} dataFixture={fixture}>
+    <PageHeader title="Content Calendar" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : writable?"OPERASIONAL LOKAL":"PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
+    {writable&&<p className="text-[12px] text-[var(--s3-warn)]">Konten baru disimpan pada database terhubung; gunakan konten pengujian.</p>}{notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
     <div className="flex flex-wrap items-center gap-2">
       {PLATFORMS.map((p) => <Button key={p} variant={p === platform ? "primary" : "secondary"} size="sm" onClick={() => nav(month, p)}>{PLATFORM_LABEL[p]}</Button>)}
-      <Link href={`/preview-dashboard/scripts-v3${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : theme === "dark" ? "?tema=gelap" : ""}`} className="ml-auto text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Scripts →</Link>
+      <Link href={`/preview-dashboard/scripts-v3${suffix?"?"+suffix:""}`} className="ml-auto text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Scripts →</Link>{writable&&<Button size="sm" disabled={creating} onClick={createContent}>{creating?"Membuat…":"Tambah konten"}</Button>
     </div>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">{counts.map((x) => <button key={x.key} type="button" aria-pressed={filter === x.key} onClick={() => setFilter(filter === x.key ? "semua" : x.key)} className={`s3-focus s3-surface min-h-24 p-4 text-left ${filter === x.key ? "ring-2 ring-[var(--s3-brand)]" : ""}`}><span className="block text-[12px] text-[var(--s3-muted)]">{x.label}</span><strong className="s3-tnum text-[26px]">{x.value}</strong></button>)}</div>
     <section className="s3-surface p-4 sm:p-5">

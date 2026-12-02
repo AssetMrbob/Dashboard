@@ -1,0 +1,31 @@
+import {describe,it,expect} from "vitest";
+import {canOperateContent,canEditOperationalScript,validContentPlatform,validateContentLinks} from "@/lib/content-operational";
+describe("content operational guards",()=>{
+  it("blocks fixture/default and non-Sosmed operations",()=>{
+    expect(canOperateContent(true,false,"sosmed","member")).toBe(true);
+    expect(canOperateContent(true,false,undefined,"super_admin")).toBe(true);
+    expect(canOperateContent(true,true,"sosmed","leader")).toBe(false);
+    expect(canOperateContent(false,false,"sosmed","leader")).toBe(false);
+    expect(canOperateContent(true,false,"marketing","leader")).toBe(false);
+  });
+  it("limits editing to authorized actual script rows",()=>{
+    const me={id:"u",role:"member" as const,team_id:"s"};
+    const item={id:"actual",created_by:"u",pic_id:null,team_id:"s"};
+    expect(canEditOperationalScript(me,item)).toBe(true);
+    expect(canEditOperationalScript(me,{...item,id:"local:test"})).toBe(false);
+    expect(canEditOperationalScript(me,{...item,id:"fixture-test"})).toBe(false);
+    expect(canEditOperationalScript(me,{...item,created_by:"other"})).toBe(false);
+    expect(canEditOperationalScript({...me,role:"leader"},{...item,created_by:"other",team_id:"x"})).toBe(false);
+  });
+  it("rejects unsupported ad platform and accepts actual platforms",()=>{
+    expect(validContentPlatform("iklan")).toBe(false);
+    expect(validContentPlatform("instagram")).toBe(true);
+    expect(validContentPlatform("ig_story")).toBe(true);
+  });
+  it("requires real post URL for published and rejects unsafe links",()=>{
+    expect(validateContentLinks("instagram","published","","","")).toBeTruthy();
+    expect(validateContentLinks("instagram","published","https://www.instagram.com/reel/example/","","")).toBeNull();
+    expect(validateContentLinks("instagram",null,"","javascript:alert(1)","")).toBeTruthy();
+    expect(validateContentLinks("tiktok",null,"","","Bahan produksi")).toBeNull();
+  });
+});
