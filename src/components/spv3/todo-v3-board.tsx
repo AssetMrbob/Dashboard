@@ -42,6 +42,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
+import { canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { addDays, diffDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
@@ -500,6 +501,8 @@ export function TodoV3Board({
   // Pattern yang sama digunakan di todo-board.tsx original (line 89-93).
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
   useEffect(() => { setTodos(initial); }, [initial]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- server refresh replaces local queue
+  useEffect(() => { setPending(initialPending); }, [initialPending]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
   useEffect(() => { setRegOutputs(outputTypes); }, [outputTypes]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
@@ -512,8 +515,8 @@ export function TodoV3Board({
   }, [focusApproval]);
 
   const isOwn = target.id === me.id;
-  const writable = operational && !fixturePreview && !isLive;
-  const canEdit = writable && (isOwn || me.role !== "member");
+  const writable = canWriteTodoBoard(operational, fixturePreview, isLive);
+  const canEdit = writable && canEditTodoScope(me, target);
   const busyRef = useRef(false);
 
   const bawaan = useMemo(() => [...todos].sort(sortTodos), [todos]);
@@ -569,6 +572,16 @@ export function TodoV3Board({
     setNotice("");
     return true;
   }
+  async function carryOver() {
+    if (!isOwn || date !== today || !beginWrite(canEdit)) return;
+    try {
+      const { error } = await createClient().rpc("carry_over_todos", { p_user: me.id });
+      if (error) { setNotice("Sinkronisasi gagal. " + pesanError(error)); return; }
+      router.refresh();
+      setNotice("Sinkronisasi tugas sebelumnya berhasil.");
+    } catch (err) { setNotice("Sinkronisasi gagal. " + pesanError(err)); }
+    finally { busyRef.current = false; }
+  }
   async function add(title: string, focusAfter: React.RefObject<HTMLInputElement | null>) {
     const t = title.trim();
     if (!t || !beginWrite(canEdit)) return;
@@ -586,7 +599,7 @@ export function TodoV3Board({
       const { data, error } = await createClient().from("todos").update(changes).eq("id", id).eq("user_id", target.id).eq("date", date).select().single<Todo>();
       if (error || !data) { setNotice("Perubahan belum tersimpan. " + pesanError(error)); return; }
       setTodos(xs => xs.map(t => t.id === id ? data : t));
-      setPending(xs => xs.filter(x => x.id !== id || (data.done && data.approval === "menunggu")).map(x => x.id === id ? data : x));
+      setPending(xs => { const rest = xs.filter(x => x.id !== id); return me.role !== "member" && data.user_id !== me.id && data.done && data.approval === "menunggu" ? [...rest, data] : rest; });
     } catch (err) { setNotice("Perubahan belum tersimpan. " + pesanError(err)); }
     finally { busyRef.current = false; }
   }
@@ -601,7 +614,7 @@ export function TodoV3Board({
     finally { busyRef.current = false; }
   }
   async function decide(t: Todo, approval: "disetujui" | "ditolak") {
-    const allowed = me.role !== "member" && t.user_id !== me.id && members.some(m => m.id === t.user_id) && pendingRef.current.some(x => x.id === t.id);
+    const allowed = me.role !== "member" && t.user_id !== me.id && members.some(m => m.id === t.user_id && canEditTodoScope(me, m)) && pendingRef.current.some(x => x.id === t.id);
     if (!beginWrite(allowed)) return;
     try {
       const { data, error } = await createClient().from("todos").update({ approval }).eq("id", t.id).eq("user_id", t.user_id).eq("approval", "menunggu").eq("done", true).select().single<Todo>();
@@ -643,6 +656,7 @@ export function TodoV3Board({
         </div>
       )}
 
+      {writable && isOwn && date === today && <div className="flex justify-end"><button type="button" className="s3-focus rounded-lg border border-[var(--s3-border)] px-3 py-2 text-[12px] font-semibold hover:bg-[var(--s3-nested)]" onClick={carryOver}>Sinkron tugas sebelumnya</button></div>}
       {/* ── Notice toast ────────────────────────────────────────────────── */}
       <AnimatePresence>
         {notice && (
