@@ -27,6 +27,7 @@ export interface AppShellProps {
   banner?: React.ReactNode;
   isPreview?: boolean;
   focusMode?: boolean;
+  dataFixture?: boolean;
 }
 
 export function AppShell({
@@ -38,6 +39,7 @@ export function AppShell({
   banner,
   isPreview = true,
   focusMode = false,
+  dataFixture = false,
 }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -95,7 +97,7 @@ export function AppShell({
           destination += `?mode=fixture${value ? `&${key}=${encodeURIComponent(value)}` : ""}`;
         }
       } else if (isPreview && href === "/todo") {
-        destination = role === "member" || searchParams.get("mode") === "fixture" || pathname === "/preview-dashboard/todo-v3-fixture" || pathname === "/preview-dashboard/spv-v3"
+        destination = dataFixture || searchParams.get("mode") === "fixture" || pathname === "/preview-dashboard/todo-v3-fixture" || pathname === "/preview-dashboard/spv-v3"
           ? "/preview-dashboard/todo-v3-fixture"
           : "/preview-dashboard/todo-v3";
         const memberId = searchParams.get("u");
@@ -137,7 +139,7 @@ export function AppShell({
       }
       router.push(destination);
     },
-    [isPreview, pathname, role, router, searchParams, teamSlug, theme]
+    [isPreview, pathname, role, router, searchParams, teamSlug, theme, dataFixture]
   );
 
   const navGroups = React.useMemo(() => {
