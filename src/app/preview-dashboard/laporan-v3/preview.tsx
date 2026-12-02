@@ -19,13 +19,12 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatLongDate, formatTime, isWeekend } from "@/lib/date";
 import { hasProblem } from "@/lib/insight";
 import type { DailyReport, Profile, Team, Todo } from "@/lib/types";
-import type { TeamIssue } from "./issue-fixtures";
-import { TeamIssueReport } from "@/components/spv3/team-issue-report";
+import { TeamIssueUnavailable } from "@/components/spv3/team-issue-report";
 
 type TeamFilter = "all" | "sosmed" | "marketing";
 type Props = {
   me: Profile; teamSlug?: string; teams: Team[]; members: Profile[]; reports: DailyReport[];
-  todos: Todo[]; issues: TeamIssue[]; dates: string[]; today: string; showDesignRef: boolean;
+  todos: Todo[]; dates: string[]; today: string; showDesignRef: boolean;
   isPastDeadline: boolean; initialTheme: "light" | "dark";
 };
 
@@ -70,18 +69,16 @@ function ReadOnlyForm({ me, report, todos, showDesignRef }: { me: Profile; repor
       <Section title={`Snapshot To-do Hari Ini (${done}/${todos.length})`}><ul className="space-y-2">{todos.map((todo) => <li key={todo.id} className="s3-nested flex items-start gap-2 p-2.5 text-[13px]">{todo.done ? <Check className="mt-0.5 size-4 text-[var(--s3-action-text)]" /> : <Circle className="mt-0.5 size-4 text-[var(--s3-muted)]" />}<span className="flex-1">{todo.title}</span>{!todo.done && todo.progress > 0 && <span>{todo.progress}%</span>}</li>)}</ul></Section>
       <div className="grid gap-4 lg:grid-cols-2">{[["Catatan & Rencana Besok", report?.notes ?? ""], ["Problem & Kendala (Jika Ada)", report?.problems ?? ""]].map(([label, value]) => <label key={label} className="text-[13px] font-semibold">{label}<textarea readOnly value={value} rows={3} className="s3-focus mt-2 w-full resize-none rounded-xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-3 font-normal" /></label>)}</div>
       {showDesignRef && <label className="s3-nested flex items-center gap-2 p-3 text-[13px]"><Input type="checkbox" disabled checked={Boolean(report?.extras?.referensi_desain)} className="size-4" />Referensi desain hari ini sudah dikirim ke Leader</label>}
-      <div className="flex flex-wrap gap-2"><Button disabled><Send className="size-4" />{report ? "Simpan & Buka WhatsApp" : "Kirim Laporan & Buka WhatsApp"}</Button>{report && <><Button variant="secondary" disabled>Ubah Catatan Laporan</Button><Button variant="ghost" disabled>Buka WhatsApp Lagi</Button></>}</div>
-      <p className="text-[12px] text-[var(--s3-muted)]">{me.nickname}: form ini tidak menyimpan atau mengubah data.</p>
+      <div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><a href="/laporan"><Send className="size-4" />Buka laporan &amp; riwayat existing</a></Button></div>
+      <p className="text-[12px] text-[var(--s3-muted)]">{me.nickname}: form ini tidak menyimpan data. Halaman laporan existing menjalankan sinkronisasi tugas sesuai workflow lama.</p>
     </div>
   </details>;
 }
 
 function PreviewContent(props: Props) {
-  const { me, members, reports, issues, todos, teams, dates, today, showDesignRef, isPastDeadline } = props;
+  const { me, members, reports, todos, teams, dates, today, showDesignRef, isPastDeadline } = props;
   const { open } = useDetail();
   const [teamFilter, setTeamFilter] = React.useState<TeamFilter>("all");
-  const [issueTab, setIssueTab] = React.useState<"active" | "history">("active");
-  const [issuePage, setIssuePage] = React.useState(1);
   const [memberId, setMemberId] = React.useState<string | null>(null);
   const [date, setDate] = React.useState(today);
   const teamById = React.useMemo(() => new Map(teams.map((team) => [team.id, team.slug])), [teams]);
@@ -93,8 +90,6 @@ function PreviewContent(props: Props) {
   const feedReports = reports.filter((report) => filteredIds.has(report.user_id) && (!date || report.date === date));
   const missing = isWeekend(selectedDate) ? [] : filteredMembers.filter((member) => !selectedReports.some((report) => report.user_id === member.id));
   const neutralMissing = isWeekend(selectedDate) || (selectedDate === today && !isPastDeadline);
-  const visibleIssues = issues.filter((issue) => teamFilter === "all" || issue.teamSlug === teamFilter)
-    .sort((left, right) => Number(left.status === "Solved") - Number(right.status === "Solved"));
   const reportedTasks = selectedReports.flatMap((report) => Array.isArray(report.todo_summary) ? report.todo_summary : []);
   const finishedTasks = reportedTasks.filter((task) => task.done).length;
   const onTimeCount = selectedReports.filter((report) => report.on_time).length;
@@ -105,7 +100,7 @@ function PreviewContent(props: Props) {
   return <div className="flex min-w-0 flex-col gap-5 py-1">
     <PageHeader title="Team Report" date={formatLongDate(today)} indicator={<PreviewIndicator>PREVIEW READ-ONLY</PreviewIndicator>} />
     <div className="s3-surface flex flex-wrap items-center gap-3 p-3" aria-label="Filter laporan">
-      <Tabs value={teamFilter} onValueChange={(value) => { setTeamFilter(value as TeamFilter); setMemberId(null); setIssuePage(1); }}><TabsList aria-label="Filter tim"><TabsTrigger value="all">Semua Tim</TabsTrigger><TabsTrigger value="sosmed" disabled={me.role !== "super_admin" && props.teamSlug !== "sosmed"}>Sosmed</TabsTrigger><TabsTrigger value="marketing" disabled={me.role !== "super_admin" && props.teamSlug !== "marketing"}>Marketing</TabsTrigger></TabsList></Tabs>
+      <Tabs value={teamFilter} onValueChange={(value) => { setTeamFilter(value as TeamFilter); setMemberId(null); }}><TabsList aria-label="Filter tim"><TabsTrigger value="all">Semua Tim</TabsTrigger><TabsTrigger value="sosmed" disabled={me.role !== "super_admin" && props.teamSlug !== "sosmed"}>Sosmed</TabsTrigger><TabsTrigger value="marketing" disabled={me.role !== "super_admin" && props.teamSlug !== "marketing"}>Marketing</TabsTrigger></TabsList></Tabs>
       <label className="flex items-center gap-2 text-[12px] font-semibold text-[var(--s3-muted)]">Tanggal <Input type="date" value={date} min={dates[0]} max={today} onChange={(event) => setDate(event.target.value)} className="w-[160px]" /></label>
       {date && <Button variant="ghost" size="sm" onClick={() => setDate("")}>Semua tanggal</Button>}
       <MemberPicker value={memberId} onChange={setMemberId} membersList={teamMembers} />
@@ -133,7 +128,7 @@ function PreviewContent(props: Props) {
       </Card>
     </div>
     {me.fills_daily && <ReadOnlyForm me={me} report={ownReport} todos={todos} showDesignRef={showDesignRef} />}
-    {me.role !== "member" && <TeamIssueReport issues={visibleIssues} issueTab={issueTab} issuePage={issuePage} onTabChange={setIssueTab} onPageChange={setIssuePage} />}
+    {me.role !== "member" && <TeamIssueUnavailable />}
     <section id="laporan-anggota" className="space-y-3"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-bold">Laporan anggota</h2><span className="text-[12px] text-[var(--s3-muted)]">{feedReports.length} laporan · {date ? formatLongDate(date) : "14 hari terakhir"}</span></div><div className="flex flex-col gap-3">{feedReports.map((report) => { const member = members.find((item) => item.id === report.user_id); return member ? <ReportCard key={report.id} report={report} member={member} onDetail={() => open({ kind: "report", userId: report.user_id, date: report.date })} /> : null; })}</div>{!feedReports.length && <div className="s3-surface p-5 text-[13px] text-[var(--s3-muted)]">Tidak ada laporan pada pilihan tanggal, tim, dan anggota ini.</div>}</section>
     <section id="belum-lapor" className="space-y-3"><h2 className="text-[17px] font-bold">{neutralMissing ? "Menunggu laporan" : "Anggota belum lapor"} · {formatLongDate(selectedDate)}</h2><div className="s3-surface p-4 text-[13px]">{missing.length ? <ul className="flex flex-wrap gap-x-5 gap-y-2">{missing.map((member) => <li key={member.id} className="flex items-center gap-2"><Avatar name={member.nickname} src={member.avatar_url} size={26} /><span>{member.nickname}</span></li>)}</ul> : <p className="text-[var(--s3-muted)]">{isWeekend(selectedDate) ? "Akhir pekan: tidak ada kewajiban laporan." : filteredMembers.length ? "Semua anggota pada filter ini sudah lapor." : "Tidak ada anggota pada filter ini."}</p>}</div></section>
     <DetailHost />
