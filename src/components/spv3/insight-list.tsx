@@ -2,15 +2,16 @@
 
 import { useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { Zap, ChevronRight, Target } from "lucide-react";
+import { Zap, ChevronRight, Target, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 export type InsightEntry={title:string;summary:string;context:string;finding:string;action:string;actions?:string[];success?:string;limits?:string;post?:{id:string;title:string;thumb?:string|null;format?:string;url?:string|null;fallbackThumb?:string|null};comparison?:{label:string;value:number;display:string}[];comparisonLabel?:string;strategy?:{label:string;from:number;to:number}[];metrics?:{label:string;value:string;status?:"positif"|"perhatian"|"netral"}[];tone?:"ok"|"warn"|"bad"|"brand"};
 /** Narrative on page, compact analytical tabs with no nested card borders in the dialog. */
-export function InsightList({items,period,narrative,title="Insight Performa",dialogClassName,renderPost,showExperiment=true,className}:{items:InsightEntry[];period?:string;narrative:string;title?:string;dialogClassName?:string;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;showExperiment?:boolean;className?:string}) {
+export function InsightList({items,period,narrative,title="Insight Performa",dialogClassName,renderPost,showExperiment=true,className,deepInsightPreview=false}:{items:InsightEntry[];period?:string;narrative:string;title?:string;dialogClassName?:string;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;showExperiment?:boolean;className?:string;deepInsightPreview?:boolean}) {
   const [open,setOpen]=useState(false);
+  const [deepMode,setDeepMode]=useState(false);
   const [selected,setSelected]=useState(0);
   const item=items[Math.min(selected,Math.max(0,items.length-1))];
   const colors=["var(--s3-brand)","var(--s3-social-purple, #9B82EF)","var(--s3-ok)","var(--s3-warn)","var(--s3-muted)"];
@@ -22,13 +23,15 @@ export function InsightList({items,period,narrative,title="Insight Performa",dia
     <Card className={clsx("min-w-0 space-y-2.5 p-3 sm:p-4",className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2"><Zap className="size-5 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[16px] font-bold">Insight</h3></div>
-        <Button type="button" variant="ghost" size="sm" onClick={()=>{setSelected(0);setOpen(true);}} disabled={!items.length}>Detail analisis <ChevronRight className="size-4 shrink-0"/></Button>
+        <Button type="button" variant="ghost" size="sm" onClick={()=>{setDeepMode(false);setSelected(0);setOpen(true);}} disabled={!items.length}>Detail analisis <ChevronRight className="size-4 shrink-0"/></Button>
       </div>
       <p className="text-[13px] leading-relaxed text-[var(--s3-text)] sm:text-[14px]">{narrative}</p>
+      {deepInsightPreview&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] text-[var(--s3-muted)]">Smart Insight · Data dan aturan</span><Button size="sm" type="button" disabled={!items.length} onClick={()=>{setDeepMode(true);setSelected(0);setOpen(true);}}><Sparkles className="size-4"/>Deep Insight</Button></div>}
     </Card>
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent open={open} title={title} description={period??"Analisis periode terpilih"} size="xl" className={dialogClassName}>
+      <DialogContent open={open} title={deepMode?"Deep Insight — Simulasi":title} description={period??"Analisis periode terpilih"} size="xl" className={dialogClassName}>
         {item&&<div className="min-w-0 space-y-4">
+          {deepMode&&<p role="status" className="rounded-xl bg-[var(--s3-nested)] px-4 py-3 text-[13px] text-[var(--s3-muted)]">Uji tampilan menggunakan insight deterministik dari data periode terpilih. Belum ada analisis AI aktual, panggilan API, atau biaya. Angka dan rekomendasi di bawah tetap berasal dari sistem existing.</p>}
           <div className="rounded-xl bg-[var(--s3-nested)] px-4 py-3">
             <div className="flex items-start gap-2"><Zap className="mt-0.5 size-5 shrink-0 text-[var(--s3-action-text)]"/><div className="min-w-0"><h4 className="text-[15px] font-bold leading-snug">{item.title}</h4><p className="mt-1 text-[13px] leading-relaxed text-[var(--s3-muted)]">{narrative}</p></div></div>
           </div>
