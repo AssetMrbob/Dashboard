@@ -1,0 +1,65 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Radar, RefreshCw, Sparkles, ChevronDown, ExternalLink, Bookmark, Lightbulb, CircleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
+import type { RadarResult } from "@/lib/trend-radar-contract";
+import { runTrendRadar } from "./actions";
+
+const tabs=[{key:"all",label:"Semua"},{key:"viral",label:"Viral"},{key:"moment",label:"Moments"},{key:"other",label:"Lainnya"},{key:"saved",label:"Disimpan"}] as const;
+type Filter=typeof tabs[number]["key"];
+const dateFormat=new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+export function TrendRadarPreview({enabled,aiEnabled}:{enabled:boolean;aiEnabled:boolean}){
+  const [filter,setFilter]=useState<Filter>("all");
+  const [result,setResult]=useState<Extract<RadarResult,{ok:true}>|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [saved,setSaved]=useState<string[]>([]);
+  const running=useRef(false);
+  const items=result?.items??[];
+  const visible=items.filter(i=>filter==="all"||filter===i.kind||(filter==="saved"&&saved.includes(i.id)));
+  async function scan(ai:boolean){
+    if(running.current||!enabled)return;
+    running.current=true;setBusy(true);setError("");
+    try{
+      const next=await runTrendRadar(ai);
+      if(next.ok)setResult(next);else setError(next.error);
+    }catch{setError("Scan gagal. Coba lagi.");}
+    finally{running.current=false;setBusy(false);}
+  }
+  return <div className="min-w-0 space-y-3 pb-3">
+    <PageHeader title="Trend Radar" indicator={<PreviewIndicator>PRATINJAU</PreviewIndicator>} action={<div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" size="sm" disabled={!enabled||busy} onClick={()=>scan(false)}><RefreshCw className={busy?"size-4 animate-spin":"size-4"}/>{busy?"Memindai…":"Scan tren"}</Button><Button type="button" size="sm" disabled={!aiEnabled||busy} onClick={()=>scan(true)}><Sparkles className="size-4"/>Scan + adaptasi AI</Button></div>}/>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12px] text-[var(--s3-muted)]"><span>Indonesia · Social Media & Internet Culture</span><span>{result?"Scan: "+dateFormat.format(new Date(result.scannedAt))+" WIB":"Belum ada scan"}</span></div>
+    <div className="s3-surface grid grid-cols-3 divide-x divide-[var(--s3-border)] p-3">
+      {[{name:"Kandidat viral",count:items.filter(i=>i.kind==="viral").length},{name:"Moments",count:items.filter(i=>i.kind==="moment").length},{name:"Disimpan",count:items.filter(i=>saved.includes(i.id)).length}].map(m=><div key={m.name} className="min-w-0 px-1 text-center"><p className="text-[11px] text-[var(--s3-muted)] sm:text-[12px]">{m.name}</p><strong className="s3-tnum text-[26px] font-semibold leading-tight text-[var(--s3-action-text)]">{result?m.count:"—"}</strong></div>)}
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Filter tren">{tabs.map(t=><button key={t.key} type="button" aria-pressed={filter===t.key} onClick={()=>setFilter(t.key)} className={"s3-focus rounded-lg px-3 py-2 text-[13px] font-medium "+(filter===t.key?"bg-[var(--s3-soft)] text-[var(--s3-action-text)]":"text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]")}>{t.label}</button>)}</div>
+      <span className="text-[11px] text-[var(--s3-muted)]">48 jam · Moments 7 hari</span>
+    </div>
+    {error&&<div role="alert" className="s3-surface flex items-center gap-2 p-3 text-[13px] text-[var(--s3-warn)]"><CircleAlert className="size-4 shrink-0"/>{error}</div>}
+    {result?.warnings.map(w=><p key={w} className="text-[12px] text-[var(--s3-warn)]">{w}</p>)}
+    {!result&&<div className="s3-surface flex flex-col items-center gap-2 p-6 text-center"><Radar className="size-9 text-[var(--s3-action-text)]"/><h2 className="text-[16px] font-semibold">Temukan tren terbaru</h2><p className="text-[13px] text-[var(--s3-muted)]">{enabled?"Klik Scan tren untuk membaca sumber publik Indonesia.":"Pemindaian hanya tersedia di localhost."}</p></div>}
+    {result&&<div className="flex flex-wrap justify-between gap-2 text-[12px] text-[var(--s3-muted)]"><span>{visible.length} kandidat · perlu review kreator</span><span>{result.aiStatus}</span></div>}
+    {result&&!visible.length&&<div className="s3-surface p-4 text-center text-[13px] text-[var(--s3-muted)]">Belum ada kandidat pada filter ini.</div>}
+    {visible.map(item=>{
+      const idea=result?.ideas.find(i=>i.id===item.id);
+      const bookmarked=saved.includes(item.id);
+      return <details key={item.id} className="s3-surface group min-w-0 overflow-hidden">
+        <summary className="s3-focus flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span className="s3-nested grid size-10 shrink-0 place-items-center"><Radar className="size-5 text-[var(--s3-action-text)]"/></span>
+          <span className="min-w-0 flex-1"><strong className="block break-words text-[15px] font-semibold">{item.title}</strong><span className="block text-[11px] text-[var(--s3-muted)]">{item.source} · {dateFormat.format(new Date(item.publishedAt))} WIB</span></span>
+          <ChevronDown className="size-4 shrink-0 text-[var(--s3-muted)] transition-transform group-open:rotate-180"/>
+        </summary>
+        <div className="space-y-3 border-t border-[var(--s3-border)] p-3">
+          <div className="s3-nested flex flex-wrap items-center justify-between gap-2 p-3 text-[12px]"><span>{item.kind==="viral"?"Kandidat tren konten":item.kind==="moment"?"Momentum aktual":"Topik publik"}</span><span className="text-[var(--s3-muted)]">{item.signal}</span></div>
+          {idea?<><div className="s3-nested space-y-2 p-3"><h3 className="flex items-center gap-2 text-[14px] font-semibold"><Lightbulb className="size-4 text-[var(--s3-action-text)]"/>Adaptasi Mr.BOB</h3><p className="text-[13px]">{idea.idea}</p><div className="border-t border-[var(--s3-border)] pt-2"><p className="text-[11px] text-[var(--s3-muted)]">Hook</p><p className="text-[13px] font-medium">{idea.hook}</p></div></div><div className="s3-nested space-y-1 p-3 text-[13px]"><p className="font-semibold">Arahan produksi</p><p>{idea.editing}</p><p className="text-[12px] text-[var(--s3-muted)]">{idea.format} · {idea.pic}</p></div></>:<p className="text-[12px] text-[var(--s3-muted)]">Belum ada adaptasi AI untuk kandidat ini. Periksa sumber dan cari referensi video asli sebelum produksi.</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2"><a href={item.url} target="_blank" rel="noopener noreferrer" className="s3-focus inline-flex items-center gap-1 text-[13px] font-medium text-[var(--s3-action-text)]">Buka sumber <ExternalLink className="size-3.5"/></a><Button type="button" variant="secondary" size="sm" onClick={()=>setSaved(old=>bookmarked?old.filter(id=>id!==item.id):[...old,item.id])}><Bookmark className={"size-4 "+(bookmarked?"fill-current":"")}/>{bookmarked?"Disimpan":"Simpan kandidat"}</Button></div>
+        </div>
+      </details>;
+    })}
+    <div className="s3-surface flex flex-wrap gap-x-4 gap-y-2 p-3 text-[12px]"><span className="text-[var(--s3-muted)]">Cek sumber langsung</span><a href="https://trends.google.com/trending?geo=ID" target="_blank" rel="noopener noreferrer" className="text-[var(--s3-action-text)]">Google Trends</a><a href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/pc/en" target="_blank" rel="noopener noreferrer" className="text-[var(--s3-action-text)]">TikTok Creative Center</a><a href="https://www.instagram.com/reels/" target="_blank" rel="noopener noreferrer" className="text-[var(--s3-action-text)]">Instagram Reels</a></div>
+    <details className="px-1 text-[11px] text-[var(--s3-muted)]"><summary className="cursor-pointer">Cakupan & batasan</summary><p className="mt-2">Scan manual memakai Google Trends RSS dan pencarian Google News RSS. Judul berita adalah kandidat, bukan bukti tren sosial atau jadwal resmi; tidak ada akses langsung Reels/TikTok, referensi video asli, monitoring otomatis, notifikasi, atau riwayat tersimpan lintas sesi. AI opsional hanya membaca judul publik, bukan video atau data internal. Batas lokal: 12 scan dan 3 adaptasi AI per hari WIB; bukan jaminan biaya nol. Simpan berlaku selama halaman terbuka. Verifikasi sumber resmi untuk pendaftaran, deadline, dan informasi sensitif.</p></details>
+  </div>;
+}
