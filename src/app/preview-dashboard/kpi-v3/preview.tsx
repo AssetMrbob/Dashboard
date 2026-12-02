@@ -176,7 +176,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     setReject(null); setReason(""); setMessage("Validasi simulasi — database tidak berubah.");
   };
   return (
-    <AppShell role={actingRole} teamSlug={myTeam?.slug} activeHref={fromValidation ? "/validasi" : "/target-kpi"} initialTheme={initialTheme} dataFixture={fixture}>
+    <AppShell role={actingRole} teamSlug={myTeam?.slug} activeHref={fromValidation ? "/validasi" : actingRole==="member"?"/target-kpi":"/scorecard"} initialTheme={initialTheme} dataFixture={fixture}>
       {operational && <p className="s3-nested p-3 text-[12px] text-[var(--s3-warn)]">{writable?"Aksi disimpan ke database terhubung. Gunakan indikator pengujian yang disepakati.":"Hanya periode berjalan yang dapat diubah pada mode ini."}</p>}
       {fromValidation && <div><Button variant="ghost" size="sm" onClick={() => { const params = new URLSearchParams({p: period?.id ?? ""}); if (operational) params.set("mode","operasional"); if (document.documentElement.dataset.spv3 === "dark") params.set("tema","gelap"); if (busy.current || (dirtyCount && !window.confirm("Buang perubahan yang belum disimpan?"))) return; router.push(`/preview-dashboard/kpi-management-v3?${params}`); }}><ArrowLeft className="size-4"/>Antrean validasi</Button></div>}
       <PageHeader title="KPI" date={period ? periodLabel(period) : undefined} indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : writable ? "OPERASIONAL LOKAL" : operational ? "PERIODE TERKUNCI" : "DATA AKTUAL · SIMULASI"}</PreviewIndicator>} action={<>

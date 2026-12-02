@@ -21,7 +21,7 @@ export default async function TodoV3FixturePage({
   const data = loadStaffFixture(u || "m-a");
 
   return (
-    <AppShell role="member" teamSlug={data.team?.slug} activeHref="/todo" initialTheme={tema === "gelap" ? "dark" : "light"}>
+    <AppShell dataFixture role="member" teamSlug={data.team?.slug} activeHref="/todo" initialTheme={tema === "gelap" ? "dark" : "light"}>
       <div className="w-full min-w-0 py-5">
         <div className="mb-6"><PageHeader title="To-do List" date={formatLongDate(data.today)} indicator={<PreviewIndicator>DATA CONTOH</PreviewIndicator>} /></div>
         <TodoV3Board

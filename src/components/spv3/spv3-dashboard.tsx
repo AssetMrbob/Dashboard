@@ -173,7 +173,7 @@ function Overview() {
 export function Spv3Dashboard({ initialTheme = "light" }: { initialTheme?: "light" | "dark" }) {
   return (
     <DetailProvider>
-      <AppShell role="super_admin" activeHref="/preview-dashboard/spv-v3" initialTheme={initialTheme}>
+      <AppShell dataFixture role="super_admin" activeHref="/preview-dashboard/spv-v3" initialTheme={initialTheme}>
         <Overview />
         <DetailHost />
       </AppShell>

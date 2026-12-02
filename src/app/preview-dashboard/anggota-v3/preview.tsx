@@ -81,8 +81,9 @@ function MemberAccountForm({member:m,teams}:{member:DirectoryMember;teams:Team[]
 
 function MemberDetail({member:m,isAdmin,periodLabel,periodId,workday,pastDeadline,operational,teams}:{member:DirectoryMember;isAdmin:boolean;periodLabel:string|null;periodId?:string;workday:boolean;pastDeadline:boolean;operational:boolean;teams:Team[]}){
   const s=m.stat,report=s?.todayReport;
-  const kpiHref="/preview-dashboard/kpi-v3?u="+encodeURIComponent(m.id)+(periodId?"&p="+encodeURIComponent(periodId):"");
-  const todoHref="/preview-dashboard/todo-v3?u="+encodeURIComponent(m.id);
+  const suffix=operational?"&mode=operasional":"";
+  const kpiHref="/preview-dashboard/kpi-v3?u="+encodeURIComponent(m.id)+(periodId?"&p="+encodeURIComponent(periodId):"")+suffix;
+  const todoHref="/preview-dashboard/todo-v3?u="+encodeURIComponent(m.id)+suffix;
   const score=m.score!==null&&Number.isFinite(m.score)?m.score:null;
   const canOpen=m.active&&m.role!=="super_admin";
   const reportText=!m.fillsDaily?"Tidak wajib lapor":!m.active?"Akun nonaktif":report?formatTime(report.submitted_at)+" WIB · "+(report.on_time?"Tepat waktu":"Terlambat"):!s?"—":!workday?"Di luar hari kerja":pastDeadline?"Belum lapor":"Menunggu laporan";
@@ -114,8 +115,8 @@ function MemberDetail({member:m,isAdmin,periodLabel,periodId,workday,pastDeadlin
       </TabsContent>
       <TabsContent value="aktivitas" className="mt-2 space-y-2">
         {canOpen&&<RouteRow href={todoHref} label="Buka to-do anggota" icon={ListTodo}/>}
-        <RouteRow href="/preview-dashboard/laporan-v3" label="Buka modul laporan tim" icon={CalendarDays}/>
-        <RouteRow href="/preview-dashboard/qc-v3" label="Buka modul Output & QC" icon={ShieldCheck}/>
+        <RouteRow href={"/preview-dashboard/laporan-v3"+(operational?"?mode=operasional":"")} label="Buka modul laporan tim" icon={CalendarDays}/>
+        <RouteRow href={"/preview-dashboard/qc-v3"+(operational?"?mode=operasional":"")} label="Buka modul Output & QC" icon={ShieldCheck}/>
         {report&&<div className="s3-nested space-y-2 p-3 text-[13px]"><h3 className="font-semibold">Laporan hari ini</h3><span className="text-[12px] text-[var(--s3-muted)]">{formatTime(report.submitted_at)} WIB</span>
           {report.todo_summary?.length? <ul className="space-y-1">{report.todo_summary.map((t,i)=><li key={i} className="flex items-baseline gap-2"><span className="shrink-0 text-[var(--s3-muted)]">{t.done?"✓":"○"}</span><span className="min-w-0 break-words">{t.title}</span></li>)}</ul>:null}
           {report.notes&&<div><h4 className="font-medium">Catatan</h4><p className="whitespace-pre-wrap break-words text-[var(--s3-muted)]">{report.notes}</p></div>}
