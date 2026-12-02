@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Search, Clock, CircleCheck, CircleX, ChevronRight, Pencil, Plus, Trash2, Copy } from "lucide-react";
+import { CalendarDays, Search, ChevronRight, Pencil, Plus, Trash2, Copy } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { Card, CardTitle } from "@/components/ui/card";
-import { InsightList, type InsightEntry } from "@/components/spv3/insight-list";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -15,7 +14,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { skorIndikator } from "@/lib/skor";
 import { formatDate, workdaysBetween } from "@/lib/date";
-import { kpiTargetSummary, kpiTargetInsights } from "@/lib/insight";
+import { kpiTargetSummary } from "@/lib/insight";
 import type { KpiIndicator, KpiStatus, KpiSource, Profile, Period } from "@/lib/types";
 
 export type QueueRow = { id: string; indicatorId: string; userId: string; periodId: string; name: string; avatar: string | null; indicator: string; target: number; actual: number; weight: number; direction: "max" | "min"; unit: string; status: KpiStatus; canReview: boolean };
@@ -23,9 +22,9 @@ type Tab = "validation" | "target";
 type FilterStatus = "all" | "diajukan" | "valid" | "ditolak";
 type TargetRow = Omit<KpiIndicator, "id" | "user_id" | "period_id"> & { key: string };
 const statusItems = [
-  { value: "diajukan", label: "Menunggu", color: "var(--s3-warn)", icon: Clock },
-  { value: "valid", label: "Valid", color: "var(--s3-ok)", icon: CircleCheck },
-  { value: "ditolak", label: "Ditolak", color: "var(--s3-bad)", icon: CircleX },
+  { value: "diajukan", label: "Menunggu", color: "var(--s3-warn)" },
+  { value: "valid", label: "Valid", color: "var(--s3-ok)" },
+  { value: "ditolak", label: "Ditolak", color: "var(--s3-bad)" },
 ] as const;
 const sources: Record<KpiSource, string> = { otomatis:"Otomatis", semi_otomatis:"Semi-otomatis", manual:"Manual", dikosongkan:"Dikosongkan" };
 const fmt = (n: number) => Number.isFinite(n) ? n.toLocaleString("id-ID", { maximumFractionDigits: 2 }) : "—";
@@ -51,33 +50,6 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
   const scope = queue.filter(r=>(member==="all"||r.userId===member) && (r.name+" "+r.indicator).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const filtered = scope.filter(r=>status==="all"||r.status===status);
   const summary = kpiTargetSummary(rows,period,today,workdaysBetween);
-  const insights = kpiTargetInsights(summary,user.nickname);
-  const narrative = insights.map(i=>i.text).join(" ");
-  const limits = "Ringkasan konfigurasi target, bukan capaian aktual anggota. Perubahan draft belum tersimpan.";
-  const targetInsights: InsightEntry[] = summary.n ? [
-    {
-      title: summary.totalWeight===100?"Bobot KPI sesuai":"Bobot KPI perlu diperiksa",
-      context:"Bobot", summary:insights.map(i=>i.text).join(" "),
-      finding:"Total bobot "+fmt(summary.totalWeight)+"% dari "+summary.n+" indikator. Total bobot harus 100%.",
-      action:summary.totalWeight===100?"Pertahankan distribusi bobot saat memperbarui indikator.":"Sesuaikan bobot indikator sampai total tepat 100%.",
-      metrics:[{label:"Total bobot",value:fmt(summary.totalWeight)+"%",status:summary.totalWeight===100?"positif":"perhatian"},{label:"Indikator",value:fmt(summary.n)}],
-      limits,
-    },
-    {
-      title:"Sumber perhitungan KPI", context:"Sumber", summary:summary.auto+" otomatis atau semi-otomatis; "+summary.manual+" manual.",
-      finding:"Bobot indikator otomatis dan semi-otomatis mencakup "+fmt(summary.autoPct)+"% dari total bobot.",
-      action:summary.manual?"Siapkan bukti realisasi untuk indikator manual sesuai aturan masing-masing.":"Pastikan sumber data otomatis tersedia sesuai aturan indikator.",
-      metrics:[{label:"Otomatis / semi-otomatis",value:fmt(summary.auto)},{label:"Manual",value:fmt(summary.manual)},{label:"Dikosongkan",value:fmt(summary.kosong)},{label:"Bobot otomatis",value:fmt(summary.autoPct)+"%"}],
-      limits,
-    },
-    {
-      title:summary.noTarget.length?"Target belum lengkap":"Kesiapan periode",
-      context:"Periode",summary:summary.total?fmt(summary.left)+" hari kerja tersisa.":"Periode belum tersedia.",
-      finding:summary.noTarget.length?"Indikator belum memiliki target: "+summary.noTarget.map(i=>i.name).join(", ")+".":"Tidak ada indikator Max aktif tanpa target positif.",
-      action:summary.noTarget.length?"Lengkapi target sesuai definisi dan aturan KPI existing.":summary.left===0?"Tinjau konfigurasi periode berikutnya.":"Pantau pengajuan realisasi sebelum periode berakhir.",
-      metrics:[{label:"Sisa hari kerja",value:summary.total?fmt(summary.left):"—"},{label:"Target belum lengkap",value:fmt(summary.noTarget.length)}],limits,
-    },
-  ] : [];
   const themeParam = (params:URLSearchParams) => {if(document.documentElement.dataset.spv3==="dark")params.set("tema","gelap");return params;};
   const navigate = (next:Tab, u=user.id, p=period?.id??"") => router.push("/preview-dashboard/kpi-management-v3?"+themeParam(new URLSearchParams({tab:next,u,p})).toString());
   const review = (r:QueueRow) => router.push("/preview-dashboard/kpi-v3?"+themeParam(new URLSearchParams({u:r.userId,p:r.periodId,review:r.indicatorId,from:"validation"})).toString());
@@ -89,21 +61,11 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
     if(new Set(names).size!==names.length)return setMessage("Ada nama indikator yang dobel.");
     setSaved(rows.map(r=>({...r})));setEditing(false);setMessage("Perubahan simulasi — database tidak berubah.");
   };
-  const targetMetrics = [
-    { label:"Total bobot", value:fmt(summary.totalWeight)+"%", sub:summary.n+" indikator", color:summary.totalWeight===100?"var(--s3-ok)":"var(--s3-bad)" },
-    { label:"Dihitung otomatis", value:fmt(summary.autoPct)+"%", sub:summary.manual+" manual", color:"var(--s3-action-text)" },
-    { label:"Sisa hari kerja", value:summary.total?fmt(summary.left):"—", sub:summary.total?"dari "+summary.total+" hari":"Periode belum dipilih", color:"var(--s3-text)" },
-  ];
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/validasi" initialTheme={initialTheme}>
     <PageHeader title={tab==="validation"?"KPI Validation":"Target KPI"} indicator={<PreviewIndicator>PRATINJAU · SIMULASI</PreviewIndicator>} action={periods.length>0&&<div className="flex items-center gap-2"><CalendarDays className="size-4 shrink-0 text-[var(--s3-muted)]"/><Filter label="Periode" value={period?.id??periods[0].id} options={periods.map(p=>({value:p.id,label:periodLabel(p)}))} onChange={p=>navigate(tab,user.id,p)}/></div>}/>
     <Tabs value={tab} onValueChange={v=>navigate(v==="target"?"target":"validation")} className="min-w-0">
       <TabsList className="w-fit gap-1 p-1"><TabsTrigger value="validation" className="h-8 px-3 text-[13px] font-medium">Validasi KPI</TabsTrigger><TabsTrigger value="target" className="h-8 px-3 text-[13px] font-medium">Pengaturan Target</TabsTrigger></TabsList>
       <TabsContent value="validation" className="mt-3 space-y-3">
-        <Card className="min-w-0 p-3">
-          <div className="grid grid-cols-3 divide-x divide-[var(--s3-border)]">
-            {statusItems.map(m=>{const Icon=m.icon;const selected=status===m.value;return <div key={m.value} className="min-w-0 px-1"><button type="button" aria-pressed={selected} onClick={()=>setStatus(selected?"all":m.value)} className={`s3-focus flex min-h-[72px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-2 transition-colors hover:bg-[var(--s3-nested)] ${selected?"bg-[var(--s3-nested)]":""}`}><span className="flex items-center justify-center gap-1.5 text-[12px] font-medium leading-tight text-[var(--s3-muted)]"><Icon className="size-3.5 shrink-0" style={{color:m.color}}/>{m.label}</span><strong className="s3-tnum text-[30px] font-semibold leading-none tracking-tight sm:text-[32px]" style={{color:m.color}}>{scope.filter(r=>r.status===m.value).length}</strong></button></div>;})}
-          </div>
-        </Card>
         <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
           <div className="relative min-w-0 flex-1 basis-full sm:basis-48"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]"/><Input aria-label="Cari anggota atau indikator" value={query} placeholder="Cari anggota atau indikator..." className="h-10 pl-9" onChange={e=>setQuery(e.target.value)}/></div>
           <div className="min-w-0 flex-1 basis-[130px] md:flex-none md:w-44"><Filter label="Filter anggota" value={member} onChange={setMember} options={[{value:"all",label:"Semua anggota"},...members.map(m=>({value:m.id,label:m.nickname}))]}/></div>
@@ -122,14 +84,6 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
       </TabsContent>
       <TabsContent value="target" className="mt-3 space-y-3">
         <div className="flex flex-wrap items-center gap-2"><div className="w-full sm:w-48"><Filter label="Anggota" value={user.id} onChange={u=>navigate("target",u)} options={members.map(m=>({value:m.id,label:m.nickname}))}/></div></div>
-        <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-2">
-          <Card className="flex min-w-0 items-center p-3 sm:p-4">
-            <div className="grid w-full min-w-0 grid-cols-3 divide-x divide-[var(--s3-border)]">
-              {targetMetrics.map(m=><div key={m.label} className="flex min-w-0 flex-col items-center justify-center gap-1.5 px-1.5 py-2 text-center"><span className="text-[12px] font-medium leading-tight text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum text-[25px] font-semibold leading-none tracking-tight sm:text-[30px]" style={{color:m.color}}>{m.value}</strong><span className="text-[11px] leading-tight text-[var(--s3-muted)]">{m.sub}</span></div>)}
-            </div>
-          </Card>
-          <InsightList items={targetInsights} period={period?periodLabel(period):undefined} narrative={narrative} title="Insight Target KPI" showExperiment={false} className="h-full"/>
-        </div>
         <Card className="min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"><div className="flex items-center gap-2"><Avatar name={user.nickname} src={user.avatar_url} size={34}/><div><CardTitle className="text-[14px]">{user.nickname}</CardTitle><p className="text-[12px] text-[var(--s3-muted)]">{user.job_title}</p></div></div>{canEdit&&period&&!editing&&<Button size="sm" variant="secondary" onClick={()=>{setMessage("");setEditing(true)}}><Pencil className="size-3.5"/>Ubah target</Button>}</div>
           <div className="max-w-full overflow-x-auto" tabIndex={0} aria-label="Tabel target KPI">
@@ -138,7 +92,7 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
             <tfoot className="border-t border-[var(--s3-border)] bg-[var(--s3-nested)]"><tr><TableCell className="pl-4 font-semibold">Total bobot</TableCell><TableCell className="text-center font-semibold" style={{color:summary.totalWeight===100?"var(--s3-ok)":"var(--s3-bad)"}}>{fmt(summary.totalWeight)}%</TableCell><TableCell colSpan={editing?3:2}/></tr></tfoot></table>
           </div>
           {!rows.length&&<p className="p-5 text-center text-[13px] text-[var(--s3-muted)]">Belum ada target pada periode ini.</p>}
-          {canEdit&&period&&<div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          {canEdit&&period&&(editing||(!rows.length&&previousTargets.length>0))&&<div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <div className="flex flex-wrap gap-2">{editing&&<Button size="sm" variant="secondary" onClick={()=>setRows(old=>[...old,{key:crypto.randomUUID(),sort_order:old.length+1,name:"",weight:0,target:0,unit:"angka",direction:"max",source:"manual",rule:""}])}><Plus className="size-4"/>Tambah indikator</Button>}{!rows.length&&previousTargets.length>0&&<Button variant="secondary" size="sm" onClick={()=>{setRows(makeRows(previousTargets).map(r=>({...r,key:crypto.randomUUID()})));setEditing(true)}}><Copy className="size-3.5"/>Salin periode sebelumnya</Button>}</div>
             {editing&&<div className="flex gap-2"><Button size="sm" variant="secondary" onClick={()=>{setRows(saved.map(r=>({...r})));setEditing(false);setMessage("")}}>Batal</Button><Button size="sm" disabled={rows.reduce((s,r)=>s+Number(r.weight),0)!==100||rows.some(r=>!r.name.trim())} onClick={save}>Simpan</Button></div>}
           </div>}
