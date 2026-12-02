@@ -10,7 +10,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 export type InsightEntry={title:string;summary:string;context:string;finding:string;action:string;actions?:string[];success?:string;limits?:string;post?:{id:string;title:string;thumb?:string|null;format?:string;url?:string|null;fallbackThumb?:string|null};comparison?:{label:string;value:number;display:string}[];comparisonLabel?:string;strategy?:{label:string;from:number;to:number}[];metrics?:{label:string;value:string;status?:"positif"|"perhatian"|"netral"}[];tone?:"ok"|"warn"|"bad"|"brand"};
 /** Shared narrative and independently expandable analytical sections, using the Daily Report disclosure pattern. */
-export function InsightList({items,period,narrative,title="Insight Performa",dialogClassName,renderPost,showExperiment=true,className,deepInsightPreview=false,deepInsightRequest}:{items:InsightEntry[];period?:string;narrative:string;title?:string;dialogClassName?:string;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;showExperiment?:boolean;className?:string;deepInsightPreview?:boolean;deepInsightRequest?:(facts:DeepFacts)=>Promise<DeepReply>}) {
+export function InsightList({items,period,narrative,title="Insight Performa",dialogClassName,renderPost,showExperiment=true,className,deepInsightPreview=false,deepInsightRequest,onDeepInsight}:{items:InsightEntry[];period?:string;narrative:string;title?:string;dialogClassName?:string;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;showExperiment?:boolean;className?:string;deepInsightPreview?:boolean;deepInsightRequest?:(facts:DeepFacts)=>Promise<DeepReply>;onDeepInsight?:()=>void}) {
   const [open,setOpen]=useState(false);
   const [deepMode,setDeepMode]=useState(false);
   const facts=prepareDeepFacts(items);
@@ -33,7 +33,7 @@ export function InsightList({items,period,narrative,title="Insight Performa",dia
         <Button type="button" variant="ghost" size="sm" onClick={()=>{setDeepMode(false);setOpen(true);}} disabled={!items.length}>Detail analisis <ChevronRight className="size-4 shrink-0"/></Button>
       </div>
       <p className="text-[13px] leading-relaxed text-[var(--s3-text)] sm:text-[14px]">{narrative}</p>
-      {deepInsightPreview&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] text-[var(--s3-muted)]">Smart Insight · Data dan aturan</span><Button size="sm" type="button" disabled={!items.length} onClick={()=>{setDeepMode(true);setOpen(true);}}><Sparkles className="size-4"/>Deep Insight</Button></div>}
+      {deepInsightPreview&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] text-[var(--s3-muted)]">Smart Insight · Data dan aturan</span><Button size="sm" type="button" disabled={!items.length} onClick={()=>{if(onDeepInsight){onDeepInsight();return;}setDeepMode(true);setOpen(true);}}><Sparkles className="size-4"/>Deep Insight</Button></div>}
     </Card>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent open={open} title={deepMode?(deepInsightRequest?"Deep Insight":"Deep Insight — Simulasi"):title} description={period??"Analisis periode terpilih"} size="xl" className={dialogClassName}>
