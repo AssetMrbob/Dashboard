@@ -42,3 +42,11 @@ All new checks are NOT RUN until real output is recorded.
 
 ## Browser QA checkpoint — 2 December 2026
 Owner reported 34/35 checks passing at 89c101b: all 20 fixture viewport/theme checks and all 14 anonymous route guards passed. Single fixture navigation check timed out; original output did not identify failing stage. Added hydration readiness wait before clicking, bounded destination wait and stage-level failure reporting without sensitive output. Hypothesis: SSR button may be visible before React handler hydration; not yet confirmed. Run `npm run test:preview -- --navigation-only` for targeted check, then full `npm run test:preview`. No assertion removed, no application write logic changed. Final browser signoff, lint/build and authenticated CRUD still pending evidence.
+
+## Browser QA verified — 2 December 2026
+Owner terminal after fast-forward to a465619a1b3e661ff892ad4be5ac5852305eb39f:
+- Targeted navigation: 1 passed / 0 failed.
+- Full anonymous browser smoke: 35 passed / 0 failed (20 viewport/theme checks, one fixture navigation check and 14 protected-route checks).
+- This confirms the smoke suite passes on the owner's local environment; the hydration diagnosis remains a hypothesis, not proof of root cause.
+- Last confirmed application typecheck and unit baseline: 042b485, 38 suites / 425 tests. Subsequent code changes were the reporting fixture guard and browser QA scripts; final lint/build/typecheck/unit evidence for current application revision still required.
+- Authenticated CRUD, deployed RLS, release-mode enablement, documented parity decisions, rollback and explicit owner release approval remain open. No production deployment authorized.
