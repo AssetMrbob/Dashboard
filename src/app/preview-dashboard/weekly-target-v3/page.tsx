@@ -1,4 +1,5 @@
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { visibleMembers } from "@/lib/members";
 import { todayWib } from "@/lib/date";
 import type { Profile, Project } from "@/lib/types";
@@ -10,7 +11,7 @@ import "@/components/spv3/theme.css";
 
 export const metadata = { title: "Weekly Target — Preview", robots: { index: false, follow: false } };
 
-/** Authenticated read-only preview; all edits in WeeklyPreview are in browser state. */
+/** Authenticated preview; only explicit development mode can persist. */
 export default async function WeeklyTargetV3Page({searchParams}: {searchParams: Promise<{tema?:string;mode?:string}>}) {
   const {supabase,profile,teams}=await getMe();
   const sp=await searchParams;
@@ -24,7 +25,7 @@ export default async function WeeklyTargetV3Page({searchParams}: {searchParams: 
   else if(profile.role==="leader") q=q.in("user_id",[...new Set([profile.id,...members.map(m=>m.id)])]);
   const {data,error}=await q.returns<Project[]>();
   cekError(error,"project");
-  return <WeeklyPreview key="live" me={profile} members={members} teams={teams} initial={data??[]} today={todayWib()} initialTheme={initialTheme}/>;
+  return <WeeklyPreview key={`live-${todoOperationalEnabled(process.env.NODE_ENV,sp.mode)}`} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} members={members} teams={teams} initial={data??[]} today={todayWib()} initialTheme={initialTheme}/>;
 }
 
 function fixtureData() {
