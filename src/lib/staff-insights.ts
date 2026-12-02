@@ -39,7 +39,7 @@ export function generateStaffInsights(params: {
         severity: "bad",
         tag: "Disiplin Laporan",
         actionHref: "/laporan",
-        actionLabel: "Kirim Laporan Sekarang",
+        actionLabel: "Lihat Pratinjau Laporan",
       });
     } else {
       items.push({
@@ -50,7 +50,7 @@ export function generateStaffInsights(params: {
         metric: `${summary.todayDone}/${summary.todayTotal} Selesai`,
         tag: "Jadwal Kerja",
         actionHref: "/laporan",
-        actionLabel: "Isi Laporan",
+        actionLabel: "Lihat Pratinjau Laporan",
       });
     }
   }
@@ -65,8 +65,8 @@ export function generateStaffInsights(params: {
       severity: "bad",
       metric: `${rejected.length} Revisi`,
       tag: "Kualitas Output",
-      actionHref: "/todo?tab=approval",
-      actionLabel: "Lihat Catatan Revisi",
+      actionHref: "/todo",
+      actionLabel: "Lihat To-do",
     });
   }
 
