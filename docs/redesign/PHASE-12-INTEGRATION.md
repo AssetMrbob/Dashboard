@@ -31,3 +31,6 @@ npm test
 Record actual outcomes. Then check each module using intended role and explicitly designated test records. Prefer existing mutation handlers and narrow regression tests rather than rewriting business rules. Failed checks are blockers for that integration step, not claims of success.
 
 Phase 13: final regression, role security, responsive/dual-theme QA. Phase 14: owner-approved release/rollback plan and cutover, only after acceptance.
+
+## Baseline checkpoint — 2 December 2026
+Owner terminal confirms fast-forward to aa7f5865625ca908295a56ace17607aecf96c164, npm run typecheck passed, Vitest 31/31 suites and 388/388 tests passed. Prior JSX import-analysis failure resolved by JSX-free social icon rendering. The owner's Git version does not support git branch --show-current; use git rev-parse --abbrev-ref HEAD instead. This is a unit/typecheck baseline only, not authenticated browser, persistence, RLS or production signoff. Phase 12B may proceed after auditing existing action handlers and scope; no live writes or deployment in this checkpoint.
