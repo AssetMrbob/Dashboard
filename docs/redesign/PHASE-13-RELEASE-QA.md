@@ -50,3 +50,6 @@ Owner terminal after fast-forward to a465619a1b3e661ff892ad4be5ac5852305eb39f:
 - This confirms the smoke suite passes on the owner's local environment; the hydration diagnosis remains a hypothesis, not proof of root cause.
 - Last confirmed application typecheck and unit baseline: 042b485, 38 suites / 425 tests. Subsequent code changes were the reporting fixture guard and browser QA scripts; final lint/build/typecheck/unit evidence for current application revision still required.
 - Authenticated CRUD, deployed RLS, release-mode enablement, documented parity decisions, rollback and explicit owner release approval remain open. No production deployment authorized.
+
+## Final build checkpoint — 2 December 2026
+Owner at 58198f0: route type generation, typecheck and 38 suites / 425 tests passed. ESLint reported 1 error (react-hooks/immutability in InteractionDonut, content-detail.tsx) and 203 warnings. The chained production build did not execute. Replaced mutable SVG arc offset in JSX with derived lengths and prefix sums before render, preserving arc geometry and colors. No lint rule suppressed; remaining warnings are tracked technical debt, not asserted harmless. Re-run typecheck, tests, lint and build; authenticated persistence and release gates remain open.

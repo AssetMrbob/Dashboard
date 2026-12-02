@@ -39,9 +39,10 @@ function Comparison({row}:{row:Compare}){
 }
 function InteractionDonut({parts,total}:{parts:{label:string;value:number;color:string}[];total:number}){
   const circumference=2*Math.PI*39;
-  let offset=0;
+  const lengths=parts.map(p=>total>0?Math.max(0,p.value)/total*circumference:0);
+  const segments=parts.map((part,i)=>({ ...part,length:lengths[i],start:lengths.slice(0,i).reduce((sum,length)=>sum+length,0) }));
   return <div className="flex min-w-0 items-center gap-4">
-    <svg viewBox="0 0 100 100" className="size-[110px] shrink-0 sm:size-[120px]" role="img" aria-label={fmt(total)+" total interaksi"}><circle cx="50" cy="50" r="39" fill="none" stroke="var(--s3-nested)" strokeWidth="12"/>{parts.map(p=>{const length=total>0?Math.max(0,p.value)/total*circumference:0;const start=offset;offset+=length;return length>0?<circle key={p.label} cx="50" cy="50" r="39" fill="none" stroke={p.color} strokeWidth="12" strokeDasharray={length+" "+circumference} strokeDashoffset={-start} transform="rotate(-90 50 50)"/>:null;})}<text x="50" y="50" textAnchor="middle" fill="var(--s3-text)" fontSize={fmt(total).length>6?14:19} fontWeight="600">{fmt(total)}</text><text x="50" y="64" textAnchor="middle" fontSize="9" fill="var(--s3-muted)">Interaksi</text></svg>
+    <svg viewBox="0 0 100 100" className="size-[110px] shrink-0 sm:size-[120px]" role="img" aria-label={fmt(total)+" total interaksi"}><circle cx="50" cy="50" r="39" fill="none" stroke="var(--s3-nested)" strokeWidth="12"/>{segments.map(p=>{const {length,start}=p;return length>0?<circle key={p.label} cx="50" cy="50" r="39" fill="none" stroke={p.color} strokeWidth="12" strokeDasharray={length+" "+circumference} strokeDashoffset={-start} transform="rotate(-90 50 50)"/>:null;})}<text x="50" y="50" textAnchor="middle" fill="var(--s3-text)" fontSize={fmt(total).length>6?14:19} fontWeight="600">{fmt(total)}</text><text x="50" y="64" textAnchor="middle" fontSize="9" fill="var(--s3-muted)">Interaksi</text></svg>
     <div className="min-w-0 flex-1 space-y-2">{parts.map(p=><div key={p.label} className="flex min-w-0 items-center gap-2 text-[12px]"><span className="size-2 shrink-0 rounded-sm" style={{background:p.color}}/><span className="min-w-0 flex-1 text-[var(--s3-muted)]">{p.label}</span><strong className="s3-tnum shrink-0 text-[14px]">{fmt(p.value)}</strong><span className="s3-tnum min-w-[40px] shrink-0 text-right text-[var(--s3-muted)]">{total>0?pct(ratio(p.value,total)):"—"}</span></div>)}</div>
   </div>;
 }
