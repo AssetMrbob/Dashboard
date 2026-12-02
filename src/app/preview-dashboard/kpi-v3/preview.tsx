@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Clock, CircleDashed, XCircle, Ellipsis, Gauge, Check, X } from "lucide-react";
+import { CheckCircle2, Clock, CircleDashed, XCircle, Ellipsis, Gauge, Check, X, ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { KpiGauge } from "@/components/spv3/kpi-gauge";
@@ -34,10 +34,16 @@ const periodLabel = (p: Period) => `${formatDate(p.start_date)} – ${formatDate
 const numeric = (v: string) => v.trim() !== "" && Number.isFinite(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) >= 0 ? Number(v.replace(",", ".")) : null;
 const editClass = "h-9 w-full max-w-[90px] px-1.5 s3-kpi-input";
 const textareaClass = "s3-focus min-h-20 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px]";
-type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean };
+type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean; reviewIndicator?: string; fromValidation?: boolean };
 
-export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false }: Props) {
+export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false, reviewIndicator, fromValidation = false }: Props) {
   const router = useRouter();
+  const reviewRow = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (!reviewIndicator || !reviewRow.current) return;
+    reviewRow.current.scrollIntoView({ block: "center", inline: "nearest" });
+    reviewRow.current.focus({ preventScroll: true });
+  }, [reviewIndicator]);
   const [fixtureRole, setFixtureRole] = useState(me.role);
   const actingRole = fixture ? fixtureRole : me.role;
   const canValidate = fixture ? actingRole !== "member" : bisaValidasi;
@@ -105,7 +111,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     setReject(null); setReason(""); setMessage("Validasi simulasi — database tidak berubah.");
   };
   return (
-    <AppShell role={actingRole} teamSlug={myTeam?.slug} activeHref="/target-kpi" initialTheme={initialTheme}>
+    <AppShell role={actingRole} teamSlug={myTeam?.slug} activeHref={fromValidation ? "/validasi" : "/target-kpi"} initialTheme={initialTheme}>
+      {fromValidation && <div><Button variant="ghost" size="sm" onClick={() => { const params = new URLSearchParams({p: period?.id ?? ""}); if (document.documentElement.dataset.spv3 === "dark") params.set("tema","gelap"); router.push(`/preview-dashboard/kpi-management-v3?${params}`); }}><ArrowLeft className="size-4"/>Antrean validasi</Button></div>}
       <PageHeader title="KPI" date={period ? periodLabel(period) : undefined} indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : "DATA AKTUAL · SIMULASI"}</PreviewIndicator>} action={<>
         {fixture ? <div className="flex flex-wrap gap-1">{(["staff","leader","spv"] as const).map(role => <Button key={role} size="sm" variant={(role === "staff" ? actingRole === "member" : role === "leader" ? actingRole === "leader" : actingRole === "super_admin") ? "primary" : "secondary"} onClick={() => fixtureLink(role)}>{role === "spv" ? "SPV" : role === "staff" ? "Staff" : "Leader"}</Button>)}</div> : <>
           {members.length > 1 && <Select value={user.id} onValueChange={id => navigate(id, period?.id ?? "")}><SelectTrigger aria-label="Anggota"><SelectValue /></SelectTrigger><SelectContent>{members.map(m => <SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select>}
@@ -113,7 +120,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         </>}
         {!fixture && me.role === "super_admin" && <Button size="sm" variant="secondary" onClick={() => router.push(`/preview-dashboard/kpi-v3?mode=fixture&role=staff${document.documentElement.dataset.spv3 === "dark" ? "&tema=gelap" : ""}`)}>Data contoh</Button>}
         {fixture && <Button size="sm" variant="secondary" onClick={() => router.push(`/preview-dashboard/kpi-v3${document.documentElement.dataset.spv3 === "dark" ? "?tema=gelap" : ""}`)}>Data aktual</Button>}
-        {me.role !== "member" && !fixture && <Button asChild size="sm" variant="secondary"><a href={`/target-kpi?u=${encodeURIComponent(user.id)}&p=${encodeURIComponent(period?.id ?? "")}`}>Pengaturan target (lama)</a></Button>}
+        {me.role !== "member" && !fixture && <Button asChild size="sm" variant="secondary"><a href={`/preview-dashboard/kpi-management-v3?tab=target&u=${encodeURIComponent(user.id)}&p=${encodeURIComponent(period?.id ?? "")}${initialTheme === "dark" ? "&tema=gelap" : ""}`}>Pengaturan target</a></Button>}
       </>} />
       <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card className="flex min-w-0 flex-col p-4 font-sans sm:p-5">
@@ -154,7 +161,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
             <thead><tr><th scope="col" className="!pl-4 text-left">Indikator</th><th scope="col" className="text-center">Bobot</th><th scope="col" className="s3-kpi-target text-center">Target</th><th scope="col" className="s3-kpi-auto text-center">Otomatis</th><th scope="col" className="s3-kpi-actual text-center">Realisasi</th><th scope="col" className="text-left">Progress</th><th scope="col" className="text-center">Skor</th><th scope="col" className="text-right">Status</th><th scope="col"><span className="sr-only">Detail</span></th></tr></thead>
             <tbody>{rows.map(({ i,d,score,usesAuto }) => {
               const st = STATUS[d.stage], StatusIcon = st.icon;
-              return <tr key={i.id}>
+              return <tr key={i.id} ref={i.id === reviewIndicator ? reviewRow : undefined} tabIndex={i.id === reviewIndicator ? -1 : undefined} className={i.id === reviewIndicator ? "outline outline-2 -outline-offset-2 outline-[var(--s3-brand)]" : undefined}>
                 <td className="!pl-4"><span className="block truncate font-semibold" title={i.name}>{i.name}</span></td>
                 <td className="text-center text-[var(--s3-muted)]">{fmt(i.weight)}%</td>
                 <td className="s3-kpi-target text-center font-semibold">{i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)}</td>
