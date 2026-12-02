@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { skorIndikator, skorAkhir, skorKpi } from "@/lib/skor";
+import { isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { formatDate } from "@/lib/date";
 import type { KpiIndicator, KpiRealisasi, KpiStatus, Period, Profile, Team } from "@/lib/types";
 import type { Usulan } from "@/lib/kpi-otomatis";
@@ -34,9 +35,9 @@ const periodLabel = (p: Period) => `${formatDate(p.start_date)} – ${formatDate
 const numeric = (v: string) => v.trim() !== "" && Number.isFinite(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) >= 0 ? Number(v.replace(",", ".")) : null;
 const editClass = "h-9 w-full max-w-[90px] px-1.5 s3-kpi-input";
 const textareaClass = "s3-focus min-h-20 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px]";
-type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean; reviewIndicator?: string; fromValidation?: boolean };
+type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean; reviewIndicator?: string; fromValidation?: boolean; followerBaseline?: FollowerBaseline | null };
 
-export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false, reviewIndicator, fromValidation = false }: Props) {
+export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false, reviewIndicator, fromValidation = false, followerBaseline }: Props) {
   const router = useRouter();
   const reviewRow = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
@@ -164,7 +165,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
               return <tr key={i.id} ref={i.id === reviewIndicator ? reviewRow : undefined} tabIndex={i.id === reviewIndicator ? -1 : undefined} className={i.id === reviewIndicator ? "outline outline-2 -outline-offset-2 outline-[var(--s3-brand)]" : undefined}>
                 <td className="!pl-4"><span className="block truncate font-semibold" title={i.name}>{i.name}</span></td>
                 <td className="text-center text-[var(--s3-muted)]">{fmt(i.weight)}%</td>
-                <td className="s3-kpi-target text-center font-semibold">{i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)}</td>
+                <td className="s3-kpi-target text-center font-semibold" title={isFollowerTarget(i) ? followerBaseline ? `Otomatis +10% YoY · ${followerBaseline.start} – ${followerBaseline.end} · net ${fmt(followerBaseline.net)}` : "Target manual tersimpan" : undefined}>{i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)}</td>
                 <td className="s3-kpi-auto text-center text-[var(--s3-muted)]">{usulan[i.id] ? fmt(usulan[i.id].nilai)+unit(i) : "—"}</td>
                 <td className="s3-kpi-actual text-center">{editable(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
                 <td><div className="flex items-center gap-2"><div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{width:`${Math.max(0,Math.min(100,score ?? 0))}%`}} /></div><span className="w-11 shrink-0 text-right text-[11px] text-[var(--s3-muted)]">{score === null ? "—" : fmt(score)+"%"}</span></div></td>
