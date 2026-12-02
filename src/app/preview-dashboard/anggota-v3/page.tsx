@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
+import { canManageAccounts,accountFingerprint } from "@/lib/account-operational";
 import { cekError } from "@/lib/query-error";
 import { loadDashboard } from "@/lib/dashboard";
 import { susunPeringkat } from "@/lib/leaderboard";
@@ -14,10 +16,11 @@ import "@/components/spv3/theme.css";
 export const metadata = {title:"Anggota — Preview",robots:{index:false,follow:false}};
 
 /** Read-only directory. Existing session, RLS, score formula and dashboard aggregates. */
-export default async function MembersPage({searchParams}:{searchParams:Promise<{tema?:string}>}){
+export default async function MembersPage({searchParams}:{searchParams:Promise<{tema?:string;mode?:string}>}){
   const {supabase,profile,teams,team}=await getMe();
   if(profile.role==="member")redirect("/");
-  const {tema}=await searchParams;
+  const {tema,mode}=await searchParams;
+  const operational=canManageAccounts(todoOperationalEnabled(process.env.NODE_ENV,mode),profile.role);
   const admin=profile.role==="super_admin";
   let query=supabase.from("profiles").select("*").order("active",{ascending:false}).order("nickname");
   if(!admin)query=profile.team_id?query.eq("team_id",profile.team_id):query.eq("id",profile.id);
@@ -50,8 +53,8 @@ export default async function MembersPage({searchParams}:{searchParams:Promise<{
     const stat=dashboard?.stats.find(s=>s.id===m.id);
     const score=scores.find(s=>s.id===m.id);
     return {id:m.id,name:m.nickname,fullName:m.full_name,job:m.job_title,role:m.role,teamId:m.team_id,teamName:teams.find(t=>t.id===m.team_id)?.name??"Tanpa tim",avatar:m.avatar_url,active:m.active,fillsDaily:m.fills_daily,isSelf:m.id===profile.id,
-      email:admin?m.email:undefined,score:score?.skor??null,validated:score?.valid??0,indicatorCount:score?.total??0,
+      email:admin?m.email:undefined,version:operational?accountFingerprint(m):undefined,score:score?.skor??null,validated:score?.valid??0,indicatorCount:score?.total??0,
       stat:stat??null,pending:pendingComplete&&m.active&&m.role!=="super_admin"?(pending.get(m.id)??0):null};
   });
-  return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/anggota" initialTheme={tema==="gelap"?"dark":"light"}><MembersPreview members={members} isAdmin={admin} periodLabel={period?formatDate(period.start_date)+" – "+formatDate(period.end_date,{day:"numeric",month:"short",year:"numeric"}):null} periodId={period?.id} workday={Boolean(dashboard?.workdays.includes(dashboard.today))} pastDeadline={nowWib().minutes>=REPORT_DEADLINE_MIN}/></AppShell>;
+  return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/anggota" initialTheme={tema==="gelap"?"dark":"light"}><MembersPreview members={members} isAdmin={admin} operational={operational} teams={operational?teams:[]} periodLabel={period?formatDate(period.start_date)+" – "+formatDate(period.end_date,{day:"numeric",month:"short",year:"numeric"}):null} periodId={period?.id} workday={Boolean(dashboard?.workdays.includes(dashboard.today))} pastDeadline={nowWib().minutes>=REPORT_DEADLINE_MIN}/></AppShell>;
 }
