@@ -57,3 +57,11 @@ Trigger on unauthorized access/write, incorrect KPI/history, wrong role, failed 
 - [ ] Explicit owner production ACC.
 
 Current release status: NO-GO. No production release, merge to main, schema/auth/RLS/KPI change or provider activation.
+
+
+## Phase 13B — Parity remediation checkpoint (2 December 2026)
+- Owner synced e8ed348; bootstrap stopped before local DB creation because Docker was unavailable. Owner declined additional installation and separate Supabase project, and delegated authenticated QC to Claude. Do not rerun Docker setup, provision another project, or run CRUD against ordinary staff records. Authenticated tests remain NOT RUN; sharing the existing database is not isolation. Any testing there requires explicitly designated synthetic records and verified side effects; do not treat delegated QC as release signoff.
+- Source audit found Team Report actual page passed ISSUE_FIXTURES into its component, and Daily Report non-operational live view could display/create simulated team issues. The shared sample card already labeled examples, but mixing sample data into actual reporting was undesirable. Actual Team Report no longer imports/passes sample issue records; actual Daily Report shows shared unavailable state, no issue form. Explicit fixture mode retains the approved demo interactions. No persistence/schema changes.
+- Personal report and Team Report own-report form expose the existing /laporan workflow for history instead of inert controls. Explicit anchor avoids automatic Next Link prefetch; the existing /laporan route calls carry_over_todos on entry for daily reporters, so the UI warns of existing synchronization. Do not open that fallback merely for read-only QC on actual working accounts.
+- Source commits c044a72, fef97e9, 93c623d, 37fb3a0. Verify typecheck, git diff --check against e8ed348, unit tests and targeted reporting fixture/actual smoke. Runtime and authenticated tests not executed here. Team Issue storage and structured plan remain approval gates, not completed features. Other parity entries remain open.
+- Next: calendar/scripts and social simulated controls audit; legacy access where confirmed safe, no fake persistence. No production rollout, schema/auth/RLS/KPI formula changes.
