@@ -41,6 +41,7 @@ describe("KPI target operational payload",()=>{
   });
   it("fingerprint is order-independent but detects target changes",()=>{
     expect(targetFingerprint([...original].reverse())).toBe(targetFingerprint(original));
-    expect(targetFingerprint(original.map(r=>({...r,target:r.target+1}))).not.toBe(targetFingerprint(original));
+    const changed = original.map(r => ({ ...r, target: r.target + 1 }));
+    expect(targetFingerprint(changed)).not.toBe(targetFingerprint(original));
   });
 });
