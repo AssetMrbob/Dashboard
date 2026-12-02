@@ -114,7 +114,7 @@ begin
   end if;
   -- Atomically notify involved people, old participants on change, relevant leader and SPV.
   insert into public.notifications(user_id,kind,title,body,link)
-    select distinct p.id,'booking',event_title,btrim(p_purpose)||' · '||btrim(p_location),'/booking?b='||saved
+    select distinct p.id,'booking',event_title,btrim(p_purpose)||' · '||btrim(p_location),'/booking?b='||saved||'&m='||to_char(p_start at time zone 'Asia/Jakarta','YYYY-MM')
     from public.profiles p where p.active and p.id<>actor and (
       p.id=any(p_people) or p.id=any(coalesce(current_row.person_ids,'{}'::uuid[]))
       or p.id=current_row.created_by or p.role='super_admin'
@@ -138,6 +138,7 @@ grant execute on function public.save_take_booking(uuid,timestamptz,text,text,ti
 create function booking_private.notify_initial_qc_spv() returns trigger
 language plpgsql security definer set search_path=pg_catalog as $$
 begin
+  if new.layer<>1 or new.status<>'menunggu' then return new;end if;
   insert into public.notifications(user_id,kind,title,body,link)
     select p.id,'qc_submission','Pengajuan QC: '||left(new.title,120),
       new.creator_name||' mengajukan karya untuk dinilai. Review awal oleh Leader.','/qc'
@@ -149,3 +150,82 @@ revoke all on function booking_private.notify_initial_qc_spv() from public,anon,
 create trigger qc_notify_initial_spv after insert on public.qc_items
 for each row execute function booking_private.notify_initial_qc_spv();
 reset search_path;
+
+-- Meaningful state transitions only; avoid noise on autosave, routine progress and system jobs.
+create function booking_private.notify_todo_events() returns trigger
+language plpgsql security definer set search_path=pg_catalog as $$
+declare actor uuid:=auth.uid(); msg text;
+begin
+  if actor is null then return new; end if;
+  if tg_op='INSERT' then
+    if new.user_id<>actor and new.carried_from is null and new.content_item_id is null then
+      msg:='To-do baru ditugaskan';
+    end if;
+  elsif new.approval is distinct from old.approval and new.approval in ('disetujui','ditolak') and actor<>new.user_id then
+    msg:=case new.approval when 'disetujui' then 'To-do disetujui' else 'To-do ditolak' end;
+  end if;
+  if msg is not null then
+    insert into public.notifications(user_id,kind,title,body,link)
+      select p.id,'todo',msg,left(new.title,160),'/todo' from public.profiles p where p.id=new.user_id and p.active;
+  end if;
+  return new;
+end $$;
+revoke all on function booking_private.notify_todo_events() from public,anon,authenticated;
+create trigger todos_notify_v3_events after insert or update of approval on public.todos
+for each row execute function booking_private.notify_todo_events();
+
+create function booking_private.notify_daily_report() returns trigger
+language plpgsql security definer set search_path=pg_catalog as $$
+begin
+  if auth.uid() is null then return new;end if;
+  insert into public.notifications(user_id,kind,title,body,link)
+    select p.id,'laporan','Laporan harian masuk',
+      (select q.nickname from public.profiles q where q.id=new.user_id)||' · '||new.date::text,'/laporan?scope=team'
+    from public.profiles p where p.active and p.id<>new.user_id and p.id<>auth.uid()
+      and (p.role='super_admin' or (p.role='leader' and p.team_id=new.team_id));
+  return new;
+end $$;
+revoke all on function booking_private.notify_daily_report() from public,anon,authenticated;
+create trigger daily_reports_notify_v3 after insert on public.daily_reports
+for each row execute function booking_private.notify_daily_report();
+
+create function booking_private.notify_kpi_status() returns trigger
+language plpgsql security definer set search_path=pg_catalog as $$
+declare actor uuid:=auth.uid(); msg text;
+begin
+  if actor is null then return new;end if;
+  if tg_op='UPDATE' and new.status is not distinct from old.status then return new;end if;
+  if new.status='diajukan' then
+    insert into public.notifications(user_id,kind,title,body,link)
+      select p.id,'kpi','KPI menunggu validasi',left(i.name,160),'/validasi'
+      from public.profiles p cross join public.kpi_indicators i where i.id=new.indicator_id
+        and p.active and p.id<>actor and p.id<>new.user_id
+        and (p.role='super_admin' or (p.role='leader' and p.team_id=new.team_id));
+  elsif new.status in ('valid','ditolak') and new.user_id<>actor then
+    msg:=case new.status when 'valid' then 'KPI divalidasi' else 'KPI ditolak' end;
+    insert into public.notifications(user_id,kind,title,body,link)
+      select p.id,'kpi',msg,left(i.name,160),'/target-kpi'
+      from public.profiles p cross join public.kpi_indicators i where p.id=new.user_id and p.active and i.id=new.indicator_id;
+  end if;
+  return new;
+end $$;
+revoke all on function booking_private.notify_kpi_status() from public,anon,authenticated;
+create trigger kpi_realisasi_notify_v3 after insert or update of status on public.kpi_realisasi
+for each row execute function booking_private.notify_kpi_status();
+
+create function booking_private.notify_request_changes() returns trigger
+language plpgsql security definer set search_path=pg_catalog as $$
+declare actor uuid:=auth.uid();
+begin
+  if actor is null then return new;end if;
+  if row(new.status,new.review_status,new.pic_id,new.scheduled_date)
+    is not distinct from row(old.status,old.review_status,old.pic_id,old.scheduled_date) then return new;end if;
+  insert into public.notifications(user_id,kind,title,body,link)
+    select p.id,'request','Request diperbarui',left(new.title,160)||' · '||new.status,'/request?r='||new.id
+    from public.profiles p where p.active and p.id<>actor and
+      (p.id=new.requester_id or p.id=new.pic_id or p.id=old.pic_id);
+  return new;
+end $$;
+revoke all on function booking_private.notify_request_changes() from public,anon,authenticated;
+create trigger marketing_request_notify_v3_changes after update of status,review_status,pic_id,scheduled_date on public.marketing_requests
+for each row execute function booking_private.notify_request_changes();

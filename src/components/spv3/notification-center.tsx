@@ -69,7 +69,7 @@ function NotificationList({items,role,theme,mark,onNavigate,saving}:{items:Notif
     return <li key={n.id} className={`flex gap-3 px-3 py-3 ${!n.read_at?"bg-[var(--s3-soft)]":""}`}>
       <span className={`mt-2 size-2 shrink-0 rounded-full ${!n.read_at?"bg-[var(--s3-brand)]":"bg-[var(--s3-border)]"}`} aria-label={n.read_at?"Dibaca":"Belum dibaca"}/>
       <button type="button" disabled={saving} className="s3-focus min-w-0 flex-1 text-left" onClick={async()=>{if(!n.read_at&&!(await mark(n.id)))return;if(href){onNavigate?.();router.push(href);}}}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] font-semibold text-[var(--s3-action-text)]">{category}</span><span className="text-[11px] text-[var(--s3-muted)]">{formatLongDate(n.created_at.slice(0,10))} · {formatTime(n.created_at)}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] font-semibold text-[var(--s3-action-text)]">{category}</span><span className="text-[11px] text-[var(--s3-muted)]">{formatLongDate(n.created_at)} · {formatTime(n.created_at)}</span></div>
         <p className="mt-1 break-words text-[13px] font-semibold">{n.title}</p>
         {n.body&&<p className="mt-1 whitespace-pre-wrap break-words text-[12px] text-[var(--s3-muted)]">{n.body}</p>}
         {href&&<span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--s3-action-text)]">Buka modul <ChevronRight className="size-3"/></span>}

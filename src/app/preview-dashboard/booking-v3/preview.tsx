@@ -54,7 +54,7 @@ function BookingForm({row,items,people,me,date,theme,operational,onClose}:{row:T
 }
 export function BookingView(props:Props){
  const {me,teamSlug,month,today,theme,items,people,available,operational}=props;
- const [view,setView]=useState<"table"|"calendar">("table"),[filter,setFilter]=useState<"today"|"month">("today");
+ const [view,setView]=useState<"table"|"calendar">("table"),[filter,setFilter]=useState<"today"|"month">(month===today.slice(0,7)?"today":"month");
  const [selected,setSelected]=useState<TakeBooking|null>(items.find(b=>b.id===props.initialBookingId)??null);
  const [open,setOpen]=useState(Boolean(selected)),[date,setDate]=useState(today);
  const base=month+"-01",first=addDays(base,-((new Date(base+"T00:00:00Z").getUTCDay()+6)%7));
@@ -66,7 +66,7 @@ export function BookingView(props:Props){
  const monthHref=(d:number)=>"/preview-dashboard/booking-v3?m="+shiftMonth(month,d)+(theme==="dark"?"&tema=gelap":"");
  const dayItems=(d:string)=>items.filter(b=>localDate(b.starts_at)===d);
  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/booking" initialTheme={theme}>
-  <PageHeader title="Jadwal Take & Booking" date="Jadwal bersama tim Sosmed dan Marketing · WIB" action={<Button disabled={!available||!operational} onClick={()=>create(today)}><Plus className="size-4"/>Tambah jadwal</Button>}/>
+  <PageHeader title="Jadwal Take & Booking" date="Jadwal bersama tim Sosmed dan Marketing · WIB" action={<Button disabled={!available||!operational} onClick={()=>create(month===today.slice(0,7)?today:base)}><Plus className="size-4"/>Tambah jadwal</Button>}/>
   <div className="s3-surface flex flex-wrap items-center gap-3 p-3 text-xs">{BOOKING_UNITS.map(u=><span key={u.id} className="rounded-lg border border-[var(--s3-border)] px-3 py-2">{u.label}</span>)}</div>
   {!available?<div role="alert" className="s3-surface p-5 text-sm">Database booking belum tersedia. Pembuatan jadwal terkunci.</div>:<>
    <div className="s3-surface flex flex-wrap items-center gap-2 p-3"><Button size="sm" variant={view==="table"?"primary":"secondary"} onClick={()=>setView("table")}><List className="size-4"/>Table</Button><Button size="sm" variant={view==="calendar"?"primary":"secondary"} onClick={()=>setView("calendar")}><CalendarDays className="size-4"/>Calendar</Button><div className="ml-auto flex items-center gap-2"><Button asChild variant="ghost" size="sm"><Link href={monthHref(-1)} aria-label="Bulan sebelumnya"><ChevronLeft className="size-4"/></Link></Button><strong className="text-sm">{new Intl.DateTimeFormat("id-ID",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(base+"T00:00:00Z"))}</strong><Button asChild variant="ghost" size="sm"><Link href={monthHref(1)} aria-label="Bulan berikutnya"><ChevronRight className="size-4"/></Link></Button></div></div>

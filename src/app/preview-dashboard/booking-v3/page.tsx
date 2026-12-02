@@ -13,8 +13,8 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<{
  const next=new Date(first+"T00:00:00Z");next.setUTCMonth(next.getUTCMonth()+1);
  const end=next.toISOString().slice(0,10);
  const [bookings,people]=await Promise.all([
-  supabase.from("take_bookings").select("*").gte("starts_at",addDays(first,-6)+"T00:00:00+07:00").lt("starts_at",addDays(end,6)+"T00:00:00+07:00").order("starts_at").returns<TakeBooking[]>(),
-  supabase.rpc("booking_people").returns<BookingPerson[]>()
+  supabase.from("take_bookings").select("*").gte("starts_at",addDays(first,-6)+"T00:00:00+07:00").lt("starts_at",addDays(end,14)+"T00:00:00+07:00").order("starts_at").returns<TakeBooking[]>(),
+  supabase.rpc("booking_people")
  ]);
- return <BookingView me={{id:profile.id,role:profile.role,team_id:profile.team_id}} teamSlug={team?.slug} month={month} today={today} theme={sp.tema==="gelap"?"dark":"light"} initialBookingId={sp.b??null} items={bookings.data??[]} people={people.data??[]} available={!bookings.error&&!people.error} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)}/>;
+ return <BookingView key={month+":"+sp.b} me={{id:profile.id,role:profile.role,team_id:profile.team_id}} teamSlug={team?.slug} month={month} today={today} theme={sp.tema==="gelap"?"dark":"light"} initialBookingId={sp.b??null} items={bookings.data??[]} people={Array.isArray(people.data)?people.data as BookingPerson[]:[]} available={!bookings.error&&!people.error&&Array.isArray(people.data)} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)}/>;
 }

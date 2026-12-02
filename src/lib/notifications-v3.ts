@@ -19,13 +19,13 @@ export function notificationV3Href(link:string|null,role:Role,theme:"light"|"dar
   const p=u.pathname;let dest:string|null=null;const q=new URLSearchParams();
   if(p==="/qc")dest="qc-v3";
   else if(p==="/todo"){dest="todo-v3";if(u.searchParams.get("approval")==="1")q.set("approval","1");}
-  else if(p==="/laporan")dest="reporting-v3";
+  else if(p==="/laporan")dest=role!=="member"&&u.searchParams.get("scope")==="team"?"laporan-v3":"reporting-v3";
   else if(p==="/request"){dest="request-v3";const id=u.searchParams.get("r");if(id&&/^[0-9a-f-]{36}$/i.test(id))q.set("r",id);}
   else if(p==="/kalender"||p.startsWith("/kalender/"))dest="calendar-v3";
   else if(p==="/naskah"||p.startsWith("/naskah/"))dest="scripts-v3";
-  else if(p==="/target-mingguan")dest="weekly-target-v3";
+  else if(p==="/target-mingguan"||p.startsWith("/target-mingguan/"))dest="weekly-target-v3";
   else if(p==="/target-kpi"||p==="/validasi"){dest=role==="member"?"kpi-v3":"kpi-management-v3";if(p==="/target-kpi"&&role!=="member")q.set("tab","target");}
-  else if(p==="/booking"){dest="booking-v3";const id=u.searchParams.get("b");if(id&&/^[0-9a-f-]{36}$/i.test(id))q.set("b",id);}
+  else if(p==="/booking"){dest="booking-v3";const id=u.searchParams.get("b"),month=u.searchParams.get("m");if(id&&/^[0-9a-f-]{36}$/i.test(id))q.set("b",id);if(month&&/^\d{4}-(0[1-9]|1[0-2])$/.test(month))q.set("m",month);}
   if(!dest)return null;
   if(theme==="dark")q.set("tema","gelap");
   return "/preview-dashboard/"+dest+(q.size?"?"+q.toString():"");
