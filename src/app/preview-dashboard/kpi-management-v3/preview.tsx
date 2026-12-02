@@ -37,8 +37,8 @@ function Filter({label, value, onChange, options}: {label:string;value:string;on
   return <Select value={value} onValueChange={onChange}><SelectTrigger aria-label={label} className="h-10 w-full min-w-0 text-[12px] [&>span]:truncate"><SelectValue /></SelectTrigger><SelectContent className="max-w-[calc(100vw-32px)]">{options.map(o=><SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent></Select>;
 }
 
-export function KpiManagement({me, teamSlug, members, user, periods, period, tab, queue, targets, previousTargets, followerBaseline, canEdit, today, initialTheme}: {
-  me:Profile;teamSlug?:string;members:Profile[];user:Profile;periods:Period[];period:Period|null;tab:Tab;queue:QueueRow[];targets:KpiIndicator[];previousTargets:KpiIndicator[];followerBaseline?:FollowerBaseline|null;canEdit:boolean;today:string;initialTheme:"light"|"dark";
+export function KpiManagement({me, teamSlug, members, user, periods, period, tab, queue, targets, previousTargets, followerBaseline, canEdit, today, initialTheme, operational=false}: {
+  me:Profile;teamSlug?:string;members:Profile[];user:Profile;periods:Period[];period:Period|null;tab:Tab;queue:QueueRow[];targets:KpiIndicator[];previousTargets:KpiIndicator[];followerBaseline?:FollowerBaseline|null;canEdit:boolean;today:string;initialTheme:"light"|"dark";operational?:boolean;
 }) {
   const router = useRouter();
   const [query,setQuery] = useState("");
@@ -51,7 +51,7 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
   const scope = queue.filter(r=>(member==="all"||r.userId===member) && (r.name+" "+r.indicator).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const filtered = scope.filter(r=>status==="all"||r.status===status);
   const summary = kpiTargetSummary(rows,period,today,workdaysBetween);
-  const themeParam = (params:URLSearchParams) => {if(document.documentElement.dataset.spv3==="dark")params.set("tema","gelap");return params;};
+  const themeParam = (params:URLSearchParams) => {if(operational)params.set("mode","operasional");if(document.documentElement.dataset.spv3==="dark")params.set("tema","gelap");return params;};
   const navigate = (next:Tab, u=user.id, p=period?.id??"") => router.push("/preview-dashboard/kpi-management-v3?"+themeParam(new URLSearchParams({tab:next,u,p})).toString());
   const review = (r:QueueRow) => router.push("/preview-dashboard/kpi-v3?"+themeParam(new URLSearchParams({u:r.userId,p:r.periodId,review:r.indicatorId,from:"validation"})).toString());
   const update = (key:string, patch:Partial<TargetRow>) => setRows(old=>old.map(r=>r.key===key?{...r,...patch}:r));
@@ -63,7 +63,8 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
     setSaved(rows.map(r=>({...r})));setEditing(false);setMessage("Perubahan simulasi — database tidak berubah.");
   };
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/validasi" initialTheme={initialTheme}>
-    <PageHeader title={tab==="validation"?"KPI Validation":"Target KPI"} indicator={<PreviewIndicator>PRATINJAU · SIMULASI</PreviewIndicator>} action={periods.length>0&&<div className="flex items-center gap-2"><CalendarDays className="size-4 shrink-0 text-[var(--s3-muted)]"/><Filter label="Periode" value={period?.id??periods[0].id} options={periods.map(p=>({value:p.id,label:periodLabel(p)}))} onChange={p=>navigate(tab,user.id,p)}/></div>}/>
+    <PageHeader title={tab==="validation"?"KPI Validation":"Target KPI"} indicator={<PreviewIndicator>{operational && tab==="validation"?"OPERASIONAL LOKAL · VALIDASI":"PRATINJAU · SIMULASI"}</PreviewIndicator>} action={periods.length>0&&<div className="flex items-center gap-2"><CalendarDays className="size-4 shrink-0 text-[var(--s3-muted)]"/><Filter label="Periode" value={period?.id??periods[0].id} options={periods.map(p=>({value:p.id,label:periodLabel(p)}))} onChange={p=>navigate(tab,user.id,p)}/></div>}/>
+    {operational && tab==="target" && <p className="s3-nested p-3 text-[12px] text-[var(--s3-muted)]">Pengaturan target masih simulasi; penyimpanan target belum diaktifkan. Gunakan halaman existing untuk perubahan resmi.</p>}
     <Tabs value={tab} onValueChange={v=>navigate(v==="target"?"target":"validation")} className="min-w-0">
       <TabsList className="w-fit gap-1 p-1"><TabsTrigger value="validation" className="h-8 px-3 text-[13px] font-medium">Validasi KPI</TabsTrigger><TabsTrigger value="target" className="h-8 px-3 text-[13px] font-medium">Pengaturan Target</TabsTrigger></TabsList>
       <TabsContent value="validation" className="mt-3 space-y-3">
