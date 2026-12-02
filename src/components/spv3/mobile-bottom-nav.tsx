@@ -15,11 +15,13 @@ export type NavItem = {
 export function MobileBottomNav({
   activeTab = "Beranda",
   role = "super_admin",
+  teamSlug,
   onNav,
   onOpenMore,
 }: {
   activeTab?: string;
   role?: Role;
+  teamSlug?:string;
   onNav?: (label: string) => void;
   onOpenMore?: () => void;
 }) {
@@ -37,7 +39,7 @@ export function MobileBottomNav({
         { label: "Beranda", icon: House, active: activeTab === "Beranda" || activeTab === "Dashboard Tim", onClick: () => onNav?.("Dashboard Tim") },
         { label: "To-do", icon: ListTodo, active: activeTab === "To-do", onClick: () => onNav?.("To-do") },
         { label: "Laporan", icon: Send, active: activeTab === "Laporan Tim" || activeTab === "Laporan", onClick: () => onNav?.("Laporan Tim") },
-        { label: "Kalender", icon: CalendarDays, active: activeTab === "Kalender Konten" || activeTab === "Kalender", onClick: () => onNav?.("Kalender Konten") },
+        ...(teamSlug==="marketing" ? [{label:"Target",icon:Target,active:activeTab==="Target",onClick:()=>onNav?.("Target KPI")}] : [{ label: "Kalender", icon: CalendarDays, active: activeTab === "Kalender Konten" || activeTab === "Kalender", onClick: () => onNav?.("Kalender Konten") }]),
         { label: "Lainnya", icon: Ellipsis, active: activeTab === "Lainnya", onClick: () => onOpenMore?.() },
       ];
 

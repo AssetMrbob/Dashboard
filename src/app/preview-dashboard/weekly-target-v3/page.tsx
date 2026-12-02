@@ -16,7 +16,7 @@ export default async function WeeklyTargetV3Page({searchParams}: {searchParams: 
   const {supabase,profile,teams}=await getMe();
   const sp=await searchParams;
   const initialTheme=sp.tema==="gelap"?"dark":"light";
-  if(profile.role==="super_admin"&&sp.mode==="fixture"){
+  if(sp.mode==="fixture"){
     return <WeeklyPreview key="fixture" {...fixtureData()} initialTheme={initialTheme} fixture />;
   }
   const members=profile.role==="member"?[profile]:(await visibleMembers(supabase,false)).filter(m=>profile.role==="super_admin"||m.id===profile.id||(!!profile.team_id&&m.team_id===profile.team_id));

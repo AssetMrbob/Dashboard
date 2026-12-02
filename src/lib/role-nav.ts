@@ -92,6 +92,7 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
     { href: "/naskah", label: "Buat Naskah", icon: FileText },
   ];
 
+  if (splitSocial && isLeader) moreItems.unshift({href:"/laporan-harian",label:"Laporan Harian Saya",icon:Send});
   if (!isMember) {
     moreItems.push({ href: "/validasi", label: "Validasi KPI", icon: BadgeCheck });
     moreItems.push({ href: "/leaderboard", label: "Leaderboard", icon: Trophy });

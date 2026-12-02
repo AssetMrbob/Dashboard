@@ -9,6 +9,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DesktopRail, getRoleNavItems, type NavItemDef } from "./desktop-rail";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import type { Role } from "@/lib/types";
+import { resolvePreviewNavigation } from "@/lib/preview-navigation";
+import { useTheme } from "next-themes";
 
 type ShellTheme = "light" | "dark";
 const AppShellThemeContext = React.createContext<{ theme: ShellTheme; setTheme: (theme: ShellTheme) => void } | null>(null);
@@ -44,7 +46,12 @@ export function AppShell({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [theme, setTheme] = React.useState<"light" | "dark">(initialTheme);
+  const [theme, setLocalTheme] = React.useState<"light" | "dark">(initialTheme);
+  const {resolvedTheme,setTheme:setStoredTheme}=useTheme();
+  const actualMode=isPreview&&!dataFixture&&searchParams.get("mode")==="operasional"&&process.env.NODE_ENV==="development";
+  const setTheme=React.useCallback((next:"light"|"dark")=>{setLocalTheme(next);if(actualMode)setStoredTheme(next);},[actualMode,setStoredTheme]);
+  React.useEffect(()=>{setLocalTheme(initialTheme);},[initialTheme]);
+  React.useEffect(()=>{if(actualMode&&!searchParams.has("tema")&&(resolvedTheme==="dark"||resolvedTheme==="light"))setLocalTheme(resolvedTheme);},[actualMode,resolvedTheme,searchParams]);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [focusNavOpen, setFocusNavOpen] = React.useState(false);
 
@@ -56,8 +63,8 @@ export function AppShell({
 
   const dark = theme === "dark";
   const toggleTheme = React.useCallback(() => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
-  }, []);
+    setTheme(theme === "dark" ? "light" : "dark");
+  }, [theme,setTheme]);
 
   const handleNav = React.useCallback(
     (item: NavItemDef | string) => {
@@ -86,57 +93,8 @@ export function AppShell({
         : item;
       const href = navItem?.href;
       if (!href) return;
-      let destination = href;
-      if (isPreview && href === "/") {
-        if (role === "member") destination = "/preview-dashboard/staff-v3";
-        else if (role === "leader") destination = "/preview-dashboard/leader-v3";
-        else destination = pathname === "/preview-dashboard/spv-live" ? pathname : "/preview-dashboard/spv-v3";
-        if ((searchParams.get("mode") === "fixture" || pathname === "/preview-dashboard/todo-v3-fixture") && role !== "super_admin") {
-          const key = role === "leader" ? "tim" : "u";
-          const value = searchParams.get(key);
-          destination += `?mode=fixture${value ? `&${key}=${encodeURIComponent(value)}` : ""}`;
-        }
-      } else if (isPreview && href === "/todo") {
-        destination = dataFixture || searchParams.get("mode") === "fixture" || pathname === "/preview-dashboard/todo-v3-fixture" || pathname === "/preview-dashboard/spv-v3"
-          ? "/preview-dashboard/todo-v3-fixture"
-          : "/preview-dashboard/todo-v3";
-        const memberId = searchParams.get("u");
-        if (destination.endsWith("todo-v3-fixture") && memberId) destination += `?u=${encodeURIComponent(memberId)}`;
-      } else if (isPreview && href === "/laporan") {
-        destination = "/preview-dashboard/laporan-v3";
-      } else if (isPreview && (href === "/target-kpi" || href === "/scorecard")) {
-        destination = "/preview-dashboard/kpi-v3";
-        if (searchParams.get("mode") === "fixture") destination += `?mode=fixture&role=${role === "member" ? "staff" : role === "leader" ? "leader" : "spv"}`;
-      } else if (isPreview && href === "/anggota") {
-        destination = "/preview-dashboard/anggota-v3";
-      } else if (isPreview && href === "/leaderboard") {
-        destination = "/preview-dashboard/leaderboard-v3";
-      } else if (isPreview && href === "/panduan") {
-        destination = "/preview-dashboard/panduan-v3";
-      } else if (isPreview && href === "/pengaturan") {
-        destination = "/preview-dashboard/pengaturan-v3";
-      } else if (isPreview && href === "/validasi") {
-        destination = "/preview-dashboard/kpi-management-v3";
-      } else if (isPreview && href === "/request") {
-        destination = "/preview-dashboard/request-v3";
-      } else if (isPreview && href === "/qc") {
-        destination = "/preview-dashboard/qc-v3";
-        if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
-      } else if (isPreview && href.startsWith("/performa-clean?platform=")) {
-        destination = `/preview-dashboard/social-v3?${href.split("?")[1]}`;
-      } else if (isPreview && href === "/kalender") {
-        destination = "/preview-dashboard/calendar-v3";
-        if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
-      } else if (isPreview && href === "/naskah") {
-        destination = "/preview-dashboard/scripts-v3";
-        if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
-      } else if (isPreview && href === "/target-mingguan") {
-        destination = "/preview-dashboard/weekly-target-v3";
-        if (searchParams.get("mode") === "fixture") destination += "?mode=fixture";
-      }
-      if (isPreview && theme === "dark" && destination.startsWith("/preview-dashboard/")) {
-        destination += `${destination.includes("?") ? "&" : "?"}tema=gelap`;
-      }
+      const destination = isPreview ? resolvePreviewNavigation(href,{role,pathname,mode:searchParams.get("mode"),fixture:dataFixture,theme,memberId:searchParams.get("u"),teamSlug:searchParams.get("tim")??teamSlug}) : href;
+      if(!destination){window.alert("Modul ini belum tersedia dalam mode contoh. Buka dashboard aktual secara terpisah untuk melihat data asli.");return;}
       router.push(destination);
     },
     [isPreview, pathname, role, router, searchParams, teamSlug, theme, dataFixture]
@@ -189,6 +147,7 @@ export function AppShell({
               : "Lainnya"
           }
           role={role}
+          teamSlug={teamSlug}
           onNav={(label) => handleNav(label)}
           onOpenMore={() => setMoreOpen(true)}
         />}

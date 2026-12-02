@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { resolvePreviewNavigation } from "@/lib/preview-navigation";
 import { motion, useReducedMotion } from "motion/react";
 import {
   AlertCircle,
@@ -45,6 +46,7 @@ export function StaffDashboard({
   initialTheme = "light",
 }: StaffDashboardProps) {
   const router = useRouter();
+  const params=useSearchParams();
   const reduce = useReducedMotion();
   const [data, setData] = React.useState<StaffDashboardData>(initialData);
 
@@ -72,6 +74,7 @@ export function StaffDashboard({
     fixtureMemberId,
   } = data;
 
+  const previewHref=(href:string)=>resolvePreviewNavigation(href,{role:"member",pathname:"/preview-dashboard/staff-v3",mode:params.get("mode"),fixture:isFixture,theme:initialTheme,memberId:fixtureMemberId});
   const sectionAnim = reduce ? {} : { variants: fadeUp };
   const switchFixtureMember = (memberId: string) => {
     const url = new URL(window.location.href);
@@ -233,11 +236,11 @@ export function StaffDashboard({
             <div className="flex items-center gap-2 shrink-0">
               {todayReport ? (
                 <Button variant="secondary" size="sm" asChild>
-                  <Link href="/laporan">Lihat Laporan Saya</Link>
+                  <Link href={previewHref("/laporan")!}>Lihat Laporan Saya</Link>
                 </Button>
               ) : (
                 <Button variant="primary" size="sm" asChild>
-                  <Link href="/laporan">
+                  <Link href={previewHref("/laporan")!}>
                     <Send className="size-3.5 mr-1" /> Kirim Laporan Sekarang
                   </Link>
                 </Button>
@@ -346,9 +349,9 @@ export function StaffDashboard({
                   </div>
                 </div>
 
-                {ins.actionHref && (
+                {ins.actionHref && previewHref(ins.actionHref) && (
                   <Button variant="ghost" size="sm" asChild className="shrink-0 text-[12px]">
-                    <Link href={ins.actionHref}>
+                    <Link href={previewHref(ins.actionHref)!}>
                       {ins.actionLabel || "Lihat"} <ArrowRight className="size-3 ml-1" />
                     </Link>
                   </Button>
@@ -372,7 +375,7 @@ export function StaffDashboard({
               </div>
 
               <Button variant="link" size="sm" asChild>
-                <Link href={isFixture ? "/preview-dashboard/todo-v3-fixture" : "/preview-dashboard/todo-v3"}>
+                <Link href={previewHref("/todo")!}>
                   Kelola To-do Lengkap <ArrowRight className="size-3.5 ml-1" />
                 </Link>
               </Button>
@@ -482,7 +485,7 @@ export function StaffDashboard({
               </div>
 
               <Button variant="link" size="sm" asChild>
-                <Link href="/scorecard">
+                <Link href={previewHref("/scorecard")!}>
                   Rapor Scorecard <ExternalLink className="size-3.5 ml-1" />
                 </Link>
               </Button>

@@ -24,7 +24,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const initialTheme = sp.tema === "gelap" ? "dark" : "light";
   const operational = todoOperationalEnabled(process.env.NODE_ENV, sp.mode);
-  if (profile.role === "super_admin" && sp.mode === "fixture") {
+  if (sp.mode === "fixture") {
     const role = sp.role === "leader" ? "leader" : sp.role === "spv" ? "super_admin" : "member";
     return <KpiPreview key={`fixture-${role}`} {...fixtureData(role)} initialTheme={initialTheme} fixture />;
   }

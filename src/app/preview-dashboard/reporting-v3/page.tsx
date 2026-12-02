@@ -19,10 +19,10 @@ export default async function ReportingV3Page({ searchParams }: { searchParams: 
   const { supabase, profile, team } = await getMe();
   const { tema, mode, role } = await searchParams;
   const initialTheme = tema === "gelap" ? "dark" : "light";
+  if (mode === "fixture" && (role === "staff" || role === "leader")) {
+    return <ReportingPreview {...reportingFixture(role)} initialTheme={initialTheme} />;
+  }
   if (profile.role === "super_admin") {
-    if (mode === "fixture" && (role === "staff" || role === "leader")) {
-      return <ReportingPreview {...reportingFixture(role)} initialTheme={initialTheme} />;
-    }
     return <AppShell role={profile.role} activeHref="/laporan" initialTheme={initialTheme}><div className="flex flex-col gap-5 py-1"><PageHeader title="Reporting Preview" indicator={<PreviewIndicator>PREVIEW</PreviewIndicator>} /><Card className="space-y-4 p-5"><p className="text-[13px] text-[var(--s3-muted)]">Pilih simulasi Staff atau Leader. Data pribadi anggota tidak dibuka melalui akun SPV.</p><div className="flex flex-wrap gap-2"><Button asChild><Link href="/preview-dashboard/reporting-v3?mode=fixture&role=staff">Preview Staff</Link></Button><Button asChild variant="secondary"><Link href="/preview-dashboard/reporting-v3?mode=fixture&role=leader">Preview Leader</Link></Button></div></Card></div></AppShell>;
   }
   const operational = todoOperationalEnabled(process.env.NODE_ENV, mode) && profile.fills_daily;
