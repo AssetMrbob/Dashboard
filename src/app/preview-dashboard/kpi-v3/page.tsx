@@ -16,7 +16,7 @@ import "@/components/spv3/theme.css";
 export const metadata = { title: "KPI — Preview", robots: { index: false, follow: false } };
 
 /** Preview uses the existing Scorecard SELECT and automatic calculation, no mutation. */
-export default async function KpiV3Page({ searchParams }: { searchParams: Promise<{ u?: string; p?: string; tema?: string; mode?: string; role?: string }> }) {
+export default async function KpiV3Page({ searchParams }: { searchParams: Promise<{ u?: string; p?: string; tema?: string; mode?: string; role?: string; review?: string; from?: string }> }) {
   const { supabase, profile, teams } = await getMe();
   const sp = await searchParams;
   const initialTheme = sp.tema === "gelap" ? "dark" : "light";
@@ -162,6 +162,8 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
       periods={periods ?? []} period={period ?? null}
       indicators={indicators ?? []} realisasi={realisasi ?? []} usulan={usulan} timeline={timeline}
       bisaValidasi={bisaValidasi} initialTheme={initialTheme}
+      reviewIndicator={sp.from === "validation" && sp.u === user.id && sp.p === period?.id && (indicators ?? []).some(i => i.id === sp.review) ? sp.review : undefined}
+      fromValidation={sp.from === "validation"}
     />
   );
 }
