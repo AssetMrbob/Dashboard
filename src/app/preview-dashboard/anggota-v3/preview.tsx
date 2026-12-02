@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Search, Plus, ChartNoAxesCombined, ListTodo, CalendarDays, ShieldCheck, Settings } from "lucide-react";
+import { ChevronRight, Search, ChartNoAxesCombined, ListTodo, CalendarDays, ShieldCheck, Settings } from "lucide-react";
 import type { Role } from "@/lib/types";
 import type { MemberStat } from "@/lib/dashboard";
 import { formatTime } from "@/lib/date";
@@ -33,13 +33,13 @@ function DataRow({label,children}:{label:string;children:React.ReactNode}){
 function RouteRow({href,label,icon:Icon}:{href:string;label:string;icon:typeof ListTodo}){
   return <Link href={href} className="s3-focus flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-[13px] font-medium hover:bg-[var(--s3-nested)]"><Icon className="size-4 shrink-0 text-[var(--s3-muted)]"/><span className="flex-1">{label}</span><ChevronRight className="size-4 text-[var(--s3-muted)]"/></Link>;
 }
-function MemberDetail({member:m,isAdmin,periodLabel,periodId,pastDeadline}:{member:DirectoryMember;isAdmin:boolean;periodLabel:string|null;periodId?:string;pastDeadline:boolean}){
+function MemberDetail({member:m,isAdmin,periodLabel,periodId,workday,pastDeadline}:{member:DirectoryMember;isAdmin:boolean;periodLabel:string|null;periodId?:string;workday:boolean;pastDeadline:boolean}){
   const s=m.stat,report=s?.todayReport;
   const kpiHref="/preview-dashboard/kpi-v3?u="+encodeURIComponent(m.id)+(periodId?"&p="+encodeURIComponent(periodId):"");
   const todoHref="/preview-dashboard/todo-v3?u="+encodeURIComponent(m.id);
   const score=m.score!==null&&Number.isFinite(m.score)?m.score:null;
   const canOpen=m.active&&m.role!=="super_admin";
-  const reportText=!m.fillsDaily?"Tidak wajib lapor":!m.active?"Akun nonaktif":report?formatTime(report.submitted_at)+" WIB · "+(report.on_time?"Tepat waktu":"Terlambat"):!s?"—":pastDeadline?"Belum lapor":"Menunggu laporan";
+  const reportText=!m.fillsDaily?"Tidak wajib lapor":!m.active?"Akun nonaktif":report?formatTime(report.submitted_at)+" WIB · "+(report.on_time?"Tepat waktu":"Terlambat"):!s?"—":!workday?"Di luar hari kerja":pastDeadline?"Belum lapor":"Menunggu laporan";
   return <div className="space-y-3">
     <div className="s3-nested p-3">
       <div className="flex items-center gap-3 sm:gap-4">
@@ -58,7 +58,7 @@ function MemberDetail({member:m,isAdmin,periodLabel,periodId,pastDeadline}:{memb
       </TabsList>
       <TabsContent value="ringkasan" className="mt-2">
         <DataRow label="Disiplin laporan">{m.fillsDaily&&m.active&&s&&s.expected>0?fmt.format(s.discipline)+"%":"—"}</DataRow>
-        <DataRow label="Laporan hari ini"><span className={m.fillsDaily&&report?(report.on_time?"text-[var(--s3-good)]":"text-[var(--s3-warn)]"):""}>{reportText}</span></DataRow>
+        <DataRow label="Laporan hari ini"><span className={m.fillsDaily&&report?(report.on_time?"text-[var(--s3-ok)]":"text-[var(--s3-warn)]"):""}>{reportText}</span></DataRow>
         <DataRow label="Menunggu ACC">{m.pending===null?"—":fmt.format(m.pending)+" output"}</DataRow>
       </TabsContent>
       <TabsContent value="kpi" className="mt-2 space-y-2">
@@ -67,7 +67,7 @@ function MemberDetail({member:m,isAdmin,periodLabel,periodId,pastDeadline}:{memb
         {canOpen&&<RouteRow href={kpiHref} label="Buka KPI Scorecard" icon={ChartNoAxesCombined}/>}
       </TabsContent>
       <TabsContent value="aktivitas" className="mt-2 space-y-2">
-        {canOpen&&<RouteRow href={todoHref} label="Riwayat to-do anggota" icon={ListTodo}/>}
+        {canOpen&&<RouteRow href={todoHref} label="Buka to-do anggota" icon={ListTodo}/>}
         <RouteRow href="/preview-dashboard/laporan-v3" label="Buka modul laporan tim" icon={CalendarDays}/>
         <RouteRow href="/preview-dashboard/qc-v3" label="Buka modul Output & QC" icon={ShieldCheck}/>
         {report&&<div className="s3-nested space-y-2 p-3 text-[13px]"><h3 className="font-semibold">Laporan hari ini</h3><span className="text-[12px] text-[var(--s3-muted)]">{formatTime(report.submitted_at)} WIB</span>
@@ -84,7 +84,7 @@ function MemberDetail({member:m,isAdmin,periodLabel,periodId,pastDeadline}:{memb
     </Tabs>
   </div>;
 }
-export function MembersPreview({members,isAdmin,periodLabel,periodId,pastDeadline}:{members:DirectoryMember[];isAdmin:boolean;periodLabel:string|null;periodId?:string;pastDeadline:boolean}){
+export function MembersPreview({members,isAdmin,periodLabel,periodId,workday,pastDeadline}:{members:DirectoryMember[];isAdmin:boolean;periodLabel:string|null;periodId?:string;workday:boolean;pastDeadline:boolean}){
   const [search,setSearch]=useState("");
   const [selected,setSelected]=useState<string|null>(null);
   const lastTrigger=useRef<HTMLButtonElement|null>(null);
@@ -102,7 +102,7 @@ export function MembersPreview({members,isAdmin,periodLabel,periodId,pastDeadlin
     return [...grouped.values()].sort((a,b)=>Number(a.key==="unassigned")-Number(b.key==="unassigned")||a.name.localeCompare(b.name,"id")).map(g=>({...g,members:g.members.sort((a,b)=>Number(b.active)-Number(a.active)||Number(b.role==="leader")-Number(a.role==="leader")||a.name.localeCompare(b.name,"id"))}));
   },[members,search]);
   return <div className="min-w-0 space-y-3 pb-3">
-    <PageHeader title="Anggota" date={members.length+" akun · "+groupCount+" tim"} indicator={<PreviewIndicator>PRATINJAU</PreviewIndicator>} action={isAdmin?<Button asChild size="sm" variant="secondary"><Link href="/anggota"><Plus className="size-4"/>Kelola akun</Link></Button>:undefined}/>
+    <PageHeader title="Anggota" date={members.length+" akun · "+groupCount+" tim"} indicator={<PreviewIndicator>PRATINJAU</PreviewIndicator>} action={isAdmin?<Button asChild size="sm" variant="secondary"><Link href="/anggota"><Settings className="size-4"/>Kelola akun</Link></Button>:undefined}/>
     <div className="relative max-w-[420px]"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]"/><Input ref={inputRef} aria-label="Cari anggota atau jabatan" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari anggota atau jabatan" className="pl-9"/></div>
     <div className="grid items-start gap-3 lg:grid-cols-2">
       {groups.map(g=><section key={g.key} className="s3-surface min-w-0 p-3">
@@ -116,7 +116,7 @@ export function MembersPreview({members,isAdmin,periodLabel,periodId,pastDeadlin
     </div>
     <Dialog open={Boolean(current)} onOpenChange={o=>{if(!o)setSelected(null);}}>
       <DialogContent open={Boolean(current)} size="lg" className="md:max-w-[560px] lg:max-w-[560px]" title={current?<span className="flex items-center gap-3"><Avatar name={current.name} src={current.avatar} size={44}/><span className="min-w-0 break-words text-[18px]">{current.name}</span></span>:"Detail anggota"} description={current?((current.job||ROLE[current.role])+" · "+current.teamName):undefined} onCloseAutoFocus={()=>{if(lastTrigger.current?.isConnected)lastTrigger.current.focus();else inputRef.current?.focus();}}>
-        {current&&<MemberDetail key={current.id} member={current} isAdmin={isAdmin} periodLabel={periodLabel} periodId={periodId} pastDeadline={pastDeadline}/>}
+        {current&&<MemberDetail key={current.id} member={current} isAdmin={isAdmin} periodLabel={periodLabel} periodId={periodId} workday={workday} pastDeadline={pastDeadline}/>}
       </DialogContent>
     </Dialog>
   </div>;
