@@ -185,7 +185,7 @@ function StatCardTarget({
   </div>;
 }
 
-function InsightList(props: {items:InsightEntry[];period?:string;narrative:string}) {
+function InsightList(props: {items:InsightEntry[];period?:string;narrative:string;deepInsightPreview?:boolean}) {
   return <SharedInsightList {...props} dialogClassName="performa-v3" renderPost={post=><div className="flex min-w-0 items-center gap-3 rounded-xl bg-[var(--s3-nested)] p-2.5"><ContentThumb src={post.thumb??null} fallbackSrc={post.fallbackThumb} title={post.title} reels={post.format==="reels_video"}/><div className="min-w-0 flex-1"><p className="break-words text-[13px] font-semibold leading-snug">{post.title}</p><ContentSourceLink url={post.url}/></div></div>}/>;
 }
 
@@ -777,7 +777,7 @@ export function PerformaPreview({
               {selectedOverviewMetric==="konten"&&<GrafikWaktu label="Jumlah konten terbit per hari" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Konten terbit",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hariKonten,"posts")}]}/>}
             </Card>
           </div>
-          <InsightList key={selectedOverviewMetric} items={overviewInsights} period={periodLabel} narrative={overviewNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} key={selectedOverviewMetric} items={overviewInsights} period={periodLabel} narrative={overviewNarrative}/>
           <Card className="min-w-0 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
             <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
@@ -881,7 +881,7 @@ export function PerformaPreview({
       {activeTab === "follower" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <InsightList items={ig?followerInsights:likesInsights} period={periodLabel} narrative={ig?followerNarrative:likeNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} items={ig?followerInsights:likesInsights} period={periodLabel} narrative={ig?followerNarrative:likeNarrative}/>
 
           {ig&&<>
           {/* Metrik ringkas dengan Target Tracking (Gambar 6) */}
@@ -1035,7 +1035,7 @@ export function PerformaPreview({
       {activeTab === "tim" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <InsightList items={postingInsights} period={periodLabel} narrative={postingNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} items={postingInsights} period={periodLabel} narrative={postingNarrative}/>
 
           <CapaianPic konten={kontenList} />
           <WaktuPosting konten={kontenList} />
@@ -1048,7 +1048,7 @@ export function PerformaPreview({
       {activeTab === "audiens" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <InsightList items={audienceInsights} period={periodLabel} narrative={audienceNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} items={audienceInsights} period={periodLabel} narrative={audienceNarrative}/>
 
           <div className="grid grid-cols-1 items-start xl:grid-cols-2 gap-3">
             <Kartu judul="Gender" keterangan={umurGender.tanggal ? `Data ${tgl(umurGender.tanggal)}` : undefined}>
@@ -1102,7 +1102,7 @@ export function PerformaPreview({
       {activeTab === "inbox" && (
         <div className="space-y-3">
           {/* AI Section Insight Banner (Gambar 7) */}
-          <InsightList items={interactionInsights} period={periodLabel} narrative={inboxNarrative}/>
+          <InsightList deepInsightPreview={me.role==="super_admin"} items={interactionInsights} period={periodLabel} narrative={inboxNarrative}/>
 
           {/* Komposisi Interaksi */}
           <Kartu judul="Komposisi interaksi" keterangan="Bagian tiap jenis interaksi dari seluruh konten.">
