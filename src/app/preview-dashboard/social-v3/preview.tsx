@@ -202,6 +202,8 @@ export function PerformaPreview({
   postInfo,
   metrics,
   followers,
+  followerTarget,
+  followerBaseline,
   daily,
   audience,
   inbox,
@@ -220,6 +222,8 @@ export function PerformaPreview({
   postInfo: Record<string, PostInfo>;
   metrics: ContentMetrics[];
   followers: FollowerMetric[];
+  followerTarget: number | null;
+  followerBaseline: import("@/lib/follower-target-yoy").FollowerBaseline | null;
   daily: SocialDaily[];
   audience: AudienceRow[];
   inbox: InboxItem[];
@@ -264,7 +268,7 @@ export function PerformaPreview({
   );
 
   const ig = platform === "instagram";
-  const targetFollower = 990;
+  const targetFollower = selectedPeriod?.id === currentPeriod?.id ? (followerTarget ?? 0) : 0;
   const targetLikes = 100000;
 
   // Filter content items for the chosen platform and period
@@ -787,7 +791,7 @@ export function PerformaPreview({
           </Card>
           <div className="grid min-w-0 gap-3 lg:grid-cols-2">
             <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Content efficiency</h3>{rankedFormats.map((f,i)=><div key={f.format} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{f.nama} · {f.jumlah} konten</span><strong className="s3-tnum">{fmt(f.rataViews)} / konten</strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${formatWin?.rataViews?f.rataViews/formatWin.rataViews*100:0}%`,background:i===0?"var(--s3-brand)":"var(--s3-social-purple)"}}/></div></div>)}{!rankedFormats.length&&<p className="text-xs text-muted">Belum ada data.</p>}</Card>
-            <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Target performance</h3>{[{label:ig?"Followers":"Likes",actual:fmt(capaianKpi)+" / "+fmt(targetKpi),pct:rawTargetPct},{label:"Engagement",actual:fmt(avgER,2)+"% / "+TARGET_ER+"%",pct:avgER/TARGET_ER*100}].map(t=><div key={t.label} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{t.label}</span><strong className="s3-tnum">{t.actual} · <span style={{color:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}>{t.pct===null?"—":fmt(t.pct,1)+"%"}</span></strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${Math.min(100,Math.max(0,t.pct??0))}%`,background:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}/></div></div>)}</Card>
+            <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Target performance</h3>{ig&&<p className="text-[11px] text-[var(--s3-muted)]" title={followerBaseline?`${followerBaseline.start} – ${followerBaseline.end} · net ${fmt(followerBaseline.net)}`:undefined}>{targetFollower>0?(followerBaseline?"Target otomatis · +10% YoY":"Target manual dari KPI Leader Sosmed"):"Target followers belum ditetapkan"}</p>}{[{label:ig?"Followers":"Likes",actual:fmt(capaianKpi)+" / "+(targetKpi>0?fmt(targetKpi):"—"),pct:rawTargetPct},{label:"Engagement",actual:fmt(avgER,2)+"% / "+TARGET_ER+"%",pct:avgER/TARGET_ER*100}].map(t=><div key={t.label} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{t.label}</span><strong className="s3-tnum">{t.actual} · <span style={{color:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}>{t.pct===null?"—":fmt(t.pct,1)+"%"}</span></strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${Math.min(100,Math.max(0,t.pct??0))}%`,background:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}/></div></div>)}</Card>
           </div>
           <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(210px,1fr)_minmax(0,2fr)]">
             <Card className="min-w-0 space-y-2 p-3">
