@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { previewRoleHome } from "@/lib/preview-navigation";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { canManageAccounts,accountFingerprint } from "@/lib/account-operational";
 import { cekError } from "@/lib/query-error";
@@ -18,7 +19,7 @@ export const metadata = {title:"Anggota — Preview",robots:{index:false,follow:
 /** Read-only directory. Existing session, RLS, score formula and dashboard aggregates. */
 export default async function MembersPage({searchParams}:{searchParams:Promise<{tema?:string;mode?:string}>}){
   const {supabase,profile,teams,team}=await getMe();
-  if(profile.role==="member")redirect("/");
+  if(profile.role==="member")redirect(previewRoleHome(profile.role));
   const {tema,mode}=await searchParams;
   const operational=canManageAccounts(todoOperationalEnabled(process.env.NODE_ENV,mode),profile.role);
   const admin=profile.role==="super_admin";

@@ -1,7 +1,12 @@
 import {describe,it,expect} from "vitest";
-import {resolvePreviewNavigation,type PreviewNavigationContext} from "@/lib/preview-navigation";
+import {previewRoleHome,resolvePreviewNavigation,type PreviewNavigationContext} from "@/lib/preview-navigation";
 const ctx:PreviewNavigationContext={role:"super_admin",pathname:"/preview-dashboard/anggota-v3",mode:"operasional",fixture:false,theme:"dark"};
 describe("preview integration navigation",()=>{
+  it("returns denied live V3 navigation to the role's read-only home",()=>{
+    expect(previewRoleHome("member")).toBe("/preview-dashboard/staff-v3?mode=live");
+    expect(previewRoleHome("leader")).toBe("/preview-dashboard/leader-v3?mode=live");
+    expect(previewRoleHome("super_admin")).toBe("/preview-dashboard/spv-live");
+  });
   it("returns actual SPV to actual home",()=>expect(resolvePreviewNavigation("/",ctx)).toBe("/preview-dashboard/spv-live?mode=operasional&tema=gelap"));
   it("keeps fixture home and to-do isolated",()=>{
     const fixture={...ctx,fixture:true};

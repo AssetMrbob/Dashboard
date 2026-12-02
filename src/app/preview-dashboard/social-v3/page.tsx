@@ -1,4 +1,5 @@
 import { getMe } from "@/lib/auth";
+import { previewRoleHome } from "@/lib/preview-navigation";
 import { deepInsightLocalEnabled } from "@/lib/deep-insight-local";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
@@ -41,7 +42,7 @@ export default async function SocialPreviewPage({
 }) {
   const { supabase, profile, teams, team } = await getMe();
   const sp = await searchParams;
-  if (profile.role !== "super_admin" && (profile.role !== "leader" || team?.slug !== "sosmed")) redirect("/");
+  if (profile.role !== "super_admin" && (profile.role !== "leader" || team?.slug !== "sosmed")) redirect(previewRoleHome(profile.role));
 
   const deepView=sp.view==="deep"&&profile.role==="super_admin";
   const overviewMetric=sp.metric==="followers"||sp.metric==="engagement"||sp.metric==="konten"?sp.metric:"reach";

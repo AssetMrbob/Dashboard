@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { previewRoleHome } from "@/lib/preview-navigation";
+import { v3DefaultEnabled } from "@/lib/todo-operational";
 import clsx from "clsx";
 import {
   Check,
@@ -295,6 +298,8 @@ function ActivityFeed({
 
 export default async function DashboardPage() {
   const { supabase, profile, teams } = await getMe();
+  // Cutover is disabled by default. The legacy route remains available on rollback.
+  if (v3DefaultEnabled(process.env.NODE_ENV)) redirect(previewRoleHome(profile.role));
   if (profile.role === "member") {
     return <MyDashboard supabase={supabase} profile={profile} teams={teams} />;
   }

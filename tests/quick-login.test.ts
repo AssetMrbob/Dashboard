@@ -27,7 +27,7 @@ const ACC = JSON.stringify({ bayu: "bayu@contoh.id", dewi: "dewi@contoh.id", mar
 
 function aktif(over: Record<string, string> = {}) {
   const env: Record<string, string> = {
-    ENABLE_QUICK_LOGIN: "true", VERCEL_ENV: "preview", QUICK_LOGIN_PASSWORD: PW, QUICK_LOGIN_ACCOUNTS: ACC, ...over,
+    ENABLE_QUICK_LOGIN: "true", VERCEL_ENV: "preview", VERCEL_TARGET_ENV: "", NODE_ENV: "test", QUICK_LOGIN_ALLOW_PRODUCTION: "", QUICK_LOGIN_PASSWORD: PW, QUICK_LOGIN_ACCOUNTS: ACC, ...over,
   };
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
 }
@@ -43,9 +43,10 @@ describe("quickLoginEnabled", () => {
   it("semua syarat terpenuhi (Preview) -> true", () => { aktif(); expect(quickLoginEnabled()).toBe(true); });
   it("VERCEL_ENV kosong (lokal) -> true", () => { aktif({ VERCEL_ENV: "" }); expect(quickLoginEnabled()).toBe(true); });
   it("password tepat 16 karakter -> true", () => { aktif({ QUICK_LOGIN_PASSWORD: "x".repeat(16) }); expect(quickLoginEnabled()).toBe(true); });
-  it("production DENGAN QUICK_LOGIN_ALLOW_PRODUCTION=true -> true", () => {
-    aktif({ VERCEL_ENV: "production", QUICK_LOGIN_ALLOW_PRODUCTION: "true" });
-    expect(quickLoginEnabled()).toBe(true);
+  it.each([{ VERCEL_ENV: "production" }, { VERCEL_TARGET_ENV: "production" }, { NODE_ENV: "production", VERCEL_ENV: "" }] as Record<string, string>[])("production tetap mati dengan flag lama: %j", (over) => {
+    aktif({ ...over, QUICK_LOGIN_ALLOW_PRODUCTION: "true" });
+    expect(quickLoginEnabled()).toBe(false);
+    expect(quickLoginUsers()).toEqual([]);
   });
 
   it.each([
@@ -110,10 +111,13 @@ describe("server action", () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  it("production tanpa ALLOW_PRODUCTION: ditolak walau flag menyala", async () => {
-    aktif({ VERCEL_ENV: "production" });
+  it("production: kedua server action ditolak meski flag lama menyala", async () => {
+    aktif({ VERCEL_ENV: "production", QUICK_LOGIN_ALLOW_PRODUCTION: "true" });
     expect(await quickLogin("bayu")).toEqual({ error: "Login cepat tidak aktif" });
+    expect(await switchUser("bayu")).toEqual({ error: "Login cepat tidak aktif" });
     expect(createClient).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(signIn).not.toHaveBeenCalled();
   });
 
   it("aktif tapi nickname tak dikenal / tak ada di env: ditolak sebelum Supabase", async () => {

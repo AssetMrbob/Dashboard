@@ -69,8 +69,8 @@ function ReadOnlyForm({ me, report, todos, showDesignRef }: { me: Profile; repor
       <Section title={`Snapshot To-do Hari Ini (${done}/${todos.length})`}><ul className="space-y-2">{todos.map((todo) => <li key={todo.id} className="s3-nested flex items-start gap-2 p-2.5 text-[13px]">{todo.done ? <Check className="mt-0.5 size-4 text-[var(--s3-action-text)]" /> : <Circle className="mt-0.5 size-4 text-[var(--s3-muted)]" />}<span className="flex-1">{todo.title}</span>{!todo.done && todo.progress > 0 && <span>{todo.progress}%</span>}</li>)}</ul></Section>
       <div className="grid gap-4 lg:grid-cols-2">{[["Catatan & Rencana Besok", report?.notes ?? ""], ["Problem & Kendala (Jika Ada)", report?.problems ?? ""]].map(([label, value]) => <label key={label} className="text-[13px] font-semibold">{label}<textarea readOnly value={value} rows={3} className="s3-focus mt-2 w-full resize-none rounded-xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-3 font-normal" /></label>)}</div>
       {showDesignRef && <label className="s3-nested flex items-center gap-2 p-3 text-[13px]"><Input type="checkbox" disabled checked={Boolean(report?.extras?.referensi_desain)} className="size-4" />Referensi desain hari ini sudah dikirim ke Leader</label>}
-      <div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><a href="/laporan"><Send className="size-4" />Buka laporan &amp; riwayat existing</a></Button></div>
-      <p className="text-[12px] text-[var(--s3-muted)]">{me.nickname}: form ini tidak menyimpan data. Halaman laporan existing menjalankan sinkronisasi tugas sesuai workflow lama.</p>
+      <div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><a href="/preview-dashboard/reporting-v3"><Send className="size-4" />Buka laporan harian saya</a></Button></div>
+      <p className="text-[12px] text-[var(--s3-muted)]">{me.nickname}: form ini tidak menyimpan data. Gunakan halaman laporan harian untuk melihat riwayat pribadi.</p>
     </div>
   </details>;
 }

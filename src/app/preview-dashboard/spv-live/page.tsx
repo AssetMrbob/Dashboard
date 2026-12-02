@@ -96,7 +96,7 @@ export default async function SpvLiveDashboardPage({
             Akun Anda ({profile.nickname}) tidak memiliki izin akses ke Dashboard SPV Tim.
           </p>
           <Button variant="secondary" asChild>
-            <Link href="/">Kembali ke Beranda</Link>
+            <Link href="/preview-dashboard/staff-v3?mode=live">Kembali ke Dashboard Staff</Link>
           </Button>
         </div>
       </div>
