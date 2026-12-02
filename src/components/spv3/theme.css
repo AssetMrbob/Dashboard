@@ -114,6 +114,7 @@
 }
 .s3-shell-layout {
   width: 100%;
+  overflow-x: clip;
   padding: 12px 12px calc(5.5rem + env(safe-area-inset-bottom));
 }
 .s3-shell-layout--standalone {

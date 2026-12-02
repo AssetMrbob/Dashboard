@@ -59,7 +59,7 @@ async function visit(page,path) {
 }
 try {
   if(!navigationOnly) for(const [name,path] of fixtures) {
-    for(const width of [390,1440]) {
+    for(const width of [360,390,430,1280,1440,1920]) {
       for(const theme of ["light","dark"]) {
         await check(name+" / "+width+" / "+theme,async page=>{
           const u=new URL(path,base);
@@ -102,6 +102,29 @@ try {
     await page.waitForFunction(()=>document.documentElement.dataset.spv3==="dark",undefined,{timeout:30000});
     await page.locator("h1").first().waitFor({state:"visible"});
   });
+  if(!navigationOnly) await check("staff report CTA names read-only destination",async page=>{
+    await visit(page,"/preview-dashboard/staff-v3?mode=fixture&u=m-d");
+    await page.getByRole("heading",{name:"Dashboard"}).waitFor({state:"visible"});
+    const preview=page.getByRole("link",{name:"Lihat Pratinjau Laporan"}).first();
+    await preview.waitFor({state:"visible"});
+    assert.equal(await page.getByRole("link",{name:"Kirim Laporan Sekarang"}).count(),0);
+    const destination=new URL(await preview.getAttribute("href"),base);
+    assert.equal(destination.pathname,"/preview-dashboard/reporting-v3");
+    assert.equal(destination.searchParams.get("mode"),"fixture");
+  },{width:390,height:900});
+  if(!navigationOnly) await check("wide V3 content does not scroll the page",async page=>{
+    await visit(page,"/preview-dashboard/staff-v3?mode=fixture&u=m-d");
+    await page.getByRole("heading",{name:"Dashboard"}).waitFor({state:"visible"});
+    await page.evaluate(()=>{
+      const main=document.querySelector(".s3-shell-layout > main");
+      if(!main)throw new Error("Missing preview shell");
+      const wide=document.createElement("div");
+      wide.style.width="900px";
+      wide.style.height="1px";
+      main.appendChild(wide);
+    });
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"Page-level horizontal overflow");
+  },{width:390,height:900});
   if(!navigationOnly) for(const path of protectedRoutes){
     await check("anonymous access denied / "+path,async page=>{
       await visit(page,"/preview-dashboard/"+path+"?mode=operasional");
