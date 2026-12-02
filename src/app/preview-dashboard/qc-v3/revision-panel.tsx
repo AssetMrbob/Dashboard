@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { mutateQcPreview } from "./actions";
 import clsx from "clsx";
 import {
   AlertTriangle,
@@ -18,7 +19,6 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Input } from "@/components/ui/input";
 // Preview must never invoke a production mutation.
 const previewOnly = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — keputusan tidak dikirim." });
-const forwardQc = previewOnly, reviewQc = previewOnly, resubmitQc = previewOnly;
 import {
   QC_JENIS_CONFIG,
   QC_KATEGORI,
@@ -49,6 +49,7 @@ export function QcRevisionPanelPreview({
   onSelectAnnotation,
   onDeleteAnnotation,
   onSelectRound,
+  operational=false,
 }: {
   item: QcItem;
   shownRound?: QcRound | null;
@@ -61,8 +62,11 @@ export function QcRevisionPanelPreview({
   onSelectAnnotation?: (ann: QcAnnotation | null) => void;
   onDeleteAnnotation?: (id: string) => void;
   onSelectRound?: (roundId: string) => void;
+  operational?:boolean;
 }) {
   const [pending, start] = useTransition();
+  const busy=useRef(false);
+  const invoke=(action:"review"|"resubmit"|"forward",input:unknown)=>operational?mutateQcPreview({action,input,version:item.updated_at,round:action==="review"?shownRound?.id:undefined}):previewOnly(input);
   const [error, setError] = useState("");
   const [jenis, setJenis] = useState<"minor" | "major" | "">("");
   const [kategori, setKategori] = useState<string[]>([]);
@@ -80,8 +84,11 @@ export function QcRevisionPanelPreview({
   const lapisLabel = QC_LAYER_LABEL[item.layer];
 
   const jalankan = (fn: () => Promise<{ ok: boolean; message: string }>) => {
-    setError("");
+    if(busy.current)return;
+    if(operational&&!window.confirm("Kirim keputusan atau revisi QC aktual?"))return;
+    setError("");busy.current=true;
     start(async () => {
+      try {
       const r = await fn();
       if (!r.ok) return setError(r.message);
       setJenis("");
@@ -90,12 +97,14 @@ export function QcRevisionPanelPreview({
       setUrl("");
       setNote("");
       onDone(r.message);
+      }catch{setError("Perubahan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");}
+      finally{busy.current=false;}
     });
   };
 
   const nilai = (decision: "revisi" | "acc" | "ditolak") =>
     jalankan(() =>
-      reviewQc({
+      invoke("review",{
         item: item.id,
         decision,
         jenis: jenis || undefined,
@@ -375,7 +384,7 @@ export function QcRevisionPanelPreview({
             <button
               type="button"
               disabled={pending}
-              onClick={() => jalankan(() => resubmitQc({ item: item.id, url, note }))}
+              onClick={() => jalankan(() => invoke("resubmit",{ item: item.id, url, note }))}
               className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] w-full justify-center h-9"
             >
               <Send className="size-4" />
@@ -395,7 +404,7 @@ export function QcRevisionPanelPreview({
             <button
               type="button"
               disabled={pending}
-              onClick={() => jalankan(() => forwardQc({ item: item.id }))}
+              onClick={() => jalankan(() => invoke("forward",{ item: item.id }))}
               className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] w-full justify-center h-9"
             >
               <ArrowUpRight className="size-4" />

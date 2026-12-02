@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { mutateQcPreview } from "./actions";
 import clsx from "clsx";
 import {
   Award,
@@ -60,7 +62,7 @@ export function QcDashboardPreview({
   me,
   items,
   leaders,
-  loadError, teamSlug, theme, fixture = false,
+  loadError, teamSlug, theme, fixture = false, operational = false,
 }: {
   me: Profile;
   items: QcItem[];
@@ -69,7 +71,11 @@ export function QcDashboardPreview({
   teamSlug?: string;
   theme: "light" | "dark";
   fixture?: boolean;
+  operational?: boolean;
 }) {
+  const router=useRouter();
+  const writable=operational&&!fixture&&!loadError;
+  const submitBusy=useRef(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewRound, setViewRound] = useState<string | null>(null);
   const [draftAnn, setDraftAnn] = useState<QcAnnotation[]>([]);
@@ -94,10 +100,9 @@ export function QcDashboardPreview({
   const active = items.find((i) => i.id === activeId) ?? null;
   const aktifRounds = active?.rounds ?? [];
   const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
-  const bisaMenilai = !!active && (active.layer === 1 ? (me.role === "leader" || me.role === "super_admin") && active.creator_id !== me.id : me.role === "super_admin");
+  const bisaMenilai = !!active && (active.layer === 1 ? (me.role === "super_admin" || (me.role === "leader" && active.creator_id !== me.id && (active.target_leader_id===me.id || (!!me.team_id && active.team_id===me.team_id)))) : me.role === "super_admin");
   // Penanda hanya bisa diedit pada putaran terbuka yang sedang dinilai oleh penilai yang berhak.
   const shownEditable = !!shown && bisaMenilai && active!.status === "menunggu" && shown.decision === null;
-  const isLeaderOrAdmin = me.role === "leader" || me.role === "super_admin";
 
   const filtered = useMemo(
     () => items.filter((i) => (statusFilter === "semua" || i.status === statusFilter) && (typeFilter === "semua" || i.type === typeFilter) && `${i.title} ${i.creator_name} ${i.target_leader_name}`.toLowerCase().includes(query.trim().toLowerCase())),
@@ -124,20 +129,27 @@ export function QcDashboardPreview({
 
   const kirim = (e: React.FormEvent) => {
     e.preventDefault();
+    if(submitBusy.current)return;
+    if(writable&&!window.confirm("Kirim pengajuan QC aktual? Reviewer akan menerima notifikasi."))return;
     setFormError("");
+    submitBusy.current=true;
     start(async () => {
-      const r = await submitQc({ title, type, format, leader: leader || pilihanLeader[0]?.id, url, note });
+      try {
+      const input={ title, type, format, leader: leader || pilihanLeader[0]?.id, url, note };
+      const r = writable ? await mutateQcPreview({action:"submit",input}) : await submitQc(input);
       if (!r.ok) return setFormError(r.message);
       setOpen(false);
       setTitle("");
       setUrl("");
       setNote("");
-      info(r.message);
+      info(r.message);if(writable)router.refresh();
+      }catch{setFormError("Pengajuan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");}
+      finally{submitBusy.current=false;}
     });
   };
 
   return (
-    <AppShell role={me.role} teamSlug={teamSlug} activeHref="/qc" initialTheme={theme}>
+    <AppShell role={me.role} teamSlug={teamSlug} activeHref="/qc" initialTheme={theme} dataFixture={fixture}>
       {toast && (
         <div role="status" className="fixed top-3 inset-x-3 sm:inset-x-auto sm:right-6 sm:w-96 z-[60] p-3.5 rounded-2xl bg-[var(--surface)] border border-emerald-500/40 shadow-lg text-emerald-700 dark:text-emerald-400 font-bold text-xs flex items-center justify-between gap-3">
           <span>{toast}</span>
@@ -195,13 +207,10 @@ export function QcDashboardPreview({
                 key={active.id + active.rounds.length + active.status + (shown?.id ?? "")}
                 item={active}
                 shownRound={shown}
-                canReview={
-                  active.layer === 1
-                    ? isLeaderOrAdmin && active.creator_id !== me.id
-                    : me.role === "super_admin"
-                }
+                operational={writable}
+                canReview={bisaMenilai}
                 canForward={
-                  isLeaderOrAdmin &&
+                  bisaMenilai &&
                   active.creator_id !== me.id &&
                   leaders.find((l) => l.id === active.target_leader_id)?.role !== "super_admin"
                 }
@@ -215,7 +224,8 @@ export function QcDashboardPreview({
                   setDraftAnn([]);
                   setSelectedAnnId(null);
                   setViewRound(null);
-                  info(m);
+                  setActiveId(null);
+                  info(m);if(writable)router.refresh();
                 }}
               />
             )}
@@ -223,7 +233,8 @@ export function QcDashboardPreview({
         </div>
       )}
 
-      <PageHeader title="Quality Control" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH · BACA SAJA" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
+      <PageHeader title="Quality Control" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH · BACA SAJA" : writable ? "OPERASIONAL LOKAL" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
+      {writable&&<p className="s3-nested p-3 text-[12px] text-[var(--s3-warn)]">Pengajuan dan keputusan QC aktual tersimpan dan dapat mengirim notifikasi. Gunakan karya pengujian yang disepakati.</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {!fixture && <Button variant="secondary" size="sm" asChild><Link href={`/preview-dashboard/qc-v3?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`}>Data Contoh</Link></Button>}
         <Button onClick={() => { setFormError(""); setOpen(true); }}><Plus className="size-4" /> Ajukan QC Baru</Button>
@@ -531,7 +542,7 @@ export function QcDashboardPreview({
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}><DialogContent open={open} size="lg" title="Ajukan QC Konten" description="Pratinjau form existing — tidak mengirim data." className="md:max-w-[620px]">
+      <Dialog open={open} onOpenChange={v=>{if(!submitBusy.current)setOpen(v)}}><DialogContent open={open} size="lg" title="Ajukan QC Konten" description={writable?"Pengajuan aktual menggunakan workflow QC existing.":"Pratinjau form existing — tidak mengirim data."} className="md:max-w-[620px]">
         <form onSubmit={kirim} className="p-5 space-y-4 text-xs">
           <div>
             <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-title">Judul konten / proyek *</label>
@@ -574,7 +585,7 @@ export function QcDashboardPreview({
           </div>
           {formError && <p role="alert" className="text-rose-600 font-semibold">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2 border-t border-[var(--s3-border)]">
-            <button type="button" onClick={() => { setOpen(false); setFormError(""); }} className="s3-focus h-10 rounded-xl px-4 hover:bg-[var(--s3-soft)]">Batal</button>
+            <button type="button" disabled={pending} onClick={() => { setOpen(false); setFormError(""); }} className="s3-focus h-10 rounded-xl px-4 hover:bg-[var(--s3-soft)]">Batal</button>
             <button type="submit" disabled={pending || pilihanLeader.length === 0} className="s3-focus inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 font-semibold text-[var(--s3-on-action)] disabled:opacity-50">
               <Send className="size-4" />
               Kirim Pengajuan

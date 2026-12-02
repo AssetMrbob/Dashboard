@@ -1,4 +1,5 @@
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { urutkanPutaran, type QcItem, type QcRound } from "@/lib/qc";
 import { QcDashboardPreview, type LeaderOption } from "./preview";
 import { fixtureItems, fixtureLeaders } from "./fixtures";
@@ -16,5 +17,5 @@ export default async function QcPreviewPage({searchParams}: {searchParams: Promi
     supabase.rpc("qc_leader_options"),
   ]);
   const items = ((itemsRes.data ?? []) as QcItem[]).map((item) => ({...item, rounds:urutkanPutaran((item.rounds ?? []) as QcRound[])}));
-  return <QcDashboardPreview me={profile} teamSlug={team?.slug} items={items} leaders={(leadersRes.data ?? []) as LeaderOption[]} loadError={Boolean(itemsRes.error)} theme={theme} />;
+  return <QcDashboardPreview key={`actual-${sp.mode}`} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} items={items} leaders={(leadersRes.data ?? []) as LeaderOption[]} loadError={Boolean(itemsRes.error || leadersRes.error)} theme={theme} />;
 }
