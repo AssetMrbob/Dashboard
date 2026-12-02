@@ -53,5 +53,5 @@ export default async function MembersPage({searchParams}:{searchParams:Promise<{
       email:admin?m.email:undefined,score:score?.skor??null,validated:score?.valid??0,indicatorCount:score?.total??0,
       stat:stat??null,pending:pendingComplete&&m.active&&m.role!=="super_admin"?(pending.get(m.id)??0):null};
   });
-  return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/anggota" initialTheme={tema==="gelap"?"dark":"light"}><MembersPreview members={members} isAdmin={admin} periodLabel={period?formatDate(period.start_date)+" – "+formatDate(period.end_date,{day:"numeric",month:"short",year:"numeric"}):null} periodId={period?.id} pastDeadline={nowWib().minutes>=REPORT_DEADLINE_MIN}/></AppShell>;
+  return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/anggota" initialTheme={tema==="gelap"?"dark":"light"}><MembersPreview members={members} isAdmin={admin} periodLabel={period?formatDate(period.start_date)+" – "+formatDate(period.end_date,{day:"numeric",month:"short",year:"numeric"}):null} periodId={period?.id} workday={Boolean(dashboard?.workdays.includes(dashboard.today))} pastDeadline={nowWib().minutes>=REPORT_DEADLINE_MIN}/></AppShell>;
 }
