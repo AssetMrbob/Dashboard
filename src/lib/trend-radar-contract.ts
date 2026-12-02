@@ -1,8 +1,8 @@
 export type TrendKind="viral"|"moment"|"other";
-export type TrendSource="Google Trends"|"Google News";
+export type TrendSource="Google Trends"|"Google News"|"OpenAI Web Search";
 export type TrendCandidate={id:string;title:string;source:TrendSource;url:string;publishedAt:string;kind:TrendKind;signal:string};
 export type TrendIdea={id:string;idea:string;hook:string;format:string;pic:string;editing:string};
-export type RadarResult={ok:true;items:TrendCandidate[];scannedAt:string;warnings:string[];ideas:TrendIdea[];aiStatus:string}|{ok:false;error:string};
+export type RadarResult={ok:true;items:TrendCandidate[];scannedAt:string;warnings:string[];ideas:TrendIdea[];aiStatus:string;searchCalls?:number}|{ok:false;error:string};
 
 export function classifyTrend(title:string):TrendKind{
   if(/\b(cpns|pppk|asn|utbk|snbt|snbp|lpdp|whv|beasiswa|pendaftaran|rekrutmen|libur(?:an)? sekolah|ramadan|ramadhan|lebaran|natal|tahun baru|pengumuman|seleksi|wisuda)\b/i.test(title))return "moment";
