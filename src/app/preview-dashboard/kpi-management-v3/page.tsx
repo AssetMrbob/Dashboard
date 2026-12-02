@@ -3,6 +3,8 @@ import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import { todayWib } from "@/lib/date";
+import { effectiveFollowerTarget, isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
+import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import type { KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
 import { KpiManagement, type QueueRow } from "./preview";
 import "@/components/spv3/theme.css";
@@ -24,11 +26,13 @@ export default async function KpiManagementPage({ searchParams }: { searchParams
   let queue: QueueRow[] = [];
   let targets: KpiIndicator[] = [];
   let previousTargets: KpiIndicator[] = [];
+  let baseline: FollowerBaseline | null = null;
   const canEdit = profile.role === "super_admin" || (profile.role === "leader" && user.role === "member" && !!user.team_id && user.team_id === profile.team_id);
   if (period && tab === "validation") {
     const { data: indicators, error: ie } = await supabase.from("kpi_indicators").select("*").eq("period_id", period.id).in("user_id", members.map(m => m.id)).returns<KpiIndicator[]>();
     cekError(ie, "indikator KPI");
-    const indMap = new Map((indicators ?? []).map(i => [i.id, i]));
+    baseline = (indicators ?? []).some(isFollowerTarget) ? await loadFollowerBaseline(supabase, period) : null;
+    const indMap = new Map((indicators ?? []).map(i => [i.id, effectiveFollowerTarget(i, baseline)]));
     const people = new Map(members.map(m => [m.id, m]));
     const ids = [...indMap.keys()];
     if (ids.length) {
@@ -50,7 +54,8 @@ export default async function KpiManagementPage({ searchParams }: { searchParams
   } else if (period && tab === "target") {
     const { data, error } = await supabase.from("kpi_indicators").select("*").eq("period_id", period.id).eq("user_id", user.id).order("sort_order").returns<KpiIndicator[]>();
     cekError(error, "target KPI");
-    targets = data ?? [];
+    baseline = (data ?? []).some(isFollowerTarget) ? await loadFollowerBaseline(supabase, period) : null;
+    targets = (data ?? []).map(i => effectiveFollowerTarget(i, baseline));
     const prev = periods.find(p => p.end_date < period.start_date);
     if (prev && canEdit) {
       const { data: old, error: oe } = await supabase.from("kpi_indicators").select("*").eq("period_id", prev.id).eq("user_id", user.id).order("sort_order").returns<KpiIndicator[]>();
@@ -58,5 +63,5 @@ export default async function KpiManagementPage({ searchParams }: { searchParams
       previousTargets = old ?? [];
     }
   }
-  return <KpiManagement key={`${tab}:${period?.id}:${user.id}`} me={profile} teamSlug={team?.slug} members={members} user={user} periods={periods} period={period} tab={tab} queue={queue} targets={targets} previousTargets={previousTargets} canEdit={canEdit} today={todayWib()} initialTheme={sp.tema === "gelap" ? "dark" : "light"} />;
+  return <KpiManagement key={`${tab}:${period?.id}:${user.id}`} me={profile} teamSlug={team?.slug} members={members} user={user} periods={periods} period={period} tab={tab} queue={queue} targets={targets} previousTargets={previousTargets} followerBaseline={baseline} canEdit={canEdit} today={todayWib()} initialTheme={sp.tema === "gelap" ? "dark" : "light"} />;
 }
