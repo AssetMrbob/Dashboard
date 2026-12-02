@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { todoOperationalEnabled, v3ReleaseEnabled, canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
+import { todoOperationalEnabled, v3ReleaseEnabled, v3DefaultEnabled, canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
 
 describe("To-do operational gate", () => {
   it("requires explicit development opt-in", () => {
@@ -19,6 +19,13 @@ describe("To-do operational gate", () => {
     expect(v3ReleaseEnabled("production", "false")).toBe(false);
     expect(v3ReleaseEnabled("production", "true")).toBe(true);
     expect(v3ReleaseEnabled("development", "true")).toBe(false);
+  });
+  it("can switch the landing page without enabling writes", () => {
+    expect(v3DefaultEnabled("production", "true", "false")).toBe(true);
+    expect(todoOperationalEnabled("production", undefined, "false")).toBe(false);
+    expect(v3DefaultEnabled("production", "false", "false")).toBe(false);
+    expect(v3DefaultEnabled("production", "false", "true")).toBe(true);
+    expect(v3DefaultEnabled("development", "true", "false")).toBe(false);
   });
   it("never enables fixture or read-only writes", () => {
     expect(canWriteTodoBoard(true, true, false)).toBe(false);

@@ -7,6 +7,10 @@ import type { Profile } from "@/lib/types";
 export function v3ReleaseEnabled(env: string | undefined, flag = process.env.V3_OPERATIONAL_ENABLED) {
   return env === "production" && flag === "true";
 }
+/** Landing-page rollout is independent from writes. */
+export function v3DefaultEnabled(env: string | undefined, landing = process.env.V3_DEFAULT_ENABLED, write = process.env.V3_OPERATIONAL_ENABLED) {
+  return env === "production" && (landing === "true" || write === "true");
+}
 export function todoOperationalEnabled(env: string | undefined, mode: string | undefined, flag = process.env.V3_OPERATIONAL_ENABLED) {
   if (mode === "fixture") return false;
   if (env === "development") return mode === "operasional";
