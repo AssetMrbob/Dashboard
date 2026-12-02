@@ -125,6 +125,34 @@ try {
     });
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"Page-level horizontal overflow");
   },{width:390,height:900});
+  // Anonymous fixture cannot enter authenticated KPI routes. Exercise the exact
+  // scroll container CSS with a synthetic wide table, without real account data.
+  if(!navigationOnly) for(const width of [360,390,430]) for(const theme of ["light","dark"]) {
+    await check("KPI scroll container / "+width+" / "+theme,async page=>{
+      await visit(page,"/preview-dashboard/staff-v3?mode=fixture&u=m-d&tema="+(theme==="dark"?"gelap":"terang"));
+      await page.waitForFunction(t=>document.documentElement.dataset.spv3===t,theme);
+      const result=await page.evaluate(()=>{
+        const main=document.querySelector(".s3-shell-layout > main");
+        if(!main)throw new Error("Missing shell");
+        const card=document.createElement("div");
+        card.className="s3-surface w-full min-w-0 max-w-full overflow-hidden";
+        const panel=document.createElement("div");
+        panel.className="s3-kpi-scroll s3-focus";
+        panel.tabIndex=0;
+        const table=document.createElement("table");
+        table.className="s3-kpi-table";
+        const row=table.insertRow();
+        for(let i=0;i<8;i++)row.insertCell().textContent="Column "+i;
+        panel.append(table);card.append(panel);main.append(card);
+        panel.scrollLeft=panel.scrollWidth;
+        const p=panel.getBoundingClientRect(),last=row.cells[7].getBoundingClientRect();
+        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,
+          scrolls:panel.scrollLeft>0&&panel.scrollWidth>panel.clientWidth,
+          lastReachable:last.right<=p.right+2&&last.left>=p.left-2};
+      });
+      assert.deepEqual(result,{pageFits:true,scrolls:true,lastReachable:true});
+    },{width,height:900});
+  }
   if(!navigationOnly) for(const path of protectedRoutes){
     await check("anonymous access denied / "+path,async page=>{
       await visit(page,"/preview-dashboard/"+path+"?mode=operasional");

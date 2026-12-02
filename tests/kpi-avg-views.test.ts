@@ -37,6 +37,9 @@ describe("Avg views benchmark and unit contract", () => {
   });
   it("distinguishes measured zero from missing, invalid and excluded data", () => {
     expect(usulanOtomatis(ig, { ...base, contentMetrics: [post("instagram", 0)] })?.nilai).toBe(0);
+    expect(usulanOtomatis(ig, { ...base, contentMetrics: [post("instagram", 0, { viewsAvailable: false })] })).toBeNull();
+    expect(usulanOtomatis(ig, { ...base, contentMetrics: [post("instagram", 34000), post("instagram", 0, { viewsAvailable: false })] })).toBeNull();
+    expect(usulanOtomatis(both, { ...base, contentMetrics: [post("instagram", 34000), post("tiktok", 0, { viewsAvailable: false })] })).toBeNull();
     expect(usulanOtomatis(ig, { ...base, contentMetrics: [post("instagram", NaN)] })).toBeNull();
     expect(usulanOtomatis(ig, { ...base, contentMetrics: [post("instagram", 50000, { kecualikan_kpi: true })] })).toBeNull();
   });

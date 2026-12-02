@@ -212,6 +212,7 @@
   --s3-kpi-auto-head: #30353d;
   --s3-kpi-actual-head: #194653;
 }
+.s3-kpi-scroll { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; }
 .s3-kpi-table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; }
 .s3-kpi-table th, .s3-kpi-table td { vertical-align: middle; padding: 10px 8px; border-bottom: 1px solid var(--s3-border); }
 .s3-kpi-table th { font-size: 12px; font-weight: 600; color: var(--s3-muted); background: var(--s3-nested); }

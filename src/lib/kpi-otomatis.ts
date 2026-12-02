@@ -23,6 +23,8 @@ export type ContentItemMetric = {
   pic_id: string | null;
   publish_at: string | null;
   views: number;
+  /** False when the source has no observation; zero is not a missing-value sentinel. */
+  viewsAvailable?: boolean;
   reach: number;
   likes: number;
   comments: number;
@@ -196,7 +198,7 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     const cms = kontenDinilai();
     const avg = (platform: string) => {
       const posts = cms.filter(c => c.platform === platform);
-      if (!posts.length || posts.some(c => !Number.isFinite(c.views) || c.views < 0)) return null;
+      if (!posts.length || posts.some(c => c.viewsAvailable === false || !Number.isFinite(c.views) || c.views < 0)) return null;
       return posts.reduce((sum, c) => sum + c.views, 0) / posts.length;
     };
     const ig = /\b(?:instagram|ig)\b/.test(nama);
@@ -219,7 +221,7 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     }
     if (ig && tt) return null; // bobot gabungan tidak boleh ditebak untuk satuan angka
     const posts = cms.filter(c => ig ? c.platform === "instagram" : tt ? c.platform === "tiktok" : true);
-    if (!posts.length || posts.some(c => !Number.isFinite(c.views) || c.views < 0)) return null;
+    if (!posts.length || posts.some(c => c.viewsAvailable === false || !Number.isFinite(c.views) || c.views < 0)) return null;
     const value = Math.round(posts.reduce((sum, c) => sum + c.views, 0) / posts.length);
     return { nilai: value, info: `Rata-rata ${value} views dari ${posts.length} konten${ket}` };
   }

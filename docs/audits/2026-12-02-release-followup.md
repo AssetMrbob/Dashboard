@@ -5,3 +5,8 @@
 - B-02: Quick Login is disabled server-side in production, including direct login/switch actions and the legacy production override flag. Manual authentication remains unchanged.
 - Owner update (2 December 2026): TikTok Apps approved. This supersedes the earlier pending-approval status, based on owner report; exact granted scopes, credentials, provider API access and integration readiness remain unverified. Trend Radar/TikTok provider activation, production configuration and integration testing are separate work after QA. Do not activate automatically.
 - Claude's local test evidence is historical. Latest branch CI and authenticated browser verification must be recorded separately. CRUD/readback, actual deployed RLS, historical KPI reconciliation and parity remain release gates.
+
+## Independent review follow-up
+- Explicit viewsAvailable flag prevents missing calendar metric rows and null views from becoming valid zero in Avg Views proposals; both classic and V3 adapters use it. No stored values are changed. Source records with default zero still require reconciliation against upstream observations.
+- KPI table scroll container now has explicit width constraints and keyboard focus. Added synthetic browser regression for last-column reachability. Actual authenticated KPI tables on deployment remain unverified until browser QA.
+- TikTok integration and V4 redesign are deferred; no provider, schema, permissions, or write gate changed.
