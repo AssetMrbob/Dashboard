@@ -39,3 +39,6 @@ Existing npm run test:rls applies repository migrations to a temporary local Pos
 5. TikTok discovery stays off until provider approval. No schema/RLS/auth mechanism changes, main merge, deployment or release in Phase 13.
 
 All new checks are NOT RUN until real output is recorded.
+
+## Browser QA checkpoint — 2 December 2026
+Owner reported 34/35 checks passing at 89c101b: all 20 fixture viewport/theme checks and all 14 anonymous route guards passed. Single fixture navigation check timed out; original output did not identify failing stage. Added hydration readiness wait before clicking, bounded destination wait and stage-level failure reporting without sensitive output. Hypothesis: SSR button may be visible before React handler hydration; not yet confirmed. Run `npm run test:preview -- --navigation-only` for targeted check, then full `npm run test:preview`. No assertion removed, no application write logic changed. Final browser signoff, lint/build and authenticated CRUD still pending evidence.

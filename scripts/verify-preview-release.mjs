@@ -18,6 +18,9 @@ const protectedRoutes = [
   "kpi-management-v3", "weekly-target-v3", "request-v3", "qc-v3",
   "calendar-v3", "scripts-v3", "social-v3", "anggota-v3", "pengaturan-v3",
 ];
+const args = process.argv.slice(2);
+if (args.length > 1 || (args.length === 1 && args[0] !== "--navigation-only")) throw new Error("Supported option: --navigation-only");
+const navigationOnly = args.includes("--navigation-only");
 const browser = await chromium.launch({headless:true});
 const failures = [];
 let passed = 0;
@@ -37,15 +40,17 @@ async function check(name, fn, viewport = {width:1440,height:900}) {
     }
     return route.continue();
   });
+  let stage = "initialization";
+  const mark = value => { stage = value; };
   try {
-    await fn(page);
+    await fn(page, mark);
     assert.deepEqual(errors,[]);
     passed++;
     console.log("PASS "+name);
   } catch(e) {
     // Do not output page content, cookies, request URLs or server responses.
     failures.push(name);
-    console.error("FAIL "+name+" ("+(e?.name||"Error")+")");
+    console.error("FAIL "+name+" / "+stage+" ("+(e?.name||"Error")+")");
   } finally { await context.close(); }
 }
 async function visit(page,path) {
@@ -53,7 +58,7 @@ async function visit(page,path) {
   assert.ok(response && response.status() < 400,"HTTP error");
 }
 try {
-  for(const [name,path] of fixtures) {
+  if(!navigationOnly) for(const [name,path] of fixtures) {
     for(const width of [390,1440]) {
       for(const theme of ["light","dark"]) {
         await check(name+" / "+width+" / "+theme,async page=>{
@@ -75,18 +80,29 @@ try {
       }
     }
   }
-  await check("fixture navigation retains theme and cannot promote to operational",async page=>{
+  await check("fixture navigation retains theme and cannot promote to operational",async (page,mark)=>{
+    mark("load source fixture");
     await visit(page,"/preview-dashboard/staff-v3?mode=fixture&u=m-a&tema=gelap");
+    // AppShell sets this on the HTML element in its client effect, not during SSR.
+    // DOMContentLoaded alone does not establish that React click handlers are ready.
+    mark("wait for source AppShell hydration");
+    await page.waitForFunction(()=>document.documentElement.dataset.spv3==="dark",undefined,{timeout:30000});
     const rail=page.getByRole("navigation",{name:"Menu utama",exact:true});
-    await rail.getByRole("button",{name:"To-do",exact:true}).click();
-    await page.waitForURL(u=>u.pathname==="/preview-dashboard/todo-v3-fixture");
+    const todo=rail.getByRole("button",{name:"To-do",exact:true});
+    mark("click desktop To-do");
+    await todo.click({timeout:15000});
+    mark("wait for fixture destination");
+    await page.waitForURL(u=>u.pathname==="/preview-dashboard/todo-v3-fixture",{timeout:30000});
+    mark("verify destination query");
     const query=new URL(page.url()).searchParams;
     assert.equal(query.get("mode"),"fixture");
     assert.equal(query.get("tema"),"gelap");
     assert.equal(query.get("u"),"m-a");
-    await page.waitForFunction(()=>document.documentElement.dataset.spv3==="dark");
+    mark("verify destination theme and visible content");
+    await page.waitForFunction(()=>document.documentElement.dataset.spv3==="dark",undefined,{timeout:30000});
+    await page.locator("h1").first().waitFor({state:"visible"});
   });
-  for(const path of protectedRoutes){
+  if(!navigationOnly) for(const path of protectedRoutes){
     await check("anonymous access denied / "+path,async page=>{
       await visit(page,"/preview-dashboard/"+path+"?mode=operasional");
       await page.waitForURL(u=>u.pathname==="/login",{timeout:20000});
