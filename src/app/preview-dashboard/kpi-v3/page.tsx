@@ -1,4 +1,5 @@
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { effectiveFollowerTarget, isFollowerTarget } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import { visibleMembers } from "@/lib/members";
@@ -22,6 +23,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
   const { supabase, profile, teams } = await getMe();
   const sp = await searchParams;
   const initialTheme = sp.tema === "gelap" ? "dark" : "light";
+  const operational = todoOperationalEnabled(process.env.NODE_ENV, sp.mode);
   if (profile.role === "super_admin" && sp.mode === "fixture") {
     const role = sp.role === "leader" ? "leader" : sp.role === "spv" ? "super_admin" : "member";
     return <KpiPreview key={`fixture-${role}`} {...fixtureData(role)} initialTheme={initialTheme} fixture />;
@@ -161,7 +163,8 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
 
   return (
     <KpiPreview
-      key={`${user.id}-${period?.id}`}
+      key={`${user.id}-${period?.id}-${operational}`}
+      operational={operational}
       me={profile} members={members} teams={teams} user={user}
       periods={periods ?? []} period={period ?? null}
       indicators={indicators ?? []} realisasi={realisasi ?? []} usulan={usulan} timeline={timeline}
