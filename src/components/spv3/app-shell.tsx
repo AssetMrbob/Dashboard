@@ -10,6 +10,14 @@ import { DesktopRail, getRoleNavItems, type NavItemDef } from "./desktop-rail";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import type { Role } from "@/lib/types";
 
+type ShellTheme = "light" | "dark";
+const AppShellThemeContext = React.createContext<{ theme: ShellTheme; setTheme: (theme: ShellTheme) => void } | null>(null);
+export function useAppShellTheme() {
+  const value = React.useContext(AppShellThemeContext);
+  if (!value) throw new Error("useAppShellTheme requires AppShell");
+  return value;
+}
+
 export interface AppShellProps {
   role?: Role;
   teamSlug?: string;
@@ -103,6 +111,8 @@ export function AppShell({
         destination = "/preview-dashboard/leaderboard-v3";
       } else if (isPreview && href === "/panduan") {
         destination = "/preview-dashboard/panduan-v3";
+      } else if (isPreview && href === "/pengaturan") {
+        destination = "/preview-dashboard/pengaturan-v3";
       } else if (isPreview && href === "/validasi") {
         destination = "/preview-dashboard/kpi-management-v3";
       } else if (isPreview && href === "/request") {
@@ -158,7 +168,7 @@ export function AppShell({
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {children}
+            <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
         </div>
 
