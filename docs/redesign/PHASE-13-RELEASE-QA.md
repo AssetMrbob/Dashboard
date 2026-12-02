@@ -1,0 +1,41 @@
+# Phase 13 — Release readiness QA
+
+## Evidence so far
+
+Owner terminal at 042b48584031ca54eaa49c08b7784c45897907d0: TypeScript passed; 38/38 suites, 425/425 unit tests passed. Authenticated browser, persistence, deployed RLS and production build are not established by this evidence.
+
+## Local release checks (no deployment)
+
+Stop the dev server before regenerating Next route types. Run:
+```sh
+npx next typegen
+npm run typecheck
+npm test
+npm run lint
+npm run build
+```
+
+Build checks compilation only; it does not deploy. Existing CI uses dummy Supabase variables for build. Do not use the existing test:e2e command without reviewing its test environment: playwright.config.ts defaults to the deployed application and existing E2E specs include authenticated flows. No production E2E is authorized.
+
+For read-only browser QA, install the project-pinned Playwright Chromium if absent:
+```sh
+npx playwright install chromium
+npm run dev
+```
+From another terminal in the repository:
+```sh
+npm run test:preview
+```
+The new command targets a local HTTP origin only, fresh anonymous browser contexts, five public fixture routes at 390/1440px in both themes, one fixture navigation check and fourteen authenticated route guards (35 checks total). Non-local browser network requests and mutating browser requests are blocked; no stored login, real account data or screenshots. This does not test authenticated CRUD or server-side network behavior. If using PREVIEW_BASE_URL, it must be a localhost origin. Ensure localhost is configured normally for login redirect checks. Failures are reported by check name; no sensitive browser details are printed.
+
+Existing npm run test:rls applies repository migrations to a temporary local Postgres instance using the stub, not the connected Supabase service. It needs initdb, pg_ctl and psql installed. This is a separate local check; deployed policies still need designated-account verification.
+
+## Release blockers
+
+1. All source, lint, build and browser checks must pass. Resolve any regressions.
+2. Execute the authenticated smoke matrix in PHASE-12G-SMOKE-CHECKLIST.md against isolated test data and record actual persistence/role outcomes; a localhost server may point at production. No account changes or notifications on ordinary staff records.
+3. Resolve or explicitly accept the documented parity gaps. No silent simulation on a production-facing control. In particular, shared comments, Team Issue and structured tomorrow plan require separately approved storage; YoY archive freezing needs separate decision. Existing editors may remain only with explicit, clearly labeled fallback.
+4. Current write modes intentionally require NODE_ENV=development. A production cutover requires its own authorized server-side feature gate/routing plan, protection for fixtures, rollback path, and authenticated testing of production-mode behavior. A successful next build does not enable these modes.
+5. TikTok discovery stays off until provider approval. No schema/RLS/auth mechanism changes, main merge, deployment or release in Phase 13.
+
+All new checks are NOT RUN until real output is recorded.

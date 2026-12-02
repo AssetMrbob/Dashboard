@@ -89,3 +89,8 @@ Owner terminal confirms fast-forward to aa7f5865625ca908295a56ace17607aecf96c164
 - Theme uses existing next-themes browser preference for explicit development operational mode; shell navigation carries explicit light/dark. Individual intra-module links and reload behavior still need browser verification.
 - Nine regression tests added (expected 425/425 in 38 suites). No actual database mutation or production cutover. Phase 12G remains open pending actual designated-account end-to-end checks and remaining parity decisions.
 - Follow-up: consistent active KPI menu, explicit fixture flag on public overview/to-do, member operational detail links. Browser checklist: [PHASE-12G-SMOKE-CHECKLIST.md](./PHASE-12G-SMOKE-CHECKLIST.md). Existing carry_over_todos migration moves unfinished row date to today (no clone); report overdue gate still requires smoke check. All checklist outcomes remain NOT RUN until owner evidence.
+
+## Phase 13 preparation — release QA checkpoint
+- Owner verified 042b485: typecheck passed, 38/38 suites, 425/425 tests. Phase 12G authenticated acceptance remains open.
+- Added localhost-only anonymous browser verification (35 checks), separate from legacy E2E configuration which defaults to deployed app. Reporting fixture with missing/invalid role now always selects fixture rather than actual report. No production/auth/schema changes.
+- See [PHASE-13-RELEASE-QA.md](./PHASE-13-RELEASE-QA.md) for local lint/build/browser/RLS checks and explicit release blockers. New checks not executed by ChatGPT. Production write gate and cutover require owner approval.
