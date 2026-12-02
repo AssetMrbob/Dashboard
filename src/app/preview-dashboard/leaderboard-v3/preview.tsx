@@ -36,7 +36,7 @@ export function LeaderboardPreview({rows,personal,scopeLabel,periodId,periods,se
   return <div className="min-w-0 space-y-3 pb-3">
     <PageHeader title="Leaderboard" date={scopeLabel} indicator={<PreviewIndicator>PRATINJAU</PreviewIndicator>} action={periodId?<Select value={periodId} onValueChange={v=>navigate("p",v)} disabled={pending}><SelectTrigger aria-label="Periode KPI" className="h-9 max-w-[min(320px,82vw)]"><SelectValue/></SelectTrigger><SelectContent>{periods.map(p=><SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}</SelectContent></Select>:undefined}/>
     {teams.length>0&&<Tabs value={selectedTeam} onValueChange={v=>navigate("tim",v)}><TabsList aria-label="Filter tim"><TabsTrigger value="all" disabled={pending}>Semua Tim</TabsTrigger>{teams.map(t=><TabsTrigger value={t.id} key={t.id} disabled={pending}>{t.name}</TabsTrigger>)}</TabsList></Tabs>}
-    <div aria-busy={pending} className={"grid min-w-0 gap-3 items-stretch "+(twoPanels?"xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:grid-cols-[minmax(0,3fr)_minmax(290px,2fr)]":"")+(pending?" opacity-70":"")}>
+    <div aria-busy={pending} className={"grid min-w-0 gap-3 items-stretch "+(twoPanels?"lg:grid-cols-[minmax(0,3fr)_minmax(290px,2fr)]":"")+(pending?" opacity-70":"")}>
       {!personal&&<section className="s3-surface flex min-w-0 flex-col p-3 sm:p-4">
         <header className="flex min-h-8 items-center border-b border-[var(--s3-border)] pb-2"><h2 className="text-[15px] font-semibold">Top Performers</h2></header>
         <div className="mx-auto grid w-full max-w-[760px] flex-1 grid-cols-3 items-end gap-2 pt-4 sm:gap-3">
