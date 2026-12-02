@@ -62,10 +62,9 @@ function PasswordPreview() {
 
 export function SettingsPreview({ account }: { account: Account }) {
   const { theme, setTheme } = useAppShellTheme();
-  return <div className="min-w-0 space-y-3 pb-3">
+  return <div className="mx-auto w-full max-w-[640px] min-w-0 space-y-3 pb-3">
     <PageHeader title="Pengaturan" date="Preferensi dan keamanan akun" indicator={<PreviewIndicator>PRATINJAU</PreviewIndicator>}/>
-    <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3">
         <section className="s3-surface min-w-0 space-y-3 p-3 sm:p-4">
           <h2 className="text-[16px] font-semibold">Profil pengguna</h2>
           <div className="flex min-w-0 items-center gap-3">
@@ -80,7 +79,7 @@ export function SettingsPreview({ account }: { account: Account }) {
             { [{label:"Tim",value:account.team},{label:"Role",value:account.role}].map(r=><div key={r.label} className="flex flex-wrap items-baseline justify-between gap-2"><span className="text-[var(--s3-muted)]">{r.label}</span><span className="break-words font-medium">{r.value}</span></div>) }
           </div>
         </section>
-        <section className="s3-surface min-w-0 flex-1 space-y-3 p-3 sm:p-4">
+        <section className="s3-surface min-w-0 space-y-3 p-3 sm:p-4">
           <h2 className="text-[16px] font-semibold">Tema tampilan</h2>
           <div className="grid grid-cols-2 gap-2.5">
             {(["light","dark"] as const).map(t=>{
@@ -94,7 +93,6 @@ export function SettingsPreview({ account }: { account: Account }) {
           </div>
           <p className="text-[11px] text-[var(--s3-muted)]">Tema berlaku pada sesi preview, bukan preferensi akun aktif.</p>
         </section>
-      </div>
       <PasswordPreview/>
     </div>
   </div>;
