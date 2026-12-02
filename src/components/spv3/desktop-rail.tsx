@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Ellipsis, Sun, Moon } from "lucide-react";
+import { Ellipsis, Sun, Moon, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -18,6 +18,7 @@ export function DesktopRail({
   onTheme,
   onNav,
   splitSocial = false,
+  showLogout = false,
 }: {
   role?: Role;
   teamSlug?: string;
@@ -26,6 +27,7 @@ export function DesktopRail({
   onTheme: () => void;
   onNav?: (item: NavItemDef) => void;
   splitSocial?: boolean;
+  showLogout?: boolean;
 }) {
   const { mainItems, moreItems } = React.useMemo(
     () => getRoleNavItems(role, teamSlug, splitSocial),
@@ -106,6 +108,10 @@ export function DesktopRail({
         </TooltipTrigger>
         <TooltipContent side="right">{dark ? "Mode terang" : "Mode gelap"}</TooltipContent>
       </Tooltip>
+      {showLogout && <form action="/auth/logout" method="post" className="mt-1"><Tooltip>
+        <TooltipTrigger asChild><button type="submit" aria-label="Keluar" className={cn(itemClass, "text-[var(--s3-bad)] hover:bg-[var(--s3-soft)]")}><LogOut className="size-5" aria-hidden /></button></TooltipTrigger>
+        <TooltipContent side="right">Keluar</TooltipContent>
+      </Tooltip></form>}
     </nav>
   );
 }

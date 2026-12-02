@@ -5,6 +5,11 @@ export type PreviewNavigationContext = {
   memberId?:string|null; teamSlug?:string|null;
 };
 
+/** Safe return path for restricted V3 pages; never enter classic pages that can write on render. */
+export function previewRoleHome(role: Role): string {
+  return role === "member" ? "/preview-dashboard/staff-v3?mode=live" : role === "leader" ? "/preview-dashboard/leader-v3?mode=live" : "/preview-dashboard/spv-live";
+}
+
 /** A single routing policy for the preview shell. Never promote a fixture to a write mode. */
 export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContext):string|null {
   const fixture=ctx.fixture||ctx.mode==="fixture"||ctx.pathname==="/preview-dashboard/spv-v3"||ctx.pathname==="/preview-dashboard/todo-v3-fixture";

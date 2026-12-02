@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { previewRoleHome } from "@/lib/preview-navigation";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { todayWib } from "@/lib/date";
 import { CONTENT_FIELDS, type ContentItem, type Person, type Platform } from "@/lib/content";
@@ -13,7 +14,7 @@ const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ p?: string; m?: string; tema?: string; mode?: string }> }) {
   const { supabase, profile, team } = await getMe();
-  if (profile.role !== "super_admin" && team?.slug !== "sosmed") redirect("/");
+  if (profile.role !== "super_admin" && team?.slug !== "sosmed") redirect(previewRoleHome(profile.role));
   const sp = await searchParams;
   const platform = PLATFORMS.includes(sp.p as Platform) ? sp.p as Platform : "instagram";
   const today = todayWib();

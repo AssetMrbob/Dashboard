@@ -3,7 +3,7 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Sun, Moon, Menu, X } from "lucide-react";
+import { Sun, Moon, Menu, X, LogOut } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DesktopRail, getRoleNavItems, type NavItemDef } from "./desktop-rail";
@@ -61,6 +61,7 @@ export function AppShell({
     return () => { delete root.dataset.spv3; };
   }, [theme]);
 
+  const showLogout = !dataFixture && searchParams.get("mode") !== "fixture" && pathname !== "/preview-dashboard/spv-v3" && pathname !== "/preview-dashboard/todo-v3-fixture";
   const dark = theme === "dark";
   const toggleTheme = React.useCallback(() => {
     setTheme(theme === "dark" ? "light" : "dark");
@@ -125,6 +126,7 @@ export function AppShell({
             dark={dark}
             onTheme={toggleTheme}
             onNav={handleNav}
+            showLogout={showLogout}
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
@@ -176,6 +178,7 @@ export function AppShell({
               <button type="button" onClick={toggleTheme} className="s3-focus mt-auto flex w-full items-center gap-3 rounded-xl border border-[var(--s3-border)] px-3 py-2.5 text-left text-[13px] font-semibold hover:bg-[var(--s3-soft)]">
                 {dark ? <Sun className="size-4" /> : <Moon className="size-4" />} Mode {dark ? "Terang" : "Gelap"}
               </button>
+              {showLogout && <div className="mt-2"><form action="/auth/logout" method="post"><button type="submit" className="s3-focus flex w-full items-center gap-3 rounded-xl border border-[var(--s3-border)] px-3 py-2.5 text-left text-[13px] font-semibold text-[var(--s3-bad)] hover:bg-[var(--s3-soft)]"><LogOut className="size-4 shrink-0" aria-hidden />Keluar</button></form></div>}
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
         </DialogPrimitive.Root>}
@@ -252,6 +255,7 @@ export function AppShell({
                   </span>
                 </button>
               </div>
+              {showLogout && <div className="border-t border-[var(--s3-border)] pt-4"><form action="/auth/logout" method="post"><button type="submit" className="s3-focus flex w-full items-center gap-3 rounded-xl border border-[var(--s3-border)] px-3 py-2.5 text-left text-[13px] font-semibold text-[var(--s3-bad)] hover:bg-[var(--s3-soft)]"><LogOut className="size-4 shrink-0" aria-hidden />Keluar</button></form></div>}
             </div>
           </DialogContent>
         </Dialog>
