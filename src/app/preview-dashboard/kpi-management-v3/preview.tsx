@@ -6,6 +6,7 @@ import { CalendarDays, Search, Clock, CircleCheck, CircleX, ChevronRight, Pencil
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { Card, CardTitle } from "@/components/ui/card";
+import { InsightList, type InsightEntry } from "@/components/spv3/insight-list";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,32 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
   const filtered = scope.filter(r=>status==="all"||r.status===status);
   const summary = kpiTargetSummary(rows,period,today,workdaysBetween);
   const insights = kpiTargetInsights(summary,user.nickname);
+  const narrative = insights.map(i=>i.text).join(" ");
+  const limits = "Ringkasan konfigurasi target, bukan capaian aktual anggota. Perubahan draft belum tersimpan.";
+  const targetInsights: InsightEntry[] = summary.n ? [
+    {
+      title: summary.totalWeight===100?"Bobot KPI sesuai":"Bobot KPI perlu diperiksa",
+      context:"Bobot", summary:insights.map(i=>i.text).join(" "),
+      finding:"Total bobot "+fmt(summary.totalWeight)+"% dari "+summary.n+" indikator. Total bobot harus 100%.",
+      action:summary.totalWeight===100?"Pertahankan distribusi bobot saat memperbarui indikator.":"Sesuaikan bobot indikator sampai total tepat 100%.",
+      metrics:[{label:"Total bobot",value:fmt(summary.totalWeight)+"%",status:summary.totalWeight===100?"positif":"perhatian"},{label:"Indikator",value:fmt(summary.n)}],
+      limits,
+    },
+    {
+      title:"Sumber perhitungan KPI", context:"Sumber", summary:summary.auto+" otomatis atau semi-otomatis; "+summary.manual+" manual.",
+      finding:"Bobot indikator otomatis dan semi-otomatis mencakup "+fmt(summary.autoPct)+"% dari total bobot.",
+      action:summary.manual?"Siapkan bukti realisasi untuk indikator manual sesuai aturan masing-masing.":"Pastikan sumber data otomatis tersedia sesuai aturan indikator.",
+      metrics:[{label:"Otomatis / semi-otomatis",value:fmt(summary.auto)},{label:"Manual",value:fmt(summary.manual)},{label:"Dikosongkan",value:fmt(summary.kosong)},{label:"Bobot otomatis",value:fmt(summary.autoPct)+"%"}],
+      limits,
+    },
+    {
+      title:summary.noTarget.length?"Target belum lengkap":"Kesiapan periode",
+      context:"Periode",summary:summary.total?fmt(summary.left)+" hari kerja tersisa.":"Periode belum tersedia.",
+      finding:summary.noTarget.length?"Indikator belum memiliki target: "+summary.noTarget.map(i=>i.name).join(", ")+".":"Tidak ada indikator Max aktif tanpa target positif.",
+      action:summary.noTarget.length?"Lengkapi target sesuai definisi dan aturan KPI existing.":summary.left===0?"Tinjau konfigurasi periode berikutnya.":"Pantau pengajuan realisasi sebelum periode berakhir.",
+      metrics:[{label:"Sisa hari kerja",value:summary.total?fmt(summary.left):"—"},{label:"Target belum lengkap",value:fmt(summary.noTarget.length)}],limits,
+    },
+  ] : [];
   const themeParam = (params:URLSearchParams) => {if(document.documentElement.dataset.spv3==="dark")params.set("tema","gelap");return params;};
   const navigate = (next:Tab, u=user.id, p=period?.id??"") => router.push("/preview-dashboard/kpi-management-v3?"+themeParam(new URLSearchParams({tab:next,u,p})).toString());
   const review = (r:QueueRow) => router.push("/preview-dashboard/kpi-v3?"+themeParam(new URLSearchParams({u:r.userId,p:r.periodId,review:r.indicatorId,from:"validation"})).toString());
@@ -72,9 +99,9 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
     <Tabs value={tab} onValueChange={v=>navigate(v==="target"?"target":"validation")} className="min-w-0">
       <TabsList className="w-fit gap-1 p-1"><TabsTrigger value="validation" className="h-8 px-3 text-[13px] font-medium">Validasi KPI</TabsTrigger><TabsTrigger value="target" className="h-8 px-3 text-[13px] font-medium">Pengaturan Target</TabsTrigger></TabsList>
       <TabsContent value="validation" className="mt-3 space-y-3">
-        <Card className="min-w-0 p-2">
+        <Card className="min-w-0 p-3">
           <div className="grid grid-cols-3 divide-x divide-[var(--s3-border)]">
-            {statusItems.map(m=>{const Icon=m.icon;const selected=status===m.value;return <div key={m.value} className="min-w-0 px-1"><button type="button" aria-pressed={selected} onClick={()=>setStatus(selected?"all":m.value)} className={`s3-focus flex min-h-[58px] w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 transition-colors hover:bg-[var(--s3-nested)] ${selected?"bg-[var(--s3-nested)]":""}`}><span className="flex items-center justify-center gap-1.5 text-[12px] font-medium leading-tight text-[var(--s3-muted)]"><Icon className="size-3.5 shrink-0" style={{color:m.color}}/>{m.label}</span><strong className="s3-tnum text-[25px] font-semibold leading-none tracking-tight" style={{color:m.color}}>{scope.filter(r=>r.status===m.value).length}</strong></button></div>;})}
+            {statusItems.map(m=>{const Icon=m.icon;const selected=status===m.value;return <div key={m.value} className="min-w-0 px-1"><button type="button" aria-pressed={selected} onClick={()=>setStatus(selected?"all":m.value)} className={`s3-focus flex min-h-[72px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-2 transition-colors hover:bg-[var(--s3-nested)] ${selected?"bg-[var(--s3-nested)]":""}`}><span className="flex items-center justify-center gap-1.5 text-[12px] font-medium leading-tight text-[var(--s3-muted)]"><Icon className="size-3.5 shrink-0" style={{color:m.color}}/>{m.label}</span><strong className="s3-tnum text-[30px] font-semibold leading-none tracking-tight sm:text-[32px]" style={{color:m.color}}>{scope.filter(r=>r.status===m.value).length}</strong></button></div>;})}
           </div>
         </Card>
         <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
@@ -95,8 +122,14 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
       </TabsContent>
       <TabsContent value="target" className="mt-3 space-y-3">
         <div className="flex flex-wrap items-center gap-2"><div className="w-full sm:w-48"><Filter label="Anggota" value={user.id} onChange={u=>navigate("target",u)} options={members.map(m=>({value:m.id,label:m.nickname}))}/></div></div>
-        <Card className="grid min-w-0 grid-cols-3 divide-x divide-[var(--s3-border)] p-2">{targetMetrics.map(m=><div key={m.label} className="flex min-w-0 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center"><span className="text-[12px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum text-[23px] font-semibold leading-none" style={{color:m.color}}>{m.value}</strong><span className="text-[11px] text-[var(--s3-muted)]">{m.sub}</span></div>)}</Card>
-        <Card className="space-y-2 p-3"><CardTitle>Insight</CardTitle>{insights.map((i,index)=><div key={index} className="flex items-start gap-2 text-[12px]"><span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{background:i.tone==="good"?"var(--s3-ok)":i.tone==="bad"?"var(--s3-bad)":i.tone==="warn"?"var(--s3-warn)":"var(--s3-brand)"}}/>{i.text}</div>)}</Card>
+        <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-2">
+          <Card className="flex min-w-0 items-center p-3 sm:p-4">
+            <div className="grid w-full min-w-0 grid-cols-3 divide-x divide-[var(--s3-border)]">
+              {targetMetrics.map(m=><div key={m.label} className="flex min-w-0 flex-col items-center justify-center gap-1.5 px-1.5 py-2 text-center"><span className="text-[12px] font-medium leading-tight text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum text-[25px] font-semibold leading-none tracking-tight sm:text-[30px]" style={{color:m.color}}>{m.value}</strong><span className="text-[11px] leading-tight text-[var(--s3-muted)]">{m.sub}</span></div>)}
+            </div>
+          </Card>
+          <InsightList items={targetInsights} period={period?periodLabel(period):undefined} narrative={narrative} title="Insight Target KPI" showExperiment={false} className="h-full"/>
+        </div>
         <Card className="min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"><div className="flex items-center gap-2"><Avatar name={user.nickname} src={user.avatar_url} size={34}/><div><CardTitle className="text-[14px]">{user.nickname}</CardTitle><p className="text-[12px] text-[var(--s3-muted)]">{user.job_title}</p></div></div>{canEdit&&period&&!editing&&<Button size="sm" variant="secondary" onClick={()=>{setMessage("");setEditing(true)}}><Pencil className="size-3.5"/>Ubah target</Button>}</div>
           <div className="max-w-full overflow-x-auto" tabIndex={0} aria-label="Tabel target KPI">
