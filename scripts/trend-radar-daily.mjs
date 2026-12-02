@@ -42,7 +42,7 @@ export function parseResearch(response,now=new Date()){
     if(!title||!url||!sources.has(url)||!["viral","moment","other"].includes(kind)||!signal||!idea||!hook||!format||!pic||!editing)continue;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
     const published=Date.parse(date+"T00:00:00+07:00");
-    if(!Number.isFinite(published)||dayWib(new Date(published))!==date||published>now.getTime()||now.getTime()-published>8*86400000)continue;
+    if(!Number.isFinite(published)||dayWib(new Date(published))!==date||published>now.getTime()||now.getTime()-published>(kind==="moment"?8:3)*86400000)continue;
     const id=title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
     if(!id||seen.has(id))continue;seen.add(id);
     items.push({id,title,source:"OpenAI Web Search",url,publishedAt:new Date(published).toISOString(),kind,signal});
