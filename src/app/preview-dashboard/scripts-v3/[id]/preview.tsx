@@ -79,6 +79,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [saveState, setSaveState] = useState(writable?"Naskah aktual dimuat":fixture?"Data contoh · draft lokal":operational?"Data aktual · baca saja":"Pratinjau · perubahan hanya lokal");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDraft = useRef<{ title: string; blocks: unknown[] } | null>(null);
+  const flushInFlight=useRef<Promise<boolean>|null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const documentRef = useRef<HTMLElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -115,17 +116,36 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     setReady(true);
   }, [base, fixture, item.id, operational]);
 
-  const flushActual=useCallback(async()=>{
-    if(!writable||conflict)return false;
+  const flushActual=useCallback(()=>{
+    if(!writable||conflict)return Promise.resolve(false);
     if(timer.current)clearTimeout(timer.current);timer.current=null;
-    const draft=pendingDraft.current;if(!draft)return true;
-    const cleanTitle=draft.title.trim()||"Tanpa judul";
-    if(cleanTitle.length>300){setSaveState("Judul maksimal 300 karakter; perubahan belum disimpan.");return false;}
-    pendingDraft.current=null;
-    try{const ok=await save({title:cleanTitle,content:draft.blocks});if(!ok&&!pendingDraft.current)pendingDraft.current=draft;setSaveState(ok?"Naskah tersimpan":"Naskah belum tersimpan");return ok;}
-    catch{if(!pendingDraft.current)pendingDraft.current=draft;setSaveState("Naskah belum dapat dikonfirmasi tersimpan");return false;}
-  },[writable,conflict,save]);
-  const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
+    if(flushInFlight.current)return flushInFlight.current;
+    // A metadata save may already be in flight. Never acknowledge a different write as this draft.
+    if(busy())return Promise.resolve(false);
+    const drain=async()=>{
+      while(pendingDraft.current){
+        const draft=pendingDraft.current;
+        const cleanTitle=draft.title.trim()||"Tanpa judul";
+        if(cleanTitle.length>300){setSaveState("Judul maksimal 300 karakter; perubahan belum disimpan.");return false;}
+        pendingDraft.current=null;
+        try{
+          const ok=await save({title:cleanTitle,content:draft.blocks});
+          if(!ok){
+            if(!pendingDraft.current)pendingDraft.current=draft;
+            setSaveState("Naskah belum tersimpan");return false;
+          }
+        }catch{
+          if(!pendingDraft.current)pendingDraft.current=draft;
+          setSaveState("Naskah belum dapat dikonfirmasi tersimpan");return false;
+        }
+      }
+      setSaveState("Naskah tersimpan");return true;
+    };
+    const active=drain().finally(()=>{flushInFlight.current=null;});
+    flushInFlight.current=active;
+    return active;
+  },[writable,conflict,save,busy]);
+  const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||Boolean(flushInFlight.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
   const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
     if (!canEdit) return;
     if(operational){pendingDraft.current={title:nextTitle,blocks:nextBlocks};setSaveState("Menyimpan naskah…");if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{void flushActual();},900);return;}

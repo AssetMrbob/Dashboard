@@ -68,6 +68,7 @@ import {
 } from "@/lib/performa";
 import { rentangKonten } from "@/lib/periode-konten";
 import type { PostInfo } from "@/lib/social-posts";
+import { videoRetention } from "@/lib/video-retention";
 import type { InboxItem } from "@/app/(app)/performa-clean/page.tsx";
 import { BatangBaris, Donat, GrafikWaktu, angka, ringkas, type Seri } from "./charts";
 import {
@@ -303,8 +304,7 @@ export function PerformaPreview({
           saves: m?.saves ?? 0,
           er: Number(m?.engagement_rate ?? 0),
           viral: Boolean(m?.is_viral),
-          watchSeconds: postInfo[item.id]?.watchSeconds ?? null,
-          skipRate: postInfo[item.id]?.skipRate ?? null,
+          ...videoRetention(item.format==="reels_video",ig,postInfo[item.id],m),
           dikecualikan: Boolean(postInfo[item.id]?.kecualikan),
           adaMetrik,
           pic: item.pic_id ? memberMap.get(item.pic_id)?.nickname ?? null : null,
@@ -500,11 +500,7 @@ export function PerformaPreview({
       const m = metricsMap.get(item.id);
       const info=postInfo[item.id];
       const video=item.format==="reels_video";
-      const skip=info?.skipRate;
-      const manualHook=m?.retention_rate_3s;
-      const manualWatch=m?.watch_time_seconds;
-      const hookRate=video?(ig&&skip!=null&&Number.isFinite(skip)&&skip>=0&&skip<=100?100-skip:manualHook!=null&&Number.isFinite(Number(manualHook))&&Number(manualHook)>0&&Number(manualHook)<=100?Number(manualHook):null):null;
-      const watchSeconds=video?(info?.watchSeconds!=null&&Number.isFinite(info.watchSeconds)&&info.watchSeconds>=0?info.watchSeconds:manualWatch!=null&&Number.isFinite(Number(manualWatch))&&Number(manualWatch)>0?Number(manualWatch):null):null;
+      const {hookRate,watchSeconds}=videoRetention(video,ig,info,m);
       return {
         id: item.id,
         hookRate,watchSeconds,
