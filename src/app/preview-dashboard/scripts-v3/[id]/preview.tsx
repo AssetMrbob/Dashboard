@@ -57,6 +57,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const db=useMemo(()=>createClient(),[]);
   const [metaBusy,setMetaBusy]=useState(false);
   const metaLock=useRef(false);
+  const metaDirty=useRef(false);
   const [metaNotice,setMetaNotice]=useState("");
   const versioned=useVersionedSave<ContentItem>({supabase:db,table:"content_items",id:item.id,version:item.updated_at,select:"*",onSaved:row=>setActual(row)});
   const {save, conflict, busy, error}=versioned;
@@ -124,7 +125,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     try{const ok=await save({title:cleanTitle,content:draft.blocks});if(!ok&&!pendingDraft.current)pendingDraft.current=draft;setSaveState(ok?"Naskah tersimpan":"Naskah belum tersimpan");return ok;}
     catch{if(!pendingDraft.current)pendingDraft.current=draft;setSaveState("Naskah belum dapat dikonfirmasi tersimpan");return false;}
   },[writable,conflict,save]);
-  const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||busy()),()=>{if(writable&&!metaLock.current)void flushActual();});
+  const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
   const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
     if (!canEdit) return;
     if(operational){pendingDraft.current={title:nextTitle,blocks:nextBlocks};setSaveState("Menyimpan naskah…");if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{void flushActual();},900);return;}
@@ -210,7 +211,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const persistProperties = (next: LocalProperties) => {
     if (!canEdit) return;
     setProperties(next);
-    if(operational){setMetaNotice("Properti belum disimpan. Klik Simpan pengaturan konten.");return;}
+    if(operational){metaDirty.current=true;setMetaNotice("Properti belum disimpan. Klik Simpan pengaturan konten.");return;}
     try { localStorage.setItem(`${base}:properties`, JSON.stringify(next)); setSaveState("Metadata tersimpan di browser ini"); } catch { setSaveState("Properti lokal gagal disimpan"); }
   };
   const saveMetadata=async()=>{
@@ -224,8 +225,11 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     metaLock.current=true;setMetaBusy(true);setMetaNotice("");
     try{
       if(!(await flushActual())){setMetaNotice("Simpan naskah terlebih dahulu.");return;}
-      const payload:Partial<ContentItem>={script_status:properties.status as ScriptStatus,pic_id:properties.picId,reference:properties.reference.trim(),assets:properties.assets.trim(),post_url:properties.finalVideo.trim()||null,publish_at:publishAt?publishAt+":00+07:00":null,production_status:production,thumbnail_status:thumbnail,content_status:contentStatus};
-      const ok=await save(payload);
+      const currentWib=actual.publish_at?new Date(new Date(actual.publish_at).getTime()+7*3600000).toISOString().slice(0,16):"";
+      const desired:Partial<ContentItem>={script_status:properties.status as ScriptStatus,pic_id:properties.picId,reference:properties.reference.trim(),assets:properties.assets.trim(),post_url:properties.finalVideo.trim()||null,publish_at:publishAt===currentWib?actual.publish_at:publishAt?publishAt+":00+07:00":null,production_status:production,thumbnail_status:thumbnail,content_status:contentStatus};
+      const payload=Object.fromEntries(Object.entries(desired).filter(([k,v])=>actual[k as keyof ContentItem]!==v)) as Partial<ContentItem>;
+      const ok=Object.keys(payload).length===0||await save(payload);
+      if(ok)metaDirty.current=false;
       setMetaNotice(ok?"Pengaturan konten tersimpan.":"Pengaturan belum tersimpan.");
     }catch{setMetaNotice("Penyimpanan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");}
     finally{metaLock.current=false;setMetaBusy(false);}
@@ -265,7 +269,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme} dataFixture={fixture}>
     <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[var(--s3-border)] bg-[var(--s3-card)] px-3 py-2 sm:px-5">
-      <div className="flex min-w-0 flex-wrap items-center gap-3"><Link href={back} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--s3-action-text)]"><ArrowLeft className="size-4" /> Semua scripts</Link><PreviewIndicator>{fixture ? "DATA CONTOH · KOMENTAR LOKAL" : writable?"OPERASIONAL LOKAL":operational?"AKSES BACA SAJA":"PRATINJAU · KOMENTAR LOKAL"}</PreviewIndicator></div>
+      <div className="flex min-w-0 flex-wrap items-center gap-3"><Link href={back} onClick={e=>{if(writable&&(metaLock.current||(metaDirty.current&&!window.confirm("Pengaturan konten belum disimpan. Tinggalkan halaman?"))))e.preventDefault();}} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--s3-action-text)]"><ArrowLeft className="size-4" /> Semua scripts</Link><PreviewIndicator>{fixture ? "DATA CONTOH · KOMENTAR LOKAL" : writable?"OPERASIONAL LOKAL":operational?"AKSES BACA SAJA":"PRATINJAU · KOMENTAR LOKAL"}</PreviewIndicator></div>
       <div className="flex flex-wrap gap-2">
         {writable&&<Button size="sm" disabled={conflict||metaBusy} onClick={()=>void flushActual()}>Simpan naskah</Button>}
         {!fixture && <Button size="sm" variant="secondary" asChild><Link href={fixtureHref}>Data Contoh</Link></Button>}
@@ -305,7 +309,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           </div>)}
         </dl>
         {canEdit && !operational && (newProperty === null ? <button type="button" onClick={() => setNewProperty("")} className="mt-2 flex items-center gap-2.5 text-[14px] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><Plus className="size-4" /> Add a property</button> : <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); const label = newProperty.trim(); if (!label) return; persistProperties({ ...properties, custom: [...properties.custom, { id: crypto.randomUUID(), label, value: "" }] }); setNewProperty(null); }}><Input aria-label="Nama properti baru" autoFocus value={newProperty} onChange={(event) => setNewProperty(event.target.value)} placeholder="Property name" maxLength={60} className="h-9 min-w-0 flex-1 rounded-lg px-2 font-normal" /><Button type="submit" size="sm" disabled={!newProperty.trim()}>Add</Button><Button type="button" size="sm" variant="ghost" onClick={() => setNewProperty(null)}>Cancel</Button></form>)}
-        {operational&&<section className="s3-nested mt-4 space-y-3 p-3 text-[13px]"><label className="block">Jadwal publish (WIB)<Input type="datetime-local" value={publishAt} disabled={!canEdit} onChange={e=>{setPublishAt(e.target.value);setMetaNotice("Pengaturan belum disimpan.");}}/></label><div className="grid gap-2 sm:grid-cols-3">{[{label:"Produksi",value:production,options:PRODUCTION_LABEL,set:(v:string)=>setProduction(v==="__empty"?null:v as ProductionStatus)},{label:"Thumbnail",value:thumbnail,options:THUMB_LABEL,set:(v:string)=>setThumbnail(v==="__empty"?null:v as ThumbnailStatus)},{label:"Konten",value:contentStatus,options:CONTENT_LABEL,set:(v:string)=>setContentStatus(v==="__empty"?null:v as ContentStatus)}].map(x=><label key={x.label}>{x.label}<Select value={x.value??"__empty"} disabled={!canEdit} onValueChange={v=>{x.set(v);setMetaNotice("Pengaturan belum disimpan.");}}><SelectTrigger aria-label={x.label} className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="__empty">Kosong</SelectItem>{Object.entries(x.options).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select></label>)}</div>{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={saveMetadata}>{metaBusy?"Menyimpan…":"Simpan pengaturan konten"}</Button>}{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}{writable&&<Link href={`/kalender/${item.id}`} className="block text-xs text-[var(--s3-action-text)]">Editor existing: format, pillar, upload thumbnail, hapus</Link>}</section>}
+        {operational&&<section className="s3-nested mt-4 space-y-3 p-3 text-[13px]"><label className="block">Jadwal publish (WIB)<Input type="datetime-local" value={publishAt} disabled={!canEdit} onChange={e=>{setPublishAt(e.target.value);metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");}}/></label><div className="grid gap-2 sm:grid-cols-3">{[{label:"Produksi",value:production,options:PRODUCTION_LABEL,set:(v:string)=>setProduction(v==="__empty"?null:v as ProductionStatus)},{label:"Thumbnail",value:thumbnail,options:THUMB_LABEL,set:(v:string)=>setThumbnail(v==="__empty"?null:v as ThumbnailStatus)},{label:"Konten",value:contentStatus,options:CONTENT_LABEL,set:(v:string)=>setContentStatus(v==="__empty"?null:v as ContentStatus)}].map(x=><label key={x.label}>{x.label}<Select value={x.value??"__empty"} disabled={!canEdit} onValueChange={v=>{x.set(v);metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");}}><SelectTrigger aria-label={x.label} className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="__empty">Kosong</SelectItem>{Object.entries(x.options).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select></label>)}</div>{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={saveMetadata}>{metaBusy?"Menyimpan…":"Simpan pengaturan konten"}</Button>}{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}{writable&&<Link href={`/kalender/${item.id}`} onClick={e=>{if(metaLock.current||(metaDirty.current&&!window.confirm("Pengaturan konten belum disimpan. Buka editor existing?")))e.preventDefault();}} className="block text-xs text-[var(--s3-action-text)]">Editor existing: format, pillar, upload thumbnail, hapus</Link>}</section>}
         <section className="mt-8 border-b border-[var(--s3-border)] pb-4">
           <h2 className="mb-3 text-[14px] font-medium text-[var(--s3-muted)]">Discussions</h2>
           {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
