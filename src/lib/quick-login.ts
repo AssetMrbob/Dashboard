@@ -3,7 +3,7 @@ import { QUICK_USERS, findQuickUser, type QuickUser } from "@/lib/quick-login-us
 
 // LOGIN CEPAT (MODE UJI): masuk tanpa password lewat klik nama, ke akun yang SUDAH ADA.
 // Env flag = saklar mati-hidup. Tanpa env, fitur mati total dan tidak ada jejak di halaman.
-// Bawaannya hanya di Preview/lokal; di Production harus dinyalakan sengaja (QUICK_LOGIN_ALLOW_PRODUCTION).
+// Hanya untuk Preview/lokal; production selalu ditolak, termasuk flag lama ALLOW_PRODUCTION.
 
 export const QUICK_LOGIN_MIN_PASSWORD = 16;
 export const QUICK_LOGIN_OFF = "Login cepat tidak aktif";
@@ -32,9 +32,10 @@ export function quickLoginEnabled(): boolean {
   const env = process.env;
   if (env.ENABLE_QUICK_LOGIN !== "true") return false;
   if ((env.QUICK_LOGIN_PASSWORD ?? "").length < QUICK_LOGIN_MIN_PASSWORD) return false;
-  // Production Vercel hanya bila dinyalakan sengaja.
-  const prod = env.VERCEL_ENV === "production" || env.VERCEL_TARGET_ENV === "production";
-  if (prod && env.QUICK_LOGIN_ALLOW_PRODUCTION !== "true") return false;
+  // Fail closed untuk production, termasuk build self-hosted tanpa metadata Vercel.
+  const prod = env.VERCEL_ENV === "production" || env.VERCEL_TARGET_ENV === "production" ||
+    (env.NODE_ENV === "production" && env.VERCEL_ENV !== "preview");
+  if (prod) return false;
   // Harus ada minimal satu akun yang dikenal di peta.
   return QUICK_USERS.some((u) => parseAccounts()[u.nickname.toLowerCase()]);
 }
