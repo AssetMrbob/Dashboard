@@ -5,11 +5,10 @@
  * Desain: SPV V3 Turkish Blue Design System (mrbob-ui)
  * Interaksi: Faithful port dari Notion-style /todo board
  *
- * READ-ONLY PREVIEW: Semua mutasi diblokir saat isLive=true via readOnlyGuard().
+ * Operational writes require explicit opt-in; fixture and default preview are read-only.
  */
 import {
   Fragment,
-  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -41,6 +40,8 @@ import {
   Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
+import { pesanError } from "@/lib/errors";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { addDays, diffDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
@@ -70,6 +71,7 @@ export type TodoV3BoardProps = {
   focusApproval: boolean;
   isLive?: boolean;
   fixturePreview?: boolean;
+  operational?: boolean;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -467,6 +469,7 @@ export function TodoV3Board({
   focusApproval,
   isLive = false,
   fixturePreview = false,
+  operational = false,
 }: TodoV3BoardProps) {
   const router = useRouter();
   const [todos, setTodos] = useState(initial);
@@ -509,7 +512,9 @@ export function TodoV3Board({
   }, [focusApproval]);
 
   const isOwn = target.id === me.id;
-  const canEdit = (isOwn || me.role !== "member") && !isLive;
+  const writable = operational && !fixturePreview && !isLive;
+  const canEdit = writable && (isOwn || me.role !== "member");
+  const busyRef = useRef(false);
 
   const bawaan = useMemo(() => [...todos].sort(sortTodos), [todos]);
   const tabel = useSort<Todo>(bawaan, {
@@ -529,7 +534,11 @@ export function TodoV3Board({
 
   // ── Navigation ────────────────────────────────────────────────────────────
   function goDate(d: string) {
+    if (fixturePreview) { setNotice("Tanggal data contoh tidak dapat diubah."); return; }
+    if (busyRef.current) return;
     const q = new URLSearchParams();
+    if (writable) q.set("mode", "operasional");
+    if (document.documentElement.dataset.spv3 === "dark") q.set("tema", "gelap");
     if (target.id !== me.id) q.set("u", target.id);
     const now = todayWib();
     if (d !== now) q.set("d", d);
@@ -539,7 +548,10 @@ export function TodoV3Board({
   }
 
   function goUser(uid: string) {
+    if (fixturePreview || busyRef.current) return;
     const q = new URLSearchParams();
+    if (writable) q.set("mode", "operasional");
+    if (document.documentElement.dataset.spv3 === "dark") q.set("tema", "gelap");
     if (uid !== me.id) q.set("u", uid);
     const now = todayWib();
     if (date !== now) q.set("d", date);
@@ -548,47 +560,56 @@ export function TodoV3Board({
     );
   }
 
-  // ── Read-only guard ───────────────────────────────────────────────────────
-  const readOnlyGuard = useCallback((): boolean => {
-    if (isLive) {
-      setNotice("Mode pratinjau read-only — aksi tulis tidak tersedia di pratinjau ini.");
-      return true;
-    }
-    return false;
-  }, [isLive]);
-
-  // ── Mutations (all guarded) ───────────────────────────────────────────────
+  // Reuse authenticated CRUD patterns from /todo. RLS and triggers remain authoritative.
+  function beginWrite(allowed: boolean) {
+    if (!writable || !allowed) { setNotice("Aksi tulis tidak tersedia."); return false; }
+    if (busyRef.current) { setNotice("Tunggu perubahan sebelumnya selesai."); return false; }
+    if (date === today && todayWib() !== today) { setNotice("Tanggal sudah berganti. Muat ulang halaman."); return false; }
+    busyRef.current = true;
+    setNotice("");
+    return true;
+  }
   async function add(title: string, focusAfter: React.RefObject<HTMLInputElement | null>) {
-    if (readOnlyGuard()) return;
     const t = title.trim();
-    if (!t || adding) return;
+    if (!t || !beginWrite(canEdit)) return;
     setAdding(true);
-    // In full mode: supabase.from("todos").insert(...)
-    setAdding(false);
-    void focusAfter; // suppress unused warning
+    try {
+      const { data, error } = await createClient().from("todos").insert({ user_id: target.id, title: t, date }).select().single<Todo>();
+      if (error || !data) { setNotice("Gagal menambah to-do. " + pesanError(error)); return; }
+      setTodos(xs => [...xs, data]); setDraft(""); focusAfter.current?.focus();
+    } catch (err) { setNotice("Gagal menambah to-do. " + pesanError(err)); }
+    finally { busyRef.current = false; setAdding(false); }
   }
-
   async function patch(id: string, changes: Partial<Todo>) {
-    if (readOnlyGuard()) return;
-    // In full mode: supabase.from("todos").update(changes).eq("id", id)
-    void id;
-    void changes;
+    if (!todosRef.current.some(t => t.id === id && t.user_id === target.id) || !beginWrite(canEdit)) return;
+    try {
+      const { data, error } = await createClient().from("todos").update(changes).eq("id", id).eq("user_id", target.id).eq("date", date).select().single<Todo>();
+      if (error || !data) { setNotice("Perubahan belum tersimpan. " + pesanError(error)); return; }
+      setTodos(xs => xs.map(t => t.id === id ? data : t));
+      setPending(xs => xs.filter(x => x.id !== id || (data.done && data.approval === "menunggu")).map(x => x.id === id ? data : x));
+    } catch (err) { setNotice("Perubahan belum tersimpan. " + pesanError(err)); }
+    finally { busyRef.current = false; }
   }
-
   async function remove(id: string) {
-    if (readOnlyGuard()) return;
-    // In full mode: supabase.from("todos").delete().eq("id", id)
-    void id;
+    if (!canEdit || !todosRef.current.some(t => t.id === id && t.user_id === target.id) || !window.confirm("Hapus to-do ini?")) return;
+    if (!beginWrite(canEdit)) return;
+    try {
+      const { data, error } = await createClient().from("todos").delete().eq("id", id).eq("user_id", target.id).eq("date", date).select("id");
+      if (error || !data?.length) { setNotice("To-do tidak terhapus. " + pesanError(error)); return; }
+      setTodos(xs => xs.filter(t => t.id !== id)); setPending(xs => xs.filter(t => t.id !== id)); setOpenId(null);
+    } catch (err) { setNotice("Gagal menghapus. " + pesanError(err)); }
+    finally { busyRef.current = false; }
   }
-
   async function decide(t: Todo, approval: "disetujui" | "ditolak") {
-    if (readOnlyGuard()) return;
-    // In full mode: supabase.from("todos").update({ approval }).eq("id", t.id)
-    void t;
-    void approval;
-    const idx = pendingRef.current.findIndex((x) => x.id === t.id);
-    void idx;
-    setPending((xs) => xs); // no-op to satisfy linter
+    const allowed = me.role !== "member" && t.user_id !== me.id && members.some(m => m.id === t.user_id) && pendingRef.current.some(x => x.id === t.id);
+    if (!beginWrite(allowed)) return;
+    try {
+      const { data, error } = await createClient().from("todos").update({ approval }).eq("id", t.id).eq("user_id", t.user_id).eq("approval", "menunggu").eq("done", true).select().single<Todo>();
+      if (error || !data) { setNotice("ACC belum tersimpan. " + pesanError(error)); return; }
+      setPending(xs => xs.filter(x => x.id !== t.id));
+      setTodos(xs => xs.map(x => x.id === t.id ? data : x));
+    } catch (err) { setNotice("ACC belum tersimpan. " + pesanError(err)); }
+    finally { busyRef.current = false; }
   }
 
   const nameOf = (id: string) =>
@@ -610,7 +631,7 @@ export function TodoV3Board({
   return (
     <div className="space-y-4">
       {/* ── Read-only banner ────────────────────────────────────────────── */}
-      {isLive && (
+      {!writable && (
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action-text)]">
           <Lock className="size-4 shrink-0" />
           <span className="font-semibold">Mode Pratinjau Read-Only</span>
@@ -680,7 +701,7 @@ export function TodoV3Board({
           tab={tab}
           onGo={goDate}
           archiveOpen={archiveOpen}
-          onArchiveOpen={setArchiveOpen}
+          onArchiveOpen={(open) => fixturePreview ? setNotice("Arsip tidak tersedia untuk data contoh.") : setArchiveOpen(open)}
         />
         {canEdit && (
           <button
@@ -705,7 +726,7 @@ export function TodoV3Board({
         >
           <ApprovalPanel
             pending={pending}
-            isLive={isLive}
+            isLive={!writable}
             onDecide={decide}
             nameOf={nameOf}
           />
