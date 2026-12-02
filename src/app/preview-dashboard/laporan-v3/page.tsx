@@ -5,7 +5,6 @@ import { addDays, isWeekend, nowWib, REPORT_DEADLINE_MIN, todayWib } from "@/lib
 import { cekError } from "@/lib/query-error";
 import type { DailyReport, Todo } from "@/lib/types";
 import { LaporanPreview } from "./preview";
-import { ISSUE_FIXTURES } from "./issue-fixtures";
 import "@/components/spv3/theme.css";
 
 export const metadata: Metadata = {
@@ -53,7 +52,6 @@ export default async function LaporanV3Page({
       members={members}
       reports={reports}
       todos={ownTodosRes.data ?? []}
-      issues={profile.role === "member" ? [] : ISSUE_FIXTURES.filter((issue) => profile.role === "super_admin" || issue.teamSlug === team?.slug)}
       isPastDeadline={nowWib().minutes >= REPORT_DEADLINE_MIN}
       dates={dates}
       today={today}
