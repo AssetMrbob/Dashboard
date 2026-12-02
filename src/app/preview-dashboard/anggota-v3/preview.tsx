@@ -1,0 +1,123 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ChevronRight, Search, Plus, ChartNoAxesCombined, ListTodo, CalendarDays, ShieldCheck, Settings } from "lucide-react";
+import type { Role } from "@/lib/types";
+import type { MemberStat } from "@/lib/dashboard";
+import { formatTime } from "@/lib/date";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { CircularProgress } from "@/components/spv3/circular-progress";
+import { Meter } from "@/components/spv3/meter";
+import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
+
+export type DirectoryMember={
+  id:string;name:string;fullName:string;job:string;role:Role;teamId:string|null;teamName:string;avatar:string|null;active:boolean;fillsDaily:boolean;isSelf:boolean;email?:string;
+  score:number|null;validated:number;indicatorCount:number;stat:MemberStat|null;pending:number|null;
+};
+const ROLE:Record<Role,string>={super_admin:"Super Admin",leader:"Leader",member:"Member"};
+const fmt=new Intl.NumberFormat("id-ID",{maximumFractionDigits:1});
+function MetricLine({label,value,total}:{label:string;value:number|undefined;total:number|undefined}){
+  return <div className="min-w-0 space-y-0.5">
+    <div className="flex flex-wrap items-baseline justify-between gap-1.5 text-[13px]"><span className="text-[var(--s3-muted)]">{label}</span><strong className="s3-tnum font-semibold">{value===undefined?"—":<>{fmt.format(value)}<span className="text-[12px] font-medium text-[var(--s3-muted)]">/{fmt.format(total??0)}</span></>}</strong></div>
+    {value!==undefined&&total!==undefined&&total>0&&value<=total&&<Meter value={value} total={total} label={label} className="h-1.5"/>}
+  </div>;
+}
+function DataRow({label,children}:{label:string;children:React.ReactNode}){
+  return <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-[var(--s3-border)] py-2 text-[13px] last:border-b-0"><span className="text-[var(--s3-muted)]">{label}</span><span className="min-w-0 break-words text-right font-medium">{children}</span></div>;
+}
+function RouteRow({href,label,icon:Icon}:{href:string;label:string;icon:typeof ListTodo}){
+  return <Link href={href} className="s3-focus flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-[13px] font-medium hover:bg-[var(--s3-nested)]"><Icon className="size-4 shrink-0 text-[var(--s3-muted)]"/><span className="flex-1">{label}</span><ChevronRight className="size-4 text-[var(--s3-muted)]"/></Link>;
+}
+function MemberDetail({member:m,isAdmin,periodLabel,periodId,pastDeadline}:{member:DirectoryMember;isAdmin:boolean;periodLabel:string|null;periodId?:string;pastDeadline:boolean}){
+  const s=m.stat,report=s?.todayReport;
+  const kpiHref="/preview-dashboard/kpi-v3?u="+encodeURIComponent(m.id)+(periodId?"&p="+encodeURIComponent(periodId):"");
+  const todoHref="/preview-dashboard/todo-v3?u="+encodeURIComponent(m.id);
+  const score=m.score!==null&&Number.isFinite(m.score)?m.score:null;
+  const canOpen=m.active&&m.role!=="super_admin";
+  const reportText=!m.fillsDaily?"Tidak wajib lapor":!m.active?"Akun nonaktif":report?formatTime(report.submitted_at)+" WIB · "+(report.on_time?"Tepat waktu":"Terlambat"):!s?"—":pastDeadline?"Belum lapor":"Menunggu laporan";
+  return <div className="space-y-3">
+    <div className="s3-nested p-3">
+      <div className="flex items-center gap-3 sm:gap-4">
+        <CircularProgress value={score===null?0:Math.max(0,score)} total={100} size={104} stroke={7} label="Progres menuju skor KPI 100" hint={false} center={<><strong className="s3-tnum text-[27px] font-bold leading-none tracking-tight">{score===null?"—":fmt.format(score)}</strong><span className="mt-1 text-[11px] font-medium text-[var(--s3-muted)]">Skor KPI</span></>}/>
+        <div className="w-px self-stretch bg-[var(--s3-border)]"/>
+        <div className="min-w-0 max-w-[340px] flex-1 space-y-2">
+          <MetricLine label="To-do selesai" value={s?.periodDone} total={s?.periodTotal}/>
+          <MetricLine label="Output ACC" value={s?.approved} total={s?.outputs}/>
+        </div>
+      </div>
+      <p className="mt-2 text-[11px] text-[var(--s3-muted)]">{periodLabel??"Tidak ada periode aktif · aktivitas hari ini"}{score!==null?" · KPI tervalidasi":""}</p>
+    </div>
+    <Tabs defaultValue="ringkasan">
+      <TabsList aria-label="Detail anggota" className="w-full justify-start">
+        <TabsTrigger className="px-2.5 sm:px-4" value="ringkasan">Ringkasan</TabsTrigger><TabsTrigger className="px-2.5 sm:px-4" value="kpi">KPI</TabsTrigger><TabsTrigger className="px-2.5 sm:px-4" value="aktivitas">Aktivitas</TabsTrigger>{isAdmin&&<TabsTrigger className="px-2.5 sm:px-4" value="akun">Akun</TabsTrigger>}
+      </TabsList>
+      <TabsContent value="ringkasan" className="mt-2">
+        <DataRow label="Disiplin laporan">{m.fillsDaily&&m.active&&s&&s.expected>0?fmt.format(s.discipline)+"%":"—"}</DataRow>
+        <DataRow label="Laporan hari ini"><span className={m.fillsDaily&&report?(report.on_time?"text-[var(--s3-good)]":"text-[var(--s3-warn)]"):""}>{reportText}</span></DataRow>
+        <DataRow label="Menunggu ACC">{m.pending===null?"—":fmt.format(m.pending)+" output"}</DataRow>
+      </TabsContent>
+      <TabsContent value="kpi" className="mt-2 space-y-2">
+        <DataRow label="Indikator tervalidasi">{m.indicatorCount?m.validated+"/"+m.indicatorCount:"—"}</DataRow>
+        <p className="text-[12px] text-[var(--s3-muted)]">Skor ringkasan memakai realisasi valid, bukan usulan otomatis yang belum diperiksa. Skor dapat melebihi 100.</p>
+        {canOpen&&<RouteRow href={kpiHref} label="Buka KPI Scorecard" icon={ChartNoAxesCombined}/>}
+      </TabsContent>
+      <TabsContent value="aktivitas" className="mt-2 space-y-2">
+        {canOpen&&<RouteRow href={todoHref} label="Riwayat to-do anggota" icon={ListTodo}/>}
+        <RouteRow href="/preview-dashboard/laporan-v3" label="Buka modul laporan tim" icon={CalendarDays}/>
+        <RouteRow href="/preview-dashboard/qc-v3" label="Buka modul Output & QC" icon={ShieldCheck}/>
+        {report&&<div className="s3-nested space-y-2 p-3 text-[13px]"><h3 className="font-semibold">Laporan hari ini</h3><span className="text-[12px] text-[var(--s3-muted)]">{formatTime(report.submitted_at)} WIB</span>
+          {report.todo_summary?.length? <ul className="space-y-1">{report.todo_summary.map((t,i)=><li key={i} className="flex items-baseline gap-2"><span className="shrink-0 text-[var(--s3-muted)]">{t.done?"✓":"○"}</span><span className="min-w-0 break-words">{t.title}</span></li>)}</ul>:null}
+          {report.notes&&<div><h4 className="font-medium">Catatan</h4><p className="whitespace-pre-wrap break-words text-[var(--s3-muted)]">{report.notes}</p></div>}
+          {report.problems&&<div><h4 className="font-medium">Kendala</h4><p className="whitespace-pre-wrap break-words text-[var(--s3-muted)]">{report.problems}</p></div>}
+        </div>}
+      </TabsContent>
+      {isAdmin&&<TabsContent value="akun" className="mt-2 space-y-2">
+        <DataRow label="Nama lengkap">{m.fullName}</DataRow><DataRow label="Email">{m.email??"—"}</DataRow><DataRow label="Role">{ROLE[m.role]}</DataRow><DataRow label="Status akun">{m.active?"Aktif":"Nonaktif"}</DataRow><DataRow label="Laporan harian">{m.fillsDaily?"Wajib":"Tidak wajib"}</DataRow>
+        <RouteRow href="/anggota" label="Kelola akun di halaman existing" icon={Settings}/>
+        <p className="text-[12px] text-[var(--s3-muted)]">Edit, reset password, aktivasi dan hapus akun tetap di halaman admin existing. Preview ini tidak menyimpan perubahan.</p>
+      </TabsContent>}
+    </Tabs>
+  </div>;
+}
+export function MembersPreview({members,isAdmin,periodLabel,periodId,pastDeadline}:{members:DirectoryMember[];isAdmin:boolean;periodLabel:string|null;periodId?:string;pastDeadline:boolean}){
+  const [search,setSearch]=useState("");
+  const [selected,setSelected]=useState<string|null>(null);
+  const lastTrigger=useRef<HTMLButtonElement|null>(null);
+  const inputRef=useRef<HTMLInputElement|null>(null);
+  const current=members.find(m=>m.id===selected);
+  const groupCount=new Set(members.filter(m=>m.teamId!==null).map(m=>m.teamId)).size;
+  const groups=useMemo(()=>{
+    const q=search.trim().toLocaleLowerCase("id");
+    const grouped=new Map<string,{key:string;name:string;members:DirectoryMember[]}>();
+    for(const m of members){
+      if(q&&![m.name,m.fullName,m.job,m.teamName].some(s=>s.toLocaleLowerCase("id").includes(q)))continue;
+      const key=m.teamId??"unassigned";
+      const g=grouped.get(key)??{key,name:m.teamName,members:[]};g.members.push(m);grouped.set(key,g);
+    }
+    return [...grouped.values()].sort((a,b)=>Number(a.key==="unassigned")-Number(b.key==="unassigned")||a.name.localeCompare(b.name,"id")).map(g=>({...g,members:g.members.sort((a,b)=>Number(b.active)-Number(a.active)||Number(b.role==="leader")-Number(a.role==="leader")||a.name.localeCompare(b.name,"id"))}));
+  },[members,search]);
+  return <div className="min-w-0 space-y-3 pb-3">
+    <PageHeader title="Anggota" date={members.length+" akun · "+groupCount+" tim"} indicator={<PreviewIndicator>PRATINJAU</PreviewIndicator>} action={isAdmin?<Button asChild size="sm" variant="secondary"><Link href="/anggota"><Plus className="size-4"/>Kelola akun</Link></Button>:undefined}/>
+    <div className="relative max-w-[420px]"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]"/><Input ref={inputRef} aria-label="Cari anggota atau jabatan" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari anggota atau jabatan" className="pl-9"/></div>
+    <div className="grid items-start gap-3 lg:grid-cols-2">
+      {groups.map(g=><section key={g.key} className="s3-surface min-w-0 p-3">
+        <div className="flex items-baseline justify-between gap-2 px-1 pb-2"><h2 className="text-[16px] font-semibold">{g.name}</h2><span className="text-[12px] text-[var(--s3-muted)]">{g.members.length} anggota</span></div>
+        <div className="divide-y divide-[var(--s3-border)]">{g.members.map(m=><button type="button" key={m.id} onClick={e=>{lastTrigger.current=e.currentTarget;setSelected(m.id);}} className="s3-focus flex min-h-[62px] w-full cursor-pointer items-center gap-3 rounded-lg px-1 py-2 text-left hover:bg-[var(--s3-nested)]">
+          <Avatar name={m.name} src={m.avatar} size={40}/><span className="min-w-0 flex-1"><strong className="block break-words text-[14px] font-semibold">{m.name}{m.isSelf&&<span className="ml-1 text-[11px] font-normal text-[var(--s3-muted)]">· Saya</span>}</strong><span className="block break-words text-[12px] text-[var(--s3-muted)]">{m.job||ROLE[m.role]}</span></span>
+          {!m.active?<span className="shrink-0 text-[12px] text-[var(--s3-muted)]">Nonaktif</span>:m.role==="leader"&&m.job.toLowerCase()!=="leader"?<span className="shrink-0 text-[12px] font-medium text-[var(--s3-action-text)]">Leader</span>:null}<ChevronRight className="size-4 shrink-0 text-[var(--s3-muted)]"/>
+        </button>)}</div>
+      </section>)}
+      {!groups.length&&<div className="s3-surface p-4 text-[13px] text-[var(--s3-muted)] lg:col-span-2">Tidak ada anggota yang cocok.</div>}
+    </div>
+    <Dialog open={Boolean(current)} onOpenChange={o=>{if(!o)setSelected(null);}}>
+      <DialogContent open={Boolean(current)} size="lg" className="md:max-w-[560px] lg:max-w-[560px]" title={current?<span className="flex items-center gap-3"><Avatar name={current.name} src={current.avatar} size={44}/><span className="min-w-0 break-words text-[18px]">{current.name}</span></span>:"Detail anggota"} description={current?((current.job||ROLE[current.role])+" · "+current.teamName):undefined} onCloseAutoFocus={()=>{if(lastTrigger.current?.isConnected)lastTrigger.current.focus();else inputRef.current?.focus();}}>
+        {current&&<MemberDetail key={current.id} member={current} isAdmin={isAdmin} periodLabel={periodLabel} periodId={periodId} pastDeadline={pastDeadline}/>}
+      </DialogContent>
+    </Dialog>
+  </div>;
+}
