@@ -64,3 +64,8 @@ Owner terminal at 2d7860a18f682ad4800d8aebbbe197cd113ea830: typecheck passed; 38
 
 ## RLS runner portability checkpoint
 Owner at b7fbbd5: local test did not start; initdb not found and empty AS array failed under macOS Bash. Runner now checks matching binaries before creating a cluster, recognizes Homebrew and Linux paths, avoids empty arrays, uses a private short socket path and a clean libpq environment; no SQL migration/test changes. Use Homebrew PostgreSQL 16 (without starting a persistent service) if needed. RLS results remain NOT RUN pending actual test output.
+
+## RLS verified — 2 December 2026 (owner-reported)
+Owner confirmed successful `npm run test:rls` at cdb15d73e0642dc6681f201efe561500f13d8e3a: PostgreSQL 16.16, 28/28 repository migrations applied, 0 failed RLS assertions. Total assertion count and raw terminal transcript were not supplied in this handover. Local stub only; not evidence of Supabase Auth, Storage, PostgREST or deployed RLS. Prior 425/425 tests, 38/38 suites, 35/35 anonymous smoke, zero lint errors and successful build remain recorded historical evidence; 203 prior lint warnings remain tracked. No need to repeat closed checks solely for this documentation checkpoint.
+
+Next: [isolated authenticated QA and Phase 14 gate](./PHASE-14-ROLLOUT-GATE.md). All Phase 12G authenticated rows are NOT RUN until evidenced. No deployment, main merge, production write or UI redesign authorized.
