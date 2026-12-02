@@ -52,7 +52,7 @@ Tidak ada email, password, token, ID record pribadi, atau isi pekerjaan tim pada
 | Dependency audit | PASS | `npm audit --omit=dev --audit-level=high`: 0 advisory setelah override |
 | Browser smoke lokal | PASS | 77/77; semua request mutation diblokir oleh harness |
 | `git diff --check` | PASS | Tidak ada whitespace error |
-| CI GitHub | PENDING | Periksa [PR #25](https://github.com/AssetMrbob/Dashboard/pull/25) sebelum merge |
+| CI GitHub | PASS | Cek kode, Keamanan, Semgrep, dan Vercel lulus pada commit `57b96f2`; commit status laporan berikutnya tetap perlu diperiksa pada PR |
 
 Regresi baru menguji nama/tujuan CTA read-only, tautan insight output ditolak, kontainmen konten lebar, enam viewport, dua tema, role fixture SPV/Leader Sosmed/Leader Marketing/Staff, To-do fixture, guard anonim pada 14 rute, dan perpindahan fixture yang mempertahankan tema. Browser lokal memakai mock fixture; tidak ada penyimpanan yang dinyatakan PASS.
 
@@ -102,6 +102,6 @@ V3 masih release candidate. To-do dan laporan harian menggunakan mode read-only;
 ## 7. PR, preview, dan release gate
 
 - **Pull request:** [AssetMrbob/Dashboard #25](https://github.com/AssetMrbob/Dashboard/pull/25), branch `fix/v3-full-system-qa` → `main`.
-- **Preview branch:** [Vercel preview](https://creative-dashboard-git-fix-v3-full-system-qa-creative-mrbob.vercel.app). Status akhir deployment dan CI harus diperiksa setelah commit laporan ini.
+- **Preview branch:** [Vercel preview](https://creative-dashboard-git-fix-v3-full-system-qa-creative-mrbob.vercel.app). Deployment `dpl_32V1pU9VEVo565MoNS3HrHT28yiZ` untuk commit `57b96f2` berstatus READY; status commit laporan berikutnya tetap perlu diperiksa pada PR.
 - **Release blockers:** B-01 (target/satuan KPI), B-02 (konfigurasi Login Cepat), CRUD/readback aman dengan akun dan record uji, RLS deployed, rekonsiliasi data, final parity dan visual ACC owner. Perubahan B-01/B-02 memerlukan persetujuan owner sesuai batas tugas.
 - **Rekomendasi:** **NO-GO untuk mengganti dashboard klasik**. Branch layak untuk independent code review setelah CI/preview lulus, dengan dua temuan terbuka dan pengujian production yang belum dapat dijalankan dinyatakan jelas. Jangan merge atau deploy production sebelum gate Phase 14 disetujui.
