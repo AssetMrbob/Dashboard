@@ -72,7 +72,7 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
     {writable&&<p className="text-[12px] text-[var(--s3-warn)]">Konten baru disimpan pada database terhubung; gunakan konten pengujian.</p>}{notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
     <div className="flex flex-wrap items-center gap-2">
       {PLATFORMS.map((p) => <Button key={p} variant={p === platform ? "primary" : "secondary"} size="sm" onClick={() => nav(month, p)}>{PLATFORM_LABEL[p]}</Button>)}
-      <Link href={`/preview-dashboard/scripts-v3${suffix?"?"+suffix:""}`} className="ml-auto text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Scripts →</Link>{writable&&<Button size="sm" disabled={creating} onClick={createContent}>{creating?"Membuat…":"Tambah konten"}</Button>
+      <Link href={`/preview-dashboard/scripts-v3${suffix?"?"+suffix:""}`} className="ml-auto text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Scripts →</Link>{writable&&<Button size="sm" disabled={creating} onClick={createContent}>{creating?"Membuat…":"Tambah konten"}</Button>}
     </div>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">{counts.map((x) => <button key={x.key} type="button" aria-pressed={filter === x.key} onClick={() => setFilter(filter === x.key ? "semua" : x.key)} className={`s3-focus s3-surface min-h-24 p-4 text-left ${filter === x.key ? "ring-2 ring-[var(--s3-brand)]" : ""}`}><span className="block text-[12px] text-[var(--s3-muted)]">{x.label}</span><strong className="s3-tnum text-[26px]">{x.value}</strong></button>)}</div>
     <section className="s3-surface p-4 sm:p-5">
