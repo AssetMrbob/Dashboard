@@ -1,0 +1,110 @@
+# AGENTS.md — PERMANENT DESIGN SYSTEM LOCK & PROTOCOLS
+
+> **STATUS: LOCKED & OFFICIALLY APPROVED (PHASE 08C, commit `ec78887`)**
+> Tanggal Kunci: 1 Desember 2026
+> Visual Authority: **Creative Marketing SPV Dashboard v3** (`/preview-dashboard/spv-v3`)  
+> Standar Desain: Desain SPV V3 berbasis shadcn/ui adalah **Single Source of Truth** untuk seluruh aplikasi Creative Marketing Dashboard. Tidak boleh ada eksplorasi visual atau konsep alternatif baru.
+
+---
+
+## 1. HIERARKI OTORITAS DESAIN (DESIGN AUTHORITY HIERARCHY)
+
+Setiap agen AI (Claude, Antigravity, Cursor, dsb.) atau pengembang yang mengerjakan aplikasi ini **WAJIB** mengikuti hierarki prioritas absolut berikut:
+
+1. **Implementasi Terkini SPV V3** (`src/components/spv3/*`, `src/components/ui/*`, `src/app/preview-dashboard/spv-v3/*`).
+2. **Token Desain & Reusable Components** (`src/components/spv3/theme.css`, `globals.css`).
+3. **Dokumentasi Resmi Desain Sistem** (`docs/design-system/spv-v3.md`).
+4. **Baseline Visual Acceptance Screenshot** (`docs/design-system/baseline/*`).
+5. *Referensi Figma / desain lama*: Hanya untuk inspirasi historis, **TIDAK BOLEH** menimpa implementasi yang telah disetujui.
+
+Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi SPV V3 yang sudah disetujui, **implementasi SPV V3 adalah pemenang mutlak**.
+
+---
+
+## 2. ATURAN & BATASAN KETAT (NON-NEGOTIABLE CONSTRAINTS)
+
+1. **Dilarang Mendesain Ulang (No Redesign)**:
+   - Eksplorasi konsep telah selesai. Jangan membuat tata letak, palet warna, tipografi, atau gaya kartu baru.
+   - Semua halaman baru atau migrasi halaman lama wajib menggunakan komponen yang sudah ada di `@/components/spv3/*` dan `@/components/ui/*`.
+2. **Fondasi Teknis Wajib**:
+   - **shadcn/ui** (dengan penyesuaian token SPV v3, bukan default styling shadcn abu-abu/hitam).
+   - **Recharts** (kurva monotone halus, sumbu Y mulai dari 0, kontras tinggi di mode terang & gelap).
+   - **Motion** (`motion/react` dengan durasi dan kurva easing terstandarisasi di `src/components/spv3/motion.ts`).
+   - **Lucide Icons** (stroke 1.8–2.2, seragam).
+   - **Tailwind CSS**.
+   - **Centralized Light & Dark Theme Tokens** via `data-spv3` di `src/components/spv3/theme.css`.
+3. **Identitas Warna Turkish Blue**:
+   - Brand Utama: `#13C4E9` (`--s3-brand`) pada kedua tema; disetujui owner pada Phase 08C.
+   - Action / CTA: `#13C4E9` (`--s3-action`) dengan teks gelap `--s3-on-action`; tautan menggunakan `--s3-action-text` yang kontras.
+   - Status Semantik: Hijau `#15803d` (Aman/Valid), Oranye `#b45309` (Peringatan/Telat), Merah `#b42318` (Bahaya/Kosong).
+   - Seluruh grafik komposisi output memakai palet brand monokromatik dari `#13C4E9` melalui `src/lib/output-composition-colors.ts`. Warna semantik hanya dipakai untuk status yang relevan, bukan segmen grafik komposisi.
+   - Implementasi portabel resmi: `@mrbob/design-system` v1.1.0, `mrbob-web-starter` v1.1.0, dan skill global `mrbob-ui`. Analitik operasional memakai label ringkas dan hanya menampilkan grafik yang membantu keputusan.
+4. **Density & Proportion — Aturan Utama UI (owner approved, Phase 09F)**:
+   - Hindari blank space berlebihan: ukuran container mengikuti isi, jangan menambah tinggi/ruang kosong hanya untuk dekorasi. Semua elemen terkait harus berdekatan, mudah dipindai, dan proporsional.
+   - Kelompokkan metrik sejenis dalam satu strip compact bila lebih efisien; gunakan container terpisah untuk metrik berbeda. Panel satu baris harus stretch dan sama tinggi, dengan isi terpusat vertikal. Jangan memaksa banyak donut atau kartu terpisah jika angka saja sudah cukup.
+   - Default gap elemen terkait 6–12px, padding compact 10–16px (sesuaikan isi dan aksesibilitas); hindari justify-between tanpa batas untuk pasangan angka/visual. Desktop fluid, mobile responsif tanpa overflow halaman; jangan mengorbankan keterbacaan atau target sentuh.
+   - Owner harus melihat prototype visual langsung untuk perubahan layout yang memerlukan ACC; hindari penjelasan panjang sebagai pengganti prototype. Pertahankan workflow, data, dan logika existing kecuali ada izin eksplisit.
+5. **Protokol Visual QC & Pengujian**:
+   - Visual QC dilakukan oleh owner bersama ChatGPT; Codex fokus pada implementasi.
+   - Revisi UI minor cukup `npm run typecheck`, `git diff --check`, dan satu targeted runtime smoke test. Gunakan output terminal dan laporan singkat.
+   - Jangan jalankan full regression, production build, full browser matrix, atau screenshot otomatis kecuali diperlukan karena risiko perubahan atau diminta owner. Jangan ulang audit yang sudah selesai dan jangan baca file yang tidak relevan.
+   - Pengujian keamanan dan business logic tetap wajib jika bagian tersebut terdampak.
+   - Full QA dilakukan pada milestone dan sebelum production release, termasuk desktop 1920px/1440px/1280px, mobile 360px/390px/430px, serta tema terang dan gelap.
+6. **Integritas Bisnis & Keamanan Data**:
+   - Dilarang mengubah rumus KPI resmi aplikasi (`src/lib/dashboard.ts`, `src/lib/skor.ts`, `src/lib/kpi.ts`).
+   - Dilarang memodifikasi skema basis data, kebijakan RLS, atau autentikasi Supabase saat melakukan pekerjaan frontend tanpa izin eksplisit.
+   - Dilarang melakukan `git reset --hard` atau `git merge` ke branch `main`.
+
+---
+
+## 3. REGISTRI KOMPONEN RESMI
+
+| Kategori | Komponen | Lokasi File | Fungsi & Penggunaan |
+|---|---|---|---|
+| **Layout** | `MobileBottomNav` | `@/components/spv3/mobile-bottom-nav` | Navigasi bawah mengambang sticky mobile dengan 5 item utama. |
+| **Layout** | `Section`, `StatGrid`, `TwoCol`, `Stack` | `@/components/spv3/kit` | Struktur layout modal analitis & halaman detail. |
+| **Kartu** | `MetricCard` | `@/components/spv3/cards` | 5 kartu KPI utama (ketinggian seragam `min-h-[112px]`, vertically centered). |
+| **Kartu** | `MemberCard` | `@/components/spv3/cards` | Ringkasan kinerja anggota tim dengan avatar, status, dan progress bar. |
+| **Kartu** | `TeamCard` | `@/components/spv3/cards` | Perbandingan tim Sosmed vs Marketing. |
+| **Kartu** | `InsightPanel` | `@/components/spv3/cards` | Daftar ringkas temuan analitis dengan titik tingkat keparahan. |
+| **Grafik** | `SmoothAreaChart` | `@/components/spv3/charts` | Area chart Recharts monotone dengan gradient Turkish Blue. |
+| **Grafik** | `DonutChart` | `@/components/spv3/charts` | Donut chart komposisi output dengan ring interaktif & legenda klik. |
+| **Grafik** | `ReportingTimeline` | `@/components/spv3/reporting-timeline` | Matriks heatmap riwayat kedisiplinan & jam pengiriman laporan. |
+| **Grafik** | `DisciplineComparison` | `@/components/spv3/discipline-comparison` | Horizontal comparison bar vs benchmark tim dalam poin persentase (`pp`). |
+| **Grafik** | `CircularProgress` | `@/components/spv3/circular-progress` | Indikator radial to-do hari ini & skor disiplin. |
+| **Grafik** | `Sparkline` | `@/components/spv3/sparkline` | Tren mikro mini 7-15 hari tanpa sumbu. |
+| **Dialog** | `DetailHost`, `useDetail` | `@/components/spv3/detail-host`, `detail-context` | Satu modal analitis terpusat dengan riwayat tumpukan & kembali. |
+| **UI Form** | `Button` | `@/components/ui/button` | Tombol terstandarisasi (`primary`, `secondary`, `ghost`, `danger`, `link`). |
+| **UI Form** | `Input` | `@/components/ui/input` | Input teks dengan token border & focus ring Turkish Blue. |
+| **UI Form** | `Select` | `@/components/ui/select` | Dropdown kustom Radix dengan trigger & content bertema SPV v3. |
+| **UI Form** | `Tabs` | `@/components/ui/tabs` | Segmented control tabs dengan background kartu aktif. |
+| **Tampilan** | `Avatar` | `@/components/ui/avatar` | Avatar dengan fallback inisial otomatis (menghilangkan prefix "Anggota"). |
+| **Tampilan** | `Pill` | `@/components/spv3/kit` | Badge status dengan warna semantik (`brand`, `ok`, `warn`, `bad`, `neutral`). |
+| **Tampilan** | `CountUp` | `@/components/spv3/count-up` | Animasi hitung angka bertahap halus saat kartu muncul. |
+
+---
+
+## 4. RUTE KATALOG PENGEMBANG (DEV-ONLY)
+
+- Dokumentasi komponen interaktif dapat diakses pada:  
+  **`/dev/design-system`**  
+  *(Otomatis menghasilkan HTTP 404 pada lingkungan produksi via `if (process.env.NODE_ENV === "production") notFound();`)*.
+- Prototipe lengkap aplikasi:  
+  **`/preview-dashboard/spv-v3`** (Mode Terang)  
+  **`/preview-dashboard/spv-v3?tema=gelap`** (Mode Gelap)
+
+---
+
+## 5. INSTRUKSI UNTUK AGEN SELANJUTNYA
+
+Ketika Anda menerima tugas terkait dashboard ini:
+1. Baca file ini (`AGENTS.md`) dan `docs/design-system/spv-v3.md` sebelum menulis kode.
+2. Jangan mengimpor komponen dari prototype versi lama (`v1`, `v2`, atau Figma mentah).
+3. Ikuti protokol pengujian pada bagian 2.4 sesuai risiko dan cakupan perubahan.
+4. Semua commit harus deskriptif dan menjaga kestabilan build produksi.
+
+## 6. Standar PageHeader global (Phase 09B.2 hotfix)
+
+- Gunakan header bersama `src/components/spv3/page-header.tsx` pada halaman preview SPV V3; terapkan standar yang sama saat halaman lain dimigrasi. Jangan ubah layout yang sudah ACC atau rute produksi hanya untuk penyeragaman ini.
+- Judul harus singkat (1–3 kata), misalnya **Daily Report**, **Team Report**, **Dashboard**, **To-do List**, **KPI Target**, **Weekly Target**. Hilangkan eyebrow seperti “KERJA HARIAN · DATA AKTUAL”.
+- Subtitle hanya tanggal bila relevan. Status development, fixture, dan live masuk `PreviewIndicator` terpisah dari judul/subtitle. Gunakan tipografi dan spacing `PageHeader` yang sama di semua preview.

@@ -1,0 +1,369 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ArrowLeft, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, Loader, Pencil, Trash2, X } from "lucide-react";
+import { AppShell } from "@/components/spv3/app-shell";
+import { PreviewIndicator } from "@/components/spv3/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { Avatar } from "@/components/ui/avatar";
+import { blocksToText } from "@/lib/block-text";
+import { isHttpUrl, PRODUCTION_LABEL, THUMB_LABEL, CONTENT_LABEL, type ContentItem, type Person, type ScriptStatus, type ProductionStatus, type ThumbnailStatus, type ContentStatus } from "@/lib/content";
+import { createClient } from "@/lib/supabase/client";
+import { useVersionedSave, useLeaveGuard } from "@/lib/use-autosave";
+import { canOperateContent, canEditOperationalScript, validateContentLinks } from "@/lib/content-operational";
+import type { Profile } from "@/lib/types";
+
+const BlockEditor = dynamic(() => import("@/components/block-editor"), { ssr: false, loading: () => <div className="h-64" /> });
+type Reply = { id: string; author: string; authorId: string; text: string; at: string };
+type Comment = { id: string; blockId: string; quote: string; start?: number; author: string; authorId: string; text: string; at: string; resolved: boolean; replies: Reply[] };
+type Anchor = { blockId: string; quote: string; start?: number };
+type StatusOption = { id: string; label: string; color: StatusColor };
+const statusColors = { gray: "#8A9099", brown: "#A97850", orange: "#D97706", yellow: "#D4A017", green: "#15945F", blue: "#0A94BC", purple: "#8B5CF6", pink: "#DB67A0", red: "#DC4446" } as const;
+type StatusColor = keyof typeof statusColors;
+const defaultStatusOptions: StatusOption[] = [{ id: "draft", label: "Draft", color: "gray" }, { id: "revisi", label: "Revisi", color: "orange" }, { id: "naskah_acc", label: "ACC Naskah", color: "green" }];
+type LocalProperties = { status: string; statusOptions: StatusOption[]; labels: Record<string, string>; picId: string | null; reference: string; assets: string; finalVideo: string; target: string; angle: string; script: string; custom: { id: string; label: string; value: string }[] };
+const initialProperties = (item: ContentItem): LocalProperties => ({ status: item.script_status, statusOptions: defaultStatusOptions, labels: {}, picId: item.pic_id, reference: item.reference ?? "", assets: item.assets ?? "", finalVideo: "", target: "", angle: "", script: "", custom: [] });
+
+function rangeForQuote(block: HTMLElement, quote: string, start?: number): Range | null {
+  const content = block.querySelector(".bn-inline-content") ?? block;
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  const full = nodes.map((node) => node.data).join("");
+  const from = start !== undefined && full.slice(start, start + quote.length) === quote ? start : full.indexOf(quote);
+  if (from < 0) return null;
+  const locate = (offset: number) => {
+    let cursor = 0;
+    for (const node of nodes) {
+      if (offset <= cursor + node.data.length) return { node, offset: offset - cursor };
+      cursor += node.data.length;
+    }
+    return null;
+  };
+  const a = locate(from), b = locate(from + quote.length);
+  if (!a || !b) return null;
+  const range = document.createRange();
+  range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset);
+  return range;
+}
+
+export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[] }: { me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[] }) {
+  const writable=canOperateContent(operational,fixture,teamSlug,me.role)&&canEditOperationalScript(me,item);
+  const [actual,setActual]=useState(item);
+  const db=useMemo(()=>createClient(),[]);
+  const [metaBusy,setMetaBusy]=useState(false);
+  const metaLock=useRef(false);
+  const metaDirty=useRef(false);
+  const [metaNotice,setMetaNotice]=useState("");
+  const versioned=useVersionedSave<ContentItem>({supabase:db,table:"content_items",id:item.id,version:item.updated_at,select:"*",onSaved:row=>setActual(row)});
+  const {save, conflict, busy, error}=versioned;
+  const canEdit = operational ? writable&&!conflict&&!metaBusy : fixture || me.role === "super_admin" || me.role === "leader" || item.created_by === me.id || item.pic_id === me.id;
+  const base = `phase09e:${me.id}:${item.id}${operational?":operasional":""}`;
+  const [publishAt,setPublishAt]=useState(()=>item.publish_at?new Date(new Date(item.publish_at).getTime()+7*3600000).toISOString().slice(0,16):"");
+  const [production,setProduction]=useState<ProductionStatus|null>(item.production_status);
+  const [thumbnail,setThumbnail]=useState<ThumbnailStatus|null>(item.thumbnail_status);
+  const [contentStatus,setContentStatus]=useState<ContentStatus|null>(item.content_status);
+  const [ready, setReady] = useState(false);
+  const [title, setTitle] = useState(item.title);
+  const [blocks, setBlocks] = useState<unknown[]>(Array.isArray(item.content) ? item.content : []);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const [selectedBlock, setSelectedBlock] = useState("");
+  const [commentText, setCommentText] = useState("");
+  const [reply, setReply] = useState<Record<string, string>>({});
+  const [copied, setCopied] = useState(false);
+  const [saveState, setSaveState] = useState(writable?"Naskah aktual dimuat":fixture?"Data contoh · draft lokal":operational?"Data aktual · baca saja":"Pratinjau · perubahan hanya lokal");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDraft = useRef<{ title: string; blocks: unknown[] } | null>(null);
+  const flushInFlight=useRef<Promise<boolean>|null>(null);
+  const [editorKey, setEditorKey] = useState(0);
+  const documentRef = useRef<HTMLElement>(null);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [positions, setPositions] = useState<Record<string, number>>({});
+  const [railHeight, setRailHeight] = useState(0);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [properties, setProperties] = useState<LocalProperties>(() => ({...initialProperties(item),...(operational?{finalVideo:item.post_url??""}:{})}));
+  const [discussions, setDiscussions] = useState<Reply[]>([]);
+  const [discussionText, setDiscussionText] = useState("");
+  const [newProperty, setNewProperty] = useState<string | null>(null);
+  const [editingProperty, setEditingProperty] = useState<string | null>(null);
+  const [newStatus, setNewStatus] = useState("");
+  const person = (id: string | null) => id ? people.find((p) => p.id === id)?.nickname ?? (id === me.id ? me.nickname : "—") : "—";
+  const date = (value: string | null) => value ? new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) + " WIB" : "—";
+
+  useEffect(() => {
+    try {
+      const draft = localStorage.getItem(`${base}:draft`);
+      const savedComments = localStorage.getItem(`${base}:comments`);
+      const savedProperties = localStorage.getItem(`${base}:properties`);
+      const savedDiscussions = localStorage.getItem(`${base}:discussions`);
+      if (!operational && savedProperties) { const { status, statusOptions, labels, picId, reference, assets, finalVideo, target, angle, script, custom } = { ...initialProperties(item), ...JSON.parse(savedProperties) } as LocalProperties; setProperties({ status, statusOptions, labels, picId, reference, assets, finalVideo, target, angle, script, custom }); }
+      else if(!operational) setProperties(initialProperties(item));
+      if (savedDiscussions) { const parsed = JSON.parse(savedDiscussions); if (Array.isArray(parsed)) setDiscussions(parsed); }
+      if (draft && canEdit && !operational) {
+        const parsed = JSON.parse(draft) as { title?: string; blocks?: unknown[] };
+        if (typeof parsed.title === "string") setTitle(parsed.title);
+        if (Array.isArray(parsed.blocks)) { setBlocks(parsed.blocks); setEditorKey(1); }
+        setSaveState("Draft lokal dipulihkan");
+      }
+      if (savedComments) { const parsed = JSON.parse(savedComments); if (Array.isArray(parsed)) setComments(parsed); }
+      else if (fixture && item.id === "fixture-ig-reels") setComments([{ id: "fixture-review", blockId: "fixture-ig-reels-opening", quote: "Masih takut salah ngomong Inggris? Coba tiga langkah ini di kelas.", author: "Nadia", authorId: "fixture-nadia", text: "Hook sudah kuat. Tolong sebutkan bahwa tips ini cocok untuk pemula agar pesannya lebih jelas.", at: "2026-12-01T10:15:00+07:00", resolved: false, replies: [{ id: "fixture-reply", author: "Ayu", authorId: "fixture-ayu", text: "Siap, saya revisi kalimat pembuka sebelum produksi.", at: "2026-12-01T10:30:00+07:00" }] }]);
+    } catch { setSaveState("Draft lokal tidak dapat dibaca"); }
+    setReady(true);
+  }, [base, fixture, item.id, operational]);
+
+  const flushActual=useCallback(()=>{
+    if(!writable||conflict)return Promise.resolve(false);
+    if(timer.current)clearTimeout(timer.current);timer.current=null;
+    if(flushInFlight.current)return flushInFlight.current;
+    // A metadata save may already be in flight. Never acknowledge a different write as this draft.
+    if(busy())return Promise.resolve(false);
+    const drain=async()=>{
+      while(pendingDraft.current){
+        const draft=pendingDraft.current;
+        const cleanTitle=draft.title.trim()||"Tanpa judul";
+        if(cleanTitle.length>300){setSaveState("Judul maksimal 300 karakter; perubahan belum disimpan.");return false;}
+        pendingDraft.current=null;
+        try{
+          const ok=await save({title:cleanTitle,content:draft.blocks});
+          if(!ok){
+            if(!pendingDraft.current)pendingDraft.current=draft;
+            setSaveState("Naskah belum tersimpan");return false;
+          }
+        }catch{
+          if(!pendingDraft.current)pendingDraft.current=draft;
+          setSaveState("Naskah belum dapat dikonfirmasi tersimpan");return false;
+        }
+      }
+      setSaveState("Naskah tersimpan");return true;
+    };
+    const active=drain().finally(()=>{flushInFlight.current=null;});
+    flushInFlight.current=active;
+    return active;
+  },[writable,conflict,save,busy]);
+  const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||Boolean(flushInFlight.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
+  const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
+    if (!canEdit) return;
+    if(operational){pendingDraft.current={title:nextTitle,blocks:nextBlocks};setSaveState("Menyimpan naskah…");if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{void flushActual();},900);return;}
+    setSaveState("Menyimpan draft lokal…");
+    pendingDraft.current = { title: nextTitle, blocks: nextBlocks };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      try { localStorage.setItem(`${base}:draft`, JSON.stringify(pendingDraft.current)); pendingDraft.current = null; setSaveState("Draft tersimpan di browser ini"); }
+      catch { setSaveState("Gagal menyimpan draft lokal"); }
+    }, 900);
+  }, [base, canEdit, operational, flushActual]);
+  const editorReady = useCallback((next: unknown[]) => {
+    setBlocks(next);
+    if (canEdit && item.id.startsWith("local:")) saveDraft(title, next);
+  }, [canEdit, item.id, saveDraft, title]);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+    if (!operational && pendingDraft.current) {
+      try { localStorage.setItem(`${base}:draft`, JSON.stringify(pendingDraft.current)); } catch { /* local-only draft cannot be recovered */ }
+    }
+  }, [base, operational]);
+  const persistComments = (next: Comment[]) => { setComments(next); try { localStorage.setItem(`${base}:comments`, JSON.stringify(next)); } catch { /* status lokal tetap terlihat */ } };
+  const blockOptions = useMemo(() => blocks.flatMap((raw, index) => {
+    if (!raw || typeof raw !== "object") return [];
+    const b = raw as { id?: string; content?: unknown };
+    if (!b.id) return [];
+    const preview = blocksToText([b]).slice(0, 70) || `Blok ${index + 1}`;
+    return [{ id: b.id, label: preview }];
+  }), [blocks]);
+  const activeAnchor = useMemo(() => anchor ?? (selectedBlock ? { blockId: selectedBlock, quote: blockOptions.find((b) => b.id === selectedBlock)?.label ?? "" } : null), [anchor, blockOptions, selectedBlock]);
+  useEffect(() => {
+    const root = documentRef.current;
+    if (!root || !ready) return;
+    const registry = typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights as unknown as Map<string, Highlight> : null;
+    let frame = 0;
+    const update = () => {
+      const rootTop = root.getBoundingClientRect().top;
+      const ranges: Range[] = [];
+      const entries = [
+        ...(composerOpen && activeAnchor ? [{ id: "composer", blockId: activeAnchor.blockId, quote: activeAnchor.quote, start: activeAnchor.start }] : []),
+        ...comments,
+      ].map((entry) => {
+        const block = root.querySelector<HTMLElement>(`[data-id="${CSS.escape(entry.blockId)}"]`);
+        const range = block ? rangeForQuote(block, entry.quote, entry.start) : null;
+        if (range && entry.id !== "composer") ranges.push(range);
+        return { id: entry.id, top: Math.max(0, (range?.getBoundingClientRect().top ?? block?.getBoundingClientRect().top ?? rootTop) - rootTop) };
+      }).sort((a, b) => a.top - b.top);
+      if (registry && typeof Highlight !== "undefined") registry.set("script-comment", new Highlight(...ranges));
+      root.querySelectorAll("[data-script-commented]").forEach((node) => node.removeAttribute("data-script-commented"));
+      if (!registry) comments.forEach((comment) => root.querySelector<HTMLElement>(`[data-id="${CSS.escape(comment.blockId)}"]`)?.setAttribute("data-script-commented", "true"));
+      let bottom = 0;
+      const next: Record<string, number> = {};
+      for (const entry of entries) {
+        const top = Math.max(entry.top, bottom ? bottom + 12 : 0);
+        next[entry.id] = top;
+        bottom = top + (cardRefs.current[entry.id]?.offsetHeight ?? 150);
+      }
+      setPositions((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+      setRailHeight((previous) => previous === bottom ? previous : bottom);
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
+    schedule();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(root);
+    Object.values(cardRefs.current).forEach((card) => { if (card) observer.observe(card); });
+    window.addEventListener("resize", schedule);
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("resize", schedule); registry?.delete("script-comment"); };
+  }, [activeAnchor, blocks, comments, composerOpen, ready]);
+  const addComment = () => {
+    if (!activeAnchor || !commentText.trim()) return;
+    const next: Comment = { id: crypto.randomUUID(), blockId: activeAnchor.blockId, quote: activeAnchor.quote, start: activeAnchor.start, author: me.nickname, authorId: me.id, text: commentText.trim(), at: new Date().toISOString(), resolved: false, replies: [] };
+    persistComments([next, ...comments]); setCommentText(""); setAnchor(null); setComposerOpen(false);
+  };
+  const addReply = (id: string) => {
+    const text = reply[id]?.trim(); if (!text) return;
+    persistComments(comments.map((c) => c.id === id ? { ...c, replies: [...c.replies, { id: crypto.randomUUID(), author: me.nickname, authorId: me.id, text, at: new Date().toISOString() }] } : c));
+    setReply((prev) => ({ ...prev, [id]: "" }));
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${blocksToText(blocks)}`); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
+  const back = `/preview-dashboard/scripts-v3${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : operational?`?mode=operasional${theme==="dark"?"&tema=gelap":""}`:theme === "dark" ? "?tema=gelap" : ""}`;
+  const pic = people.find((entry) => entry.id === properties.picId);
+  const picOptions = operational?eligiblePeople:people.some((entry) => entry.id === me.id) ? people : [...people, me];
+  const persistProperties = (next: LocalProperties) => {
+    if (!canEdit) return;
+    setProperties(next);
+    if(operational){metaDirty.current=true;setMetaNotice("Properti belum disimpan. Klik Simpan pengaturan konten.");return;}
+    try { localStorage.setItem(`${base}:properties`, JSON.stringify(next)); setSaveState("Metadata tersimpan di browser ini"); } catch { setSaveState("Properti lokal gagal disimpan"); }
+  };
+  const saveMetadata=async()=>{
+    if(!writable||conflict||metaLock.current)return;
+    if(!["draft","revisi","naskah_acc"].includes(properties.status))return setMetaNotice("Status naskah tidak valid.");
+    if(properties.picId!==actual.pic_id&&properties.picId&&!eligiblePeople.some(p=>p.id===properties.picId))return setMetaNotice("PIC harus anggota Sosmed aktif.");
+    const linkError=validateContentLinks(actual.platform,contentStatus,properties.finalVideo.trim(),properties.reference.trim(),properties.assets.trim());
+    if(linkError)return setMetaNotice(linkError);
+    if(publishAt&&(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(publishAt)||!Number.isFinite(Date.parse(publishAt+":00+07:00"))))return setMetaNotice("Jadwal WIB tidak valid.");
+    if(!window.confirm("Simpan pengaturan konten aktual? Perubahan ACC atau PIC dapat membuat to-do produksi."))return;
+    metaLock.current=true;setMetaBusy(true);setMetaNotice("");
+    try{
+      if(!(await flushActual())){setMetaNotice("Simpan naskah terlebih dahulu.");return;}
+      const currentWib=actual.publish_at?new Date(new Date(actual.publish_at).getTime()+7*3600000).toISOString().slice(0,16):"";
+      const desired:Partial<ContentItem>={script_status:properties.status as ScriptStatus,pic_id:properties.picId,reference:properties.reference.trim(),assets:properties.assets.trim(),post_url:properties.finalVideo.trim()||null,publish_at:publishAt===currentWib?actual.publish_at:publishAt?publishAt+":00+07:00":null,production_status:production,thumbnail_status:thumbnail,content_status:contentStatus};
+      const payload=Object.fromEntries(Object.entries(desired).filter(([k,v])=>actual[k as keyof ContentItem]!==v)) as Partial<ContentItem>;
+      const ok=Object.keys(payload).length===0||await save(payload);
+      if(ok)metaDirty.current=false;
+      setMetaNotice(ok?"Pengaturan konten tersimpan.":"Pengaturan belum tersimpan.");
+    }catch{setMetaNotice("Penyimpanan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");}
+    finally{metaLock.current=false;setMetaBusy(false);}
+  };
+  const addDiscussion = () => {
+    const text = discussionText.trim();
+    if (!text) return;
+    const next = [...discussions, { id: crypto.randomUUID(), author: me.nickname, authorId: me.id, text, at: new Date().toISOString() }];
+    setDiscussions(next); setDiscussionText("");
+    try { localStorage.setItem(`${base}:discussions`, JSON.stringify(next)); } catch { setSaveState("Diskusi lokal gagal disimpan"); }
+  };
+  const localInput = (key: "finalVideo" | "target" | "angle" | "script" | "reference" | "assets", label: string) => <Input aria-label={label} value={properties[key]} readOnly={!canEdit} onChange={(event) => persistProperties({ ...properties, [key]: event.target.value })} placeholder="Empty" className="h-8 w-full min-w-0 rounded-md border-0 bg-transparent px-1.5 py-1 text-[14px] font-normal hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" />;
+  const existingValue = (value: string | null) => value ? isHttpUrl(value) ? <a href={value} target="_blank" rel="noreferrer" className="break-all underline decoration-[var(--s3-muted)] underline-offset-2">{value}</a> : value : <span className="font-normal text-[var(--s3-muted)]">Empty</span>;
+  const selectedStatus = properties.statusOptions.find((option) => option.id === properties.status) ?? defaultStatusOptions.find((option) => option.id === properties.status) ?? defaultStatusOptions[0];
+  const statusStyle = (option: StatusOption): CSSProperties => ({ backgroundColor: statusColors[option.color] + "29", color: "var(--s3-text)" });
+  const updateStatus = (id: string, patch: Partial<Pick<StatusOption, "label" | "color">>) => persistProperties({ ...properties, statusOptions: properties.statusOptions.map((option) => option.id === id ? { ...option, ...patch } : option) });
+  const addStatus = () => {
+    const label = newStatus.trim();
+    if (!label || properties.statusOptions.some((option) => option.label.toLowerCase() === label.toLowerCase())) return;
+    persistProperties({ ...properties, statusOptions: [...properties.statusOptions, { id: crypto.randomUUID(), label, color: "gray" }] }); setNewStatus("");
+  };
+  const deleteStatus = (id: string) => {
+    if (defaultStatusOptions.some((option) => option.id === id)) return;
+    persistProperties({ ...properties, status: properties.status === id ? "draft" : properties.status, statusOptions: properties.statusOptions.filter((option) => option.id !== id) });
+  };
+  const metadata = [
+    { id: "status", label: "Status", icon: Loader, value: canEdit ? <Select value={selectedStatus.id} onValueChange={(value) => persistProperties({ ...properties, status: value })}><SelectTrigger aria-label="Status" style={statusStyle(selectedStatus)} className="h-7 min-w-0 max-w-full rounded-full border-0 px-2.5 text-[13px] font-medium"><SelectValue /></SelectTrigger><SelectContent>{properties.statusOptions.map((option) => <SelectItem key={option.id} value={option.id}><span className="inline-flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: statusColors[option.color] }} />{option.label || "Tanpa nama"}</span></SelectItem>)}</SelectContent></Select> : <span style={statusStyle(selectedStatus)} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium"><span style={{ backgroundColor: statusColors[selectedStatus.color] }} className="size-2 rounded-full" />{selectedStatus.label}</span> },
+    { id: "finalVideo", label: operational?"Link postingan":"Final Video", icon: Link2, value: localInput("finalVideo", operational?"Link postingan":"Final Video") },
+    { id: "pic", label: "PIC", icon: Users, value: canEdit ? <Select value={properties.picId ?? "__no_pic__"} onValueChange={(value) => persistProperties({ ...properties, picId: value === "__no_pic__" ? null : value })}><SelectTrigger aria-label="PIC" className="h-8 min-w-0 max-w-full rounded-md border-0 bg-transparent px-1.5 font-normal"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__no_pic__">Empty</SelectItem>{properties.picId && !picOptions.some((entry) => entry.id === properties.picId) && <SelectItem value={properties.picId}>PIC saat ini</SelectItem>}{picOptions.map((entry) => <SelectItem key={entry.id} value={entry.id}><span className="inline-flex items-center gap-2"><Avatar name={entry.nickname} src={entry.avatar_url} size={23} />{entry.nickname}</span></SelectItem>)}</SelectContent></Select> : properties.picId ? <span className="inline-flex items-center gap-2"><Avatar name={person(properties.picId)} src={pic?.avatar_url} size={23} />{person(properties.picId)}</span> : existingValue(null) },
+    { id: "reference", label: "Referensi", icon: Link2, value: canEdit ? localInput("reference", "Referensi") : existingValue(properties.reference) },
+    { id: "target", label: "Target", icon: Target, value: localInput("target", "Target") },
+    { id: "angle", label: "Angle", icon: Crosshair, value: localInput("angle", "Angle") },
+    { id: "script", label: "Naskah", icon: Link2, value: localInput("script", "Naskah") },
+    { id: "assets", label: "Files & media", icon: Paperclip, value: canEdit ? localInput("assets", "Files & media") : existingValue(properties.assets) },
+    ...properties.custom.map((entry) => ({ id: entry.id, label: entry.label, icon: CircleDot, value: <Input aria-label={entry.label} value={entry.value} readOnly={!canEdit} placeholder="Empty" onChange={(event) => persistProperties({ ...properties, custom: properties.custom.map((property) => property.id === entry.id ? { ...property, value: event.target.value } : property) })} className="h-8 w-full min-w-0 rounded-md border-0 bg-transparent px-1.5 py-1 text-[14px] font-normal hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-nested)]" /> })),
+  ];
+  const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
+  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme} dataFixture={fixture}>
+    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[var(--s3-border)] bg-[var(--s3-card)] px-3 py-2 sm:px-5">
+      <div className="flex min-w-0 flex-wrap items-center gap-3"><Link href={back} onClick={e=>{if(writable&&(metaLock.current||(metaDirty.current&&!window.confirm("Pengaturan konten belum disimpan. Tinggalkan halaman?"))))e.preventDefault();}} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--s3-action-text)]"><ArrowLeft className="size-4" /> Semua scripts</Link><PreviewIndicator>{fixture ? "DATA CONTOH · KOMENTAR LOKAL" : writable?"OPERASIONAL LOKAL":operational?"AKSES BACA SAJA":"PRATINJAU · KOMENTAR LOKAL"}</PreviewIndicator></div>
+      <div className="flex flex-wrap gap-2">
+        {writable&&<Button size="sm" disabled={conflict||metaBusy} onClick={()=>void flushActual()}>Simpan naskah</Button>}
+        {!fixture && <Button size="sm" variant="secondary" asChild><Link href={fixtureHref}>Data Contoh</Link></Button>}
+        <Button size="sm" variant="secondary" onClick={() => setComposerOpen(true)}><MessageSquare className="size-4" /> Komentar lokal</Button>
+        <Button size="sm" variant="secondary" onClick={copy}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? "Disalin" : "Salin seluruh isi"}</Button>
+      </div>
+    </header>
+    <div className={`script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
+      <article ref={documentRef} className={`script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 px-5 py-10 sm:px-8 lg:py-14 ${comments.length || composerOpen ? "2xl:col-start-2" : ""}`}>
+        <div className="mx-auto w-full max-w-[740px]">
+        <Input aria-label="Judul naskah" value={title} readOnly={!canEdit} onChange={(event) => { setTitle(event.target.value); saveDraft(event.target.value, blocks); }}
+          className="h-auto w-full rounded-none border-0 bg-transparent p-0 text-[30px] font-bold tracking-tight focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
+        {operational&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">{writable?"Judul dan isi tersimpan otomatis ke database aktual. Pengaturan konten disimpan melalui tombol terpisah. Komentar tetap lokal.":"Mode ini tidak mengizinkan perubahan."}</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
+        <dl className="mt-4 space-y-0.5 text-[14px]">
+          {metadata.filter(m=>!operational||["status","finalVideo","pic","reference","assets"].includes(m.id)).map(({ id, label, icon: Icon, value }) => <div key={id}>
+            <div className="group grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
+              <dt className="min-w-0 text-[var(--s3-muted)]">{canEdit && !operational ? <button type="button" aria-label={`Edit property ${properties.labels[id] ?? label}`} title="Edit property" aria-expanded={editingProperty === id} onClick={() => { setEditingProperty(editingProperty === id ? null : id); setNewStatus(""); }} className="flex w-full min-w-0 items-center gap-2 rounded px-1 py-1.5 text-left hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden /><span className="min-w-0 flex-1 truncate">{properties.labels[id] ?? label}</span><Pencil className="size-3 shrink-0 opacity-70" aria-hidden /></button> : <span className="flex items-center gap-2.5"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />{properties.labels[id] ?? label}</span>}</dt>
+              <dd className="m-0 min-w-0 break-words text-[var(--s3-text)]">{value}</dd>
+            </div>
+            {canEdit && !operational && editingProperty === id && <dd className="my-2 max-w-[440px] rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px] shadow-sm">
+              <div className="mb-3 flex items-center justify-between"><strong>Edit property</strong><button type="button" aria-label="Tutup Edit property" onClick={() => setEditingProperty(null)} className="rounded p-1 hover:bg-[var(--s3-nested)]"><X className="size-4" /></button></div>
+              <label className="mb-1 block text-[12px] text-[var(--s3-muted)]" htmlFor={`property-label-${id}`}>Property name</label>
+              <Input id={`property-label-${id}`} value={properties.labels[id] ?? label} maxLength={60} onChange={(event) => persistProperties({ ...properties, labels: { ...properties.labels, [id]: event.target.value } })} onBlur={() => { if (!(properties.labels[id] ?? label).trim()) persistProperties({ ...properties, labels: { ...properties.labels, [id]: label } }); }} className="h-9 w-full rounded-lg px-2 font-normal" />
+              {id === "status" && <div className="mt-4 border-t border-[var(--s3-border)] pt-3">
+                <div className="mb-2 font-semibold">Status options</div>
+                <div className="space-y-2">{properties.statusOptions.map((option) => <div key={option.id} className="flex min-w-0 items-center gap-2">
+                  <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: statusColors[option.color] }} />
+                  <Input aria-label={`Nama status ${option.label}`} value={option.label} maxLength={40} onChange={(event) => updateStatus(option.id, { label: event.target.value })} onBlur={() => { if (!option.label.trim()) updateStatus(option.id, { label: defaultStatusOptions.find((entry) => entry.id === option.id)?.label ?? "Status baru" }); }} className="h-8 min-w-0 flex-1 rounded-lg px-2 font-normal" />
+                  <Select value={option.color} onValueChange={(color) => updateStatus(option.id, { color: color as StatusColor })}><SelectTrigger aria-label={`Warna status ${option.label}`} className="h-8 min-w-[104px] shrink-0 rounded-lg px-2 text-[12px] font-medium"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(statusColors) as StatusColor[]).map((color) => <SelectItem key={color} value={color}><span className="inline-flex items-center gap-2 capitalize"><span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: statusColors[color] }} />{color}</span></SelectItem>)}</SelectContent></Select>
+                  {!defaultStatusOptions.some((entry) => entry.id === option.id) && <button type="button" aria-label={`Hapus status ${option.label}`} onClick={() => deleteStatus(option.id)} className="rounded p-1 text-[var(--s3-bad)] hover:bg-[var(--s3-bad-soft)]"><Trash2 className="size-4" /></button>}
+                </div>)}</div>
+                <form className="mt-3 flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); addStatus(); }}><Input aria-label="Nama status baru" value={newStatus} onChange={(event) => setNewStatus(event.target.value)} maxLength={40} placeholder="Nama status baru" className="h-9 min-w-0 flex-1 rounded-lg px-2 font-normal" /><Button type="submit" size="sm" disabled={!newStatus.trim() || properties.statusOptions.some((option) => option.label.toLowerCase() === newStatus.trim().toLowerCase())}><Plus className="size-3.5" /> Add status</Button></form>
+                <p className="mt-2 text-[11px] text-[var(--s3-muted)]">Opsi tambahan dan warna hanya untuk preview lokal; tidak mengubah status workflow database.</p>
+              </div>}
+              {properties.custom.some((entry) => entry.id === id) && <button type="button" onClick={() => { persistProperties({ ...properties, custom: properties.custom.filter((entry) => entry.id !== id) }); setEditingProperty(null); }} className="mt-3 flex items-center gap-2 text-[var(--s3-bad)]"><Trash2 className="size-4" /> Delete property</button>}
+            </dd>}
+          </div>)}
+        </dl>
+        {canEdit && !operational && (newProperty === null ? <button type="button" onClick={() => setNewProperty("")} className="mt-2 flex items-center gap-2.5 text-[14px] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><Plus className="size-4" /> Add a property</button> : <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); const label = newProperty.trim(); if (!label) return; persistProperties({ ...properties, custom: [...properties.custom, { id: crypto.randomUUID(), label, value: "" }] }); setNewProperty(null); }}><Input aria-label="Nama properti baru" autoFocus value={newProperty} onChange={(event) => setNewProperty(event.target.value)} placeholder="Property name" maxLength={60} className="h-9 min-w-0 flex-1 rounded-lg px-2 font-normal" /><Button type="submit" size="sm" disabled={!newProperty.trim()}>Add</Button><Button type="button" size="sm" variant="ghost" onClick={() => setNewProperty(null)}>Cancel</Button></form>)}
+        {operational&&<section className="s3-nested mt-4 space-y-3 p-3 text-[13px]"><label className="block">Jadwal publish (WIB)<Input type="datetime-local" value={publishAt} disabled={!canEdit} onChange={e=>{setPublishAt(e.target.value);metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");}}/></label><div className="grid gap-2 sm:grid-cols-3">{[{label:"Produksi",value:production,options:PRODUCTION_LABEL,set:(v:string)=>setProduction(v==="__empty"?null:v as ProductionStatus)},{label:"Thumbnail",value:thumbnail,options:THUMB_LABEL,set:(v:string)=>setThumbnail(v==="__empty"?null:v as ThumbnailStatus)},{label:"Konten",value:contentStatus,options:CONTENT_LABEL,set:(v:string)=>setContentStatus(v==="__empty"?null:v as ContentStatus)}].map(x=><label key={x.label}>{x.label}<Select value={x.value??"__empty"} disabled={!canEdit} onValueChange={v=>{x.set(v);metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");}}><SelectTrigger aria-label={x.label} className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="__empty">Kosong</SelectItem>{Object.entries(x.options).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select></label>)}</div>{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={saveMetadata}>{metaBusy?"Menyimpan…":"Simpan pengaturan konten"}</Button>}{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}{writable&&<Link href={`/kalender/${item.id}`} onClick={e=>{if(metaLock.current||(metaDirty.current&&!window.confirm("Pengaturan konten belum disimpan. Buka editor existing?")))e.preventDefault();}} className="block text-xs text-[var(--s3-action-text)]">Editor existing: format, pillar, upload thumbnail, hapus</Link>}</section>}
+        <section className="mt-8 border-b border-[var(--s3-border)] pb-4">
+          <h2 className="mb-1 text-[14px] font-medium text-[var(--s3-muted)]">Discussions · Lokal</h2>
+          <p className="mb-3 text-[11px] text-[var(--s3-muted)]">Hanya di browser ini. Tidak dikirim atau dibagikan ke anggota tim.</p>
+          {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
+          <form className="flex items-center gap-2.5" onSubmit={(event) => { event.preventDefault(); addDiscussion(); }}><Avatar name={me.nickname} src={me.avatar_url} size={25} /><Input aria-label="Add a comment" value={discussionText} onChange={(event) => setDiscussionText(event.target.value)} placeholder="Tulis catatan lokal…" className="h-8 min-w-0 flex-1 rounded-md border-0 bg-transparent px-1 py-1 text-[14px] font-normal" />{discussionText.trim() && <Button type="submit" size="sm">Simpan lokal</Button>}</form>
+        </section>
+        <p className="mt-3 text-[11px] text-[var(--s3-muted)]">{saveState} · {operational?"Diskusi dan komentar hanya lokal.":"Metadata & diskusi hanya lokal."}</p>
+        <div className="mt-7">{ready && <BlockEditor key={editorKey} initial={blocks} userId={me.id} editable={canEdit} allowUpload={false} useSpvTheme
+          onSelection={setAnchor} onComment={(selected) => { if (selected) { setAnchor(selected); setSelectedBlock(""); setComposerOpen(true); } }}
+          onReady={editorReady} onChange={(next) => { setBlocks(next); saveDraft(title, next); }} />}</div>
+        </div>
+      </article>
+      {(comments.length > 0 || composerOpen) && <aside className="script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 2xl:w-full 2xl:max-w-[320px]"
+        style={{ "--script-comment-rail-height": `${railHeight + 24}px` } as CSSProperties} aria-label="Komentar naskah">
+        <p className="mb-3 text-[11px] leading-relaxed text-[var(--s3-muted)]">Komentar hanya tersimpan di browser ini, belum terkirim ke tim.</p>
+        {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className="script-comment-card s3-nested mb-3 p-3 text-[12px] xl:absolute xl:left-3 xl:right-3 xl:mb-0" style={{ top: positions.composer ?? 0 }}>
+          <div className="flex items-center justify-between gap-2"><strong>Komentar lokal</strong><button type="button" onClick={() => setComposerOpen(false)} className="text-[var(--s3-muted)]">Tutup</button></div>
+          <p className="mt-2 text-[var(--s3-muted)]">Pilih teks di editor atau satu blok.</p>
+          <Select value={selectedBlock || "__none__"} onValueChange={(value) => { setSelectedBlock(value === "__none__" ? "" : value); setAnchor(null); }}><SelectTrigger aria-label="Pilih blok komentar" className="mt-2 h-9 w-full min-w-0 rounded-lg px-2 text-[12px] font-medium"><SelectValue /></SelectTrigger><SelectContent className="max-w-[min(320px,85vw)]"><SelectItem value="__none__">Pilih blok…</SelectItem>{blockOptions.map((block) => <SelectItem key={block.id} value={block.id}><span className="line-clamp-2 break-words">{block.label}</span></SelectItem>)}</SelectContent></Select>
+          {activeAnchor && <blockquote className="mt-2 line-clamp-3 border-l-2 border-[var(--s3-warn)] pl-2 text-[var(--s3-text)]">“{activeAnchor.quote}”</blockquote>}
+          <textarea aria-label="Tulis komentar" value={commentText} onChange={(event) => setCommentText(event.target.value)} rows={3} placeholder="Bagian yang perlu diperbaiki…" className="s3-focus mt-2 w-full resize-y rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-[12px]" />
+          <Button size="sm" onClick={addComment} disabled={!activeAnchor || !commentText.trim()}>Simpan komentar lokal</Button>
+        </div>}
+        {comments.map((comment) => <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }}
+          className="script-comment-card s3-nested mb-3 p-3 text-[12px] xl:absolute xl:left-3 xl:right-3 xl:mb-0" style={{ top: positions[comment.id] ?? 0 }}>
+          <div className="flex items-start justify-between gap-2"><strong>{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div>
+          <button type="button" onClick={() => document.querySelector(`[data-id="${CSS.escape(comment.blockId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+            className="mt-2 block max-w-full truncate text-left font-medium text-[var(--s3-warn)]">“{comment.quote}”</button>
+          <p className="mt-2 whitespace-pre-wrap text-[var(--s3-text)]">{comment.text}</p>
+          {(comment.replies ?? []).map((entry) => <div key={entry.id} className="mt-2 border-l-2 border-[var(--s3-brand)] pl-2"><strong>{entry.author}</strong><p className="whitespace-pre-wrap">{entry.text}</p></div>)}
+          <div className="mt-3 flex gap-2"><Input aria-label={`Balas komentar ${comment.author}`} value={reply[comment.id] ?? ""} onChange={(event) => setReply((previous) => ({ ...previous, [comment.id]: event.target.value }))} placeholder="Balas…" className="h-9 min-w-0 flex-1 rounded-lg px-2 font-normal" /><Button size="sm" variant="secondary" disabled={!reply[comment.id]?.trim()} onClick={() => addReply(comment.id)}>Balas</Button></div>
+          <Button size="sm" variant="ghost" className="mt-2" onClick={() => persistComments(comments.map((entry) => entry.id === comment.id ? { ...entry, resolved: !entry.resolved } : entry))}>{comment.resolved ? "Buka kembali" : "Tandai selesai"}</Button>
+        </div>)}
+      </aside>}
+    </div>
+  </AppShell>;
+}

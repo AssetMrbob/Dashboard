@@ -41,6 +41,7 @@ import { DayStrip } from "@/components/day-strip";
 import { PageHeader } from "@/components/page-header";
 import { cekError } from "@/lib/query-error";
 import { TeamTable } from "./team-table";
+import { OUTPUT_COMPOSITION_COLORS } from "@/lib/output-composition-colors";
 
 export const metadata = { title: "Dashboard" };
 
@@ -360,9 +361,9 @@ export default async function DashboardPage() {
 
   // Segmen Donut untuk Output & Inovasi
   const outputSegments = [
-    { label: "ACC Disetujui", value: totalApproved, tone: "hijau" as const },
-    { label: "Ide Baru", value: ideas, tone: "purple" as const },
-    { label: "Output Berjalan", value: Math.max(0, totalOutputs - totalApproved), tone: "kobalt" as const },
+    { label: "ACC Disetujui", value: totalApproved, color: OUTPUT_COMPOSITION_COLORS.disetujui },
+    { label: "Ide Baru", value: ideas, color: OUTPUT_COMPOSITION_COLORS.ide },
+    { label: "Output Berjalan", value: Math.max(0, totalOutputs - totalApproved), color: OUTPUT_COMPOSITION_COLORS.berjalan },
   ];
 
   return (

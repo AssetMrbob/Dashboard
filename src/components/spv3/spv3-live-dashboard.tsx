@@ -1,0 +1,467 @@
+"use client";
+
+import * as React from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Avatar } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
+import type { SpvDashboardData } from "@/lib/spv-live-types";
+import type { Role } from "@/lib/types";
+import { SpvDataProvider } from "./data-context";
+import { CircularProgress } from "./circular-progress";
+import { Sparkline } from "./sparkline";
+import { SmoothAreaChart, DonutChart } from "./charts";
+import { MetricCard, MemberCard, TeamCard, InsightPanel } from "./cards";
+import { ReportCalendar, CalendarLegend } from "./report-calendar";
+import { ReportingTimeline } from "./reporting-timeline";
+import { DisciplineComparison } from "./discipline-comparison";
+import { OptionSelect } from "./filters";
+import { AppShell } from "./app-shell";
+import { PageHeader, PreviewIndicator } from "./page-header";
+import { DetailProvider, useDetail } from "./detail-context";
+import { DetailHost } from "./detail-host";
+import { fadeUp, stagger } from "./motion";
+import { dayLabel, hhmm, disciplineLabel } from "./stats";
+import { ReportingSummaryBar } from "./reporting-summary-bar";
+
+function LiveOverview({
+  data,
+}: {
+  data: SpvDashboardData;
+}) {
+  const { open } = useDetail();
+  const reduce = useReducedMotion();
+  const [team, setTeam] = React.useState<string>("all");
+
+  // Filter anggota berdasarkan filter tim atau status belum lapor
+  const filteredStats = React.useMemo(() => {
+    if (team === "all") return data.stats;
+    if (team === "missing") return data.stats.filter((s) => !s.todayReport);
+    return data.stats.filter((s) => s.teamId === team || s.teamSlug === team);
+  }, [data.stats, team]);
+
+  // Hitung ulang ringkasan ketika filter berubah
+  const activeSummary = React.useMemo(() => {
+    if (team === "all") return data.summary;
+    const stats = filteredStats;
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
+    return {
+      members: stats.length,
+      sent: stats.filter((s) => s.todayReport).length,
+      onTimeToday: stats.filter((s) => s.todayReport?.on_time).length,
+      lateToday: stats.filter((s) => s.todayReport && !s.todayReport.on_time).length,
+      missingToday: stats.filter((s) => !s.todayReport).length,
+      todayDone: sum(stats.map((s) => s.todayDone)),
+      todayTotal: sum(stats.map((s) => s.todayTotal)),
+      periodDone: sum(stats.map((s) => s.periodDone)),
+      periodTotal: sum(stats.map((s) => s.periodTotal)),
+      outputs: sum(stats.map((s) => s.outputs)),
+      approved: sum(stats.map((s) => s.approved)),
+      ideas: sum(stats.map((s) => s.ideas)),
+      discipline: avg(stats.map((s) => s.discipline)),
+    };
+  }, [data.summary, filteredStats, team]);
+
+  // Data bar comparison disiplin per anggota
+  const comparisonItems = React.useMemo(() => {
+    return filteredStats.map((s) => ({
+      id: s.id,
+      name: s.nickname,
+      value: s.discipline,
+      sub: s.teamName,
+    }));
+  }, [filteredStats]);
+
+  const benchmarkDiscipline = activeSummary.discipline || 85;
+
+  const sectionAnim = reduce ? {} : { variants: fadeUp };
+
+  return (
+    <>
+      <motion.main initial="hidden" animate="show" variants={stagger} className="flex min-w-0 flex-1 flex-col gap-4">
+        {/* 1. Header Judul & Status Live */}
+        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(data.today, { weekday: "long", day: "numeric", month: "long" })} indicator={<PreviewIndicator>DATA AKTUAL (LIVE)</PreviewIndicator>} /></motion.div>
+
+        {/* 2. Hero Ringkasan Laporan Hari Ini */}
+        <ReportingSummaryBar
+          time={data.nowTimeText} isPastDeadline={data.isPastDeadline}
+          sent={activeSummary.sent} members={activeSummary.members}
+          missing={activeSummary.missingToday} pending={data.pendingTodos.length}
+          onOpenReports={() => open({ kind: "reports-today" })}
+          onOpenPending={() => open({ kind: "pending" })}
+          actions={<>
+            <OptionSelect
+              label="Saring tim"
+              value={team}
+              onChange={setTeam}
+              options={[
+                { value: "all", label: "Semua tim" },
+                ...data.teams.map((x) => ({ value: x.id, label: x.name })),
+                { value: "missing", label: "Belum lapor hari ini" },
+              ]}
+            />
+            {team !== "all" ? (
+              <Button variant="ghost" size="sm" onClick={() => setTeam("all")}>
+                Reset
+              </Button>
+            ) : null}
+            {data.isLive ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    className="inline-flex cursor-not-allowed items-center rounded-full bg-[var(--s3-soft)] px-3 py-1.5 text-[12px] font-bold text-[var(--s3-muted)]"
+                    aria-disabled="true"
+                  >
+                    Lapor Tim
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Mode pratinjau read-only · Laporan diisi melalui menu Laporan resmi</TooltipContent>
+              </Tooltip>
+            ) : (
+              <Button
+                size="pill"
+                variant="primary"
+                onClick={() => {
+                  window.location.href = "/laporan";
+                }}
+              >
+                Lapor Tim
+              </Button>
+            )}
+          </>}
+        />
+
+        {/* 3. Lima Kartu Metrik Utama */}
+        <motion.div {...sectionAnim} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <MetricCard
+            label="To-do hari ini"
+            value={activeSummary.todayDone}
+            total={activeSummary.todayTotal}
+            onOpen={() => open({ kind: "today" })}
+            indicator={
+              <CircularProgress
+                value={activeSummary.todayDone}
+                total={activeSummary.todayTotal}
+                size={40}
+                stroke={4}
+                hint={false}
+              />
+            }
+          />
+          <MetricCard
+            label="To-do periode"
+            value={activeSummary.periodDone}
+            total={activeSummary.periodTotal}
+            onOpen={() => open({ kind: "period" })}
+            indicator={<Sparkline values={data.trend.slice(-10).map((d) => d.done)} />}
+          />
+          <MetricCard
+            label="Disiplin laporan"
+            value={activeSummary.discipline}
+            suffix="%"
+            onOpen={() => open({ kind: "discipline" })}
+            indicator={
+              <span className="rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action-text)]">
+                {disciplineLabel(activeSummary.discipline)}
+              </span>
+            }
+          />
+          <MetricCard
+            label="Output selesai"
+            value={activeSummary.outputs}
+            onOpen={() => open({ kind: "output" })}
+            indicator={
+              <CircularProgress
+                value={activeSummary.approved}
+                total={activeSummary.outputs}
+                size={40}
+                stroke={4}
+                hint={false}
+              />
+            }
+          />
+          <MetricCard
+            label="Menunggu ACC"
+            value={data.pendingTodos.length}
+            onOpen={() => open({ kind: "pending" })}
+            compactOnMobile={true}
+            indicator={
+              data.pendingTodos.length ? (
+                <span className="block size-2.5 rounded-full bg-[var(--s3-warn-fill)]" />
+              ) : undefined
+            }
+          />
+        </motion.div>
+
+        {/* 4. Insight Panel + Grafik Tren Harian */}
+        <motion.div {...sectionAnim} className="flex flex-wrap gap-4">
+          <InsightPanel items={data.insights} onOpen={(id) => open({ kind: "insight", id })} />
+          <Card className="min-w-0 flex-[2] basis-[460px]">
+            <CardHeader>
+              <CardTitle>To-do selesai per hari</CardTitle>
+              <Button variant="link" size="sm" onClick={() => open({ kind: "period" })}>
+                Rincian
+              </Button>
+            </CardHeader>
+            <div className="px-3 pb-4 pt-2">
+              <SmoothAreaChart
+                ariaLabel={`To-do selesai ${data.trend.length} hari kerja`}
+                data={data.trend as unknown as Record<string, string | number>[]}
+                xKey="day"
+                yKey="done"
+                label="To-do selesai"
+                height={230}
+                xFormatter={(v) => dayLabel(String(v), { day: "numeric", month: "short" })}
+                tooltipLabel={(v) => dayLabel(String(v))}
+                onPointClick={(row) => open({ kind: "day", date: String(row.day) })}
+              />
+            </div>
+          </Card>
+        </motion.div>
+
+        {/* 5. Cincin Laporan Hari Ini + Komposisi Output */}
+        <motion.div {...sectionAnim} className="grid gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Laporan hari ini</CardTitle>
+            </CardHeader>
+            <div className="flex flex-wrap items-center gap-6 p-5 pt-4">
+              <CircularProgress
+                value={activeSummary.sent}
+                total={activeSummary.members}
+                label="Laporan terkirim (tepat + terlambat)"
+                center={
+                  <span>
+                    <strong className="s3-tnum block text-[30px] leading-tight">
+                      {activeSummary.sent}/{activeSummary.members}
+                    </strong>
+                    <span className="text-[12px] text-[var(--s3-muted)]">Terkirim</span>
+                  </span>
+                }
+              />
+              <dl className="m-0 flex min-w-[150px] flex-1 flex-col gap-1 text-[14px]">
+                {[
+                  { k: "Tepat waktu", v: activeSummary.onTimeToday, cls: "" },
+                  {
+                    k: "Terlambat",
+                    v: activeSummary.lateToday,
+                    cls: activeSummary.lateToday ? "text-[var(--s3-warn)]" : "",
+                  },
+                  {
+                    k: "Belum lapor",
+                    v: activeSummary.missingToday,
+                    cls: activeSummary.missingToday ? "text-[var(--s3-bad)]" : "",
+                  },
+                ].map((r) => (
+                  <button
+                    key={r.k}
+                    type="button"
+                    onClick={() => open({ kind: "reports-today" })}
+                    className="s3-focus flex min-h-10 cursor-pointer items-center justify-between rounded-[10px] px-2 hover:bg-[var(--s3-nested)]"
+                  >
+                    <dt className="text-[var(--s3-muted)]">{r.k}</dt>
+                    <dd className={cn("s3-tnum m-0 font-bold", r.cls)}>{r.v}</dd>
+                  </button>
+                ))}
+              </dl>
+            </div>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Komposisi output</CardTitle>
+            </CardHeader>
+            <div className="p-5 pt-4">
+              <DonutChart
+                ariaLabel={`${activeSummary.outputs} output`}
+                data={data.outputSlices}
+                size={140}
+                onSelect={(k) => open({ kind: "output", focus: k })}
+                center={
+                  <span>
+                    <strong className="s3-tnum block text-[28px] leading-tight">{activeSummary.outputs}</strong>
+                    <span className="text-[12px] text-[var(--s3-muted)]">Output</span>
+                  </span>
+                }
+              />
+              <button
+                type="button"
+                onClick={() => open({ kind: "output", focus: "ide" })}
+                className="s3-focus mt-2 flex min-h-10 w-full cursor-pointer items-center justify-between rounded-[10px] border-t border-[var(--s3-border)] px-2.5 pt-1 text-[13px] hover:bg-[var(--s3-nested)]"
+              >
+                <span className="text-[var(--s3-muted)]">Ide baru (di luar total)</span>
+                <strong className="s3-tnum">{activeSummary.ideas}</strong>
+              </button>
+            </div>
+          </Card>
+        </motion.div>
+
+        {/* 6. Perbandingan Tim */}
+        <motion.div {...sectionAnim} className="grid gap-4 md:grid-cols-2">
+          {data.teamSummaries.map((ts) => (
+            <TeamCard
+              key={ts.team.id}
+              name={ts.team.name}
+              discipline={ts.summary.discipline}
+              sent={ts.summary.sent}
+              members={ts.summary.members}
+              todayDone={ts.summary.todayDone}
+              todayTotal={ts.summary.todayTotal}
+              onOpen={() => open({ kind: "team", id: ts.team.id })}
+            />
+          ))}
+        </motion.div>
+
+        {/* 7. Kartu Anggota */}
+        <motion.div {...sectionAnim}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Anggota ({filteredStats.length})</CardTitle>
+              <OptionSelect
+                label="Saring anggota"
+                value={team}
+                onChange={setTeam}
+                options={[
+                  { value: "all", label: "Semua tim" },
+                  ...data.teams.map((x) => ({ value: x.id, label: x.name })),
+                  { value: "missing", label: "Belum lapor" },
+                ]}
+              />
+            </CardHeader>
+            <div className="grid grid-cols-2 gap-3 p-5 pt-4 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredStats.map((s) => (
+                <MemberCard
+                  key={s.id}
+                  s={s as unknown as import("./stats").MemberStat}
+                  onOpen={() => open({ kind: "member", id: s.id })}
+                />
+              ))}
+            </div>
+          </Card>
+        </motion.div>
+
+        {/* 8. Disiplin vs Benchmark Tim */}
+        <motion.div {...sectionAnim}>
+          <DisciplineComparison
+            items={comparisonItems}
+            benchmark={benchmarkDiscipline}
+            onSelectMember={(id) => open({ kind: "member", id })}
+          />
+        </motion.div>
+
+        {/* 9. Timeline Matriks Pelaporan Anggota */}
+        <motion.div {...sectionAnim}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Timeline Kedisiplinan Laporan (Periode Berjalan)</CardTitle>
+            </CardHeader>
+            <div className="p-5 pt-3">
+              <ReportingTimeline
+                userIds={filteredStats.map((s) => s.id)}
+                onSelectReport={(userId, date) => open({ kind: "report", userId, date })}
+                onSelectDate={(date) => open({ kind: "day", date })}
+              />
+            </div>
+          </Card>
+        </motion.div>
+
+        {/* 10. Kalender + Aktivitas Terbaru */}
+        <motion.div {...sectionAnim} className="flex flex-wrap items-stretch gap-4">
+          <Card className="min-w-0 flex-[2] basis-[520px]">
+            <CardHeader className="flex-wrap">
+              <CardTitle>Kalender disiplin laporan</CardTitle>
+              <CalendarLegend />
+            </CardHeader>
+            <div className="p-5 pt-4">
+              <ReportCalendar
+                stats={filteredStats as unknown as import("./stats").MemberStat[]}
+                onCell={(u, d) => open({ kind: "report", userId: u, date: d })}
+                onDay={(d) => open({ kind: "day", date: d })}
+              />
+            </div>
+          </Card>
+          <Card className="min-w-0 flex-1 basis-[300px]">
+            <CardHeader>
+              <CardTitle>Aktivitas terbaru</CardTitle>
+              <Button variant="link" size="sm" onClick={() => open({ kind: "activity" })}>
+                Semua
+              </Button>
+            </CardHeader>
+            <ol className="m-0 list-none px-5 pb-3 pt-2">
+              {data.activity.length > 0 ? (
+                data.activity.slice(0, 6).map((a, i) => {
+                  const m = data.members.find((x) => x.id === a.user_id);
+                  const name = m?.nickname ?? "Anggota";
+                  return (
+                    <li key={i} className="flex gap-3 border-b border-[var(--s3-border)] py-2.5 last:border-0">
+                      <Avatar name={name} size={32} />
+                      <span className="min-w-0 flex-1 text-[13px] leading-snug">
+                        <strong>{name}</strong>{" "}
+                        {a.kind === "laporan"
+                          ? `mengirim laporan${a.meta === "Terlambat" ? " (terlambat)" : ""}`
+                          : a.kind === "acc"
+                          ? `mendapat ACC: ${a.title}`
+                          : `menyelesaikan ${a.title}`}
+                        <span className="block text-[12px] text-[var(--s3-muted)]">{hhmm(a.at)} WIB</span>
+                      </span>
+                    </li>
+                  );
+                })
+              ) : (
+                <li className="py-4 text-center text-[13px] text-[var(--s3-muted)]">Belum ada aktivitas tercatat.</li>
+              )}
+            </ol>
+          </Card>
+        </motion.div>
+      </motion.main>
+    </>
+  );
+}
+
+export function Spv3LiveDashboard({
+  data,
+  role,
+  teamSlug,
+  initialTheme = "light",
+}: {
+  data: SpvDashboardData;
+  role: Role;
+  teamSlug?: string;
+  initialTheme?: "light" | "dark";
+}) {
+  return (
+    <DetailProvider>
+        <SpvDataProvider
+          value={{
+            isLive: true,
+            today: data.today,
+            nowTimeText: data.nowTimeText,
+            isPastDeadline: data.isPastDeadline,
+            period: data.period,
+            workdays: data.workdays,
+            elapsed: data.elapsed,
+            closed: data.closed,
+            teams: data.teams,
+            members: data.members,
+            stats: data.stats as unknown as import("./stats").MemberStat[],
+            summary: data.summary,
+            teamSummaries: data.teamSummaries as unknown as import("./data-context").SpvTeamSummaryItem[],
+            trend: data.trend,
+            outputSlices: data.outputSlices,
+            pendingTodos: data.pendingTodos,
+            rawTodos: data.rawTodos,
+            rawReports: data.rawReports,
+            activity: data.activity as unknown as import("./data-context").SpvActivityItem[],
+            insights: data.insights,
+          }}
+        >
+          <AppShell role={role} teamSlug={teamSlug} activeHref="/" initialTheme={initialTheme}>
+            <LiveOverview data={data} />
+            <DetailHost />
+          </AppShell>
+        </SpvDataProvider>
+    </DetailProvider>
+  );
+}

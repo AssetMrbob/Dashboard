@@ -1,0 +1,32 @@
+import type { Period, Team, Todo } from "@/lib/types";
+import type {
+  SpvActivityItem,
+  SpvDayPoint,
+  SpvMemberStat,
+  SpvSummary,
+} from "@/lib/spv-live-types";
+import type { Insight } from "@/components/spv3/insights";
+import type { Slice } from "@/components/spv3/charts";
+
+export interface LeaderDashboardData {
+  team: Team;
+  period: Period | null;
+  today: string;
+  nowTime: string;
+  isPastDeadline: boolean;
+  workdays: string[];
+  elapsed: string[];
+  summary: SpvSummary;
+  members: SpvMemberStat[];
+  trend: SpvDayPoint[];
+  outputSlices: Slice[];
+  pending: Todo[];
+  activity: SpvActivityItem[];
+  insights: Insight[];
+  isFixture: boolean;
+  fixtureTeamSlug?: "sosmed" | "marketing";
+}
+
+export type LeaderDashboardResult =
+  | { success: true; data: LeaderDashboardData }
+  | { success: false; code: "NOT_AUTHORIZED" | "NO_TEAM" | "DB_ERROR"; error: string };

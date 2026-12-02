@@ -1,0 +1,263 @@
+/* =====================================================================
+   Token tema SPV v3 (Creative Marketing Dashboard)
+   Satu sumber warna untuk semua komponen shadcn/ui kustom di prototipe ini.
+   Dipasang lewat atribut di <html data-spv3="light|dark"> supaya isi yang
+   dirender lewat portal (Dialog, Select, Popover, Tooltip) ikut mendapat token.
+   ===================================================================== */
+[data-spv3] {
+  --s3-rail-edge: 24px;
+  --s3-rail-width: 62px;
+  --s3-rail-gap: 24px;
+  --s3-canvas: #f3f5f6;
+  --s3-card: #ffffff;
+  --s3-nested: #f5f7f8;
+  --s3-border: #e8ecef;
+  --s3-text: #18181b;
+  --s3-muted: #71717a;
+  --s3-action: #13c4e9;
+  --s3-action-hover: #0db0d2;
+  --s3-action-pressed: #079aba;
+  --s3-action-text: #006d82;
+  --s3-on-action: #06313b;
+  --s3-brand: #13c4e9;
+  --s3-chart: #13c4e9;
+  --s3-brand-2: #54d3ee;
+  --s3-brand-3: #9be8f6;
+  --s3-brand-4: #d9f6fc;
+  --s3-output-2: #0a91b5;
+  --s3-output-3: #0a6689;
+  --s3-output-4: #0b405c;
+  --s3-soft: #e5f9fd;
+  --s3-brand-border: #9be8f6;
+  --s3-track: #def2f7;
+  --s3-warn: #b45309;
+  --s3-warn-soft: #fdf0dc;
+  --s3-warn-fill: #f2b65c;
+  --s3-bad: #b42318;
+  --s3-bad-soft: #fdecea;
+  --s3-ok: #15803d;
+  --s3-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 6px 18px -8px rgb(24 24 27 / 0.12);
+  --s3-shadow-hover: 0 2px 4px rgb(24 24 27 / 0.05), 0 14px 30px -12px rgb(19 196 233 / 0.28);
+  --s3-overlay: rgb(15 18 20 / 0.45);
+  --s3-radius: 20px;
+  --s3-radius-sm: 14px;
+  color-scheme: light;
+}
+[data-spv3="dark"] {
+  --s3-canvas: #121416;
+  --s3-card: #1d2024;
+  --s3-nested: #25292e;
+  --s3-border: #2c3035;
+  --s3-text: #f4f4f5;
+  --s3-muted: #a6aab4;
+  --s3-action: #13c4e9;
+  --s3-action-hover: #54d3ee;
+  --s3-action-pressed: #0db0d2;
+  --s3-action-text: #63d9f1;
+  --s3-on-action: #062c36;
+  --s3-brand: #13c4e9;
+  --s3-chart: #13c4e9;
+  --s3-brand-2: #4bb4d1;
+  --s3-brand-3: #317e9a;
+  --s3-brand-4: #1d4b60;
+  --s3-output-2: #2d99b8;
+  --s3-output-3: #23718e;
+  --s3-output-4: #1a4d69;
+  --s3-soft: rgb(19 196 233 / 0.16);
+  --s3-brand-border: #317e9a;
+  --s3-track: #2e3338;
+  --s3-warn: #f5b754;
+  --s3-warn-soft: rgb(245 183 84 / 0.14);
+  --s3-warn-fill: #c98a2b;
+  --s3-bad: #f08a7e;
+  --s3-bad-soft: rgb(240 138 126 / 0.14);
+  --s3-ok: #5be08c;
+  --s3-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 20px -12px rgb(0 0 0 / 0.6);
+  --s3-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 16px 32px -14px rgb(0 0 0 / 0.7);
+  --s3-overlay: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+/* Permukaan dasar (dipakai Card dan komponen lain, jangan diulang di tempat lain) */
+.s3-surface {
+  background: var(--s3-card);
+  border: 1px solid var(--s3-border);
+  border-radius: var(--s3-radius);
+  box-shadow: var(--s3-shadow);
+  color: var(--s3-text);
+}
+.s3-nested {
+  background: var(--s3-nested);
+  border: 1px solid var(--s3-border);
+  border-radius: var(--s3-radius-sm);
+}
+.s3-focus {
+  outline: none;
+}
+.s3-focus:focus:not(:focus-visible) {
+  outline: none;
+}
+.s3-focus:focus-visible {
+  outline: 2px solid var(--s3-brand);
+  outline-offset: 2px;
+}
+.s3-tnum { font-variant-numeric: tabular-nums; }
+
+/* Rail dan konten memakai ukuran yang sama pada semua preview. */
+.s3-desktop-rail {
+  position: fixed;
+  top: var(--s3-rail-edge);
+  bottom: var(--s3-rail-edge);
+  left: var(--s3-rail-edge);
+  width: var(--s3-rail-width);
+  height: calc(100dvh - 2 * var(--s3-rail-edge));
+}
+.s3-shell-layout {
+  width: 100%;
+  padding: 12px 12px calc(5.5rem + env(safe-area-inset-bottom));
+}
+.s3-shell-layout--standalone {
+  padding: 0;
+}
+.s3-shell-layout > main {
+  width: 100%;
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .s3-shell-layout,
+  .s3-shell-layout--standalone {
+    padding: var(--s3-rail-edge) var(--s3-rail-edge) var(--s3-rail-edge)
+      calc(var(--s3-rail-edge) + var(--s3-rail-width) + var(--s3-rail-gap));
+  }
+}
+.s3-shell-layout.s3-shell-layout--focus { padding: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-spv3] *, [data-spv3] *::before, [data-spv3] *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Opt-in native selection controls: deterministic styling in both themes.
+   Native inputs retain labels, radio-group keyboard navigation and form semantics. */
+[data-spv3] input.s3-choice[type="radio"],
+[data-spv3] input.s3-choice[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  vertical-align: middle;
+  border: 1.5px solid var(--s3-muted);
+  background: var(--s3-card);
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms;
+}
+[data-spv3] input.s3-choice[type="radio"] { border-radius: 50%; }
+[data-spv3] input.s3-choice[type="checkbox"] { border-radius: 4px; }
+[data-spv3] input.s3-choice:not(:disabled):hover {
+  border-color: var(--s3-action-text);
+}
+[data-spv3] input.s3-choice[type="radio"]:checked {
+  border-color: var(--s3-brand);
+  background: var(--s3-brand);
+  box-shadow: inset 0 0 0 3px var(--s3-card);
+}
+[data-spv3] input.s3-choice[type="checkbox"]:checked {
+  border-color: var(--s3-brand);
+  background-color: var(--s3-brand);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8 3 3 6-6' fill='none' stroke='%2306313b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 13px 13px;
+}
+[data-spv3] input.s3-choice:focus-visible {
+  outline: 2px solid var(--s3-brand);
+  outline-offset: 2px;
+}
+[data-spv3] input.s3-choice:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  [data-spv3] input.s3-choice[type="radio"],
+  [data-spv3] input.s3-choice[type="checkbox"] {
+    appearance: auto;
+    -webkit-appearance: auto;
+  }
+}
+
+/* Phase 09C — owner-approved continuous KPI column bands. */
+[data-spv3] {
+  --s3-kpi-target: #eaf7ee;
+  --s3-kpi-auto: #f3f5f6;
+  --s3-kpi-actual: #e8f7fd;
+  --s3-kpi-target-head: #dcefe2;
+  --s3-kpi-auto-head: #e7ebef;
+  --s3-kpi-actual-head: #d3f0f8;
+}
+[data-spv3="dark"] {
+  --s3-kpi-target: #183126;
+  --s3-kpi-auto: #23272d;
+  --s3-kpi-actual: #12313b;
+  --s3-kpi-target-head: #214333;
+  --s3-kpi-auto-head: #30353d;
+  --s3-kpi-actual-head: #194653;
+}
+.s3-kpi-table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; }
+.s3-kpi-table th, .s3-kpi-table td { vertical-align: middle; padding: 10px 8px; border-bottom: 1px solid var(--s3-border); }
+.s3-kpi-table th { font-size: 12px; font-weight: 600; color: var(--s3-muted); background: var(--s3-nested); }
+.s3-kpi-table td { font-size: 13px; height: 54px; }
+.s3-kpi-table .s3-kpi-target { background: var(--s3-kpi-target); }
+.s3-kpi-table .s3-kpi-auto { background: var(--s3-kpi-auto); }
+.s3-kpi-table .s3-kpi-actual { background: var(--s3-kpi-actual); }
+.s3-kpi-table th.s3-kpi-target { background: var(--s3-kpi-target-head); color: var(--s3-text); }
+.s3-kpi-table th.s3-kpi-auto { background: var(--s3-kpi-auto-head); color: var(--s3-text); }
+.s3-kpi-table th.s3-kpi-actual { background: var(--s3-kpi-actual-head); color: var(--s3-action-text); }
+.s3-kpi-table input.s3-kpi-input { text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.s3-kpi-table input.s3-kpi-input::-webkit-inner-spin-button,
+.s3-kpi-table input.s3-kpi-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Script Editor: halaman dokumen penuh, warna BlockNote mengikuti token SPV v3. */
+.script-document .bn-container {
+  --bn-colors-editor-background: transparent;
+  --bn-colors-editor-text: var(--s3-text);
+  --bn-colors-menu-background: var(--s3-card);
+  --bn-colors-menu-text: var(--s3-text);
+  --bn-colors-tooltip-background: var(--s3-nested);
+  --bn-colors-tooltip-text: var(--s3-text);
+  --bn-colors-hovered-background: var(--s3-soft);
+  --bn-colors-hovered-text: var(--s3-text);
+  --bn-colors-selected-background: var(--s3-soft);
+  --bn-colors-selected-text: var(--s3-text);
+  --bn-colors-border: var(--s3-border);
+}
+.script-document .block-editor .bn-container[data-color-scheme="dark"] {
+  --bn-colors-menu-background: var(--s3-card);
+  --bn-colors-menu-text: var(--s3-text);
+  --bn-colors-tooltip-background: var(--s3-nested);
+  --bn-colors-tooltip-text: var(--s3-text);
+}
+.script-document .bn-editor { color: var(--s3-text); }
+.script-document .bn-toolbar { border: 1px solid var(--s3-border); box-shadow: var(--s3-shadow); }
+.script-comment-toolbar-button {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  min-height: 30px; padding: 0 9px; border-radius: 6px;
+  background: var(--s3-card); color: var(--s3-text);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.script-comment-toolbar-button:hover, .script-comment-toolbar-button:focus-visible {
+  background: var(--s3-soft); color: var(--s3-action-text);
+}
+.script-comments-rail { min-height: 0; }
+@media (min-width: 1280px) { .script-comments-rail { min-height: var(--script-comment-rail-height); } }
+.script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.56); color: #18181b; }
+[data-spv3="dark"] .script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.72); color: #18181b; }
+.script-document [data-script-commented="true"] .bn-inline-content { background: rgb(250 204 21 / 0.45); }

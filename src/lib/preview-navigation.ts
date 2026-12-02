@@ -1,0 +1,41 @@
+import type {Role} from "@/lib/types";
+
+export type PreviewNavigationContext = {
+  role:Role; pathname:string; mode:string|null; fixture:boolean; theme:"light"|"dark";
+  memberId?:string|null; teamSlug?:string|null;
+};
+
+/** A single routing policy for the preview shell. Never promote a fixture to a write mode. */
+export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContext):string|null {
+  const fixture=ctx.fixture||ctx.mode==="fixture"||ctx.pathname==="/preview-dashboard/spv-v3"||ctx.pathname==="/preview-dashboard/todo-v3-fixture";
+  const operational=!fixture&&ctx.mode==="operasional";
+  const root=ctx.role==="member"?"staff-v3":ctx.role==="leader"?"leader-v3":fixture?"spv-v3":"spv-live";
+  const paths:Record<string,string>={
+    "/":root, "/todo":fixture?"todo-v3-fixture":"todo-v3",
+    "/laporan":ctx.role==="member"?"reporting-v3":"laporan-v3",
+    "/laporan-harian":"reporting-v3",
+    "/target-kpi":ctx.role==="member"?"kpi-v3":"kpi-management-v3?tab=target",
+    "/scorecard":"kpi-v3", "/validasi":"kpi-management-v3",
+    "/anggota":"anggota-v3", "/leaderboard":"leaderboard-v3", "/panduan":"panduan-v3",
+    "/pengaturan":"pengaturan-v3", "/request":"request-v3", "/qc":"qc-v3",
+    "/kalender":"calendar-v3", "/naskah":"scripts-v3", "/target-mingguan":"weekly-target-v3",
+    "/performa-clean?platform=instagram":"social-v3?platform=instagram",
+    "/performa-clean?platform=tiktok":"social-v3?platform=tiktok",
+    "/preview-dashboard/trend-radar":"trend-radar",
+  };
+  const target=paths[href];if(!target)return null;
+  const [path,query]=target.split("?");
+  // Only guaranteed fixture routes may be opened without moving to actual data.
+  if(fixture&&!["staff-v3","leader-v3","spv-v3","todo-v3-fixture","reporting-v3","kpi-v3","qc-v3","calendar-v3","scripts-v3","weekly-target-v3"].includes(path))return null;
+  const params=new URLSearchParams(query);
+  if(fixture){
+    params.set("mode","fixture");
+    if((path==="staff-v3"||path==="todo-v3-fixture")&&ctx.memberId)params.set("u",ctx.memberId);
+    if(path==="leader-v3"&&ctx.teamSlug)params.set("tim",ctx.teamSlug);
+    if(path==="reporting-v3"||path==="kpi-v3")params.set("role",ctx.role==="leader"?"leader":ctx.role==="member"?"staff":"spv");
+  }else if(operational)params.set("mode","operasional");
+  // Explicit light avoids a saved dark theme overriding navigation.
+  if(ctx.theme==="dark")params.set("tema","gelap");else if(operational)params.set("tema","terang");
+  const q=params.toString();
+  return "/preview-dashboard/"+path+(q?"?"+q:"");
+}

@@ -1,0 +1,371 @@
+import type { DailyReport, KpiIndicator, KpiRealisasi, Period, Profile, Team, Todo } from "@/lib/types";
+import {
+  ELAPSED,
+  MEMBERS,
+  TEAMS,
+  TODOS,
+  TODAY,
+  WORKDAYS,
+  PERIOD,
+  KPI,
+  KPI_REAL,
+} from "@/components/spv3/fixtures";
+import { memberStat } from "@/components/spv3/stats";
+import type {
+  StaffDashboardData,
+  StaffDashboardResult,
+  StaffKpiProgress,
+  StaffPersonalSummary,
+} from "./staff-types";
+import { generateStaffInsights } from "./staff-insights";
+import { skorIndikator, skorKpi } from "@/lib/skor";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { todayWib, nowWib, workdaysBetween, REPORT_DEADLINE_MIN } from "@/lib/date";
+
+/**
+ * Menghitung progres dan skor indikator KPI dinamis menggunakan rumus resmi skor.ts.
+ */
+export function calculateKpiProgress(
+  indicators: KpiIndicator[],
+  realisasiList: KpiRealisasi[]
+): { progress: StaffKpiProgress[]; overallScore: number | null } {
+  const progressList: StaffKpiProgress[] = indicators.map((ind) => {
+    const realisasiRecord = realisasiList.find((r) => r.indicator_id === ind.id);
+    const val = realisasiRecord?.nilai ?? null;
+
+    const indScore = skorIndikator({
+      weight: Number(ind.weight),
+      target: Number(ind.target),
+      direction: ind.direction,
+      realisasi: val !== null ? Number(val) : null,
+    });
+
+    const wScore = indScore !== null ? (indScore * Number(ind.weight)) / 100 : 0;
+    const targetNum = Number(ind.target);
+    const valNum = val !== null ? Number(val) : 0;
+
+    let progressPct = 0;
+    let remaining = 0;
+
+    if (ind.direction === "max") {
+      progressPct = targetNum > 0 ? Math.min(100, Math.round((valNum / targetNum) * 100)) : 0;
+      remaining = Math.max(0, targetNum - valNum);
+    } else {
+      // Indikator minimal (mis. revisi / komplain)
+      progressPct = valNum <= targetNum ? 100 : Math.max(0, Math.round((targetNum / valNum) * 100));
+      remaining = valNum > targetNum ? valNum - targetNum : 0;
+    }
+
+    let status: "tercapai" | "berjalan" | "kurang" | "kosong" = "berjalan";
+    if (val === null) {
+      status = "kosong";
+    } else if (progressPct >= 100) {
+      status = "tercapai";
+    } else if (progressPct < 70) {
+      status = "kurang";
+    }
+
+    return {
+      indicatorId: ind.id,
+      name: ind.name,
+      weight: Number(ind.weight),
+      target: targetNum,
+      unit: ind.unit || "satuan",
+      direction: ind.direction,
+      realisasi: val !== null ? Number(val) : null,
+      score: indScore !== null ? Math.round(indScore * 10) / 10 : null,
+      weightedScore: Math.round(wScore * 10) / 10,
+      progressPct,
+      remaining,
+      status,
+    };
+  });
+
+  const skorInput = indicators.map((ind) => {
+    const r = realisasiList.find((x) => x.indicator_id === ind.id);
+    return {
+      weight: Number(ind.weight),
+      target: Number(ind.target),
+      direction: ind.direction,
+      realisasi: r?.nilai !== null && r?.nilai !== undefined ? Number(r.nilai) : null,
+    };
+  });
+
+  const totalScore = indicators.length > 0 ? skorKpi(skorInput) : null;
+
+  return { progress: progressList, overallScore: totalScore };
+}
+
+/**
+ * Memuat data fixture untuk Staff Dashboard (Data Contoh Pribadi).
+ * Default ke Anggota A (Content Creator) atau memberId yang ditentukan.
+ */
+export function loadStaffFixture(memberId: string = "m-a"): StaffDashboardData {
+  const profile = MEMBERS.find((m) => m.id === memberId) ?? MEMBERS[0];
+  const team = TEAMS.find((t) => t.id === profile.team_id) ?? null;
+  const stat = memberStat(profile);
+
+  // Ambil semua to-do member ini
+  const myTodos = TODOS.filter((t) => t.user_id === profile.id);
+  const todayTodos = myTodos
+    .filter((t) => t.date === TODAY)
+    .sort((a, b) => (a.done === b.done ? (a.sort_order ?? 0) - (b.sort_order ?? 0) : a.done ? 1 : -1));
+
+  const upcomingDeadlines = myTodos
+    .filter((t) => !t.done && t.deadline && t.deadline >= TODAY)
+    .sort((a, b) => (a.deadline! > b.deadline! ? 1 : -1))
+    .slice(0, 5);
+
+  const pendingOutputs = myTodos
+    .filter((t) => t.done && (t.approval === "menunggu" || t.approval === "ditolak"))
+    .slice(0, 5);
+
+  const memberKpi = KPI.filter((k) => k.user_id === profile.id);
+  const memberReal = KPI_REAL.filter((r) => r.user_id === profile.id);
+
+  const { progress: kpiProgress, overallScore } = calculateKpiProgress(memberKpi, memberReal);
+
+  const todayReport = stat.todayReport;
+  const todayDone = stat.todayDone;
+  const todayTotal = stat.todayTotal;
+  const todayProgressPct = todayTotal > 0 ? Math.round((todayDone / todayTotal) * 100) : 0;
+
+  const summary: StaffPersonalSummary = {
+    todayDone,
+    todayTotal,
+    todayProgressPct,
+    periodDone: stat.periodDone,
+    periodTotal: stat.periodTotal,
+    discipline: stat.discipline,
+    onTimeReports: stat.onTime,
+    expectedReports: stat.expected,
+    outputsTotal: stat.outputs,
+    approvedOutputs: stat.approved,
+    pendingApprovals: myTodos.filter((t) => t.done && t.approval === "menunggu").length,
+    rejectedOutputs: myTodos.filter((t) => t.done && t.approval === "ditolak").length,
+    overallKpiScore: overallScore,
+  };
+
+  const insights = generateStaffInsights({
+    today: TODAY,
+    nowTime: "16:45 WIB",
+    isPastDeadline: true,
+    todayReport,
+    summary,
+    todayTodos,
+    upcomingDeadlines,
+    pendingOutputs,
+    kpiProgress,
+  });
+
+  return {
+    profile,
+    team,
+    period: PERIOD,
+    today: TODAY,
+    nowTime: "16:45 WIB",
+    isPastDeadline: true,
+    todayReport,
+    summary,
+    todayTodos,
+    upcomingDeadlines,
+    pendingOutputs,
+    kpiProgress,
+    days: stat.days,
+    workdays: WORKDAYS,
+    elapsed: ELAPSED,
+    insights,
+    isFixture: true,
+    fixtureMemberId: profile.id,
+  };
+}
+
+/**
+ * Data loader murni dan aman untuk Staff Dashboard Live (Real Data dari database).
+ * Menjalankan kueri read-only (TIDAK menjalankan carry_over_todos atau mutasi apa pun).
+ * Membatasi data HANYA untuk pengguna yang sedang login (profile.id).
+ */
+export async function loadStaffLiveDashboard(
+  supabase: SupabaseClient,
+  currentUser: Profile
+): Promise<StaffDashboardResult> {
+  try {
+    const today = todayWib();
+    const now = nowWib();
+    const nowTimeText = `${String(now.h).padStart(2, "0")}:${String(now.m).padStart(2, "0")} WIB`;
+    const isPastDeadline = now.minutes >= REPORT_DEADLINE_MIN;
+
+    // 1. Ambil metadata dasar secara paralel
+    const [periodRes, teamsRes] = await Promise.all([
+      supabase.from("periods").select("*").eq("status", "berjalan").maybeSingle<Period>(),
+      supabase.from("teams").select("*").returns<Team[]>(),
+    ]);
+
+    if (periodRes.error) {
+      return { success: false, code: "DB_ERROR", error: `Gagal memuat periode: ${periodRes.error.message}` };
+    }
+
+    const period = periodRes.data ?? null;
+    const teams = teamsRes.data ?? [];
+    const team = teams.find((t) => t.id === currentUser.team_id) ?? null;
+
+    const start = period?.start_date ?? today;
+    const end = period?.end_date ?? today;
+    const workdays = workdaysBetween(start, end);
+    const elapsed = workdays.filter((d) => d <= today);
+    const closed = elapsed.filter((d) => d < today);
+
+    // 2. Ambil data spesifik staf secara paralel
+    const [todosRes, reportsRes, kpiRes] = await Promise.all([
+      supabase
+        .from("todos")
+        .select("*")
+        .eq("user_id", currentUser.id)
+        .gte("date", start)
+        .lte("date", end)
+        .returns<Todo[]>(),
+      supabase
+        .from("daily_reports")
+        .select("*")
+        .eq("user_id", currentUser.id)
+        .gte("date", start)
+        .lte("date", end)
+        .returns<DailyReport[]>(),
+      period
+        ? supabase
+            .from("kpi_indicators")
+            .select("*")
+            .eq("user_id", currentUser.id)
+            .eq("period_id", period.id)
+            .order("sort_order")
+            .returns<KpiIndicator[]>()
+        : Promise.resolve({ data: [] as KpiIndicator[], error: null }),
+    ]);
+
+    if (todosRes.error) {
+      return { success: false, code: "DB_ERROR", error: `Gagal memuat to-do: ${todosRes.error.message}` };
+    }
+    if (reportsRes.error) {
+      return { success: false, code: "DB_ERROR", error: `Gagal memuat laporan: ${reportsRes.error.message}` };
+    }
+
+    const allTodos = (todosRes.data ?? []) as Todo[];
+    const allReports = (reportsRes.data ?? []) as DailyReport[];
+    const indicators = (kpiRes.data ?? []) as KpiIndicator[];
+
+    // 3. Ambil realisasi KPI jika ada indikator
+    let realisasiList: KpiRealisasi[] = [];
+    if (indicators.length > 0) {
+      const indIds = indicators.map((i) => i.id);
+      const { data: realData } = await supabase
+        .from("kpi_realisasi")
+        .select("*")
+        .in("indicator_id", indIds)
+        .returns<KpiRealisasi[]>();
+      realisasiList = realData ?? [];
+    }
+
+    // 4. Hitung to-do hari ini
+    const todayTodos = allTodos
+      .filter((t) => t.date === today)
+      .sort((a, b) => (a.done === b.done ? (a.sort_order ?? 0) - (b.sort_order ?? 0) : a.done ? 1 : -1));
+
+    const todayDone = todayTodos.filter((t) => t.done).length;
+    const todayTotal = todayTodos.length;
+    const todayProgressPct = todayTotal > 0 ? Math.round((todayDone / todayTotal) * 100) : 0;
+
+    const upcomingDeadlines = allTodos
+      .filter((t) => !t.done && t.deadline && t.deadline >= today)
+      .sort((a, b) => (a.deadline! > b.deadline! ? 1 : -1))
+      .slice(0, 5);
+
+    const pendingOutputs = allTodos
+      .filter((t) => t.done && (t.approval === "menunggu" || t.approval === "ditolak"))
+      .slice(0, 5);
+
+    // 5. Hitung kedisiplinan pelaporan
+    const todayReport = allReports.find((r) => r.date === today) ?? null;
+    const onTimeReports = allReports.filter((r) => r.on_time && elapsed.includes(r.date)).length;
+    const expectedReports = closed.length + (todayReport ? 1 : 0);
+    const discipline =
+      expectedReports > 0 ? Math.round((onTimeReports / expectedReports) * 100) : 100;
+
+    const days: Record<string, "tepat" | "telat" | "kosong" | "hari-ini" | "nanti"> = {};
+    for (const d of workdays) {
+      const r = allReports.find((x) => x.date === d);
+      if (r) {
+        days[d] = r.on_time ? "tepat" : "telat";
+      } else if (d === today) {
+        days[d] = "hari-ini";
+      } else if (d > today) {
+        days[d] = "nanti";
+      } else {
+        days[d] = "kosong";
+      }
+    }
+
+    // 6. Hitung output
+    const outputs = allTodos.filter((t) => t.done && !!t.output_type);
+    const approvedOutputs = outputs.filter((t) => t.approval === "disetujui").length;
+    const pendingApprovals = outputs.filter((t) => t.approval === "menunggu").length;
+    const rejectedOutputs = outputs.filter((t) => t.approval === "ditolak").length;
+
+    // 7. Hitung KPI dinamis
+    const { progress: kpiProgress, overallScore } = calculateKpiProgress(indicators, realisasiList);
+
+    const summary: StaffPersonalSummary = {
+      todayDone,
+      todayTotal,
+      todayProgressPct,
+      periodDone: allTodos.filter((t) => t.done).length,
+      periodTotal: allTodos.length,
+      discipline,
+      onTimeReports,
+      expectedReports,
+      outputsTotal: outputs.length,
+      approvedOutputs,
+      pendingApprovals,
+      rejectedOutputs,
+      overallKpiScore: overallScore,
+    };
+
+    // 8. Wawasan deterministik staf
+    const insights = generateStaffInsights({
+      today,
+      nowTime: nowTimeText,
+      isPastDeadline,
+      todayReport,
+      summary,
+      todayTodos,
+      upcomingDeadlines,
+      pendingOutputs,
+      kpiProgress,
+    });
+
+    return {
+      success: true,
+      data: {
+        profile: currentUser,
+        team,
+        period,
+        today,
+        nowTime: nowTimeText,
+        isPastDeadline,
+        todayReport,
+        summary,
+        todayTodos,
+        upcomingDeadlines,
+        pendingOutputs,
+        kpiProgress,
+        days,
+        workdays,
+        elapsed,
+        insights,
+        isFixture: false,
+      },
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { success: false, code: "DB_ERROR", error: `Kesalahan memuat dashboard staf: ${msg}` };
+  }
+}

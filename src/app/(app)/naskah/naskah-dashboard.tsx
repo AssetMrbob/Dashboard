@@ -27,7 +27,7 @@ const NASKAH_CATEGORIES = [
   { id: "request", label: "Request", badge: "bg-purple-500/10 text-purple-500 border-purple-500/30" },
 ];
 
-const TEMPLATES = [
+export const TEMPLATES = [
   {
     id: "blank",
     title: "Naskah Kosong",

@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import type { ContentItem, ScriptStatus } from "@/lib/content";
 import { useVersionedSave } from "@/lib/use-autosave";
-import { pesanError } from "@/lib/errors";
+import { blocksToText } from "@/lib/block-text";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), {
   ssr: false,
@@ -28,25 +28,6 @@ interface NaskahComment {
   time: string;
   resolved: boolean;
 }
-
-const INITIAL_COMMENTS: NaskahComment[] = [
-  {
-    id: "nc-1",
-    author: "Dewi",
-    role: "Leader Sosmed",
-    text: "Hook kalimat pertama sudah bagus. Coba tambahkan kalimat tanya di detik ke-2 biar penonton langsung mikir.",
-    time: "24 Nov 10:30",
-    resolved: true,
-  },
-  {
-    id: "nc-2",
-    author: "Dewi",
-    role: "Leader Sosmed",
-    text: "Di bagian CTA, pastikan arahkan audiens untuk komen kata kunci tertentu, bukan cuma 'like & share'.",
-    time: "24 Nov 10:35",
-    resolved: false,
-  },
-];
 
 const ITEM_FIELDS = "id,team_id,created_by,title,platform,format,pic_id,pillar,script_status,production_status,thumbnail_status,content_status,revision_count,is_idea,publish_at,post_url,talent,reference,assets,thumbnail_url,template,source,created_at,updated_at";
 
@@ -63,7 +44,8 @@ export function NaskahEditor({
   const supabase = useMemo(() => createClient(), []);
   const [c, setC] = useState(initial);
   const [title, setTitle] = useState(initial.title);
-  const [comments, setComments] = useState<NaskahComment[]>(INITIAL_COMMENTS);
+  const [comments, setComments] = useState<NaskahComment[]>([]);
+  const [currentContent, setCurrentContent] = useState<unknown[]>(initialContent);
   const [newComment, setNewComment] = useState("");
   const [copied, setCopied] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -130,7 +112,7 @@ export function NaskahEditor({
   };
 
   const copyText = () => {
-    navigator.clipboard.writeText(`${title}\n\n(Naskah Mr. Bob Creative)`);
+    void navigator.clipboard.writeText(`${title}\n\n${blocksToText(currentContent)}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -239,7 +221,7 @@ export function NaskahEditor({
             type="button"
             onClick={copyText}
             className="btn-outline h-8 px-2.5 text-xs font-bold inline-flex items-center gap-1"
-            title="Salin judul naskah"
+            title="Salin seluruh isi naskah"
           >
             {copied ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
             <span className="hidden sm:inline">{copied ? "Disalin" : "Salin"}</span>
@@ -274,6 +256,7 @@ export function NaskahEditor({
             userId={me.id}
             editable={canEdit}
             onChange={(blocks) => {
+              setCurrentContent(blocks);
               pending.current = blocks;
               setSavingState("saving");
               if (timer.current) clearTimeout(timer.current);
@@ -307,7 +290,7 @@ export function NaskahEditor({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1 text-[10px] text-muted">
                   <Sparkles className="size-3 text-amber-500" />
-                  <span>Komentar langsung terkirim ke tim</span>
+                  <span>Komentar hanya terlihat selama halaman ini terbuka; belum terkirim ke tim.</span>
                 </div>
                 <button
                   type="button"
@@ -315,7 +298,7 @@ export function NaskahEditor({
                   disabled={!newComment.trim()}
                   className="btn-primary h-7 px-3 text-xs font-bold"
                 >
-                  Kirim
+                  Tambah lokal
                 </button>
               </div>
             </div>

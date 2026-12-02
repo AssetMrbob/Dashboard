@@ -1,0 +1,599 @@
+"use client";
+
+import { useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { mutateQcPreview } from "./actions";
+import { canOperateQc, canReviewQcItem } from "@/lib/request-qc-operational";
+import clsx from "clsx";
+import {
+  Award,
+  ChevronRight,
+  FileText,
+  Image as ImageIcon,
+  LayoutGrid,
+  LayoutList,
+  Plus,
+  RotateCcw,
+  Send,
+  Video,
+  X,
+} from "lucide-react";
+import type { Profile } from "@/lib/types";
+import {
+  hitungNilaiRevisi,
+  jenisProject,
+  labelNilaiRevisi,
+  QC_JENIS_CONFIG,
+  QC_LAYER_LABEL,
+  QC_STATUS_CONFIG,
+  driveEmbedUrl,
+  tallyDariItems,
+  type QcAnnotation,
+  type QcItem,
+  type QcType,
+} from "@/lib/qc";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { AppShell } from "@/components/spv3/app-shell";
+import { CircularProgress } from "@/components/spv3/circular-progress";
+import { Card } from "@/components/ui/card";
+import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
+import Link from "next/link";
+import { QcRevisionPanelPreview } from "./revision-panel";
+import { DriveAnnotator } from "@/components/qc/drive-annotator";
+const submitQc = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — pengajuan tidak dikirim." });
+
+export interface LeaderOption {
+  id: string;
+  nickname: string;
+  job_title: string;
+  role: string;
+  team_name: string | null;
+}
+
+const TIPE: { id: QcType; label: string; icon: typeof ImageIcon }[] = [
+  { id: "desain", label: "Desain", icon: ImageIcon },
+  { id: "video", label: "Video", icon: Video },
+  { id: "naskah", label: "Naskah", icon: FileText },
+];
+
+export function QcDashboardPreview({
+  me,
+  items,
+  leaders,
+  loadError, teamSlug, theme, fixture = false, operational = false,
+}: {
+  me: Profile;
+  items: QcItem[];
+  leaders: LeaderOption[];
+  loadError: boolean;
+  teamSlug?: string;
+  theme: "light" | "dark";
+  fixture?: boolean;
+  operational?: boolean;
+}) {
+  const router=useRouter();
+  const writable=canOperateQc(operational,fixture,loadError);
+  const submitBusy=useRef(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [viewRound, setViewRound] = useState<string | null>(null);
+  const [draftAnn, setDraftAnn] = useState<QcAnnotation[]>([]);
+  const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("semua");
+  const [typeFilter, setTypeFilter] = useState("semua");
+  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [open, setOpen] = useState(false);
+  const [toast, setToast] = useState("");
+  const [pending, start] = useTransition();
+  const [formError, setFormError] = useState("");
+
+  const [title, setTitle] = useState("");
+  const [type, setType] = useState<QcType>("desain");
+  const [format, setFormat] = useState("Request");
+  const [leader, setLeader] = useState("");
+  const [url, setUrl] = useState("");
+  const [note, setNote] = useState("");
+
+  const pilihanLeader = leaders.filter((l) => l.id !== me.id);
+  const active = items.find((i) => i.id === activeId) ?? null;
+  const aktifRounds = active?.rounds ?? [];
+  const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
+  const bisaMenilai = !!active && canReviewQcItem(me,active);
+  // Penanda hanya bisa diedit pada putaran terbuka yang sedang dinilai oleh penilai yang berhak.
+  const shownEditable = !!shown && bisaMenilai && active!.status === "menunggu" && shown.decision === null;
+
+  const filtered = useMemo(
+    () => items.filter((i) => (statusFilter === "semua" || i.status === statusFilter) && (typeFilter === "semua" || i.type === typeFilter) && `${i.title} ${i.creator_name} ${i.target_leader_name}`.toLowerCase().includes(query.trim().toLowerCase())),
+    [items, statusFilter, typeFilter, query],
+  );
+
+  const stats = useMemo(() => {
+    const tally = tallyDariItems(items);
+    const nilai = hitungNilaiRevisi(tally);
+    return {
+      total: items.length,
+      menunggu: items.filter((i) => i.status === "menunggu").length,
+      revisi: items.filter((i) => i.status === "revisi").length,
+      acc: items.filter((i) => i.status === "acc").length,
+      ditolak: items.filter((i) => i.status === "ditolak").length,
+      nilai,
+    };
+  }, [items]);
+
+  const info = (m: string) => {
+    setToast(m);
+    setTimeout(() => setToast(""), 6000);
+  };
+
+  const kirim = (e: React.FormEvent) => {
+    e.preventDefault();
+    if(submitBusy.current)return;
+    if(writable&&!window.confirm("Kirim pengajuan QC aktual? Reviewer akan menerima notifikasi."))return;
+    setFormError("");
+    submitBusy.current=true;
+    start(async () => {
+      try {
+      const input={ title, type, format, leader: leader || pilihanLeader[0]?.id, url, note };
+      const r = writable ? await mutateQcPreview({action:"submit",input}) : await submitQc(input);
+      if (!r.ok) return setFormError(r.message);
+      setOpen(false);
+      setTitle("");
+      setUrl("");
+      setNote("");
+      info(r.message);if(writable)router.refresh();
+      }catch{setFormError("Pengajuan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");}
+      finally{submitBusy.current=false;}
+    });
+  };
+
+  return (
+    <AppShell role={me.role} teamSlug={teamSlug} activeHref="/qc" initialTheme={theme} dataFixture={fixture}>
+      {toast && (
+        <div role="status" className="fixed top-3 inset-x-3 sm:inset-x-auto sm:right-6 sm:w-96 z-[60] p-3.5 rounded-2xl bg-[var(--surface)] border border-emerald-500/40 shadow-lg text-emerald-700 dark:text-emerald-400 font-bold text-xs flex items-center justify-between gap-3">
+          <span>{toast}</span>
+          <button type="button" onClick={() => setToast("")} aria-label="Tutup" className="cursor-pointer">
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+      {loadError && (
+        <div role="alert" className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-400 text-xs font-semibold">
+          Data QC belum bisa dimuat. Coba muat ulang halaman.
+        </div>
+      )}
+
+      {active && (
+        <div className="fixed inset-0 z-50 bg-[#0c0e12] text-main flex flex-col overflow-hidden">
+          {/* Floating Back / Close Button */}
+          <div className="absolute top-3 left-3 z-50 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveId(null);
+                setSelectedAnnId(null);
+              }}
+              className="px-3.5 h-9 rounded-full bg-[#16181d]/90 hover:bg-[#222631] text-white font-bold text-xs shadow-2xl backdrop-blur-md border border-white/20 flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              <X className="size-4" />
+              <span>Kembali</span>
+            </button>
+          </div>
+
+          {/* Main workspace */}
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
+            {/* Center Canvas */}
+            <div className="flex-1 min-h-0 flex flex-col relative overflow-hidden bg-[#0b0d11]">
+              {shown && (
+                <DriveAnnotator
+                  key={shown.id}
+                  embedUrl={driveEmbedUrl(shown.file_url)}
+                  fileUrl={shown.file_url}
+                  type={active.type}
+                  annotations={shownEditable ? draftAnn : shown.annotations}
+                  editable={shownEditable}
+                  onChange={setDraftAnn}
+                  authorName={me.nickname}
+                  activeAnnotationId={selectedAnnId}
+                  onSelectAnnotation={(ann) => setSelectedAnnId(ann ? ann.id : null)}
+                />
+              )}
+            </div>
+
+            {/* Right Panel: Revisions & Decision Form */}
+            {(
+              <QcRevisionPanelPreview
+                key={active.id + active.rounds.length + active.status + (shown?.id ?? "")}
+                item={active}
+                shownRound={shown}
+                operational={writable}
+                canReview={bisaMenilai}
+                canForward={
+                  bisaMenilai &&
+                  active.creator_id !== me.id &&
+                  leaders.find((l) => l.id === active.target_leader_id)?.role !== "super_admin"
+                }
+                annotations={draftAnn}
+                activeAnnotationId={selectedAnnId}
+                onSelectAnnotation={(ann) => setSelectedAnnId(ann ? ann.id : null)}
+                onDeleteAnnotation={(id) => setDraftAnn((prev) => prev.filter((a) => a.id !== id))}
+                onSelectRound={(val) => setViewRound(val)}
+                canResubmit={active.creator_id === me.id || me.role === "super_admin"}
+                onDone={(m) => {
+                  setDraftAnn([]);
+                  setSelectedAnnId(null);
+                  setViewRound(null);
+                  setActiveId(null);
+                  info(m);if(writable)router.refresh();
+                }}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      <PageHeader title="Quality Control" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH · BACA SAJA" : writable ? "OPERASIONAL LOKAL" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
+      {writable&&<p className="s3-nested p-3 text-[12px] text-[var(--s3-warn)]">Pengajuan dan keputusan QC aktual tersimpan dan dapat mengirim notifikasi. Gunakan karya pengujian yang disepakati.</p>}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {!fixture && <Button variant="secondary" size="sm" asChild><Link href={`/preview-dashboard/qc-v3?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`}>Data Contoh</Link></Button>}
+        <Button onClick={() => { setFormError(""); setOpen(true); }}><Plus className="size-4" /> Ajukan QC Baru</Button>
+      </div>
+      <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+        <Card className="flex min-w-0 overflow-hidden p-2 sm:p-3">
+          <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-y-1 sm:grid-cols-4">
+            {[
+              { key:"semua", label:"Total karya", value:stats.total, color:"var(--s3-action-text)" },
+              { key:"menunggu", label:"Menunggu", value:stats.menunggu, color:"var(--s3-warn)" },
+              { key:"revisi", label:"Perlu revisi", value:stats.revisi, color:"var(--s3-bad)" },
+              { key:"acc", label:"ACC", value:stats.acc, color:"var(--s3-ok)" },
+            ].map((metric,index) => {
+              const active = statusFilter === metric.key;
+              return <div key={metric.key} className={clsx("flex min-w-0 items-stretch px-1.5 sm:px-2",index % 2 === 1 && "border-l border-[var(--s3-border)]",index === 2 && "sm:border-l sm:border-[var(--s3-border)]")}>
+                <button type="button" aria-pressed={active} aria-label={`Filter ${metric.label}, ${metric.value} karya`} onClick={() => setStatusFilter(active ? "semua" : metric.key)} className={clsx("s3-focus flex min-h-[64px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-[var(--s3-soft)]",active && "bg-[var(--s3-soft)]")}>
+                  <span className="text-[13px] font-medium leading-tight text-[var(--s3-muted)]">{metric.label}</span>
+                  <strong className="s3-tnum text-[30px] font-semibold leading-none tracking-tight sm:text-[32px]" style={{ color:metric.color }}>{metric.value.toLocaleString("id-ID")}</strong>
+                </button>
+              </div>;
+            })}
+          </div>
+        </Card>
+        <Card className="flex min-w-0 items-center justify-center gap-3 px-3 py-2.5">
+          <div className="min-w-0">
+            <span className="block text-[13px] font-medium leading-tight text-[var(--s3-muted)]">Nilai revisi</span>
+            <span className="mt-1.5 block text-[12px] font-medium leading-tight" style={{color:stats.nilai === null ? "var(--s3-muted)" : stats.nilai >= 75 ? "var(--s3-ok)" : stats.nilai >= 50 ? "var(--s3-warn)" : "var(--s3-bad)"}}>{stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)}</span>
+          </div>
+          <CircularProgress value={stats.nilai ?? 0} total={100} label="Nilai revisi" size={72} stroke={6} color={stats.nilai ? "var(--s3-brand)" : "transparent"} hint={false} center={<span className="s3-tnum flex flex-col items-center justify-center leading-none"><strong className="text-[23px] font-semibold tracking-tight">{stats.nilai ?? "—"}</strong><span className="mt-1 text-[10px] text-[var(--s3-muted)]">/100</span></span>} />
+        </Card>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
+        <Input aria-label="Cari karya" placeholder="Cari karya atau anggota..." className="min-w-[160px] flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger aria-label="Filter tipe" className="h-10 min-w-[125px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua tipe</SelectItem>{TIPE.map((t) => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent></Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="Filter status" className="h-10 min-w-[130px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua status</SelectItem>{Object.entries(QC_STATUS_CONFIG).map(([key, value]) => <SelectItem key={key} value={key}>{value.label}</SelectItem>)}</SelectContent></Select>
+        <div className="flex shrink-0 gap-1"><Button size="sm" variant={viewMode === "table" ? "primary" : "secondary"} aria-label="Tampilan tabel" onClick={() => setViewMode("table")}><LayoutList className="size-4"/></Button><Button size="sm" variant={viewMode === "grid" ? "primary" : "secondary"} aria-label="Tampilan grid" onClick={() => setViewMode("grid")}><LayoutGrid className="size-4"/></Button></div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="s3-surface p-10 text-center text-sm text-[var(--s3-muted)]">Belum ada karya yang cocok dengan filter ini.</div>
+      ) : viewMode === "table" ? (
+        /* TAMPILAN BARIS KOLOM (TABEL) DENGAN PILL TERPISAH */
+        <div className="s3-surface overflow-hidden rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs min-w-[920px]">
+              <thead>
+                <tr className="border-b border-[var(--s3-border)] bg-[var(--s3-nested)]/70 text-[11px] font-bold uppercase tracking-wider text-[var(--s3-muted)]">
+                  <th className="py-3 px-4">Karya & Format</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3">Revisi Apa Aja</th>
+                  <th className="py-3 px-3">Berapa Kali</th>
+                  <th className="py-3 px-3">Skor Revisi</th>
+                  <th className="py-3 px-3">Alur Review</th>
+                  <th className="py-3 px-4 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--s3-border)]">
+                {filtered.map((item) => {
+                  const kategoriList = Array.from(
+                    new Set(item.rounds.flatMap((r) => r.kategori || []).filter(Boolean))
+                  );
+                  const isAcc = item.status === "acc" || Boolean(item.acc_at);
+                  const jenisAkhir = item.jenis || jenisProject(item.rounds);
+                  const skor = isAcc
+                    ? jenisAkhir === "no_revisi"
+                      ? 100
+                      : jenisAkhir === "minor"
+                      ? 50
+                      : 0
+                    : null;
+                  const labelSkor = skor !== null ? labelNilaiRevisi(skor) : null;
+                  const IconTipe =
+                    item.type === "video"
+                      ? Video
+                      : item.type === "desain"
+                      ? ImageIcon
+                      : FileText;
+
+                  return (
+                    <tr
+                      key={item.id}
+                      onClick={() => {
+                        setActiveId(item.id);
+                        setViewRound(null);
+                        setDraftAnn([]);
+                      }}
+                      className="hover:bg-[var(--s3-nested)]/50 transition-colors cursor-pointer group"
+                    >
+                      {/* 1. Karya & Format (Pill Terpisah) */}
+                      <td className="py-3.5 px-4 font-bold text-[var(--s3-text)] max-w-[280px]">
+                        <div className="space-y-1">
+                          <p className="font-semibold text-sm text-[var(--s3-text)] group-hover:text-[var(--s3-action-text)] transition-colors line-clamp-1">
+                            {item.title}
+                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--s3-text)]">
+                              <IconTipe className="size-3 text-[var(--s3-action-text)]" />
+                              {item.type}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] text-[var(--s3-muted)]">
+                              {item.format}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* 2. Status Karya */}
+                      <td className="py-3.5 px-3">
+                        <span
+                          className={clsx(
+                            "inline-flex rounded-full px-2.5 py-1 border font-semibold text-[11px] whitespace-nowrap",
+                            QC_STATUS_CONFIG[item.status].badgeCls
+                          )}
+                        >
+                          {QC_STATUS_CONFIG[item.status].label}
+                        </span>
+                      </td>
+
+                      {/* 3. Revisi Apa Aja (Kategori Koreksi) */}
+                      <td className="py-3.5 px-3 max-w-[240px]">
+                        {kategoriList.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {kategoriList.slice(0, 2).map((k) => (
+                              <span
+                                key={k}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25 whitespace-nowrap"
+                              >
+                                • {k}
+                              </span>
+                            ))}
+                            {kategoriList.length > 2 && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[9px] text-[var(--s3-muted)]">
+                                +{kategoriList.length - 2} lagi
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[var(--s3-muted)] text-[11px] italic">
+                            {item.total_revisi === 0 ? "Belum ada revisi" : "Koreksi umum"}
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 4. Berapa Kali Revisi */}
+                      <td className="py-3.5 px-3">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 font-bold text-[var(--s3-text)] whitespace-nowrap">
+                          <RotateCcw className="size-3 text-[var(--s3-action-text)]" />
+                          {item.total_revisi === 0 ? "0x (Langsung ACC)" : `${item.total_revisi}x Revisi`}
+                        </span>
+                      </td>
+
+                      {/* 5. Skor Revisi Kalau Sudah Selesai */}
+                      <td className="py-3.5 px-3">
+                        {isAcc && skor !== null ? (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 whitespace-nowrap">
+                              <Award className="size-3" />
+                              {skor} / 100
+                            </span>
+                            <span
+                              className={clsx(
+                                "inline-block px-1.5 py-0.2 rounded text-[10px] font-bold border whitespace-nowrap",
+                                QC_JENIS_CONFIG[jenisAkhir].badgeCls
+                              )}
+                            >
+                              {QC_JENIS_CONFIG[jenisAkhir].label}
+                            </span>
+                          </div>
+                        ) : item.status === "ditolak" ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-rose-500/10 text-rose-600 border-rose-500/30">
+                            0 / 100 · Ditolak
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap">
+                            Dalam Proses
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 6. Alur Review */}
+                      <td className="py-3.5 px-3">
+                        <div className="text-xs space-y-0.5">
+                          <p className="font-bold text-[var(--s3-text)]">{item.creator_name}</p>
+                          <p className="text-[var(--s3-muted)] text-[11px] flex items-center gap-1">
+                            <span>→ {item.target_leader_name}</span>
+                            {item.layer === 2 && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[9px] text-[var(--s3-action-text)] font-bold">SPV</span>
+                            )}
+                          </p>
+                        </div>
+                      </td>
+
+                      {/* 7. Aksi */}
+                      <td className="py-3.5 px-4 text-right">
+                        <span className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--s3-border)] px-2.5 text-[12px] font-semibold text-[var(--s3-action-text)] group-hover:bg-[var(--s3-soft)]">
+                          Review <ChevronRight className="size-3.5" />
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* TAMPILAN KARTU (GRID) DENGAN PILL & METADATA LENGKAP */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((item) => {
+            const kategoriList = Array.from(
+              new Set(item.rounds.flatMap((r) => r.kategori || []).filter(Boolean))
+            );
+            const isAcc = item.status === "acc" || Boolean(item.acc_at);
+            const jenisAkhir = item.jenis || jenisProject(item.rounds);
+            const skor = isAcc
+              ? jenisAkhir === "no_revisi"
+                ? 100
+                : jenisAkhir === "minor"
+                ? 50
+                : 0
+              : null;
+            const IconTipe =
+              item.type === "video"
+                ? Video
+                : item.type === "desain"
+                ? ImageIcon
+                : FileText;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => { setActiveId(item.id); setViewRound(null); setDraftAnn([]); }}
+                className="s3-surface hover:border-[var(--s3-brand-border)] text-left p-5 flex flex-col justify-between gap-3.5 cursor-pointer"
+              >
+                <div className="space-y-3">
+                  {/* Row 1: Format & Status Pill Terpisah */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--s3-text)]">
+                        <IconTipe className="size-3 text-[var(--s3-action-text)]" />
+                        {item.type}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] text-[var(--s3-muted)]">
+                        {item.format}
+                      </span>
+                    </div>
+                    <span className={clsx("inline-flex rounded-full px-2.5 py-1 border font-semibold text-[10px]", QC_STATUS_CONFIG[item.status].badgeCls)}>
+                      {QC_STATUS_CONFIG[item.status].label}
+                    </span>
+                  </div>
+
+                  {/* Judul Karya */}
+                  <h3 className="font-semibold text-sm line-clamp-2 text-[var(--s3-text)]">{item.title}</h3>
+
+                  {/* Revisi Apa Aja (Kategori) */}
+                  {kategoriList.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {kategoriList.slice(0, 3).map((k) => (
+                        <span
+                          key={k}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25"
+                        >
+                          • {k}
+                        </span>
+                      ))}
+                      {kategoriList.length > 3 && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[9px] text-[var(--s3-muted)]">+{kategoriList.length - 3} lagi</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Kartu: Alur, Berapa Kali, & Skor Revisi */}
+                <div className="pt-3 border-t border-[var(--s3-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span>
+                    <strong>{item.creator_name}</strong>
+                    <span className="text-[var(--s3-muted)]"> → {item.target_leader_name}{item.layer === 2 ? " (SPV)" : ""}</span>
+                  </span>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 font-bold text-[var(--s3-text)]">
+                      <RotateCcw className="size-2.5 text-[var(--s3-action-text)]" />
+                      {item.total_revisi}x
+                    </span>
+
+                    {isAcc && skor !== null ? (
+                      <span className={clsx("px-2 py-0.5 rounded-full border font-bold text-[10px]", QC_JENIS_CONFIG[jenisAkhir].badgeCls)}>
+                        {skor} pts · {QC_JENIS_CONFIG[jenisAkhir].label}
+                      </span>
+                    ) : item.status === "ditolak" ? (
+                      <span className="px-2 py-0.5 rounded-full border font-bold text-[10px] bg-rose-500/10 text-rose-600 border-rose-500/30">
+                        Ditolak
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+                        Proses QC
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={open} onOpenChange={v=>{if(!submitBusy.current)setOpen(v)}}><DialogContent open={open} size="lg" title="Ajukan QC Konten" description={writable?"Pengajuan aktual menggunakan workflow QC existing.":"Pratinjau form existing — tidak mengirim data."} className="md:max-w-[620px]">
+        <form onSubmit={kirim} className="p-5 space-y-4 text-xs">
+          <div>
+            <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-title">Judul konten / proyek *</label>
+            <Input id="qc-title" required maxLength={200} className="w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div>
+            <span className="mb-1.5 block text-[13px] font-medium">Tipe karya *</span>
+            <div className="grid grid-cols-3 gap-2">
+              {TIPE.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={type === t.id}
+                  onClick={() => setType(t.id)}
+                  className={clsx("p-2.5 rounded-2xl border flex flex-col items-center gap-1 cursor-pointer", type === t.id ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-bold" : "border-[var(--s3-border)] text-[var(--s3-muted)]")}
+                >
+                  <t.icon className="size-4" />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-[13px] font-medium">Platform / format</label>
+              <Select value={format} onValueChange={setFormat}><SelectTrigger aria-label="Platform / format" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{["Request","Instagram","TikTok","YouTube","Iklan"].map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent></Select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-[13px] font-medium">Kirim kepada *</label>
+              <Select value={leader || pilihanLeader[0]?.id || ""} onValueChange={setLeader}><SelectTrigger aria-label="Kirim kepada" className="w-full"><SelectValue placeholder="Pilih reviewer" /></SelectTrigger><SelectContent>{pilihanLeader.map((l) => <SelectItem key={l.id} value={l.id}>{l.nickname} — {l.job_title}</SelectItem>)}</SelectContent></Select>
+            </div>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-link">Link karya (Google Drive / Figma / Canva) *</label>
+            <Input id="qc-link" type="url" required className="w-full" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-catatan">Catatan (opsional)</label>
+            <textarea id="qc-catatan" rows={2} maxLength={2000} className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px]" value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+          {formError && <p role="alert" className="text-rose-600 font-semibold">{formError}</p>}
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--s3-border)]">
+            <button type="button" disabled={pending} onClick={() => { setOpen(false); setFormError(""); }} className="s3-focus h-10 rounded-xl px-4 hover:bg-[var(--s3-soft)]">Batal</button>
+            <button type="submit" disabled={pending || pilihanLeader.length === 0} className="s3-focus inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 font-semibold text-[var(--s3-on-action)] disabled:opacity-50">
+              <Send className="size-4" />
+              Kirim Pengajuan
+            </button>
+          </div>
+        </form>
+      </DialogContent></Dialog>
+    </AppShell>
+  );
+}
