@@ -10,6 +10,7 @@ import { PROJECT_FIELDS } from "@/lib/types";
 import { todayWib } from "@/lib/date";
 import { visibleMembers } from "@/lib/members";
 import { isLeaderOrAdmin } from "@/lib/auth";
+import { cekError } from "@/lib/query-error";
 
 export type TodoV3Data = {
   me: Profile;
@@ -59,7 +60,7 @@ export async function loadTodoV3(
   // Load visible members (read-only SELECT)
   let members: Profile[] = [profile];
   if (canSwitch) {
-    const others = (await visibleMembers(supabase)).filter((m) => m.id !== profile.id);
+    const others = (await visibleMembers(supabase)).filter((m) => m.id !== profile.id && (profile.role === "super_admin" || (Boolean(profile.team_id) && m.team_id === profile.team_id)));
     members = [profile, ...others];
   }
 
@@ -91,13 +92,13 @@ export async function loadTodoV3(
       .order("created_at", { ascending: false })
       .limit(200),
 
-    canSwitch
+    canSwitch && members.length > 1
       ? supabase
           .from("todos")
           .select("*")
           .eq("approval", "menunggu")
           .eq("done", true)
-          .neq("user_id", profile.id)
+          .in("user_id", members.filter(m => m.id !== profile.id).map(m => m.id))
           .order("done_at")
           .returns<Todo[]>()
       : Promise.resolve({ data: [] as Todo[], error: null }),
@@ -110,6 +111,11 @@ export async function loadTodoV3(
       .returns<Project[]>(),
   ]);
 
+  cekError(todosRes.error, "to-do");
+  cekError(outputRes.error, "jenis output");
+  cekError(catsRes.error, "kategori");
+  cekError(pendingRes.error, "to-do menunggu ACC");
+  cekError(projectsRes.error, "project");
   const todos = todosRes.data ?? [];
   const outputTypes = outputRes.data ?? [];
   const cats = catsRes.data ?? [];
