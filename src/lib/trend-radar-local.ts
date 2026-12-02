@@ -22,6 +22,8 @@ export async function loadRadar():Promise<RadarResult>{
     const report=JSON.parse(await readFile(join(dir,latest),"utf8")) as RadarResult;
     if(!report.ok||!Array.isArray(report.items)||!Array.isArray(report.ideas))return {ok:false,error:"Format hasil riset lokal tidak valid."};
     if(report.methodVersion!==2)return {ok:false,error:"Hasil riset lama belum memenuhi standar tren terbaru. Riset pagi berikutnya akan menggunakan filter baru."};
-    return {...report,warnings:[...(report.warnings??[]),...(note?[note]:[])]};
+    const wib=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"});
+    const stale=wib.format(new Date(report.scannedAt))!==wib.format(new Date());
+    return {...report,warnings:[...(report.warnings??[]),...(note?[note]:[]),...(stale?["Ini hasil riset terakhir, bukan hasil hari ini. Periksa ulang apakah tren masih berlangsung."]:[])]};
   }catch(e){return {ok:false,error:(e as NodeJS.ErrnoException).code==="ENOENT"?"Belum ada hasil riset pagi.":"Hasil riset lokal belum dapat dibaca."};}
 }
