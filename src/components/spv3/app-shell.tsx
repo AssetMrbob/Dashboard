@@ -158,7 +158,7 @@ export function AppShell({
 
         {!focusMode && <MobileBottomNav
           activeTab={
-            activeHref === "/" || activeHref.includes("dashboard")
+            activeHref === "/" || (activeHref.includes("dashboard") && activeHref !== "/preview-dashboard/trend-radar")
               ? "Beranda"
               : activeHref.includes("todo")
               ? "To-do"
