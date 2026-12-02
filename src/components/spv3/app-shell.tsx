@@ -99,6 +99,8 @@ export function AppShell({
         if (searchParams.get("mode") === "fixture") destination += `?mode=fixture&role=${role === "member" ? "staff" : role === "leader" ? "leader" : "spv"}`;
       } else if (isPreview && href === "/anggota") {
         destination = "/preview-dashboard/anggota-v3";
+      } else if (isPreview && href === "/leaderboard") {
+        destination = "/preview-dashboard/leaderboard-v3";
       } else if (isPreview && href === "/validasi") {
         destination = "/preview-dashboard/kpi-management-v3";
       } else if (isPreview && href === "/request") {
