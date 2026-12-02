@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { prepareDeepFacts, type DeepFacts, type DeepReply, type DeepResult } from "@/lib/deep-insight-contract";
 import clsx from "clsx";
 import { Zap, ChevronRight, ChevronDown, Target, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -9,9 +10,22 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 export type InsightEntry={title:string;summary:string;context:string;finding:string;action:string;actions?:string[];success?:string;limits?:string;post?:{id:string;title:string;thumb?:string|null;format?:string;url?:string|null;fallbackThumb?:string|null};comparison?:{label:string;value:number;display:string}[];comparisonLabel?:string;strategy?:{label:string;from:number;to:number}[];metrics?:{label:string;value:string;status?:"positif"|"perhatian"|"netral"}[];tone?:"ok"|"warn"|"bad"|"brand"};
 /** Shared narrative and independently expandable analytical sections, using the Daily Report disclosure pattern. */
-export function InsightList({items,period,narrative,title="Insight Performa",dialogClassName,renderPost,showExperiment=true,className,deepInsightPreview=false}:{items:InsightEntry[];period?:string;narrative:string;title?:string;dialogClassName?:string;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;showExperiment?:boolean;className?:string;deepInsightPreview?:boolean}) {
+export function InsightList({items,period,narrative,title="Insight Performa",dialogClassName,renderPost,showExperiment=true,className,deepInsightPreview=false,deepInsightRequest}:{items:InsightEntry[];period?:string;narrative:string;title?:string;dialogClassName?:string;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;showExperiment?:boolean;className?:string;deepInsightPreview?:boolean;deepInsightRequest?:(facts:DeepFacts)=>Promise<DeepReply>}) {
   const [open,setOpen]=useState(false);
   const [deepMode,setDeepMode]=useState(false);
+  const facts=prepareDeepFacts(items);
+  const factsKey=JSON.stringify(facts);
+  const running=useRef(false);
+  const [busy,setBusy]=useState(false);
+  const [reply,setReply]=useState<{key:string;result:DeepReply}|null>(null);
+  const result=reply?.key===factsKey?reply.result:null;
+  const run=async()=>{
+    if(!deepInsightRequest||running.current||!facts.length||result?.ok)return;
+    running.current=true;setBusy(true);
+    try {setReply({key:factsKey,result:await deepInsightRequest(facts)});}
+    catch {setReply({key:factsKey,result:{ok:false,error:"Permintaan gagal. Smart Insight tetap tersedia."}});}
+    finally {running.current=false;setBusy(false);}
+  };
   return <>
     <Card className={clsx("min-w-0 space-y-2.5 p-3 sm:p-4",className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -22,13 +36,15 @@ export function InsightList({items,period,narrative,title="Insight Performa",dia
       {deepInsightPreview&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] text-[var(--s3-muted)]">Smart Insight · Data dan aturan</span><Button size="sm" type="button" disabled={!items.length} onClick={()=>{setDeepMode(true);setOpen(true);}}><Sparkles className="size-4"/>Deep Insight</Button></div>}
     </Card>
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent open={open} title={deepMode?"Deep Insight — Simulasi":title} description={period??"Analisis periode terpilih"} size="xl" className={dialogClassName}>
+      <DialogContent open={open} title={deepMode?(deepInsightRequest?"Deep Insight":"Deep Insight — Simulasi"):title} description={period??"Analisis periode terpilih"} size="xl" className={dialogClassName}>
         {!!items.length&&<div className="min-w-0 space-y-3">
-          {deepMode&&<p role="status" className="rounded-xl bg-[var(--s3-nested)] px-4 py-3 text-[13px] text-[var(--s3-muted)]">Simulasi · Analisis berdasarkan data dan aturan existing, tanpa panggilan API.</p>}
+          {deepMode&&<div className="rounded-xl bg-[var(--s3-nested)] px-4 py-3 text-[13px] text-[var(--s3-muted)] space-y-2">
+            {deepInsightRequest?<><div className="flex flex-wrap items-center justify-between gap-2"><span>OpenAI · Uji lokal · Metrik agregat terpilih</span><Button size="sm" disabled={busy||!facts.length||!!result?.ok} onClick={run}><Sparkles className="size-4"/>{busy?"Menganalisis…":result?.ok?"Analisis tersedia":"Jalankan AI"}</Button></div><p>Panggilan berbayar hanya saat tombol ditekan. Tidak mengubah angka KPI.</p>{!facts.length&&<p>Belum ada metrik terukur yang didukung.</p>}{result&&!result.ok&&<p role="status" className="text-[var(--s3-warn)]">{result.error}</p>}{result?.ok&&<p role="status">Analisis AI tersedia di section terkait · {result.model}. Interpretasi berdasarkan metrik laporan, bukan verifikasi ulang sumber data.</p>}</>:<p role="status">Simulasi · Analisis berdasarkan data dan aturan existing, tanpa panggilan API.</p>}
+          </div>}
           <div className="rounded-xl bg-[var(--s3-nested)] px-4 py-3">
             <div className="flex items-start gap-2"><Zap className="mt-0.5 size-5 shrink-0 text-[var(--s3-action-text)]"/><div className="min-w-0"><h4 className="text-[15px] font-bold leading-snug">Ringkasan insight</h4><p className="mt-1 text-[13px] leading-relaxed text-[var(--s3-muted)]">{narrative}</p></div></div>
           </div>
-          {items.map((item,index)=><InsightSection key={index+":"+item.context} item={item} initiallyOpen={index===0} renderPost={renderPost} showExperiment={showExperiment}/>)}
+          {items.map((item,index)=><InsightSection key={index+":"+item.context} item={item} initiallyOpen={index===0} renderPost={renderPost} showExperiment={showExperiment} ai={deepMode&&result?.ok?result.data.sections.find(s=>s.index===index):undefined}/>)}
         </div>}
       </DialogContent>
     </Dialog>
@@ -37,7 +53,7 @@ export function InsightList({items,period,narrative,title="Insight Performa",dia
 
 /** Each topic is its own surface. Native details supports keyboard interaction
  * and lets multiple topics remain open at once without changing the modal layout. */
-function InsightSection({item,initiallyOpen,renderPost,showExperiment}:{item:InsightEntry;initiallyOpen:boolean;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;showExperiment:boolean}) {
+function InsightSection({item,initiallyOpen,renderPost,showExperiment,ai}:{item:InsightEntry;initiallyOpen:boolean;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;showExperiment:boolean;ai?:DeepResult["sections"][number]}) {
   const colors=["var(--s3-brand)","var(--s3-social-purple, #9B82EF)","var(--s3-ok)","var(--s3-warn)","var(--s3-muted)"];
   const comparison=(item.comparison??[]).filter(m=>Number.isFinite(m.value));
   const max=Math.max(1,...comparison.map(m=>Math.max(0,m.value)));
@@ -65,7 +81,8 @@ function InsightSection({item,initiallyOpen,renderPost,showExperiment}:{item:Ins
               {showExperiment&&<div className="flex items-start gap-2 border-t border-[var(--s3-border)] pt-3"><Target className="mt-0.5 size-4 shrink-0 text-[var(--s3-ok)]"/><div className="min-w-0 space-y-1"><h5 className="text-[12px] font-semibold text-[var(--s3-ok)]">Target eksperimen</h5><p className="text-[13px] leading-snug">{item.success??"Bandingkan hasil dengan baseline pada sampel dan umur publikasi yang sebanding."}</p></div></div>}
             </section>
           </div>
-          <p className="border-t border-[var(--s3-border)] pt-3 text-[11px] leading-relaxed text-[var(--s3-muted)]">{item.limits??"Temuan deskriptif; sebab-akibat belum dapat dipastikan hanya dari metrik agregat."} · Analisis berbasis data dan aturan, belum AI aktual.</p>
+          {ai&&<section className="space-y-3 border-t border-[var(--s3-border)] pt-3"><h4 className="flex items-center gap-2 text-[16px] font-bold"><Sparkles className="size-4 text-[var(--s3-action-text)]"/>Interpretasi AI</h4><p className="text-[13px] leading-relaxed">{ai.interpretation}</p><h4 className="text-[15px] font-semibold">Rekomendasi AI</h4><div className="space-y-2">{ai.recommendations.map((action,i)=><div key={i} className="flex items-start gap-2.5 text-[13px] leading-relaxed"><span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-[var(--s3-brand)]"/><span>{action}</span></div>)}</div></section>}
+          <p className="border-t border-[var(--s3-border)] pt-3 text-[11px] leading-relaxed text-[var(--s3-muted)]">{item.limits??"Temuan deskriptif; sebab-akibat belum dapat dipastikan hanya dari metrik agregat."} · Bukti dan rekomendasi sistem berbasis data dan aturan. {ai?"Interpretasi AI ditampilkan terpisah.":"Belum ada interpretasi AI aktual."}</p>
     </div>
   </details>;
 }
