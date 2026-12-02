@@ -119,13 +119,6 @@ const WARNA_FORMAT: Record<string, string> = {
   story: "#f59e0b",
 };
 
-type DraftFollower = {
-  recorded_date: string;
-  followers_count: string;
-  net_growth: string;
-  catatan: string;
-};
-
 function SemiCircleGauge({ value, max = 100 }: { value: number; max?: number }) {
   const safeMax = max > 0 ? max : 1;
   const rawPct = Math.round((Number(value || 0) / safeMax) * 100);
@@ -251,18 +244,8 @@ export function PerformaPreview({
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>(
     currentPeriod?.id ?? periods[0]?.id ?? ""
   );
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
   const [semuaHari, setSemuaHari] = useState(false);
 
-  // Modals
-  const [showFollowerModal, setShowFollowerModal] = useState(false);
-  const [draftFollower, setDraftFollower] = useState<DraftFollower>({
-    recorded_date: new Date().toISOString().slice(0, 10),
-    followers_count: "",
-    net_growth: "0",
-    catatan: "",
-  });
 
   const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   const metricsMap = useMemo(() => new Map(metrics.map((m) => [m.content_item_id, m])), [metrics]);
@@ -508,7 +491,8 @@ export function PerformaPreview({
     me.role === "super_admin" ||
     (me.role === "leader" && teams.find((t) => t.id === me.team_id)?.name === "Sosmed");
 
-  async function toggleKecualikan(_itemId: string) { setMsg("Pratinjau UI — pengecualian KPI tidak disimpan."); }
+  // The classic editor already enforces mutation permissions and supports both platforms.
+  const classicHref = `/performa/${platform}${selectedPeriodId?"?p="+encodeURIComponent(selectedPeriodId):""}`;
 
   // BarisKonten for DaftarKonten
   const baris: BarisKonten[] = useMemo(() => {
@@ -586,7 +570,6 @@ export function PerformaPreview({
     window.history.replaceState(null, "", `/preview-dashboard/social-v3?${params.toString()}`);
   }
 
-  async function saveFollower() { setShowFollowerModal(false); setMsg("Pratinjau UI — follower tidak disimpan."); }
   const selectedContent = baris.find(b=>b.id===focusedContent);
   const uploadSlots=[{label:"00–09",from:0,to:9},{label:"09–12",from:9,to:12},{label:"12–15",from:12,to:15},{label:"15–18",from:15,to:18},{label:"18–24",from:18,to:24}];
   const uploadColors=["#7896b7","#a38af5","#13c4e9","#efb65f","#5bcf9a"];
@@ -727,15 +710,10 @@ export function PerformaPreview({
           <SelectTrigger aria-label="Pilih periode" className="w-full sm:w-[230px]"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
           <SelectContent>{periods.map(p=><SelectItem key={p.id} value={p.id}>{formatDate(p.start_date)} – {formatDate(p.end_date, {day:"numeric",month:"short"})}</SelectItem>)}</SelectContent>
         </Select>
-        <Button variant="secondary" size="sm" asChild><Link href={`/performa/${platform}`}>Mode Klasik</Link></Button>
+        <Button variant="secondary" size="sm" asChild><Link href={classicHref} prefetch={false}>Kelola metrik · Mode Klasik</Link></Button>
       </div>
 
-      {msg && (
-        <div className="rounded-xl border border-line bg-sunken p-3 text-xs text-main flex items-center justify-between">
-          <span>{msg}</span>
-          <button type="button" onClick={() => setMsg("")} className="underline text-muted">Tutup</button>
-        </div>
-      )}
+
 
       {/* =========================================================================
           2. SUB-PAGE NAVIGATION TABS
@@ -875,18 +853,10 @@ export function PerformaPreview({
                 return (
                   <div className="flex flex-wrap items-center justify-end gap-1">
                     <Button size="sm" variant="ghost" onClick={()=>setFocusedContent(b.id)}>Detail</Button>
-                    {canKecualikan && (
-                      <button
-                        type="button"
-                        onClick={() => toggleKecualikan(b.id)}
-                        disabled={busy === b.id}
-                        className={clsx(
-                          "btn-outline h-7 px-2 text-[11px] inline-flex items-center gap-1 rounded-lg",
-                          b.dikecualikan ? "text-amber-600 border-amber-500/40" : "text-muted"
-                        )}
-                      >
-                        {b.dikecualikan ? "Kembalikan" : "Kecualikan"}
-                      </button>
+                    {canKecualikan && postInfo[b.id] && (
+                      <Button asChild size="sm" variant="secondary">
+                        <Link href={classicHref} prefetch={false} title="Pengecualian KPI dikelola di Mode Klasik">Kelola KPI di Klasik</Link>
+                      </Button>
                     )}
                   </div>
                 );
@@ -1219,50 +1189,6 @@ export function PerformaPreview({
         </div>
       )}
 
-      {/* Modal Catat Follower */}
-      {showFollowerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-surface border border-line p-5 space-y-3 shadow-xl">
-            <div className="flex justify-between items-center text-xs font-bold text-main border-b border-line pb-2">
-              <span>Catat Follower</span>
-              <button type="button" onClick={() => setShowFollowerModal(false)} className="text-muted hover:text-main">✕</button>
-            </div>
-            <div className="space-y-2 text-xs">
-              <div>
-                <label className="text-muted block text-[10px]">Tanggal</label>
-                <input
-                  type="date"
-                  value={draftFollower.recorded_date}
-                  onChange={(e) => setDraftFollower({ ...draftFollower, recorded_date: e.target.value })}
-                  className="w-full h-8 border border-line rounded px-2"
-                />
-              </div>
-              <div>
-                <label className="text-muted block text-[10px]">Total Follower</label>
-                <input
-                  type="number"
-                  value={draftFollower.followers_count}
-                  onChange={(e) => setDraftFollower({ ...draftFollower, followers_count: e.target.value })}
-                  className="w-full h-8 border border-line rounded px-2"
-                />
-              </div>
-              <div>
-                <label className="text-muted block text-[10px]">Net Growth</label>
-                <input
-                  type="number"
-                  value={draftFollower.net_growth}
-                  onChange={(e) => setDraftFollower({ ...draftFollower, net_growth: e.target.value })}
-                  className="w-full h-8 border border-line rounded px-2"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-line text-xs">
-              <button type="button" onClick={() => setShowFollowerModal(false)} className="px-3 py-1.5 border border-line rounded">Batal</button>
-              <button type="button" onClick={saveFollower} className="px-3 py-1.5 bg-kobalt text-white rounded font-medium">Simpan</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
     </AppShell>
   );
