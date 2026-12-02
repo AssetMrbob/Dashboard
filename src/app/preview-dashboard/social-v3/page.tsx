@@ -37,12 +37,14 @@ export interface InboxItem {
 export default async function SocialPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ p?: string; platform?: string; tab?: string; tema?: string }>;
+  searchParams: Promise<{ p?: string; platform?: string; tab?: string; tema?: string; view?: string; metric?: string }>;
 }) {
   const { supabase, profile, teams, team } = await getMe();
   const sp = await searchParams;
   if (profile.role !== "super_admin" && (profile.role !== "leader" || team?.slug !== "sosmed")) redirect("/");
 
+  const deepView=sp.view==="deep"&&profile.role==="super_admin";
+  const overviewMetric=sp.metric==="followers"||sp.metric==="engagement"||sp.metric==="konten"?sp.metric:"reach";
   const rawPlatform = sp.platform === "tiktok" ? "tiktok" : "instagram";
   const platform = rawPlatform as Jaringan;
 
@@ -157,7 +159,7 @@ export default async function SocialPreviewPage({
 
   return (
       <PerformaPreview
-        key={`${platform}:${currentPeriod?.id ?? ""}`}
+        key={`${platform}:${currentPeriod?.id ?? ""}:${deepView?"deep":"social"}`}
         theme={sp.tema === "gelap" ? "dark" : "light"}
         me={profile}
         deepInsightEnabled={profile.role==="super_admin"&&deepInsightLocalEnabled()}
@@ -168,6 +170,8 @@ export default async function SocialPreviewPage({
         currentPeriod={currentPeriod}
         platform={platform}
         initialTab={sp.tab ?? "overview"}
+        initialOverviewMetric={overviewMetric}
+        deepView={deepView}
         items={items}
         postInfo={postInfo}
         metrics={metrics}
