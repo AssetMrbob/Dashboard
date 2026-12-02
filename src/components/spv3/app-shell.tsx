@@ -101,6 +101,8 @@ export function AppShell({
         destination = "/preview-dashboard/anggota-v3";
       } else if (isPreview && href === "/leaderboard") {
         destination = "/preview-dashboard/leaderboard-v3";
+      } else if (isPreview && href === "/panduan") {
+        destination = "/preview-dashboard/panduan-v3";
       } else if (isPreview && href === "/validasi") {
         destination = "/preview-dashboard/kpi-management-v3";
       } else if (isPreview && href === "/request") {
