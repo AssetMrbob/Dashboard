@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { todoOperationalEnabled, canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
+import { todoOperationalEnabled, v3ReleaseEnabled, canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
 
 describe("To-do operational gate", () => {
   it("requires explicit development opt-in", () => {
@@ -7,6 +7,18 @@ describe("To-do operational gate", () => {
     expect(todoOperationalEnabled("development", undefined)).toBe(false);
     expect(todoOperationalEnabled("development", "fixture")).toBe(false);
     expect(todoOperationalEnabled("production", "operasional")).toBe(false);
+  });
+  it("requires a server rollout flag in deployed environments", () => {
+    for (const mode of [undefined, "live", "operasional"]) {
+      expect(todoOperationalEnabled("production", mode, "false")).toBe(false);
+      expect(todoOperationalEnabled("production", mode, "true")).toBe(true);
+    }
+    expect(todoOperationalEnabled("production", "fixture", "true")).toBe(false);
+    expect(todoOperationalEnabled("production", "read-only", "true")).toBe(false);
+    expect(todoOperationalEnabled("test", "operasional", "true")).toBe(false);
+    expect(v3ReleaseEnabled("production", "false")).toBe(false);
+    expect(v3ReleaseEnabled("production", "true")).toBe(true);
+    expect(v3ReleaseEnabled("development", "true")).toBe(false);
   });
   it("never enables fixture or read-only writes", () => {
     expect(canWriteTodoBoard(true, true, false)).toBe(false);

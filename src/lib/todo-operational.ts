@@ -1,8 +1,16 @@
 import type { Profile } from "@/lib/types";
 
-/** Explicit local opt-in, not an authorization replacement. RLS still applies. */
-export function todoOperationalEnabled(env: string | undefined, mode: string | undefined) {
-  return env === "development" && mode === "operasional";
+/** Server-side rollout: default closed. Never expose this flag through NEXT_PUBLIC_.
+ * RLS and each action's authorization remain mandatory.
+ * Enable only after isolated persistence/permission QA; a query string cannot enable production writes.
+ */
+export function v3ReleaseEnabled(env: string | undefined, flag = process.env.V3_OPERATIONAL_ENABLED) {
+  return env === "production" && flag === "true";
+}
+export function todoOperationalEnabled(env: string | undefined, mode: string | undefined, flag = process.env.V3_OPERATIONAL_ENABLED) {
+  if (mode === "fixture") return false;
+  if (env === "development") return mode === "operasional";
+  return v3ReleaseEnabled(env, flag) && (mode === undefined || mode === "live" || mode === "operasional");
 }
 export function canWriteTodoBoard(operational: boolean, fixture: boolean, readOnly: boolean) {
   return operational && !fixture && !readOnly;

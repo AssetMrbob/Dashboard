@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "@/components/spv3/theme.css";
 import { StaffDashboard } from "@/components/spv3/staff-dashboard";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { loadStaffFixture, loadStaffLiveDashboard } from "@/lib/staff-loader";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
@@ -26,7 +27,7 @@ export default async function StaffV3Page({
   searchParams: Promise<{
     tema?: string;
     u?: string;
-    mode?: "fixture" | "live";
+    mode?: "fixture" | "live" | "operasional";
   }>;
 }) {
   const sp = await searchParams;
@@ -112,6 +113,7 @@ export default async function StaffV3Page({
         return (
           <StaffDashboard
             initialData={liveResult.data}
+            operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)}
             initialTheme={initialTheme}
           />
         );

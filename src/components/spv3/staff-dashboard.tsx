@@ -38,12 +38,14 @@ import { grade } from "@/lib/skor";
 
 export interface StaffDashboardProps {
   initialData: StaffDashboardData;
+  operational?: boolean;
   initialTheme?: "light" | "dark";
 }
 
 export function StaffDashboard({
   initialData,
   initialTheme = "light",
+  operational = false,
 }: StaffDashboardProps) {
   const router = useRouter();
   const params=useSearchParams();
@@ -238,12 +240,12 @@ export function StaffDashboard({
             <div className="flex items-center gap-2 shrink-0">
               {todayReport ? (
                 <Button variant="secondary" size="sm" asChild>
-                  <Link href={previewHref("/laporan")!}>Lihat Pratinjau Laporan</Link>
+                  <Link href={previewHref("/laporan")!}>{operational&&!isFixture?"Buka Laporan Harian":"Lihat Pratinjau Laporan"}</Link>
                 </Button>
               ) : (
                 <Button variant="primary" size="sm" asChild>
                   <Link href={previewHref("/laporan")!}>
-                    <ArrowRight className="size-3.5 mr-1" /> Lihat Pratinjau Laporan
+                    <ArrowRight className="size-3.5 mr-1" /> {operational&&!isFixture?"Buka Laporan Harian":"Lihat Pratinjau Laporan"}
                   </Link>
                 </Button>
               )}

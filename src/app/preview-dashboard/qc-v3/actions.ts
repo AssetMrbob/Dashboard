@@ -1,5 +1,6 @@
 "use server";
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { submitQc, reviewQc, resubmitQc, forwardQc } from "@/app/(app)/qc/actions";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -9,9 +10,9 @@ const requestSchema = z.discriminatedUnion("action", [
   z.object({action:z.enum(["review","resubmit","forward"]),input:z.object({item:z.string().uuid()}).passthrough(),version:z.string().min(1).max(80),round:z.string().uuid().optional()}),
 ]);
 
-/** Development-only wrapper; existing actions and database RPCs enforce permissions. */
+/** Rollout-gated wrapper; existing actions and database RPCs enforce permissions. */
 export async function mutateQcPreview(input:unknown):Promise<{ok:boolean;message:string}> {
-  if(process.env.NODE_ENV!=="development")return {ok:false,message:"Mode operasional lokal tidak aktif."};
+  if(!todoOperationalEnabled(process.env.NODE_ENV,"operasional"))return {ok:false,message:"Mode operasional tidak aktif."};
   const parsed=requestSchema.safeParse(input);
   if(!parsed.success)return {ok:false,message:"Data pengajuan tidak valid."};
   const request=parsed.data;

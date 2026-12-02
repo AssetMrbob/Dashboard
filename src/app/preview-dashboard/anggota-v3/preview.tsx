@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Search, ChartNoAxesCombined, ListTodo, CalendarDays, ShieldCheck, Settings } from "lucide-react";
 import type { Role,Team } from "@/lib/types";
 import { useRouter } from "next/navigation";
-import { editPreviewMember,togglePreviewMember } from "./actions";
+import { editPreviewMember,togglePreviewMember,resetPreviewMemberPassword } from "./actions";
 import type { MemberStat } from "@/lib/dashboard";
 import { formatTime } from "@/lib/date";
 import { Avatar } from "@/components/ui/avatar";
@@ -56,6 +56,7 @@ function MemberAccountForm({member:m,teams}:{member:DirectoryMember;teams:Team[]
       <Button size="sm" variant="secondary" disabled={pending} onClick={()=>{setRole(m.role);setTeamId(m.teamId??"");setEditing(v=>!v);setNotice("");}}>{editing?"Batal edit":"Edit anggota"}</Button>
       {!m.isSelf&&<Button size="sm" variant="secondary" disabled={pending||editing} onClick={()=>{if(window.confirm((m.active?"Nonaktifkan ":"Aktifkan ")+m.name+" pada database aktual?"))void run(()=>togglePreviewMember(m.id,!m.active,m.version!));}}>{m.active?"Nonaktifkan":"Aktifkan"}</Button>}
     </div>
+    {!m.isSelf&&!editing&&<Button size="sm" variant="secondary" disabled={pending||!m.version} onClick={()=>{if(m.version&&window.confirm("Reset password "+m.name+"? Password lama tidak akan berlaku."))void run(async()=>{const result=await resetPreviewMemberPassword(m.id,m.version!);return result.ok?{ok:true,message:"Password sementara (sampaikan secara privat): "+result.message}:result;});}}>Reset password</Button>}
     {editing&&<form className="space-y-3" onSubmit={e=>{
       e.preventDefault();if(busy.current||!m.version)return;
       const form=new FormData(e.currentTarget);
@@ -127,7 +128,7 @@ function MemberDetail({member:m,isAdmin,periodLabel,periodId,workday,pastDeadlin
         <DataRow label="Nama lengkap">{m.fullName}</DataRow><DataRow label="Email">{m.email??"—"}</DataRow><DataRow label="Role">{ROLE[m.role]}</DataRow><DataRow label="Status akun">{m.active?"Aktif":"Nonaktif"}</DataRow><DataRow label="Laporan harian">{m.fillsDaily?"Wajib":"Tidak wajib"}</DataRow>
         {operational&&m.version&&<MemberAccountForm key={m.version} member={m} teams={teams}/>}
         <RouteRow href="/anggota" label="Kelola akun di halaman existing" icon={Settings}/>
-        <p className="text-[12px] text-[var(--s3-muted)]">{operational?"Pembuatan akun, reset password anggota dan penghapusan tetap di halaman admin existing.":"Edit, reset password, aktivasi dan hapus akun tetap di halaman admin existing. Preview ini tidak menyimpan perubahan."}</p>
+        <p className="text-[12px] text-[var(--s3-muted)]">{operational?"Pembuatan akun dan penghapusan tetap di halaman admin existing. Reset password tersedia pada detail anggota.":"Edit, reset password, aktivasi dan hapus akun tetap di halaman admin existing. Preview ini tidak menyimpan perubahan."}</p>
       </TabsContent>}
     </Tabs>
   </div>;
@@ -150,7 +151,7 @@ export function MembersPreview({members,isAdmin,periodLabel,periodId,workday,pas
     return [...grouped.values()].sort((a,b)=>Number(a.key==="unassigned")-Number(b.key==="unassigned")||a.name.localeCompare(b.name,"id")).map(g=>({...g,members:g.members.sort((a,b)=>Number(b.active)-Number(a.active)||Number(b.role==="leader")-Number(a.role==="leader")||a.name.localeCompare(b.name,"id"))}));
   },[members,search]);
   return <div className="min-w-0 space-y-3 pb-3">
-    <PageHeader title="Anggota" date={members.length+" akun · "+groupCount+" tim"} indicator={<PreviewIndicator>{operational?"OPERASIONAL LOKAL":"PRATINJAU"}</PreviewIndicator>} action={isAdmin?<Button asChild size="sm" variant="secondary"><Link href="/anggota"><Settings className="size-4"/>Kelola akun</Link></Button>:undefined}/>
+    <PageHeader title="Anggota" date={members.length+" akun · "+groupCount+" tim"} indicator={<PreviewIndicator>{operational?"OPERASIONAL":"PRATINJAU"}</PreviewIndicator>} action={isAdmin?<Button asChild size="sm" variant="secondary"><Link href="/anggota"><Settings className="size-4"/>Kelola akun</Link></Button>:undefined}/>
     {operational&&<p className="text-[12px] text-[var(--s3-warn)]">Perubahan akun aktual dapat memengaruhi hak akses dan disiplin. Gunakan akun pengujian.</p>}
     <div className="relative max-w-[420px]"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]"/><Input ref={inputRef} aria-label="Cari anggota atau jabatan" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari anggota atau jabatan" className="pl-9"/></div>
     <div className="grid items-start gap-3 lg:grid-cols-2">
