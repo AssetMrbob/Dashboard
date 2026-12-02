@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getMe } from "@/lib/auth";
 import { addDays, todayWib } from "@/lib/date";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { Card } from "@/components/ui/card";
@@ -24,6 +25,7 @@ export default async function ReportingV3Page({ searchParams }: { searchParams: 
     }
     return <AppShell role={profile.role} activeHref="/laporan" initialTheme={initialTheme}><div className="flex flex-col gap-5 py-1"><PageHeader title="Reporting Preview" indicator={<PreviewIndicator>PREVIEW</PreviewIndicator>} /><Card className="space-y-4 p-5"><p className="text-[13px] text-[var(--s3-muted)]">Pilih simulasi Staff atau Leader. Data pribadi anggota tidak dibuka melalui akun SPV.</p><div className="flex flex-wrap gap-2"><Button asChild><Link href="/preview-dashboard/reporting-v3?mode=fixture&role=staff">Preview Staff</Link></Button><Button asChild variant="secondary"><Link href="/preview-dashboard/reporting-v3?mode=fixture&role=leader">Preview Leader</Link></Button></div></Card></div></AppShell>;
   }
+  const operational = todoOperationalEnabled(process.env.NODE_ENV, mode) && profile.fills_daily;
   const today = todayWib();
   const tomorrow = addDays(today, 1);
   const [todayRes, tomorrowRes, overdueRes, reportRes, picRes] = await Promise.all([
@@ -37,7 +39,7 @@ export default async function ReportingV3Page({ searchParams }: { searchParams: 
   ]);
   const loadFailed = [todayRes, tomorrowRes, overdueRes, reportRes, picRes].some((result) => result.error);
   if (loadFailed) return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/laporan" initialTheme={initialTheme}><div className="flex flex-col gap-5 py-1"><PageHeader title={profile.role === "leader" ? "Team Report" : "Daily Report"} /><Card className="p-5 text-[13px] text-[var(--s3-muted)]">Data laporan belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.</Card></div></AppShell>;
-  return <ReportingPreview me={profile} teamSlug={team?.slug} today={today} tomorrow={tomorrow}
+  return <ReportingPreview key={`${profile.id}-${today}-${operational}`} operational={operational} me={profile} teamSlug={team?.slug} today={today} tomorrow={tomorrow}
     todayTodos={todayRes.data ?? []} tomorrowTodos={tomorrowRes.data ?? []} overdueTodos={overdueRes.data ?? []}
     report={reportRes.data ?? null} picOptions={picRes.data ?? []} initialTheme={initialTheme} />;
 }
