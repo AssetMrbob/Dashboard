@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { pesanError } from "@/lib/errors";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, Plus, Search, Sun, Moon } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
@@ -52,8 +54,11 @@ function Summary({rows,active,onSelect}:{rows:RequestTracking[];active:string;on
   })}</>;
 }
 
-type Props={me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean};
-export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequestId,today,requests:initialRequests,tracking:initialTracking,members,initialTheme,publicView=false}:Props){
+type Props={me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean;operational?:boolean};
+export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequestId,today,requests:initialRequests,tracking:initialTracking,members,initialTheme,publicView=false,operational=false}:Props){
+  const writable=operational&&canManage&&!publicView&&!!me;
+  const busy=useRef(false);
+  const [saving,setSaving]=useState(false);
   const [requests,setRequests]=useState(initialRequests);
   const [tracking,setTracking]=useState(initialTracking);
   const [tab,setTab]=useState<"antrean"|"kalender"|"tracking">(isMarketing&&!publicView?"antrean":"tracking");
@@ -65,9 +70,9 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   const [kind,setKind]=useState<TrackingDateKind>("masuk");
   const [month,setMonth]=useState(today.slice(0,7));
   const [selected,setSelected]=useState<string|null>(initialRequestId);
-  const [pic,setPic]=useState("");
-  const [date,setDate]=useState("");
-  const [note,setNote]=useState("");
+  const [pic,setPic]=useState(initialRequests.find(r=>r.id===initialRequestId)?.pic_id??"");
+  const [date,setDate]=useState(initialRequests.find(r=>r.id===initialRequestId)?.scheduled_date??"");
+  const [note,setNote]=useState(initialRequests.find(r=>r.id===initialRequestId)?.review_note??"");
   const [notice,setNotice]=useState("");
   const [dragId,setDragId]=useState<string|null>(null);
   const [dropGroup,setDropGroup]=useState<string|null>(null);
@@ -85,22 +90,53 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   const selectedTracking=tracking.find(r=>r.id===selected);
   const current=selectedRequest??selectedTracking;
   const person=(id:string|null)=>id?members.find(m=>m.id===id)?.nickname??null:null;
-  function open(id:string){const r=requests.find(x=>x.id===id);setSelected(id);setPic(r?.pic_id??"");setDate(r?.scheduled_date??"");setNote(r?.review_note??"");}
-  function patch(id:string,change:Partial<MarketingRequest>,track:Partial<RequestTracking>){
-    if(!canManage||publicView)return;
+  function open(id:string){if(busy.current)return;const r=requests.find(x=>x.id===id);setSelected(id);setPic(r?.pic_id??"");setDate(r?.scheduled_date??"");setNote(r?.review_note??"");}
+  async function patch(id:string,change:Partial<MarketingRequest>,track:Partial<RequestTracking>){
+    if(!canManage||publicView||busy.current)return false;
+    if(writable&&me){
+      const original=requests.find(r=>r.id===id);
+      if(!original||!original.updated_at)return false;
+      const scheduling=change.scheduled_date!==undefined;
+      if(scheduling&&(!change.scheduled_date||!change.pic_id||!members.some(m=>m.id===change.pic_id&&m.active)||original.review_status!=="disetujui"||original.status==="selesai"))return false;
+      if(change.review_status!==undefined&&(original.scheduled_date||original.status!=="antrian"))return false;
+      if(!scheduling&&change.status!==undefined&&(original.review_status!=="disetujui"||!original.scheduled_date||!original.pic_id||change.status==="antrian"))return false;
+      if(!window.confirm("Simpan perubahan request ke database aktual?"))return false;
+      busy.current=true;setSaving(true);setNotice("");
+      let persisted=false;
+      try{
+        const db=createClient();
+        if(scheduling){
+          const current=await db.from("marketing_requests").select("updated_at").eq("id",id).single();
+          if(current.error||current.data?.updated_at!==original.updated_at)throw new Error("Request berubah. Muat ulang data.");
+          const result=await db.rpc("plan_marketing_request",{p_request:id,p_date:change.scheduled_date,p_pic:change.pic_id});
+          if(result.error)throw result.error;
+        }else{
+          const payload=change.review_status!==undefined?{review_status:change.review_status,review_note:change.review_note??original.review_note,reviewed_by:me.id,reviewed_at:new Date().toISOString()}:{status:change.status};
+          const result=await db.from("marketing_requests").update(payload).eq("id",id).eq("updated_at",original.updated_at).select("id").single();
+          if(result.error||!result.data)throw result.error??new Error("Request berubah atau tidak dapat diakses.");
+        }
+        persisted=true;
+        const [actual,publicRow]=await Promise.all([db.from("marketing_requests").select("*").eq("id",id).single<MarketingRequest>(),db.from("marketing_request_tracking").select("*").eq("id",id).single<RequestTracking>()]);
+        if(actual.error||publicRow.error||!actual.data||!publicRow.data)throw new Error("Muat ulang untuk melihat hasil tersimpan.");
+        const saved=actual.data, tracked=publicRow.data;
+        setRequests(old=>old.map(r=>r.id===id?saved:r));setTracking(old=>old.some(r=>r.id===id)?old.map(r=>r.id===id?tracked:r):[tracked,...old]);
+        setNotice("Perubahan request tersimpan.");setSelected(null);return true;
+      }catch(err){setNotice((persisted?"Perubahan tersimpan, tetapi pembacaan ulang gagal. ":"Perubahan belum dapat dikonfirmasi. ")+pesanError(err));return false;}
+      finally{busy.current=false;setSaving(false);}
+    }
     setRequests(old=>old.map(r=>r.id===id?{...r,...change}:r));
     setTracking(old=>old.map(r=>r.id===id?{...r,...track}:r));
-    setNotice("Perubahan simulasi lokal — tidak disimpan.");setSelected(null);
+    setNotice("Perubahan simulasi lokal — tidak disimpan.");setSelected(null);return true;
   }
   function review(review_status:ReviewStatus){if(selectedRequest)patch(selectedRequest.id,{review_status,review_note:note},{review_status});}
-  function plan(){if(!selectedRequest||selectedRequest.review_status!=="disetujui"||!date||!pic||!members.some(m=>m.id===pic))return;patch(selectedRequest.id,{scheduled_date:date,pic_id:pic,status:"dijadwalkan"},{scheduled_date:date,pic_name:person(pic),status:"dijadwalkan"});setTab("kalender");setMonth(date.slice(0,7));}
+  async function plan(){if(!selectedRequest||selectedRequest.review_status!=="disetujui"||!date||!pic||!members.some(m=>m.id===pic))return;if(await patch(selectedRequest.id,{scheduled_date:date,pic_id:pic,status:"dijadwalkan"},{scheduled_date:date,pic_name:person(pic),status:"dijadwalkan"})){setTab("kalender");setMonth(date.slice(0,7));}}
   function moveStatus(r:MarketingRequest,next:RequestStatus){
     if(!canManage||publicView||r.review_status==="ditolak"||!r.scheduled_date||!r.pic_id||next==="antrian"||r.status===next)return;
     const completed_at=next==="selesai"?(r.completed_at??new Date().toISOString()):null;
     patch(r.id,{status:next,completed_at},{status:next,completed_at});
   }
   function changeStatus(v:string){if(selectedRequest&&["dijadwalkan","dikerjakan","revisi","selesai"].includes(v))moveStatus(selectedRequest,v as RequestStatus);}
-  function startDrag(e:React.DragEvent,id:string){if(!canManage||publicView){e.preventDefault();return;}e.dataTransfer.setData("text/request-id",id);e.dataTransfer.effectAllowed="move";setDragId(id);setDropGroup(null);}
+  function startDrag(e:React.DragEvent,id:string){if(!canManage||publicView||busy.current){e.preventDefault();return;}e.dataTransfer.setData("text/request-id",id);e.dataTransfer.effectAllowed="move";setDragId(id);setDropGroup(null);}
   function endDrag(){setDragId(null);setDropGroup(null);}
   function boardOver(e:React.DragEvent,id:string){if(canManage&&!publicView&&dragId){e.preventDefault();e.dataTransfer.dropEffect="move";setDropGroup(id);}}
   function boardLeave(e:React.DragEvent,id:string){if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setDropGroup(old=>old===id?null:old);}
@@ -135,10 +171,11 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
     setTab("tracking");setStatus(next);setSelected(null);resetLimits();
   }
   const body=<div className="min-w-0 space-y-4">
-    <PageHeader title={publicView?"Tracking Request":"Marketing Request"} indicator={<PreviewIndicator>PREVIEW · READ ONLY</PreviewIndicator>} action={<>
+    <PageHeader title={publicView?"Tracking Request":"Marketing Request"} indicator={<PreviewIndicator>{writable?"OPERASIONAL LOKAL":publicView?"PREVIEW · READ ONLY":"PREVIEW · SIMULASI"}</PreviewIndicator>} action={<>
 
       {publicView&&<Button size="sm" variant="secondary" aria-label="Ganti tema" onClick={()=>setTheme(t=>t==="light"?"dark":"light")}>{theme==="dark"?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button>}
     </>}/>
+    {writable&&<p className="s3-nested p-3 text-[12px] text-[var(--s3-warn)]">Perubahan menyimpan data aktual dan dapat memengaruhi project serta tracking publik. Gunakan request pengujian yang disepakati.</p>}
     <div className="grid min-w-0 grid-cols-2 items-stretch gap-3 md:grid-cols-3 2xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(156px,0.85fr)] xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(146px,0.85fr)]">
       <Summary rows={tab==="tracking"?periodRows:calendarRows} active={tab==="tracking"?status:"semua"} onSelect={selectSummary}/>
       <div className="flex min-w-0 flex-col self-stretch gap-2">
@@ -157,13 +194,13 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
     {(tab==="kalender"||tab==="tracking")&&<Card className="min-w-0 space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><CardTitle>Kalender Request</CardTitle><div className="flex items-center gap-2"><Button size="sm" variant="ghost" aria-label="Bulan sebelumnya" onClick={()=>shift(-1)}><ChevronLeft className="size-4"/></Button><span className="text-[13px] font-semibold capitalize">{monthLabel}</span><Button size="sm" variant="ghost" aria-label="Bulan berikutnya" onClick={()=>shift(1)}><ChevronRight className="size-4"/></Button><Button size="sm" variant="secondary" onClick={()=>setMonth(today.slice(0,7))}>Bulan ini</Button></div></div>
     <div className="grid gap-2 md:hidden">{planned.filter(r=>r.scheduled_date?.startsWith(month)).map(r=><Button key={r.id} variant="secondary" className="h-auto justify-start whitespace-normal p-3 text-left" onClick={()=>open(r.id)}>{formatDate(r.scheduled_date!)} · {r.title} · {r.pic_name??"—"}</Button>)}</div><div className="hidden overflow-hidden rounded-xl border border-[var(--s3-border)] md:grid md:grid-cols-7">{["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map(d=><div key={d} className="bg-[var(--s3-nested)] p-2 text-xs font-semibold text-[var(--s3-muted)]">{d}</div>)}{days.map(d=><div key={d} className={`min-h-24 min-w-0 border-r border-t border-[var(--s3-border)] p-1.5 ${d.startsWith(month)?"":"bg-[var(--s3-nested)]"}`} onDragOver={e=>{if(canManage&&tab==="kalender")e.preventDefault()}} onDrop={e=>{if(tab==="kalender")drop(e,d)}}><div className={`mb-1 text-xs font-semibold ${d===today?"text-[var(--s3-action-text)]":muted}`}>{Number(d.slice(8))}</div>{planned.filter(r=>r.scheduled_date===d).map(r=><button key={r.id} className="s3-focus mb-1 block w-full rounded-md bg-[var(--s3-soft)] p-1.5 text-left text-[11px] text-[var(--s3-action-text)]" onClick={()=>open(r.id)}><span className="block line-clamp-2 font-semibold">{r.title}</span><span className="block truncate">{r.pic_name??"—"}</span></button>)}</div>)}</div>{!planned.some(r=>r.scheduled_date?.startsWith(month))&&<p className={`text-xs ${muted}`}>Belum ada jadwal untuk bulan ini.</p>}
     {tab==="kalender"&&canManage&&<div className="space-y-2"><h3 className="text-sm font-semibold">Siap dijadwalkan</h3><div className="flex flex-wrap gap-2">{queue.filter(r=>r.review_status==="disetujui").map(r=><button key={r.id} draggable onDragStart={e=>e.dataTransfer.setData("text/request-id",r.id)} onClick={()=>open(r.id)} className="s3-focus cursor-grab rounded-lg border border-[var(--s3-border)] bg-[var(--s3-nested)] px-3 py-2 text-xs font-semibold">{r.title}</button>)}</div></div>}</Card>}
-    <Dialog open={!!current} onOpenChange={v=>{if(!v)setSelected(null)}}><DialogContent open={!!current} title={current?.title??"Detail Request"} description={current?.division} size="lg" className="lg:w-[720px]">{current&&<div className="space-y-4">
+    <Dialog open={!!current} onOpenChange={v=>{if(!v&&!busy.current)setSelected(null)}}><DialogContent open={!!current} title={current?.title??"Detail Request"} description={current?.division} size="lg" className="lg:w-[720px]">{current&&<div className="space-y-4">{writable&&notice&&<p role="status" className="s3-nested p-2 text-xs">{notice}</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{[{n:"Masuk",v:current.received_on?formatDate(current.received_on):"Belum tercatat"},{n:"Deadline",v:current.requested_deadline?formatDate(current.requested_deadline):"—"},{n:"Status",v:REQUEST_STATUS_LABEL[current.status]},{n:"Jadwal",v:current.scheduled_date?formatDate(current.scheduled_date):"—"},{n:"PIC",v:selectedTracking?.pic_name??(selectedRequest?person(selectedRequest.pic_id):null)??"—"},{n:"Crosscheck",v:REVIEW_STATUS_LABEL[current.review_status]}].map(f=><div key={f.n} className="s3-nested p-3"><p className={`text-xs ${muted}`}>{f.n}</p><p className="mt-1 text-sm font-semibold">{f.v}</p></div>)}</div>
       {selectedTracking?.status==="selesai"&&<p className="text-xs">Selesai: {selectedTracking.completed_at?formatDate(selectedTracking.completed_at):"Belum tercatat"}</p>}
       {(!selectedRequest||!isMarketing||publicView)&&<div className="s3-nested space-y-2 p-3"><h3 className="text-sm font-bold">Brief lengkap</h3><p className="text-xs text-[var(--s3-muted)]">{publicView||!isMarketing?"Brief dan file bahan tersedia di workspace internal untuk tim Marketing yang memiliki akses.":"Detail brief belum tersedia pada data request ini."}</p>{publicView&&<Button asChild variant="secondary" size="sm"><Link href={`/preview-dashboard/request-v3?r=${encodeURIComponent(current.id)}`}>Buka workspace internal</Link></Button>}</div>}
       {selectedRequest&&isMarketing&&!publicView&&<><div className="space-y-1"><h3 className="text-sm font-bold">Informasi pemohon</h3><p className="text-sm">{selectedRequest.requester_name||"Belum tercatat"} · {selectedRequest.division}</p><p className={`text-xs ${muted}`}>{[selectedRequest.requester_email,selectedRequest.requester_phone].filter(Boolean).join(" · ")||"Kontak belum tercatat"}</p><p className={`text-xs ${muted}`}>{[selectedRequest.request_type,selectedRequest.deliverable,selectedRequest.priority].filter(Boolean).join(" · ")}</p></div><div className="grid grid-cols-2 gap-3 text-sm"><div>Jumlah: {selectedRequest.quantity||"—"}</div><div>Tujuan: {selectedRequest.purpose||"—"}</div></div><div><h3 className="text-sm font-bold">Brief lengkap</h3><p className="mt-2 whitespace-pre-wrap text-sm">{selectedRequest.brief?.trim()||"Brief belum tercatat pada request ini."}</p></div>{[{label:"Buka referensi",url:selectedRequest.reference_url},{label:"Buka file bahan",url:selectedRequest.reference_file_url},{label:"Buka hasil",url:selectedRequest.result_url}].filter(x=>/^https?:\/\//i.test(x.url)).map(x=><a key={x.label} href={x.url} target="_blank" rel="noopener noreferrer" className="block text-sm text-[var(--s3-action-text)] underline">{x.label}</a>)}{selectedRequest.review_note&&<p className="s3-nested p-3 text-sm">{selectedRequest.review_note}</p>}
-      {canManage&&!selectedRequest.scheduled_date&&selectedRequest.status!=="selesai"&&<div className="space-y-2 border-t border-[var(--s3-border)] pt-3"><h3 className="text-sm font-bold">Crosscheck Leader</h3><textarea aria-label="Catatan crosscheck" value={note} onChange={e=>setNote(e.target.value)} rows={2} className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-sm" placeholder="Catatan untuk pemohon"/><div className="flex flex-wrap gap-2"><Button size="sm" variant="danger" onClick={()=>review("ditolak")}>Tolak</Button><Button size="sm" variant="secondary" onClick={()=>review("perlu_info")}>Perlu info</Button><Button size="sm" onClick={()=>review("disetujui")}>Setujui</Button></div></div>}
-      {canManage&&selectedRequest.review_status==="disetujui"&&selectedRequest.status!=="selesai"&&<div className="space-y-3 border-t border-[var(--s3-border)] pt-3"><h3 className="text-sm font-bold">Jadwalkan dan tentukan PIC</h3><div className="grid gap-2 sm:grid-cols-2"><Select value={pic||undefined} onValueChange={setPic}><SelectTrigger aria-label="PIC" className="w-full"><SelectValue placeholder="Pilih PIC"/></SelectTrigger><SelectContent>{members.map(m=><SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select><Input type="date" aria-label="Tanggal jadwal" value={date} onChange={e=>setDate(e.target.value)}/></div><Button disabled={!date||!pic} onClick={plan}>Simpan jadwal (simulasi)</Button><p className="text-xs text-[var(--s3-muted)]">Integrasi Weekly Target existing tidak dijalankan di preview.</p></div>}
+      {canManage&&!selectedRequest.scheduled_date&&selectedRequest.status!=="selesai"&&<div className="space-y-2 border-t border-[var(--s3-border)] pt-3"><h3 className="text-sm font-bold">Crosscheck Leader</h3><textarea aria-label="Catatan crosscheck" value={note} onChange={e=>setNote(e.target.value)} rows={2} className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-sm" placeholder="Catatan untuk pemohon"/><div className="flex flex-wrap gap-2"><Button size="sm" variant="danger" disabled={saving} onClick={()=>review("ditolak")}>Tolak</Button><Button size="sm" variant="secondary" disabled={saving} onClick={()=>review("perlu_info")}>Perlu info</Button><Button size="sm" disabled={saving} onClick={()=>review("disetujui")}>Setujui</Button></div></div>}
+      {canManage&&selectedRequest.review_status==="disetujui"&&selectedRequest.status!=="selesai"&&<div className="space-y-3 border-t border-[var(--s3-border)] pt-3"><h3 className="text-sm font-bold">Jadwalkan dan tentukan PIC</h3><div className="grid gap-2 sm:grid-cols-2"><Select value={pic||undefined} onValueChange={setPic}><SelectTrigger aria-label="PIC" className="w-full"><SelectValue placeholder="Pilih PIC"/></SelectTrigger><SelectContent>{members.map(m=><SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select><Input type="date" aria-label="Tanggal jadwal" value={date} onChange={e=>setDate(e.target.value)}/></div><Button disabled={saving||!date||!pic} onClick={plan}>{saving?"Menyimpan…":writable?"Simpan jadwal":"Simpan jadwal (simulasi)"}</Button><p className="text-xs text-[var(--s3-muted)]">{writable?"Menggunakan alur penjadwalan dan project existing.":"Integrasi Weekly Target existing tidak dijalankan di preview."}</p></div>}
       {canManage&&selectedRequest.scheduled_date&&<Filter label="Perbarui status" value={selectedRequest.status} onChange={changeStatus} options={["dijadwalkan","dikerjakan","revisi","selesai"].map(s=>({value:s,label:REQUEST_STATUS_LABEL[s as RequestStatus]}))}/>}</>}
     </div>}</DialogContent></Dialog>
   </div>;

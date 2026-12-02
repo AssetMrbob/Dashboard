@@ -1,4 +1,5 @@
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { todayWib } from "@/lib/date";
 import { cekError } from "@/lib/query-error";
 import type { Profile } from "@/lib/types";
@@ -8,7 +9,7 @@ import "@/components/spv3/theme.css";
 
 export const metadata = { title: "Marketing Request — Preview", robots: { index: false, follow: false } };
 
-export default async function RequestPage({ searchParams }: { searchParams: Promise<{ r?: string; tema?: string }> }) {
+export default async function RequestPage({ searchParams }: { searchParams: Promise<{ r?: string; tema?: string; mode?: string }> }) {
   const { supabase, profile, team, teams } = await getMe();
   const sp = await searchParams;
   const marketing = teams.find((t) => t.slug === "marketing");
@@ -22,6 +23,6 @@ export default async function RequestPage({ searchParams }: { searchParams: Prom
   cekError(trackingRes.error, "tracking request");
   cekError(requestsRes.error, "request marketing");
   cekError(membersRes.error, "PIC marketing");
-  return <RequestPreview me={profile} teamSlug={team?.slug} initialTheme={sp.tema === "gelap" ? "dark" : "light"} isMarketing={isMarketing} canManage={canManage} initialRequestId={sp.r ?? null}
+  return <RequestPreview key={`${profile.id}-${sp.mode}`} operational={canManage && todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} initialTheme={sp.tema === "gelap" ? "dark" : "light"} isMarketing={isMarketing} canManage={canManage} initialRequestId={sp.r ?? null}
     today={todayWib()} requests={requestsRes.data ?? []} tracking={trackingRes.data ?? []} members={membersRes.data ?? []} />;
 }
