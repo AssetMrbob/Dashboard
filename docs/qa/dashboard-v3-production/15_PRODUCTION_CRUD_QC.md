@@ -47,3 +47,19 @@ Environment check: this worktree has no local Supabase config; `supabase` CLI an
 - QA_V3_BOOK_20261203_SPV: take_bookings `635f70be-c655-4d1f-a7fc-106ad653f0fe` (7 Des 09:00 WIB = 02:00 UTC, person Bayu). Create via UI persisten; tidak ada notifikasi terbentuk. PASS. Dihapus by ID (take_bookings 0).
 - Observasi UX (P3): tombol simpan hanya ikon centang yang nonaktif tanpa pesan jelas di layar (alasan hanya di tooltip `title`); tampilkan pesan field wajib inline. Booking memakai confirm() native saat menutup edit/ganti minggu (REV-003).
 - Belum diuji: edit, batal (cancelled), bentrok jadwal.
+
+## Leader QC review (2026-12-03)
+- QA_V3_QC_20261203_LEADER: qc_items `544341c5-bd62-415c-86f0-1fecb0eaec76` (+ qc_rounds `88b5d971-26ea-42c6-82fc-4c08b6f5eacc`, dibuat via SQL sebagai fixture; item tanpa putaran tidak menampilkan tombol keputusan, wajar). Dewi klik ACC Konten via UI -> status `acc`, acc_at terisi, decision `acc`, reviewed_by Dewi. PASS.
+- Efek samping: 2 notifikasi (ACC ke Mario, Pengajuan QC ke SPV) + 1 creative_push_jobs berstatus `sent` ke perangkat SPV (push nyata terkirim, alur push berfungsi). Semua dihapus by ID. Counts: qc_items 4, qc_rounds 5, notifications 87, marketing_requests 125.
+- Observasi UX (P3): di panel Penilaian pada viewport ~375-730px, tombol Kembali menutupi judul "Daftar Revisi & Penilaian".
+
+## Weekly Target / Project, Leader dan SPV (2026-12-03)
+- UI Leader (Dewi): tombol "Project baru" tampil; daftar PIC hanya 5 anggota tim Sosmed (Dewi, Cindy, Mario, Sulton, Zakki). QA_V3_PROJ_20261203_LEADER: projects `911ebda4-eaa7-416f-92bb-f123e6a6ab50` dibuat untuk Cindy via UI (confirm di-stub), tersimpan dengan team_id Sosmed. PASS. Dihapus by ID (projects 0).
+- RLS (rollback): Dewi bisa membuat project kedua untuk orang yang sama (tidak ada batas 1 project/orang) -> PASS. Dewi membuat project untuk Alin (Marketing) -> DIBLOKIR RLS -> PASS sesuai scope Leader.
+- RLS (rollback): SPV (super_admin) bisa membuat project untuk Alin (Marketing), Cindy (Sosmed), Dewi (Leader) -> PASS.
+- GAP terhadap REV-005: `projects` hanya punya satu `user_id` dan satu `team_id` (satu PIC, satu tim) sehingga project lintas divisi dengan anggota dari dua tim belum didukung. Belum diuji: tugas mingguan (child tasks di weekly-target-v3/[id]) dan penugasan lintas tim oleh Leader lewat project bersama.
+
+## To-do tugas ke anggota, Leader dan SPV (2026-12-03)
+- UI Leader (Dewi): todo-v3 menampilkan tab Saya + 4 anggota timnya (Cindy, Mario, Sulton, Zakki). QA_V3_TODO_20261203_LEADER: todos `02815b66-8322-44ad-a46c-2672875de34d` untuk Cindy dibuat via UI, tersimpan (team_id Sosmed), trigger notifikasi "To-do baru ditugaskan" ke Cindy (`af0c411d-7d81-446c-b4cd-0cdb4cf6763c`). PASS. Semua dihapus by ID (todos 2, notifications 87).
+- RLS (rollback): Dewi -> todo Cindy ALLOWED; Dewi -> todo Alin (Marketing) BLOCKED; SPV -> todo Alin dan Cindy ALLOWED; Staff Mario -> todo Cindy (rekan) BLOCKED. PASS semua.
+- Catatan REV-005: penugasan to-do dan project per role sudah benar di UI dan RLS. Yang belum ada: project lintas divisi/multi-PIC, dan "tugas mingguan" sebagai entitas terpisah (Weekly Target = project satu PIC; tidak ada child task).

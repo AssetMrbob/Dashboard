@@ -72,3 +72,15 @@
 - Gap V3 parity (tautan ke dashboard klasik): social-v3 "Kelola metrik · Mode Klasik"; pengaturan-v3 "Buka pengaturan akun aktif"; scripts-v3/[id] "Editor existing: format, pillar, upload thumbnail, hapus" -> /kalender/<id>. Untuk "tanpa dashboard klasik", fitur Kelola metrik, pengaturan akun, serta format/pillar/thumbnail/hapus konten belum ada di V3. Catat ke REV (keputusan owner).
 - Visual tablet 768 + gelap (SPV): spv-live OK (sw 753), booking-v3 OK (sw 768), tampilan gelap konsisten. kpi-v3: documentElement.scrollWidth 991 > 768 padahal tidak ada elemen di luar container scroll (tabel min 900px ada di `s3-kpi-scroll` overflow-auto); pola sama dengan kpi-management-v3 di 375px. Belum terkonfirmasi (kemungkinan artefak emulasi pane); WAJIB cek di perangkat nyata (iPad/HP) sebelum final. Jika terbukti, perbaiki dengan `overflow-x:clip`/`contain: inline-size` pada pembungkus tabel.
 - Belum dilakukan: QC Leader review/ACC (butuh login Leader), tes upload/notifikasi push, sisa visual (mobile gelap, desktop penuh), migration equivalence recap, deploy akhir (tidak ada perubahan kode produksi sejak e3c97b2).
+- Leader QC ACC PASS+cleaned; push nyata terverifikasi. REV-005 ditambahkan. Next: Weekly Target/Project create as Leader (Dewi) lalu SPV.
+- Project Leader/SPV: PASS (multi per orang OK, Leader tim sendiri OK, SPV semua OK). Gap: project lintas divisi/multi-PIC belum ada (REV-005). Next: tugas mingguan child tasks, final wrap.
+- To-do Leader/SPV assign PASS+cleaned. Sisa: SPV UI project lintas tim (butuh login SPV), upload, visual mobile gelap/desktop, rekap migrasi.
+
+## Migration equivalence (3 Des 2026, read-only)
+Database (31 migrasi tercatat) vs repo `supabase/migrations` (30 file):
+- Sama/ekuivalen: 0001-0019, 0022 (dicatat di DB sebagai `marketing_requests`), 0023, 0024, legacy_request_history, request_completion_dates, request_received_dates, lock_request_date_triggers, v3_booking_notifications, v3_final_collaboration. Nama berbeda untuk 0013/0014/0012 (urutan versi tanggal) tetapi isinya ada.
+- Ada di DB, TIDAK di `migrations/` repo: `v4_notification_archive` (kolom notifications.archived_at) dan `v4_web_push` (creative_push_devices, creative_push_jobs). Di repo hanya sebagai `supabase/drafts/v4_*.sql`. Dampak: DB baru yang dibangun dari repo tidak punya arsip notifikasi dan web push. Rekomendasi: salin draft ke `supabase/migrations/` dengan versi 20261203064346 (archive/webpush sesuai urutan DB) agar repo = produksi.
+- Ada di repo, tidak tercatat di riwayat DB: 0020_ads_creative_snapshots, 0021_ads_creative_advertiser_filter. Tabel `ads_creative_snapshots` ada di produksi, jadi kemungkinan diterapkan manual/tanpa riwayat. Tidak ada tindakan pada data; cukup tercatat agar tidak diterapkan ganda (gunakan IF NOT EXISTS).
+Tidak ada migrasi yang saya terapkan selama QC; tidak ada perubahan skema.
+- Migrasi + advisor keamanan tercatat (07_SECURITY_AUDIT). Sisa: visual mobile gelap/desktop, upload, tes SPV UI lintas tim, final GO/NO-GO.
+- REV-006 ditambahkan (project di bawah to-do, all project tim, arsip, filter+sort deadline).

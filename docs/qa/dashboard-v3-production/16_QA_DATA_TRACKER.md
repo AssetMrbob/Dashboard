@@ -26,3 +26,10 @@ Record IDs and relationships must be logged at creation time. Cleanup may target
 | qc_items 7bf591b0-324c-4d04-85b6-76e98a0c2a67 | QA_V3_QC_20261203_SPV | DELETED |
 | notifications 7ab40b6c-ff2a-496f-ae04-be34b01b099c | trigger Pengajuan QC | DELETED |
 | take_bookings 635f70be-c655-4d1f-a7fc-106ad653f0fe | QA_V3_BOOK_20261203_SPV | DELETED |
+| qc_items 544341c5-bd62-415c-86f0-1fecb0eaec76 | QA_V3_QC_20261203_LEADER | DELETED |
+| qc_rounds 88b5d971-26ea-42c6-82fc-4c08b6f5eacc | QA | DELETED |
+| notifications 155803b2-51df-4b38-a499-e64e08f984d0, a6670a23-a90a-45c7-9273-8aa989c611a2 | QA | DELETED |
+| creative_push_jobs b71b4778-dfe2-4849-b798-90f5ae72706a | QA push | DELETED |
+| projects 911ebda4-eaa7-416f-92bb-f123e6a6ab50 | QA_V3_PROJ_20261203_LEADER | DELETED |
+| todos 02815b66-8322-44ad-a46c-2672875de34d | QA_V3_TODO_20261203_LEADER | DELETED |
+| notifications af0c411d-7d81-446c-b4cd-0cdb4cf6763c | trigger to-do ditugaskan | DELETED |
