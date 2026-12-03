@@ -23,3 +23,8 @@ No P0 or P3 defect was confirmed. Media playback failure on one QC detail remain
 - Uji RLS (rollback): anon view=DENIED 42501, anon tabel=DENIED, RPC id valid=1 baris, id acak=0, null=0, SPV (authenticated) view=125 baris.
 - Kode: `/tracking-request` — publik tanpa token melihat form lookup; dengan `?r=<uuid>` melihat hanya 1 request; akun login tetap papan penuh. request-v3 punya tombol "Salin link tracking" untuk request lama (transisi). Rollback: `supabase/rollback/20261203151300_b008_public_tracking_by_token.rollback.sql`.
 - Catatan: link lama `/tracking-request` tanpa token tidak lagi menampilkan daftar publik (disengaja).
+
+### B009 — Tema gelap tidak persisten (P3, ditemukan 3 Des 2026 malam)
+- Pengaturan > Tema tampilan > Dark hanya berlaku di halaman itu. `src/components/spv3/app-shell.tsx` menyinkronkan tema tersimpan (next-themes) hanya saat `mode=operasional` di `NODE_ENV=development`; di production tema berasal dari `?tema=gelap`.
+- Dampak: pengguna yang memilih Dark kembali ke Light saat pindah halaman atau reload. Teks bantuan di Pengaturan mengklaim tema disimpan.
+- Workaround: tambahkan `tema=gelap` pada URL. Status: FIX DITULIS di working tree (`app-shell.tsx`: tema tersimpan dipakai di semua halaman nyata, bukan hanya mode operasional dev), belum diuji/commit. Tes unit tidak bisa dijalankan dari lingkungan QA; jalankan `npm run typecheck && npm test` lalu verifikasi di browser.
