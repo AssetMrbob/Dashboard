@@ -1,5 +1,11 @@
 # Dashboard V3 QC — checkpoint
 
+## Post-merge verification — 3 Dec 23:0x WIB
+- PR #32 (REV-001..006 + B008 + migration sync) dan PR #33 (hapus penanda konflik merge, koreksi nama migration B008) merged ke `main`. Prod `2939409` (`dpl_ES5URAM9...`) READY; deployment docs-only `6e653ae` (PR #33) queued.
+- Migration: 35 versi di Supabase production = 35 file di `supabase/migrations/` (termasuk `b008_public_tracking_by_token` 20261203151300, `rev005_project_collaboration`, `rev005_project_rosters`).
+- B008 VERIFIED: `anon` tanpa SELECT pada `marketing_request_tracking`, EXECUTE pada RPC `track_marketing_request(uuid)` = true; `/tracking-request` publik = form lookup, tanpa daftar request. Nama migration di register dikoreksi ke `20261203151300`.
+- Belum: retest REV-001..006 di browser per role (butuh login), sisa QC (QC, KPI target write, forbidden-role writes), visual/responsif/security, lalu keputusan go/no-go final.
+
 ## Takeover by Claude — 3 Dec 21:2x WIB
 - Codex worktree `fix/v3-comprehensive-qc` verified clean at `f093bd6` (docs only); `origin/main` = `38d84ba` = Vercel prod `dpl_7EmE98Cg...` READY (GitHub + Vercel MCP). No unpushed code.
 - Built-in browser, SPV session, prod: B001 PASS (legend 'Hari ini (3 Des)', no 30 Nov fixture), B003 PASS (Tim Sosmed modal opens, no crash), B004 PASS for SPV team modal (live indicators; realisasi empty). Read-only; no data written.

@@ -5,9 +5,9 @@ Produksi: `e3c97b2` (PR #31), Vercel `dpl_418HFDazNx6nnJBM5TogKezMvPnt` READY. T
 **Lolos (production, data QA dihapus by ID; baseline utuh):** B001, B003, B004, B005, B006, B007 terverifikasi. CRUD dan persistensi: KPI validasi (SPV), Kalender/Script, QC (ajukan oleh SPV, ACC oleh Leader), Booking, Project dan To-do (Leader tim sendiri, SPV semua). RLS lintas role (Staff, Leader, anon) tanpa kebocoran atau tulis lintas tim; upload terisolasi per folder; push notification nyata terkirim.
 
 **Syarat sebelum GO penuh:**
-1. Putuskan B008: view `marketing_request_tracking` terbuka untuk anon (125 baris judul+PIC).
+1. Putuskan B008: view `marketing_request_tracking` terbuka untuk anon (125 baris judul+PIC). **SELESAI 3 Des 23:00 WIB:** migrasi dan kode live (prod `2939409`); anon tidak bisa SELECT view, hanya RPC by token.
 2. Aktifkan leaked password protection di Supabase Auth.
-3. Salin draft `v4_notification_archive` dan `v4_web_push` ke `supabase/migrations/` agar repo = produksi.
+3. Salin draft `v4_notification_archive` dan `v4_web_push` ke `supabase/migrations/` agar repo = produksi. **SELESAI:** ke-35 versi migration di Supabase production sama dengan nama file di repo (dicek 3 Des 23:00 WIB).
 4. Tinjau akun anggota, penugasan lintas divisi (REV-005), dan parity tanpa dashboard klasik (REV-004) sesuai keputusan owner.
 
 **Belum dilakukan / ditunda atas permintaan owner:** QA tampilan (visual, responsif, perangkat nyata; temuan sementara kpi-v3 di 768px dan kpi-management-v3 di 375px belum terkonfirmasi). Tes UI SPV untuk project lintas tim (butuh login SPV; RLS sudah PASS). Tambah akun tidak diuji (data akun dilindungi). Trend Radar dan Quick Overview Redesign tetap ditahan.
