@@ -28,7 +28,7 @@ type Props = {
 function Brand() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <BrandLogo compact className="size-9" />
+      <BrandLogo compact className="size-10" />
       <span className="leading-tight">
         <span className="block font-bold tracking-tight text-[15px]">Creative</span>
         <span className="block text-[11px] text-muted font-medium">Mr. Bob Kampung Inggris</span>

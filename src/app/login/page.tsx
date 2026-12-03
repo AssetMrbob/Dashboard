@@ -20,10 +20,10 @@ export default async function LoginPage({
       {quick && <QuickLoginBanner className="fixed top-0 inset-x-0 z-50" />}
       <div className="flex flex-1 items-center justify-center px-6 py-12 sm:py-16">
         <section className="w-full max-w-[380px]" aria-labelledby="login-heading">
-          <div className="mb-8 flex items-center gap-4">
-            <BrandLogo className="size-14 sm:size-16" />
+          <div className="mb-8 flex items-center gap-3.5">
+            <BrandLogo className="size-16 sm:size-20" />
             <div>
-              <p className="text-[15px] font-semibold tracking-tight">Creative Dashboard</p>
+              <p className="text-[16px] font-semibold tracking-tight">Creative Dashboard</p>
               <p className="mt-0.5 text-xs text-[#617078] dark:text-[#A6B0B7]">Creative Marketing</p>
             </div>
           </div>

@@ -132,7 +132,7 @@ export function AppShell({
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-9 md:hidden" /><V3NotificationBell role={role} theme={theme}/></div>}
+            {showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><V3NotificationBell role={role} theme={theme}/></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
         </div>
