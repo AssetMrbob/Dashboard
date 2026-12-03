@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flattenSpvTeamSummaries } from "@/lib/spv-team-summary";
+import { flattenSpvTeamSummaries, teamDetailMeta } from "@/lib/spv-team-summary";
 import type { SpvTeamSummary } from "@/lib/spv-live-types";
 
 describe("SPV live team summary adapter", () => {
@@ -21,5 +21,14 @@ describe("SPV live team summary adapter", () => {
     expect(result.todayDone).toBe(4);
     expect(result.stats).toEqual([]);
     expect("summary" in result).toBe(false);
+  });
+
+  it("resolves modal title and count for a live team ID absent from fixtures", () => {
+    const team = { id: "database-team-id", name: "Sosmed" };
+    expect(teamDetailMeta(team.id, {
+      teamSummaries: [{ team, members: 5 }],
+      teams: [team],
+      members: [],
+    })).toEqual({ title: "Tim Sosmed", description: "5 anggota · periode berjalan" });
   });
 });

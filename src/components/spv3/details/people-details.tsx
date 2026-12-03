@@ -60,7 +60,8 @@ export function TeamDetail({ id }: { id: string }) {
   const { open } = useDetail();
   const spv = useSpvData();
   const teamSummaries = spv?.teamSummaries ?? TEAM_SUMMARY;
-  const ts = teamSummaries.find((t) => t.team.id === id) ?? TEAM_SUMMARY.find((t) => t.team.id === id)!;
+  const ts = teamSummaries.find((t) => t.team.id === id);
+  if (!ts) return <EmptyState title="Tim tidak ditemukan" />;
   const ids = ts.stats.map((s) => s.profile.id);
   const tr = spv?.isLive
     ? spv.elapsed.map((day) => {

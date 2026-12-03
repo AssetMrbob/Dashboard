@@ -8,5 +8,5 @@
 - Identified bugs: B001 live SPV timeline fixture leak, B003 team detail crash, B004 live KPI detail fixture leak (fixed locally, browser verification pending). B002 migration version discrepancy (`20261203015944` local booking file versus `20261203021009` production history) requires environment reconciliation.
 - Verified fixes: none by browser; local code passed tests and build.
 - Blockers: a real SPV session was found in Chrome, but no other role sessions or staging target supplied. Production mutations avoided to protect operational records. Chrome later remained on the reproduced global error screen, so remaining menus were not marked as tested.
-- Last successful tests on final code: typecheck; ESLint `--quiet`; 478/478 Vitest; local RLS runner exit 0; Next.js production build 65/65 routes; `git diff --check`.
+- Last successful tests on final code: typecheck; ESLint `--quiet`; 479/479 Vitest; local RLS runner exit 0; Next.js production build 65/65 routes; `git diff --check`.
 - Next steps: reconcile migration history; obtain authorized nonproduction QA setup for five roles; run role matrix and safe CRUD readback; deploy local fixes to staging and browser retest; complete owner visual QC and release review.
