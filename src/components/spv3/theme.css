@@ -4,7 +4,7 @@
    Dipasang lewat atribut di <html data-spv3="light|dark"> supaya isi yang
    dirender lewat portal (Dialog, Select, Popover, Tooltip) ikut mendapat token.
    ===================================================================== */
-[data-spv3] {
+[data-spv3], html:not([data-spv3]) [data-spv3-boot] {
   --s3-rail-edge: 24px;
   --s3-rail-width: 62px;
   --s3-rail-gap: 24px;
@@ -43,7 +43,7 @@
   --s3-radius-sm: 14px;
   color-scheme: light;
 }
-[data-spv3="dark"] {
+[data-spv3="dark"], html.dark:not([data-spv3]) [data-spv3-boot] {
   --s3-canvas: #121416;
   --s3-card: #1d2024;
   --s3-nested: #25292e;
@@ -202,7 +202,7 @@ html[data-spv3], html[data-spv3] body {
 }
 
 /* Phase 09C — owner-approved continuous KPI column bands. */
-[data-spv3] {
+[data-spv3], html:not([data-spv3]) [data-spv3-boot] {
   --s3-kpi-target: #eaf7ee;
   --s3-kpi-auto: #f3f5f6;
   --s3-kpi-actual: #e8f7fd;
@@ -210,7 +210,7 @@ html[data-spv3], html[data-spv3] body {
   --s3-kpi-auto-head: #e7ebef;
   --s3-kpi-actual-head: #d3f0f8;
 }
-[data-spv3="dark"] {
+[data-spv3="dark"], html.dark:not([data-spv3]) [data-spv3-boot] {
   --s3-kpi-target: #183126;
   --s3-kpi-auto: #23272d;
   --s3-kpi-actual: #12313b;
