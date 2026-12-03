@@ -1,6 +1,6 @@
 # Final decision: NO-GO
 
-Latest release continuation: `cadc33d` deployed automatically and is READY as `dpl_H7jW3opk6TA4DExEPGg6YYuofM9x` on the production alias. Staff Sosmed dark navigation, actual KPI label and one detail path passed browser smoke. To-do create/edit passed database readback, and its exact QA row was cleaned. Chrome hard refresh stayed blank in the tested To-do tab. Five-role CRUD, B001/B003/B005 retest, B002 migration equivalence and owner visual/responsive QC remain open. Protected-table counts and hashes match the baseline. Verdict remains **NO-GO**.
+Latest release continuation: `cadc33d` deployed automatically and is READY as `dpl_H7jW3opk6TA4DExEPGg6YYuofM9x` on the production alias. Staff Sosmed dark navigation, actual KPI label and one detail path passed browser smoke. To-do create/edit passed database readback, and its exact QA row was cleaned. Chrome hard refresh stayed blank in one tested To-do tab; a new tab loaded correctly. B002 production migration definitions were verified and the local filename aligned with production history without replaying SQL. Five-role CRUD, B001/B003/B005 retest and owner visual/responsive QC remain open. Protected-table counts and hashes match the baseline. Verdict remains **NO-GO**.
 
 Historical findings below refer to earlier checkpoints before this deployment.
 

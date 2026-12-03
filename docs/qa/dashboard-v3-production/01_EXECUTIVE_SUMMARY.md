@@ -1,5 +1,11 @@
 # Executive summary
 
+## 3 December release continuation
+
+Commit `cadc33d` is READY in production as deployment `dpl_H7jW3opk6TA4DExEPGg6YYuofM9x`. Staff Sosmed KPI actual label and one detail path passed browser smoke; marked To-do create/edit persisted in SQL and was cleaned by exact ID. Eight protected-table hashes match baseline. B002 production booking migration definitions match local SQL and its filename now matches production history. Five-role CRUD and remaining bug retests are open; release remains NO-GO.
+
+The findings below describe the earlier baseline checkpoint.
+
 3 December follow-up: Vercel production configuration has `V3_OPERATIONAL_ENABLED=true`, and the selected KPI period is active. The “Simulasi lokal” scorecard text was unconditional; its local correction now follows actual fixture/operational/period state. This changes the interpretation of B006 from a proven closed write gate to a misleading label. KPI persistence still needs authenticated UI/database verification on deployed code.
 
 **Continuation, 3 December:** Exact production inventory and protected-data classification are recorded in `13_DATABASE_INVENTORY.md`–`17_PRE_LAUNCH_DATA_RESET_PLAN.md`. All 125 imported Marketing Requests and 45 Metricool posts remain untouched. Production Staff KPI visibly says “Simulasi lokal”; live V3 KPI writes are therefore not verified. No CRUD test was run because current accounts and trigger recipients are not isolated; active web push could contact real members. No new QA data exists. Navigation was observed, but black flicker was not captured. Existing four fixes remain unverified in a browser. The verdict remains **NO-GO**.

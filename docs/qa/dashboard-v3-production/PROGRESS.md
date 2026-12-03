@@ -2,11 +2,12 @@
 
 ## 3 December 2026 — production release continuation
 
+- B002 production migration equivalence verified read-only: all nine booking/notification function bodies match the local SQL; columns, defaults, constraints, triggers, indexes, RLS and key grants match. Local migration file renamed from `20261203015944` to production's recorded `20261203021009`. No database migration was replayed. This resolves the known production version mismatch; other environments were not inventoried.
 - GitHub `main` at `cadc33d378b9169a9569d10a66c317f5b8a1e044` triggered automatic Vercel deployment `dpl_H7jW3opk6TA4DExEPGg6YYuofM9x`. Deployment is READY and the production alias `https://creative-dashboard-creative-mrbob.vercel.app` points to it. Earlier manual Create Deployment attempts failed (`incorrect_git_source_info` and payload schema); no duplicate deployment was needed.
 - Authenticated Staff Sosmed production smoke: Daily Report → To-do retained `tema=gelap`. KPI Scorecard showed **Data aktual**, actual Cindy indicators and score 12.7; Naskah IG detail opened with actual operational contribution/evidence. This verifies the label and one B004 detail path for this role only.
 - UI To-do create/edit produced QA row `8bc3e556-c391-4b83-a589-16c7d8bec4fe` (`QA_V3_TODO_20261203_CINDY_EDIT`). Database readback confirmed the edited title. Chrome hard refresh then remained a blank grey surface; a new KPI tab loaded. Cause and refresh persistence in UI remain unverified. The exact QA row was deleted via SQL, and a second query confirmed zero matching QA rows.
 - Post-cleanup counts and ordered JSON MD5 hashes for all eight protected tables in `14_PROTECTED_DATA_REGISTER.md` exactly match the pre-change snapshot. No protected row changed.
-- B001/B003/B005, all five-role workflow matrix, other CRUD modules, visual/responsive owner QC, upload/notification, and complete B002 migration equivalence remain open. Chrome control later failed with `noWindowsAvailable`; resume authenticated browser work when control is restored. Existing automated suite was not rerun because source code is unchanged. Release verdict remains NO-GO.
+- B001/B003/B005, all five-role workflow matrix, other CRUD modules, visual/responsive owner QC, and upload/notification remain open. Chrome control intermittently failed; authenticated Staff Sosmed browser work resumed, while a separate Chrome Leader profile had no app session. Existing automated suite was not rerun because application source code is unchanged. Release verdict remains NO-GO.
 
 ## 3 December continuation — authorization update
 

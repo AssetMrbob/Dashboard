@@ -11,6 +11,7 @@
 | Staff Sosmed KPI first indicator detail | Production Chrome | PASS: actual Naskah IG contribution 0 and evidence fields opened | Browser AX |
 | Staff Sosmed To-do create and edit | Production Chrome + Supabase SQL | PARTIAL: QA row `8bc3e556-c391-4b83-a589-16c7d8bec4fe` created and edited title persisted in SQL; after hard refresh, Chrome tab remained blank, so UI refresh readback failed. Exact row cleaned and zero matching QA rows verified. | Browser AX + SQL readback/cleanup |
 | Protected data after QA cleanup | Production Supabase SQL | PASS: counts and ordered row hashes for eight protected tables match baseline | `14_PROTECTED_DATA_REGISTER.md` |
+| B002 booking migration equivalence | Production Supabase catalog vs local SQL | PASS for known production project: all nine function bodies identical; booking columns, defaults, constraints, triggers, indexes, RLS and key grants align. Local file renamed to recorded production version; no SQL replay. | Migration list and catalog, 3 Dec |
 
 Rows below are the earlier baseline and should not be repeated solely to recreate PASS evidence.
 
