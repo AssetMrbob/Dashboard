@@ -2,7 +2,7 @@
 import { useCallback,useEffect,useRef,useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell,CheckCheck,ChevronRight,RefreshCw,Trash2 } from "lucide-react";
+import { Bell,CheckCheck,ChevronRight,RefreshCw,Trash2,Archive,ArchiveRestore,Mail,ClipboardCheck,CalendarDays,ListTodo,FileText,ChartNoAxesColumn,Inbox,Video } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { notificationCategory,notificationV3Href,type NotificationCategory } from "@/lib/notifications-v3";
 import { formatTime,formatLongDate } from "@/lib/date";
@@ -11,9 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Popover,PopoverTrigger,PopoverContent } from "@/components/ui/popover";
 const CATEGORIES:NotificationCategory[]=["QC","To-do","Laporan","Request","Konten","Booking","KPI","Lainnya"];
 const columns="id,kind,title,body,link,read_at,created_at";
+type InboxItem=Notification & {archived_at?:string|null};
+type InboxTab="inbox"|"unread"|"archived";
+const categoryIcon={QC:ClipboardCheck,"To-do":ListTodo,Laporan:FileText,Request:Inbox,Konten:Video,Booking:CalendarDays,KPI:ChartNoAxesColumn,Lainnya:Bell};
+const actionLabel:Record<NotificationCategory,string>={QC:"Lihat QC","To-do":"Lihat tugas",Laporan:"Lihat laporan",Request:"Lihat request",Konten:"Lihat konten",Booking:"Lihat jadwal",KPI:"Lihat KPI",Lainnya:"Buka detail"};
 const CHANGED="mrbob:notifications-changed";
-function useNotifications(limit:number){
-  const [items,setItems]=useState<Notification[]>([]);
+function useNotifications(limit:number,tab:InboxTab="inbox"){
+  const [items,setItems]=useState<InboxItem[]>([]);
+  const [archiveAvailable,setArchiveAvailable]=useState(false);
   const [unread,setUnread]=useState<number|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
@@ -27,17 +32,31 @@ function useNotifications(limit:number){
       const auth=await db.auth.getUser();
       if(auth.error||!auth.data.user)throw new Error("session");
       const uid=auth.data.user.id;
+      let query=db.from("notifications").select(columns+",archived_at").eq("user_id",uid);
+      query=tab==="archived"?query.not("archived_at","is",null):query.is("archived_at",null);
+      if(tab==="unread")query=query.is("read_at",null);
       const [list,count]=await Promise.all([
-        db.from("notifications").select(columns).eq("user_id",uid).order("created_at",{ascending:false}).limit(limit).returns<Notification[]>(),
-        db.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",uid).is("read_at",null),
+        query.order("created_at",{ascending:false}).limit(limit).returns<InboxItem[]>(),
+        db.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",uid).is("read_at",null).is("archived_at",null)
       ]);
-      if(list.error||count.error)throw new Error("query");
-      if(active.current&&request===seq.current){setItems(list.data??[]);setUnread(count.count??0);setError("");}
+      let rows=list.data??[],total=count.count??0,archive=true;
+      if(list.error?.code==="42703"||count.error?.code==="42703"){
+        archive=false;
+        let fallback=db.from("notifications").select(columns).eq("user_id",uid);
+        if(tab==="unread")fallback=fallback.is("read_at",null);
+        const [legacy,legacyCount]=await Promise.all([
+          fallback.order("created_at",{ascending:false}).limit(limit).returns<InboxItem[]>(),
+          db.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",uid).is("read_at",null)
+        ]);
+        if(legacy.error||legacyCount.error)throw new Error("query");
+        rows=tab==="archived"?[]:legacy.data??[];total=legacyCount.count??0;
+      }else if(list.error||count.error)throw new Error("query");
+      if(active.current&&request===seq.current){setItems(rows);setUnread(total);setArchiveAvailable(archive);setError("");}
     }catch{if(active.current&&request===seq.current){setError("Notifikasi belum dapat dimuat. Coba muat ulang.");setUnread(null);setItems([]);}}
     finally{if(active.current&&request===seq.current)setLoading(false);}
-  },[limit]);
+  },[limit,tab]);
   useEffect(()=>{
-    active.current=true;void refresh();
+    active.current=true;setLoading(true);setItems([]);void refresh();
     const tick=()=>{if(document.visibilityState==="visible")void refresh();};
     const interval=window.setInterval(tick,30000);
     window.addEventListener("focus",tick);
@@ -53,7 +72,7 @@ function useNotifications(limit:number){
       const db=createClient();const auth=await db.auth.getUser();
       if(auth.error||!auth.data.user)throw new Error("session");
       let q=db.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",auth.data.user.id).is("read_at",null);
-      if(id)q=q.eq("id",id);
+      if(id)q=q.eq("id",id);else if(archiveAvailable)q=q.is("archived_at",null);
       const result=await q;
       if(result.error)throw result.error;
       ok=true;
@@ -75,22 +94,42 @@ function useNotifications(limit:number){
     }catch{if(active.current)setError("Gagal menghapus notifikasi. Coba lagi.");}
     finally{busy.current=false;if(active.current){setSaving(false);if(ok){await refresh();window.dispatchEvent(new Event(CHANGED));}}}
   }
-  return {items,unread,loading,error,saving,refresh,mark,remove};
+  async function archive(id:string,restore=false){
+    if(busy.current||!archiveAvailable)return;
+    busy.current=true;seq.current++;setSaving(true);setError("");let ok=false;
+    try{
+      const db=createClient();const auth=await db.auth.getUser();
+      if(auth.error||!auth.data.user)throw new Error("session");
+      const result=await db.from("notifications").update({archived_at:restore?null:new Date().toISOString()}).eq("user_id",auth.data.user.id).eq("id",id);
+      if(result.error)throw result.error;ok=true;
+    }catch{if(active.current)setError("Gagal memperbarui arsip. Coba lagi.");}
+    finally{busy.current=false;if(active.current){setSaving(false);if(ok){await refresh();window.dispatchEvent(new Event(CHANGED));}}}
+  }
+  return {items,unread,loading,error,saving,refresh,mark,remove,archive,archiveAvailable};
 }
-function NotificationList({items,role,theme,mark,remove,onNavigate,saving}:{items:Notification[];role:Role;theme:"light"|"dark";mark:(id:string)=>Promise<boolean>;remove:(id:string)=>Promise<void>;onNavigate?:()=>void;saving:boolean}){
+function NotificationList({items,role,theme,mark,remove,archive,archiveAvailable,onNavigate,saving}:{items:InboxItem[];role:Role;theme:"light"|"dark";mark:(id:string)=>Promise<boolean>;remove:(id:string)=>Promise<void>;archive:(id:string,restore?:boolean)=>Promise<void>;archiveAvailable:boolean;onNavigate?:()=>void;saving:boolean}){
   const router=useRouter();
-  return <ul className="divide-y divide-[var(--s3-border)]">{items.map(n=>{
+  return <ul className="space-y-2 p-3">{items.map(n=>{
     const href=notificationV3Href(n.link,role,theme);
-    const category=notificationCategory(n);
-    return <li key={n.id} className={`flex gap-3 px-3 py-3 ${!n.read_at?"bg-[var(--s3-soft)]":""}`}>
-      <span className={`mt-2 size-2 shrink-0 rounded-full ${!n.read_at?"bg-[var(--s3-brand)]":"bg-[var(--s3-border)]"}`} aria-label={n.read_at?"Dibaca":"Belum dibaca"}/>
-      <button type="button" disabled={saving} className="s3-focus min-w-0 flex-1 text-left" onClick={async()=>{if(!n.read_at&&!(await mark(n.id)))return;if(href){onNavigate?.();router.push(href);}}}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] font-semibold text-[var(--s3-action-text)]">{category}</span><span className="text-[11px] text-[var(--s3-muted)]">{formatLongDate(n.created_at)} · {formatTime(n.created_at)}</span></div>
-        <p className="mt-1 break-words text-[13px] font-semibold">{n.title}</p>
-        {n.body&&<p className="mt-1 whitespace-pre-wrap break-words text-[12px] text-[var(--s3-muted)]">{n.body}</p>}
-        {href&&<span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--s3-action-text)]">Buka modul <ChevronRight className="size-3"/></span>}
-      </button>
-      <button type="button" disabled={saving} onClick={()=>void remove(n.id)} aria-label={"Hapus notifikasi: "+n.title} title="Hapus notifikasi" className="s3-focus grid size-7 shrink-0 place-items-center rounded-lg text-[var(--s3-muted)] hover:bg-[var(--s3-bad-soft)] hover:text-[var(--s3-bad)]"><Trash2 className="size-3.5"/></button>
+    const category=notificationCategory(n),Icon=categoryIcon[category];
+    const unread=!n.read_at&&!n.archived_at;
+    return <li key={n.id} className={`rounded-xl border p-3 ${unread?"border-[var(--s3-brand-border)] bg-[var(--s3-soft)]":"border-[var(--s3-border)] bg-[var(--s3-card)]"}`}>
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-nested)] text-[var(--s3-action-text)]"><Icon className="size-4" aria-hidden/></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]"><span className="font-semibold text-[var(--s3-action-text)]">{category}</span>{unread&&<span className="size-1.5 rounded-full bg-[var(--s3-brand)]" aria-label="Belum dibaca"/>}<time dateTime={n.created_at} className="ml-auto text-[var(--s3-muted)]">{formatLongDate(n.created_at)} · {formatTime(n.created_at)}</time></div>
+          <p className="mt-1 break-words text-[13px] font-semibold leading-5">{n.title}</p>
+          {n.body&&<p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-5 text-[var(--s3-muted)]">{n.body}</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {href&&<Button type="button" size="sm" variant="secondary" disabled={saving} className="h-8 gap-1 px-2 text-xs" onClick={async()=>{if(!n.read_at&&!(await mark(n.id)))return;onNavigate?.();router.push(href);}}>{actionLabel[category]}<ChevronRight className="size-3.5" aria-hidden/></Button>}
+            <div className="ml-auto flex items-center gap-1">
+              {!n.read_at&&<button type="button" disabled={saving} title="Tandai dibaca" aria-label={"Tandai dibaca: "+n.title} onClick={()=>void mark(n.id)} className="s3-focus grid size-8 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]"><Mail className="size-4"/></button>}
+              {archiveAvailable&&<button type="button" disabled={saving} title={n.archived_at?"Kembalikan ke inbox":"Arsipkan"} aria-label={(n.archived_at?"Kembalikan: ":"Arsipkan: ")+n.title} onClick={()=>void archive(n.id,!!n.archived_at)} className="s3-focus grid size-8 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]">{n.archived_at?<ArchiveRestore className="size-4"/>:<Archive className="size-4"/>}</button>}
+              <button type="button" disabled={saving} onClick={()=>void remove(n.id)} aria-label={"Hapus notifikasi: "+n.title} title="Hapus notifikasi" className="s3-focus grid size-8 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-bad-soft)] hover:text-[var(--s3-bad)]"><Trash2 className="size-4"/></button>
+            </div>
+          </div>
+        </div>
+      </div>
     </li>;
   })}</ul>;
 }
@@ -110,23 +149,27 @@ export function V3NotificationBell({role,theme}:{role:Role;theme:"light"|"dark"}
         </div>
       </div>
       {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
-      <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} role={role} theme={theme} mark={n.mark} remove={n.remove} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
+      <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
       <Link href={"/preview-dashboard/notifications-v3"+(theme==="dark"?"?tema=gelap":"")} onClick={()=>setOpen(false)} className="block border-t border-[var(--s3-border)] p-3 text-center text-xs font-semibold text-[var(--s3-action-text)]">Lihat semua notifikasi</Link>
     </PopoverContent>
   </Popover>;
 }
 export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark"}){
-  const n=useNotifications(100);
-  const [category,setCategory]=useState("all"),[unreadOnly,setUnreadOnly]=useState(false);
-  const filtered=n.items.filter(x=>(category==="all"||notificationCategory(x)===category)&&(!unreadOnly||!x.read_at));
+  const [tab,setTab]=useState<InboxTab>("inbox");
+  const n=useNotifications(100,tab);
+  const [category,setCategory]=useState("all");
+  const filtered=n.items.filter(x=>category==="all"||notificationCategory(x)===category);
   return <section className="s3-surface min-w-0 overflow-hidden">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-1" aria-label="Tampilan notifikasi">{(["inbox","unread","archived"] as const).map(v=><button type="button" key={v} disabled={v==="archived"&&!n.archiveAvailable} aria-pressed={tab===v} onClick={()=>setTab(v)} className={`s3-focus rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40 ${tab===v?"bg-[var(--s3-soft)] text-[var(--s3-action-text)]":"text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]"}`}>{v==="inbox"?"Masuk":v==="unread"?"Belum dibaca":"Arsip"}</button>)}</div>
+      <span className="text-xs text-[var(--s3-muted)]">{n.unread??"—"} belum dibaca</span>
+    </div>
     <div className="flex flex-wrap items-center gap-3 border-b border-[var(--s3-border)] p-4">
       <label className="text-xs font-medium">Kategori <select className="s3-focus ml-2 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">Semua</option>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></label>
-      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={unreadOnly} onChange={e=>setUnreadOnly(e.target.checked)}/>Belum dibaca saja</label>
       <div className="ml-auto flex flex-wrap items-center gap-2"><Button variant="secondary" size="sm" disabled={n.saving} onClick={()=>void n.refresh()}><RefreshCw className="size-4"/>Muat ulang</Button><Button variant="secondary" size="sm" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button><Button size="sm" variant="ghost" className="text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua</Button></div>
     </div>
-    <p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">{n.unread??"—"} belum dibaca · menampilkan maksimal 100 notifikasi terbaru.</p>
+    {!n.archiveAvailable&&!n.loading&&<p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">Arsip belum aktif pada database ini.</p>}
     {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
-    {filtered.length?<NotificationList items={filtered} role={role} theme={theme} mark={n.mark} remove={n.remove} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}
+    {filtered.length?<NotificationList items={filtered} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}
   </section>;
 }
