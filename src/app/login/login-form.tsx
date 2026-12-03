@@ -3,8 +3,15 @@ import { useActionState, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from "lucide-react";
 import { login } from "./actions";
 
+async function loginWithTransition(previous: { error: string }, formData: FormData) {
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 760));
+  }
+  return login(previous, formData);
+}
+
 export function LoginForm() {
-  const [state, action, pending] = useActionState(login, { error: "" });
+  const [state, action, pending] = useActionState(loginWithTransition, { error: "" });
   const [showPassword, setShowPassword] = useState(false);
   return (
     <form action={action} className="login-form" aria-busy={pending}>
