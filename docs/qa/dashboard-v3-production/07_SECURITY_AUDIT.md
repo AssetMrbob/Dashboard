@@ -25,3 +25,10 @@ Sebagai `anon` (tanpa login), view `public.marketing_request_tracking` mengembal
 - **Leaked password protection (Supabase Auth)**: org "Creative's Org" berada di plan **Free**; fitur HaveIBeenPwned hanya tersedia di plan Pro ke atas, jadi **tidak dapat diaktifkan** sekarang. Advisor `auth_leaked_password_protection` tetap WARN. Tidak ada password anggota yang diubah. Mitigasi: password dikelola SPV lewat `admin_set_password`; aktifkan fitur ini di Dashboard Auth > Policies setelah upgrade ke Pro.
 - **B008**: anon tidak lagi punya akses view `marketing_request_tracking`; hanya RPC `track_marketing_request(uuid)`. Advisor baru: `anon_security_definer_function_executable` untuk RPC tsb = **disengaja** (satu baris per token UUID acak, kolom terbatas, tanpa daftar). Advisor `security_definer_view` (ERROR) untuk view yang sama tetap ada: view kini hanya untuk `authenticated` dan sengaja memberi papan tracking lintas-tim ke akun internal; mengubah ke security_invoker akan menyembunyikan request tim lain dari anggota non-Marketing.
 - Advisor lain tidak berubah (INFO RLS tanpa policy untuk tabel private/service-only; WARN SECURITY DEFINER terkunci untuk authenticated adalah RPC bisnis dengan guard internal).
+
+## Advisor check — 3 Des 2026 23:12 WIB (prod, setelah merge PR #32)
+- ERROR `security_definer_view` `marketing_request_tracking`: diketahui; anon tidak punya SELECT (B008 diperbaiki), authenticated tetap bisa membaca (SPV/leader: papan penuh).
+- WARN `anon_security_definer_function_executable` `track_marketing_request(uuid)`: disengaja (tracking by token; 1 baris, kolom terbatas).
+- WARN `authenticated_security_definer_function_executable` (35 fungsi): sampel yang diperiksa (`admin_delete_user`, `admin_set_password`, `ingest_ads_creative`, `plan_marketing_request`, `qc_submit`) memiliki penjaga otorisasi di dalam fungsi. Tidak ada celah yang ditemukan.
+- INFO `rls_enabled_no_policy` (4 tabel): deny-all klien, akses lewat service role; sesuai desain.
+- WARN `auth_leaked_password_protection`: nonaktif; fitur ini butuh paket Pro. Risiko diterima owner (3 Des 2026); akun dibuat/diganti oleh admin dengan minimal 8 karakter.
