@@ -1,5 +1,12 @@
 # Dashboard V3 QC — checkpoint
 
+## 3 December continuation — authorization update
+
+- Owner authorized technical release, production QA and deployment while preserving existing KPI, Social Media and all 125 imported Marketing Requests. No deployment or production mutation has occurred in this continuation.
+- Vercel project configuration lists `V3_OPERATIONAL_ENABLED=true` for production; the current KPI period (10 Nov–7 Dec) is `berjalan`. The production “Simulasi lokal” scorecard text comes from an unconditional label in `kpi-v3/preview.tsx`, not evidence that the write flag is off. Label now follows fixture/operational/period state locally; typecheck and diff check pass. Authenticated write behavior still needs browser and database verification.
+- Protected-data snapshot hashes were taken read-only before further work and recorded in `14_PROTECTED_DATA_REGISTER.md`. No protected rows changed.
+- Sequential checkpoint after label fix: 479/479 Vitest, local RLS runner (309 checks reported), lint, typecheck, production build 65/65 and diff check all passed. Production deployment and authenticated browser verification remain open.
+
 ## 3 December 2026 continuation — production inventory and KPI navigation
 
 - Production Supabase was queried read-only. Exact per-table counts, sources, foreign keys, trigger effects, buckets and cron jobs are in `13_DATABASE_INVENTORY.md` and `14_PROTECTED_DATA_REGISTER.md`. No production record was created, edited or deleted.

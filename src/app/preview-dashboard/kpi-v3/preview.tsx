@@ -220,7 +220,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
       </div>
       <Card className="w-full min-w-0 max-w-full overflow-hidden font-sans">
         <div className="flex items-center gap-3 p-4 sm:p-5"><Avatar name={user.nickname} src={fixture ? null : user.avatar_url} size={38} /><div className="min-w-0 flex-1"><h2 className="text-[14px] font-bold">{user.nickname}</h2><p className="text-[12px] text-[var(--s3-muted)]">{user.job_title}{team ? ` · ${team.name}` : ""}</p></div><span className="shrink-0 text-[12px] text-[var(--s3-muted)]">{rows.length} indikator</span></div>
-        <div className="flex items-center justify-between border-t border-[var(--s3-border)] px-4 py-3 sm:px-5"><CardTitle>KPI Scorecard</CardTitle><span className="text-[12px] text-[var(--s3-muted)]">Simulasi lokal</span></div>
+        <div className="flex items-center justify-between border-t border-[var(--s3-border)] px-4 py-3 sm:px-5"><CardTitle>KPI Scorecard</CardTitle><span className="text-[12px] text-[var(--s3-muted)]">{fixture || !operational ? "Simulasi lokal" : writable ? "Data aktual" : "Periode terkunci"}</span></div>
         {rows.length ? <div className="s3-kpi-scroll s3-focus" tabIndex={0} aria-label="Tabel KPI, geser horizontal jika diperlukan">
           <table className="s3-kpi-table s3-tnum">
             <colgroup><col /><col style={{ width: 60 }} /><col style={{ width: 75 }} /><col style={{ width: 85 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 60 }} /><col style={{ width: 118 }} /><col style={{ width: 40 }} /></colgroup>

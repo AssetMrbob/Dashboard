@@ -1,5 +1,7 @@
 # Final decision: NO-GO
 
+Latest follow-up: 479 unit tests, local RLS (309 checks reported), lint, sequential typecheck and build (65/65 pages) pass after the KPI label correction. Operational production flag is already `true`; the unconditional “Simulasi lokal” label is fixed locally. Deployment and authenticated CRUD verification are still outstanding, so NO-GO remains.
+
 3 December continuation: production data inventory is complete for current Postgres public/Auth/Storage counts, but external effects and record-level reset choices remain under review. Production KPI remains visibly simulated. No production CRUD or browser verification of the four local fixes was performed. Navigation black flicker has not been captured or resolved. See `13`–`17` for protection, QA tracking, and reset proposal. This is **not** an approved release or reset decision.
 
 The local theme-token fix passed a fixture navigation regression and 69 fixture preview checks, plus unit tests (479), lint, typecheck, local RLS and build. Authenticated route checks in the preview suite timed out without local Supabase configuration and were stopped. Production remains on the older commit; B001/B003/B004/B005/B007 are not browser verified on the fixed code. Verdict remains **NO-GO**.

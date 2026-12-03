@@ -1,5 +1,20 @@
 # Protected data register
 
+## Pre-change integrity snapshot (3 December 2026)
+
+Read-only `count(*)` and ordered row JSON MD5, for comparison after any QA/deploy. Hashes are integrity sentinels, not backups. No row values or user IDs are exposed here.
+
+| Table | Count | Snapshot MD5 |
+|---|---:|---|
+| `marketing_requests` | 125 | `d060eb390248990dcaf5e88dd82f58b0` |
+| `kpi_indicators` | 348 | `56f4a35885174fb0400271db8941b96c` |
+| `periods` | 4 | `2603a15ed20cd04fdeaef75ebe1ea31b` |
+| `kpi_realisasi` | 0 | `d41d8cd98f00b204e9800998ecf8427e` |
+| `social_posts` | 45 | `3b102041a10c54db405e7a0116098ae4` |
+| `social_daily` | 30 | `e89f0daca66e0b2a99850425c0d9722b` |
+| `social_audience` | 249 | `142905ca96b1a91b273075e5cec0c6a4` |
+| `follower_metrics` | 24 | `d4cc81c6c98f63a7a969bf2653f5bc29` |
+
 Snapshot: 3 December 2026, production read-only audit. **A** means never mutate existing rows during QC or reset. **B** means retain operational configuration. A table with mixed origins requires record-level classification.
 
 | Data | Protection | Evidence and reason |
