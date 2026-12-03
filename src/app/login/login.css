@@ -14,8 +14,11 @@
   display: grid;
   min-height: 100dvh;
   place-items: center;
-  padding: 36px 16px;
-  background: #050505;
+  padding: 36px clamp(16px, 7vw, 120px);
+  background-color: #101010;
+  background-image: url("/login-campus.png");
+  background-position: center;
+  background-size: cover;
   color: var(--login-ink);
 }
 .login-page--quick { padding-top: 72px; }
