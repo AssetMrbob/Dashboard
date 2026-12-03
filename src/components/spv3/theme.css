@@ -120,6 +120,7 @@
 .s3-shell-layout--standalone {
   padding: 0;
 }
+.s3-shell-layout.s3-shell-layout--collapsed { --s3-rail-width: 62px; }
 .s3-shell-layout > main {
   width: 100%;
   min-width: 0;

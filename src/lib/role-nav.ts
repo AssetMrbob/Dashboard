@@ -105,3 +105,28 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
 
   return { mainItems, moreItems };
 }
+
+
+/** Presentation groups for existing V3 routes. No permission changes. */
+export function getRoleNavGroups(role: Role = "super_admin", teamSlug?: string, splitSocial = false) {
+  const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, splitSocial);
+  const items = [...mainItems, ...moreItems];
+  const definitions = [
+    { id: "utama", title: "Utama", hrefs: ["/"] },
+    { id: "harian", title: "Kerja Harian", hrefs: ["/todo", "/laporan", "/laporan-harian"] },
+    { id: "target", title: "Target", hrefs: ["/target-kpi", "/target-mingguan", "/request"] },
+    { id: "konten", title: "Konten & QC", hrefs: ["/kalender", "/booking", "/naskah", "/qc"] },
+    { id: "sosmed", title: "Sosmed", hrefs: ["/performa-clean", "/performa-clean?platform=instagram", "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar"] },
+    { id: "tim", title: "Tim & Kinerja", hrefs: ["/anggota", "/validasi", "/scorecard", "/leaderboard"] },
+    { id: "bantuan", title: "Bantuan & Pengaturan", hrefs: ["/panduan", "/pengaturan"] },
+  ];
+  const groups = definitions.map(({ id, title, hrefs }) => ({
+    id, title,
+    items: hrefs.flatMap(href => items.filter(item => item.href === href)),
+  })).filter(group => group.items.length > 0);
+  const assigned = new Set(groups.flatMap(group => group.items.map(item => item.href)));
+  const remaining = items.filter(item => !assigned.has(item.href));
+  // Future routes remain visible in the scroll area even before categorization.
+  if (remaining.length) groups.push({ id: "tambahan", title: "Menu Tambahan", items: remaining });
+  return groups;
+}
