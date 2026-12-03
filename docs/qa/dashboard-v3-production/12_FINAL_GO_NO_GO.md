@@ -1,15 +1,36 @@
-# Final decision (update 3 Des 2026 23:2x WIB): CONDITIONAL GO, fungsional dan keamanan
+# Final decision (update 3 Des 2026 23:35 WIB): CONDITIONAL GO, aman dipakai 4 Des
 
-## Update pasca-merge PR #32/#33 (prod `2939409`)
-**Lolos di production (browser, tanpa data QA tersisa):** REV-001 (redirect halaman terlarang: Leader, Staff), REV-002 (kalender grid di lebar mobile), REV-003 (semua konfirmasi, dropdown, tanggal in-app), REV-004 (kelola metrik, editor konten format/hapus), REV-005/006 (project lintas tim multi-PIC, tugas mingguan, arsip, filter deadline), B008 (anon tanpa SELECT pada view, hanya RPC by token). Migration production = repo (35 versi).
+Produksi: `main` `5ae8b57` (PR #35), Vercel `dpl_GnBW1jKywLQqsTproKhHuCEZA8Hm` READY di alias produksi. Migration production = repo (35 versi).
 
-**Security advisor (3 Des 23:12 WIB):** `security_definer_view` pada `marketing_request_tracking` dan `track_marketing_request` bisa dieksekusi anon: disengaja (B008, lookup by token). 35 fungsi SECURITY DEFINER dapat dieksekusi `authenticated`: fungsi sensitif diperiksa di dalam (`admin_guard()`, `can_manage_team`, `can_manage_marketing_requests`, cek profil aktif); tidak ada temuan celah. Empat tabel RLS tanpa policy (`booking_private.slots`, `content_todo_history`, `creative_push_devices`, `creative_push_jobs`): deny-all untuk klien, diakses lewat service role. **Leaked password protection nonaktif karena butuh paket Pro: risiko diterima owner**.
+## Uji ulang akhir per role (browser, produksi `5ae8b57`)
+| Role | REV-001 | REV-002/005/006 | REV-003 | B009 tema |
+|---|---|---|---|---|
+| SPV (Bayu) | Lolos | REV-005 lolos (project lintas tim); REV-002/006 tidak diuji ulang malam ini | Lolos | n/a |
+| Leader Sosmed (Dewi) | Lolos (`spv-live` dialihkan) | Lolos (kalender grid 7 kolom, project/arsip/filter deadline) | Lolos | Lolos |
+| Leader Marketing (Ilham) | Lolos (`spv-live` dan `calendar-v3` dialihkan; kalender/performa khusus Sosmed) | Lolos | Lolos (Request Marketing 16/3/0/106) | Lolos (terang dan gelap bertahan antar halaman) |
+| Staff Sosmed (Cindy) | Lolos | Lolos | Lolos | n/a |
+| Staff Marketing (Alin) | Lolos (Leader, SPV, KPI Management dialihkan) | n/a | n/a | Lolos |
 
-**Syarat tersisa sebelum GO penuh:**
-1. ~~Aktifkan leaked password protection di Supabase Auth.~~ Tidak tersedia di paket saat ini (butuh Pro). **Risiko diterima owner (3 Des 2026).** Mitigasi: password minimal 8 karakter (sudah ada di `admin_set_password`), password dibuat/diganti admin; pertimbangkan naikkan paket atau aturan password lebih ketat sebelum buka pendaftaran publik.
-2. B009 (tema gelap tidak persisten): perbaikan ada di working tree (`app-shell.tsx`), belum diuji; jalankan `npm run typecheck && npm test && npm run build`, lalu commit.
-3. QA visual/responsif ditunda atas permintaan owner (redesign dikerjakan 4 Des); wajib diulang setelah redesign.
-4. Tinjau akun anggota dan sisa item owner (lihat daftar lama di bawah).
+Isolasi data: parameter `u` palsu di `kpi-v3` diabaikan (tetap KPI sendiri); Leader hanya melihat timnya. Data QA tidak ada yang tersisa; baseline utuh.
+
+**Tidak diuji sengaja:** upload Pillar/Thumbnail (REV-004), Kelola metrik, penulisan target KPI (data KPI dilindungi); sel kalender berisi konten (data kosong); QA responsif (ditunda sampai setelah redesign).
+
+## Keamanan
+Security advisor (3 Des 23:12 WIB) tanpa celah. Leaked password protection nonaktif karena butuh paket Pro: **risiko diterima owner**. Mitigasi: password dikelola admin, minimal 8 karakter.
+
+## Tinjauan akun anggota (baca saja, 3 Des 23:35 WIB)
+11 akun, semua aktif, email terverifikasi; role dan tim sesuai dashboard:
+- SPV: Bayu (super_admin, tanpa tim, tidak mengisi laporan harian).
+- Leader: Ilham (Marketing), Dewi (Sosmed).
+- Marketing: Ajib (Video Editor), Alin (Desain Grafis), Amar (Video Editor), Reni (Content Creator Marketing).
+- Sosmed: Cindy (Content Creator), Mario (Social Media Officer), Sulton (Video Editor), Zakki (Desain Grafis).
+**Belum pernah login: Amar, Sulton, Zakki.** Pastikan mereka menerima kredensial dan login pertama sebelum dipakai; sebelum itu laporan mereka akan tercatat "belum lapor". Tambah akun tidak diuji (data akun dilindungi).
+
+## Syarat tersisa
+1. Commit dan merge perbaikan kilatan terang pada loading (B010) lalu cek di browser mode gelap.
+2. Amar, Sulton, Zakki login pertama dan konfirmasi akses.
+3. QA visual/responsif diulang setelah redesign 4 Des.
+4. Putuskan: naikkan paket ke Pro (leaked password) atau tetap menerima risikonya.
 
 ---
 ## Keputusan sebelumnya (historis)

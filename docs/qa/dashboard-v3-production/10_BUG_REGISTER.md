@@ -28,3 +28,8 @@ No P0 or P3 defect was confirmed. Media playback failure on one QC detail remain
 - Pengaturan > Tema tampilan > Dark hanya berlaku di halaman itu. `src/components/spv3/app-shell.tsx` menyinkronkan tema tersimpan (next-themes) hanya saat `mode=operasional` di `NODE_ENV=development`; di production tema berasal dari `?tema=gelap`.
 - Dampak: pengguna yang memilih Dark kembali ke Light saat pindah halaman atau reload. Teks bantuan di Pengaturan mengklaim tema disimpan.
 - Workaround: tambahkan `tema=gelap` pada URL. Status: FIX DITULIS di working tree (`app-shell.tsx`: tema tersimpan dipakai di semua halaman nyata, bukan hanya mode operasional dev), belum diuji/commit. Tes unit tidak bisa dijalankan dari lingkungan QA; jalankan `npm run typecheck && npm test` lalu verifikasi di browser.
+
+### B010 — Kerangka loading sempat tampil terang pada mode gelap (P3)
+- Ditemukan 3 Des 23:26 WIB (Leader Marketing, produksi `5ae8b57`): setelah pindah halaman/reload, kerangka "Memuat dashboard…" tampil terang sekitar 1 detik sebelum berubah gelap.
+- Penyebab: `loading.tsx` memilih tema dari atribut `data-spv3` yang belum ada saat reload (dan dihapus saat pindah rute), sehingga selalu mulai terang.
+- Perbaikan (belum di-commit/diuji di browser): kerangka memakai `data-spv3-boot`; `theme.css` memilih token gelap lewat class `dark` di `<html>` (dipasang next-themes sebelum paint). typecheck, 483 test, dan build lolos lokal.
