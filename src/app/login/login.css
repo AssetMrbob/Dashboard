@@ -1,11 +1,11 @@
 .login-page {
   --login-brand: #13c4e9;
   --login-ink: #f2f8fb;
-  --login-muted: #afc1cb;
+  --login-muted: #e9f2f6;
   --login-border: rgb(160 201 222 / .28);
-  --login-input: rgb(11 26 39 / .82);
-  --login-panel: rgb(17 31 44 / .88);
-  --login-nested: rgb(23 43 59 / .9);
+  --login-input: rgb(11 26 39 / .48);
+  --login-panel: rgb(17 31 44 / .42);
+  --login-nested: rgb(23 43 59 / .48);
   --color-kobalt: var(--login-brand);
   --color-kobalt-soft: rgb(19 196 233 / .16);
   --surface: #142b3a;
@@ -27,12 +27,12 @@
   width: min(430px, 100%);
   overflow: hidden;
   padding: clamp(25px, 4vw, 35px);
-  border: 1px solid rgb(145 205 235 / .4);
+  border: 1px solid rgb(200 238 255 / .52);
   border-radius: 18px;
-  background: linear-gradient(155deg, rgb(29 56 75 / .88), var(--login-panel) 43%, rgb(10 22 33 / .94));
-  box-shadow: 0 28px 80px rgb(0 0 0 / .68), 0 0 32px rgb(19 196 233 / .1), inset 0 1px rgb(239 251 255 / .18);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  background: linear-gradient(155deg, rgb(29 56 75 / .38), var(--login-panel) 43%, rgb(10 22 33 / .45));
+  box-shadow: 0 24px 60px rgb(0 0 0 / .4), inset 0 1px rgb(239 251 255 / .28);
+  -webkit-backdrop-filter: blur(10px) brightness(.56) saturate(1.1);
+  backdrop-filter: blur(10px) brightness(.56) saturate(1.1);
   transition: transform 700ms cubic-bezier(.2,0,0,1), box-shadow 700ms cubic-bezier(.2,0,0,1);
 }
 .login-panel::before {
