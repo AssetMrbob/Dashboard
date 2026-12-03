@@ -18,8 +18,8 @@ import { ReportCalendar, CalendarLegend } from "./report-calendar";
 import { ReportingTimeline } from "./reporting-timeline";
 import { DisciplineComparison } from "./discipline-comparison";
 import { OptionSelect } from "./filters";
-import { AppShell } from "./app-shell";
-import { PageHeader, PreviewIndicator } from "./page-header";
+import { AppShell, DashboardHeaderNotification } from "./app-shell";
+import { PageHeader } from "./page-header";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { fadeUp, stagger } from "./motion";
@@ -28,8 +28,10 @@ import { ReportingSummaryBar } from "./reporting-summary-bar";
 
 function LiveOverview({
   data,
+  role,
 }: {
   data: SpvDashboardData;
+  role: Role;
 }) {
   const { open } = useDetail();
   const reduce = useReducedMotion();
@@ -83,7 +85,7 @@ function LiveOverview({
     <>
       <motion.main initial="hidden" animate="show" variants={stagger} className="flex min-w-0 flex-1 flex-col gap-4">
         {/* 1. Header Judul & Status Live */}
-        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(data.today, { weekday: "long", day: "numeric", month: "long" })} indicator={<PreviewIndicator>DATA AKTUAL (LIVE)</PreviewIndicator>} /></motion.div>
+        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(data.today, { weekday: "long", day: "numeric", month: "long" })} action={<DashboardHeaderNotification role={role} />} /></motion.div>
 
         {/* 2. Hero Ringkasan Laporan Hari Ini */}
         <ReportingSummaryBar
@@ -457,8 +459,8 @@ export function Spv3LiveDashboard({
             insights: data.insights,
           }}
         >
-          <AppShell role={role} teamSlug={teamSlug} activeHref="/" initialTheme={initialTheme}>
-            <LiveOverview data={data} />
+          <AppShell role={role} teamSlug={teamSlug} activeHref="/" initialTheme={initialTheme} notificationInHeader>
+            <LiveOverview data={data} role={role} />
             <DetailHost />
           </AppShell>
         </SpvDataProvider>

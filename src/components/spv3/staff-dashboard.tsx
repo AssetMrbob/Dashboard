@@ -26,7 +26,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Avatar } from "@/components/ui/avatar";
-import { AppShell } from "./app-shell";
+import { AppShell, DashboardHeaderNotification } from "./app-shell";
 import { PageHeader, PreviewIndicator } from "./page-header";
 import { MetricCard } from "./cards";
 import { CircularProgress } from "./circular-progress";
@@ -91,6 +91,7 @@ export function StaffDashboard({
   return (
     <AppShell
       dataFixture={isFixture}
+      notificationInHeader={!isFixture}
       role="member"
       teamSlug={team?.slug}
       activeHref="/preview-dashboard/staff-v3"
@@ -161,7 +162,7 @@ export function StaffDashboard({
     >
       <motion.div initial="hidden" animate="show" variants={stagger} className="flex flex-col gap-4">
         {/* 1. Header Personal Workspace */}
-        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(today, { weekday: "long", day: "numeric", month: "long" })} indicator={<PreviewIndicator>{isFixture ? "DATA CONTOH" : "DATA AKTUAL (LIVE)"}</PreviewIndicator>} action={<span className="rounded-full bg-[var(--s3-nested)] px-3 py-1 text-[12px] font-semibold text-[var(--s3-muted)]">{nowTime}</span>} /></motion.div>
+        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(today, { weekday: "long", day: "numeric", month: "long" })} indicator={isFixture ? <PreviewIndicator>DATA CONTOH</PreviewIndicator> : undefined} action={<><span className="rounded-full bg-[var(--s3-nested)] px-3 py-1 text-[12px] font-semibold text-[var(--s3-muted)]">{nowTime}</span>{!isFixture && <DashboardHeaderNotification role="member" />}</>} /></motion.div>
 
         {/* 2. Hero Action Card: Status Laporan & Pengingat Batas Jam 16:30 WIB */}
         <motion.section {...sectionAnim}>

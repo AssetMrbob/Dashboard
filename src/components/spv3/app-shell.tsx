@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Sun, Moon, Menu, X, LogOut } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { DesktopRail, getRoleNavItems, type NavItemDef } from "./desktop-rail";
+import { DesktopRail, getRoleNavItems, getRoleNavGroups, type NavItemDef } from "./desktop-rail";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import type { Role } from "@/lib/types";
 import { resolvePreviewNavigation } from "@/lib/preview-navigation";
@@ -22,6 +22,12 @@ export function useAppShellTheme() {
   return value;
 }
 
+/** Notification action for dashboard headers, sharing the shell's active theme. */
+export function DashboardHeaderNotification({ role }: { role: Role }) {
+  const { theme } = useAppShellTheme();
+  return <V3NotificationBell role={role} theme={theme} />;
+}
+
 export interface AppShellProps {
   role?: Role;
   teamSlug?: string;
@@ -32,6 +38,7 @@ export interface AppShellProps {
   isPreview?: boolean;
   focusMode?: boolean;
   dataFixture?: boolean;
+  notificationInHeader?: boolean;
 }
 
 export function AppShell({
@@ -44,6 +51,7 @@ export function AppShell({
   isPreview = true,
   focusMode = false,
   dataFixture = false,
+  notificationInHeader = false,
 }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -56,6 +64,15 @@ export function AppShell({
   React.useEffect(()=>{if(actualMode&&!searchParams.has("tema")&&(resolvedTheme==="dark"||resolvedTheme==="light"))setLocalTheme(resolvedTheme);},[actualMode,resolvedTheme,searchParams]);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [focusNavOpen, setFocusNavOpen] = React.useState(false);
+  const [railCollapsed, setRailCollapsed] = React.useState(false);
+  React.useEffect(() => {
+    try { setRailCollapsed(sessionStorage.getItem("mrbob:v3-sidebar-collapsed") === "true"); } catch { /* Default expanded. */ }
+  }, []);
+  function toggleRail() {
+    const next = !railCollapsed;
+    setRailCollapsed(next);
+    try { sessionStorage.setItem("mrbob:v3-sidebar-collapsed", String(next)); } catch { /* UI still works. */ }
+  }
 
   React.useEffect(() => {
     const root = document.documentElement;
@@ -104,11 +121,7 @@ export function AppShell({
   );
 
   const navGroups = React.useMemo(() => {
-    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, isPreview);
-    return [
-      { title: "Halaman Utama & Kinerja", items: mainItems },
-      { title: "Perencanaan & Dokumen", items: moreItems },
-    ];
+    return getRoleNavGroups(role, teamSlug, isPreview);
   }, [role, teamSlug, isPreview]);
 
   return (
@@ -119,7 +132,7 @@ export function AppShell({
       >
         {banner}
 
-        <div className={`s3-shell-layout${focusMode ? " s3-shell-layout--focus" : ""}`}>
+        <div className={`s3-shell-layout${focusMode ? " s3-shell-layout--focus" : ""}${railCollapsed ? " s3-shell-layout--collapsed" : ""}`}>
           {!focusMode && <DesktopRail
             role={role}
             teamSlug={teamSlug}
@@ -129,10 +142,12 @@ export function AppShell({
             onTheme={toggleTheme}
             onNav={handleNav}
             showLogout={showLogout}
+            collapsed={railCollapsed}
+            onToggleCollapsed={toggleRail}
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><V3NotificationBell role={role} theme={theme}/></div>}
+            {showLogout && isPreview && !notificationInHeader && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><V3NotificationBell role={role} theme={theme}/></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
         </div>
