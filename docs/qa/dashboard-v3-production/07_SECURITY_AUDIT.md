@@ -31,4 +31,4 @@ Sebagai `anon` (tanpa login), view `public.marketing_request_tracking` mengembal
 - WARN `anon_security_definer_function_executable` `track_marketing_request(uuid)`: disengaja (tracking by token; 1 baris, kolom terbatas).
 - WARN `authenticated_security_definer_function_executable` (35 fungsi): sampel yang diperiksa (`admin_delete_user`, `admin_set_password`, `ingest_ads_creative`, `plan_marketing_request`, `qc_submit`) memiliki penjaga otorisasi di dalam fungsi. Tidak ada celah yang ditemukan.
 - INFO `rls_enabled_no_policy` (4 tabel): deny-all klien, akses lewat service role; sesuai desain.
-- WARN `auth_leaked_password_protection`: nonaktif. Perlu diaktifkan manual di dashboard Supabase Auth.
+- WARN `auth_leaked_password_protection`: nonaktif; fitur ini butuh paket Pro. Risiko diterima owner (3 Des 2026); akun dibuat/diganti oleh admin dengan minimal 8 karakter.
