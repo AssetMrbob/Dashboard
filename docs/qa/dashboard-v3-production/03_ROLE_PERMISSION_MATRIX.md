@@ -5,10 +5,10 @@
 | Role | Overview | Public request | Other modules | API/RPC/RLS impersonation |
 |---|---|---|---|---|
 | Anonymous | Redirect observed | V, empty submit validation | ? | ? |
-| SPV | V, timeline bug B001 | ? | ? | ? |
+| SPV | V, timeline bug B001, team detail crash B003 | ? | Read-only views in functional matrix | ? |
 | Leader Marketing | ? | ? | ? | ? |
-| Leader Sosmed | ? | ? | ? | ? |
+| Leader Sosmed | V, timeline bug B001, insight crash B005 | ? | To-do and Target KPI selectors showed only Sosmed; Team Report Marketing tab disabled; member KPI fixture leak B004 | ? |
 | Staff Marketing | ? | ? | ? | ? |
 | Staff Sosmed | ? | ? | ? | ? |
 
-Production metadata shows RLS enabled on every inspected `public` table, but that alone does not prove role isolation. Local RLS test runner passed. Cross-team and object-ID probes require authenticated role sessions and disposable records.
+Production metadata shows RLS enabled on every inspected `public` table, but that alone does not prove role isolation. Local RLS test runner passed. The observed Leader Sosmed UI scope is only a UI check; direct URL, API, and object-ID probes remain unverified. Production mutations require disposable records or staging.
