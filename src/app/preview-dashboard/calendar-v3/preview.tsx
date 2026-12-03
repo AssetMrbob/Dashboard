@@ -73,7 +73,7 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
     <span className="block truncate font-semibold">{c.title}</span><span className="flex items-center gap-1 text-[11px] text-[var(--s3-muted)]">{c.publish_at && localTime(c.publish_at)} <Pill tone={c.content_status === "published" ? "ok" : c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill></span>
   </Link>;
   return <AppShell role={role} teamSlug={teamSlug} activeHref="/kalender" initialTheme={theme} dataFixture={fixture}>
-    <PageHeader title="Content Calendar" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : writable?"OPERASIONAL LOKAL":"PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
+    <PageHeader title="Content Calendar" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : writable?"OPERASIONAL":"PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
     {notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
     <div className="flex flex-wrap items-center gap-2">
       {PLATFORMS.map((p) => <Button key={p} variant={p === platform ? "primary" : "secondary"} size="sm" onClick={() => nav(month, p)}>{PLATFORM_LABEL[p]}</Button>)}

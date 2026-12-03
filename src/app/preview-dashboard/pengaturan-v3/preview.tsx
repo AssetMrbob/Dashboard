@@ -109,7 +109,7 @@ export function SettingsPreview({ account,userId,operational=false }: { account:
     finally{uploadBusy.current=false;setUploading(false);}
   }
   return <div className="mx-auto w-full max-w-[640px] min-w-0 space-y-3 pb-3">
-    <PageHeader title="Pengaturan" date="Preferensi dan keamanan akun" indicator={<PreviewIndicator>{operational?"OPERASIONAL LOKAL":"PRATINJAU"}</PreviewIndicator>}/>
+    <PageHeader title="Pengaturan" date="Preferensi dan keamanan akun" indicator={<PreviewIndicator>{operational?"OPERASIONAL":"PRATINJAU"}</PreviewIndicator>}/>
     <div className="flex min-w-0 flex-col gap-3">
         <section className="s3-surface min-w-0 space-y-3 p-3 sm:p-4">
           <h2 className="text-[16px] font-semibold">Profil pengguna</h2>

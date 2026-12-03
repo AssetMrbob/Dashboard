@@ -190,7 +190,7 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
     setTab("tracking");setStatus(next);setSelected(null);resetLimits();
   }
   const body=<div className="min-w-0 space-y-4">
-    <PageHeader title={publicView?"Tracking Request":"Marketing Request"} indicator={<PreviewIndicator>{writable?"OPERASIONAL LOKAL":publicView?"PREVIEW · READ ONLY":"PREVIEW · SIMULASI"}</PreviewIndicator>} action={<>
+    <PageHeader title={publicView?"Tracking Request":"Marketing Request"} indicator={<PreviewIndicator>{writable?"OPERASIONAL":publicView?"PREVIEW · READ ONLY":"PREVIEW · SIMULASI"}</PreviewIndicator>} action={<>
 
       {publicView&&<Button size="sm" variant="secondary" aria-label="Ganti tema" onClick={()=>setTheme(t=>t==="light"?"dark":"light")}>{theme==="dark"?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button>}
     </>}/>

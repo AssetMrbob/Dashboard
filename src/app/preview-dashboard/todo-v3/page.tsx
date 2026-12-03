@@ -41,7 +41,7 @@ export default async function TodoV3PreviewPage({
     <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/todo" initialTheme={isDark ? "dark" : "light"}>
         <div className="w-full min-w-0 py-5">
 
-          <div className="mb-6"><PageHeader title="To-do List" date={formatLongDate(date)} indicator={<PreviewIndicator>{operational ? "OPERASIONAL LOKAL · DATA AKTUAL" : isOwn ? "PREVIEW READ-ONLY" : `ANGGOTA: ${data.target.nickname}`}</PreviewIndicator>} action={!operational&&<>
+          <div className="mb-6"><PageHeader title="To-do List" date={formatLongDate(date)} indicator={<PreviewIndicator>{operational ? "OPERASIONAL · DATA AKTUAL" : isOwn ? "PREVIEW READ-ONLY" : `ANGGOTA: ${data.target.nickname}`}</PreviewIndicator>} action={!operational&&<>
               <div className="flex items-center gap-2">
                 {/* Dark mode toggle */}
                 <a

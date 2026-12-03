@@ -237,7 +237,7 @@ export function QcDashboardPreview({
         </div>
       )}
 
-      <PageHeader title="Quality Control" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH · BACA SAJA" : writable ? "OPERASIONAL LOKAL" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
+      <PageHeader title="Quality Control" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH · BACA SAJA" : writable ? "OPERASIONAL" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         {process.env.NODE_ENV !== "production" && !fixture && <Button variant="secondary" size="sm" asChild><Link href={`/preview-dashboard/qc-v3?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`}>Data Contoh</Link></Button>}
         <Button onClick={() => { setFormError(""); setOpen(true); }}><Plus className="size-4" /> Ajukan QC Baru</Button>
