@@ -60,6 +60,36 @@ done
 psql_local -c "grant usage on schema public to authenticated; grant all on all tables in schema public to authenticated; grant all on all sequences in schema public to authenticated;"
 psql_local -f "$ROOT/supabase/tests/rls_test.sql"
 
-# Candidate is tested only in the disposable local cluster; not a production migration.
-psql_local -f "$ROOT/supabase/drafts/v3-booking-notifications.sql"
+# Booking assertions run against the official migration already applied above.
 psql_local -f "$ROOT/supabase/tests/booking_candidate_test.sql"
+
+# Real simultaneous transactions. The first connection holds the slot while the
+# second tries to reserve the same device, using different synthetic accounts.
+cat > "$TMP/booking-a.sql" <<'SQL'
+select test.login('Mario');
+set role authenticated;
+begin;
+select public.save_take_booking(null,null,'QA','QA concurrent A',((public.today_wib()+5)::text||'T09:00:00+07:00')::timestamptz,((public.today_wib()+5)::text||'T10:00:00+07:00')::timestamptz,array['iphone-15'],array[test.uid('Mario')],'booked');
+select pg_sleep(5) /* booking_qa_hold */;
+commit;
+SQL
+cat > "$TMP/booking-b.sql" <<'SQL'
+\set VERBOSITY verbose
+select test.login('Reni');
+set role authenticated;
+select public.save_take_booking(null,null,'QA','QA concurrent B',((public.today_wib()+5)::text||'T09:30:00+07:00')::timestamptz,((public.today_wib()+5)::text||'T10:30:00+07:00')::timestamptz,array['iphone-15'],array[test.uid('Reni')],'booked');
+SQL
+psql_local -f "$TMP/booking-a.sql" > "$TMP/booking-a.log" 2>&1 &
+booking_pid=$!
+ready=0
+for attempt in $(seq 1 40); do
+  if [ "$(psql_local -At -c "select count(*) from pg_stat_activity where pid<>pg_backend_pid() and wait_event='PgSleep' and query like '%booking_qa_hold%'")" = "1" ]; then ready=1; break; fi
+  sleep 0.1
+done
+if [ "$ready" != "1" ]; then wait "$booking_pid" || true; cat "$TMP/booking-a.log"; echo "Concurrent QA did not reach the barrier" >&2; exit 1; fi
+rc=0
+psql_local -f "$TMP/booking-b.sql" > "$TMP/booking-b.log" 2>&1 || rc=$?
+wait "$booking_pid" || { cat "$TMP/booking-a.log"; exit 1; }
+if [ "$rc" = "0" ] || ! grep -q '23P01' "$TMP/booking-b.log"; then cat "$TMP/booking-b.log"; echo "Concurrent collision was not correctly rejected" >&2; exit 1; fi
+[ "$(psql_local -At -c "select count(*) from public.take_bookings where purpose like 'QA concurrent %'")" = "1" ] || { echo "Concurrent persistence check failed"; exit 1; }
+echo 'PASS: concurrent bookings — only one transaction committed; SQLSTATE 23P01 for overlapping device.'

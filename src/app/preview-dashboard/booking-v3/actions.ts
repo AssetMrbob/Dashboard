@@ -4,6 +4,7 @@ import {todoOperationalEnabled} from "@/lib/todo-operational";
 import {revalidatePath} from "next/cache";
 import {z} from "zod";
 import {BOOKING_UNITS} from "@/lib/booking-v3";
+import {bookingLocalWriteAllowed} from "@/lib/booking-local-safety";
 const input=z.object({
  id:z.string().uuid().nullable(),expected:z.string().max(80).nullable(),
  location:z.string().trim().min(1).max(120),purpose:z.string().trim().min(1).max(160),
@@ -13,6 +14,7 @@ const input=z.object({
  status:z.enum(["booked","done","cancelled"])
 }).refine(x=>Date.parse(x.end)>Date.parse(x.start)&&new Set(x.units).size===x.units.length&&new Set(x.people).size===x.people.length);
 export async function saveBooking(raw:unknown){
+ if(!bookingLocalWriteAllowed(process.env.NODE_ENV,process.env.NEXT_PUBLIC_SUPABASE_URL))return {ok:false,message:"QA lokal hanya boleh menulis ke Supabase lokal."};
  if(!todoOperationalEnabled(process.env.NODE_ENV,"operasional"))return {ok:false,message:"Mode operasional tidak aktif."};
  const parsed=input.safeParse(raw);if(!parsed.success)return {ok:false,message:"Data jadwal tidak valid."};
  const {supabase}=await getMe(),v=parsed.data;

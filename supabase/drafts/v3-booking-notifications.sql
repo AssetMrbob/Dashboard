@@ -1,5 +1,5 @@
--- Candidate migration, NOT applied to production. Generate final migration with
--- supabase migration new after isolated SQL QA; copy this reviewed SQL into it.
+-- Superseded review draft. Official release file:
+-- supabase/migrations/20261203015944_v3_booking_notifications.sql
 -- Shared booking schedule exposes only work scheduling metadata to active accounts.
 create extension if not exists btree_gist with schema extensions;
 set search_path = public, extensions, pg_catalog;

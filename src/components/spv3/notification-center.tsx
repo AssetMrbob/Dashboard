@@ -2,7 +2,7 @@
 import { useCallback,useEffect,useRef,useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell,CheckCheck,ChevronRight,RefreshCw } from "lucide-react";
+import { Bell,CheckCheck,ChevronRight,RefreshCw,Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { notificationCategory,notificationV3Href,type NotificationCategory } from "@/lib/notifications-v3";
 import { formatTime,formatLongDate } from "@/lib/date";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Popover,PopoverTrigger,PopoverContent } from "@/components/ui/popover";
 const CATEGORIES:NotificationCategory[]=["QC","To-do","Laporan","Request","Konten","Booking","KPI","Lainnya"];
 const columns="id,kind,title,body,link,read_at,created_at";
+const CHANGED="mrbob:notifications-changed";
 function useNotifications(limit:number){
   const [items,setItems]=useState<Notification[]>([]);
   const [unread,setUnread]=useState<number|null>(null);
@@ -40,8 +41,9 @@ function useNotifications(limit:number){
     const tick=()=>{if(document.visibilityState==="visible")void refresh();};
     const interval=window.setInterval(tick,30000);
     window.addEventListener("focus",tick);
+    window.addEventListener(CHANGED,tick);
     document.addEventListener("visibilitychange",tick);
-    return()=>{active.current=false;seq.current++;window.clearInterval(interval);window.removeEventListener("focus",tick);document.removeEventListener("visibilitychange",tick);};
+    return()=>{active.current=false;seq.current++;window.clearInterval(interval);window.removeEventListener("focus",tick);window.removeEventListener(CHANGED,tick);document.removeEventListener("visibilitychange",tick);};
   },[refresh]);
   async function mark(id?:string){
     if(busy.current)return false;
@@ -56,12 +58,26 @@ function useNotifications(limit:number){
       if(result.error)throw result.error;
       ok=true;
     }catch{if(active.current)setError("Gagal menandai notifikasi. Coba lagi.");}
-    finally{busy.current=false;if(active.current){setSaving(false);if(ok)await refresh();}}
+    finally{busy.current=false;if(active.current){setSaving(false);if(ok){await refresh();window.dispatchEvent(new Event(CHANGED));}}}
     return ok;
   }
-  return {items,unread,loading,error,saving,refresh,mark};
+  async function remove(id?:string){
+    if(busy.current)return;
+    const cutoff=new Date().toISOString();
+    if(!window.confirm(id?"Hapus notifikasi ini?":"Hapus semua notifikasi milik akun ini, termasuk yang belum dibaca?"))return;
+    busy.current=true;seq.current++;setSaving(true);setError("");let ok=false;
+    try{
+      const db=createClient();const auth=await db.auth.getUser();
+      if(auth.error||!auth.data.user)throw new Error("session");
+      let q=db.from("notifications").delete().eq("user_id",auth.data.user.id);
+      q=id?q.eq("id",id):q.lte("created_at",cutoff);
+      const result=await q;if(result.error)throw result.error;ok=true;
+    }catch{if(active.current)setError("Gagal menghapus notifikasi. Coba lagi.");}
+    finally{busy.current=false;if(active.current){setSaving(false);if(ok){await refresh();window.dispatchEvent(new Event(CHANGED));}}}
+  }
+  return {items,unread,loading,error,saving,refresh,mark,remove};
 }
-function NotificationList({items,role,theme,mark,onNavigate,saving}:{items:Notification[];role:Role;theme:"light"|"dark";mark:(id:string)=>Promise<boolean>;onNavigate?:()=>void;saving:boolean}){
+function NotificationList({items,role,theme,mark,remove,onNavigate,saving}:{items:Notification[];role:Role;theme:"light"|"dark";mark:(id:string)=>Promise<boolean>;remove:(id:string)=>Promise<void>;onNavigate?:()=>void;saving:boolean}){
   const router=useRouter();
   return <ul className="divide-y divide-[var(--s3-border)]">{items.map(n=>{
     const href=notificationV3Href(n.link,role,theme);
@@ -74,6 +90,7 @@ function NotificationList({items,role,theme,mark,onNavigate,saving}:{items:Notif
         {n.body&&<p className="mt-1 whitespace-pre-wrap break-words text-[12px] text-[var(--s3-muted)]">{n.body}</p>}
         {href&&<span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--s3-action-text)]">Buka modul <ChevronRight className="size-3"/></span>}
       </button>
+      <button type="button" disabled={saving} onClick={()=>void remove(n.id)} aria-label={"Hapus notifikasi: "+n.title} title="Hapus notifikasi" className="s3-focus grid size-7 shrink-0 place-items-center rounded-lg text-[var(--s3-muted)] hover:bg-[var(--s3-bad-soft)] hover:text-[var(--s3-bad)]"><Trash2 className="size-3.5"/></button>
     </li>;
   })}</ul>;
 }
@@ -86,8 +103,9 @@ export function V3NotificationBell({role,theme}:{role:Role;theme:"light"|"dark"}
     <PopoverTrigger asChild><button className="s3-focus relative grid size-10 place-items-center rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)]" aria-label={n.unread===null?"Notifikasi":`Notifikasi, ${n.unread} belum dibaca`}><Bell className="size-5"/>{!!n.unread&&<span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--s3-bad)] px-1 text-center text-[10px] font-bold text-white">{n.unread>99?"99+":n.unread}</span>}</button></PopoverTrigger>
     <PopoverContent align="end" className="w-[min(390px,92vw)] rounded-2xl border-[var(--s3-border)] bg-[var(--s3-card)] p-0 text-[var(--s3-text)] shadow-xl">
       <div className="flex items-center justify-between gap-2 border-b border-[var(--s3-border)] p-3"><div><h2 className="text-sm font-bold">Notifikasi</h2><p className="text-xs text-[var(--s3-muted)]">{n.unread===null?"—":n.unread} belum dibaca</p></div><Button size="sm" variant="ghost" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button></div>
+      <div className="flex justify-end border-b border-[var(--s3-border)] px-3 py-1"><Button size="sm" variant="ghost" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua</Button></div>
       {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
-      <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} role={role} theme={theme} mark={n.mark} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
+      <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} role={role} theme={theme} mark={n.mark} remove={n.remove} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
       <Link href={"/preview-dashboard/notifications-v3"+(theme==="dark"?"?tema=gelap":"")} onClick={()=>setOpen(false)} className="block border-t border-[var(--s3-border)] p-3 text-center text-xs font-semibold text-[var(--s3-action-text)]">Lihat semua notifikasi</Link>
     </PopoverContent>
   </Popover>;
@@ -102,8 +120,9 @@ export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={unreadOnly} onChange={e=>setUnreadOnly(e.target.checked)}/>Belum dibaca saja</label>
       <div className="ml-auto flex items-center gap-2"><Button variant="secondary" size="sm" disabled={n.saving} onClick={()=>void n.refresh()}><RefreshCw className="size-4"/>Muat ulang</Button><Button variant="secondary" size="sm" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button></div>
     </div>
+    <div className="flex justify-end px-4 pt-2"><Button size="sm" variant="ghost" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua notifikasi</Button></div>
     <p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">{n.unread??"—"} belum dibaca · menampilkan maksimal 100 notifikasi terbaru.</p>
     {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
-    {filtered.length?<NotificationList items={filtered} role={role} theme={theme} mark={n.mark} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}
+    {filtered.length?<NotificationList items={filtered} role={role} theme={theme} mark={n.mark} remove={n.remove} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}
   </section>;
 }
