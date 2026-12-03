@@ -15,6 +15,7 @@ No P0 or P3 defect was confirmed. Media playback failure on one QC detail remain
 | ID | Module | Severity | Finding | Status / evidence |
 |---|---|---|---|---|
 | B006 | KPI production parity | P1 release gap | Staff Sosmed KPI displayed current indicators but explicitly marked scorecard “Simulasi lokal”. Vercel production flag is actually `true` and current KPI period is active; the label is unconditional in the scorecard component. | FIXED and browser VERIFIED for Staff Sosmed on deployed `cadc33d`: “Data aktual”, Cindy indicators and score shown. KPI write permission/persistence remains untested. |
+<<<<<<< HEAD
 | B007 | Navigation transition | P2 investigation | Owner reports black flicker. Reporting → KPI → Reporting showed URL/title update before old content disappeared; black frame itself was not captured. Source inspection found child `AppShell` cleanup removing `data-spv3` before route loading, leaving token-based loading surfaces unset and the dark document base black. | Theme-token fix deployed; Staff dark navigation retained theme. A separate To-do hard refresh and notification in-tab navigation yielded blank grey Chrome surfaces, while fresh tabs loaded both routes. Root cause remains unconfirmed; do not claim smoothness PASS. | (retest PASS 2026-12-03)
 | B008 | Security / data exposure | P2 (keputusan owner) | View `marketing_request_tracking` (SECURITY DEFINER) dapat dibaca anon: 125 baris berisi judul request dan nama PIC. | Terbukti via role anon (3 Des). Lihat 07_SECURITY_AUDIT. | OPEN, belum diubah |
 
@@ -23,3 +24,6 @@ No P0 or P3 defect was confirmed. Media playback failure on one QC detail remain
 - Uji RLS (rollback): anon view=DENIED 42501, anon tabel=DENIED, RPC id valid=1 baris, id acak=0, null=0, SPV (authenticated) view=125 baris.
 - Kode: `/tracking-request` — publik tanpa token melihat form lookup; dengan `?r=<uuid>` melihat hanya 1 request; akun login tetap papan penuh. request-v3 punya tombol "Salin link tracking" untuk request lama (transisi). Rollback: `supabase/rollback/20261203150500_b008_public_tracking_by_token.rollback.sql`.
 - Catatan: link lama `/tracking-request` tanpa token tidak lagi menampilkan daftar publik (disengaja).
+=======
+| B007 | Navigation transition | P2 investigation | Owner reports black flicker. Reporting → KPI → Reporting showed URL/title update before old content disappeared; black frame itself was not captured. Source inspection found child `AppShell` cleanup removing `data-spv3` before route loading, leaving token-based loading surfaces unset and the dark document base black. | Theme-token fix deployed; Staff dark navigation retained theme. A separate To-do hard refresh and notification in-tab navigation yielded blank grey Chrome surfaces, while fresh tabs loaded both routes. Root cause remains unconfirmed; do not claim smoothness PASS. |
+>>>>>>> origin/main

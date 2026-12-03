@@ -20,6 +20,8 @@ Riwayat checkpoint sebelumnya (historis):
 
 Deployment checkpoint: `38d84ba3411996de5d5bae6ab72b0697133b9aef` is READY in production as `dpl_7EmE98Cg7X5ZhHtukNruZLBiLudU` with the requested alias. Application code is unchanged from `cadc33d`; this release aligns the verified B002 migration filename and QC documentation. The functional coverage gaps below still determine NO-GO.
 
+Deployment checkpoint: `38d84ba3411996de5d5bae6ab72b0697133b9aef` is READY in production as `dpl_7EmE98Cg7X5ZhHtukNruZLBiLudU` with the requested alias. Application code is unchanged from `cadc33d`; this release aligns the verified B002 migration filename and QC documentation. The functional coverage gaps below still determine NO-GO.
+
 Latest release continuation: `cadc33d` deployed automatically and is READY as `dpl_H7jW3opk6TA4DExEPGg6YYuofM9x` on the production alias. Staff Sosmed dark navigation, actual KPI label and one detail path passed browser smoke. To-do create/edit passed database readback, and its exact QA row was cleaned. Chrome hard refresh stayed blank in one tested To-do tab; a new tab loaded correctly. B002 production migration definitions were verified and the local filename aligned with production history without replaying SQL. Five-role CRUD, B001/B003/B005 retest and owner visual/responsive QC remain open. Protected-table counts and hashes match the baseline. Verdict remains **NO-GO**.
 
 Historical findings below refer to earlier checkpoints before this deployment.

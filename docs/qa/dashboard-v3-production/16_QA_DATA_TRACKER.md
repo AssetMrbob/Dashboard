@@ -7,9 +7,12 @@
 | `todos` | `8bc3e556-c391-4b83-a589-16c7d8bec4fe` | Staff Sosmed To-do create/edit | Cindy / 3 Dec 2026 13:51 UTC | none observed | none | not independently verified | undone task, no completed-output effect | Exact ID and title deleted; zero matching QA rows verified |
 
 | `todos` | `d18eb05d-bb13-46aa-9cba-f83729178ac3` | Leader Sosmed To-do CRUD | Dewi (Leader Sosmed) / 3 Dec 2026 14:26 UTC | none | none | 0 new (87 before/after) | none | Deleted via UI; 0 rows remain; todos total back to baseline 2 |
+<<<<<<< HEAD
 | `marketing_requests` | `795184a6-71ba-4842-8e4d-886e3ce3f68c` | Public Form Request (session: Leader Marketing browser) | QA_V3_Tester / 3 Dec 2026 14:37 UTC | notification `cf25c49e-79db-41e4-a76c-442bca658f4b` (trigger, 'Request baru menunggu crosscheck') | none | 1 created, deleted by exact ID; no push job | none | Request + notification deleted; counts back to 125/87; audit_log 777→779 retained (append-only, protected) |
 | `daily_reports` | `1fd20ff1-ffb0-414a-8843-2fef5411ddfc` | Staff Marketing (Alin) Daily Report | Alin / 3 Dec 2026 14:40 UTC | notifications `40159cf1-731b-4628-b8be-58b8561e0012`, `843635fc-7a55-441a-89cc-9e6f0a1372a8` ('Laporan harian masuk', to leader/SPV); push job `ae2bd8a7-f61c-4adf-9842-62a3e6b0da77` (pending, device 020ae40d…) | none | 2 created, 1 push job pending at cleanup (not observed dispatched) | marked 'Terlambat' (after 16:30); realisasi unchanged (0 rows) | Job, 2 notifications and report deleted by exact ID; counts back to 0 reports/87 notifications/audit 779 |
 | `marketing_requests` | `053fb3da-5ef0-4c6f-8c1f-32ca0b8054f3` | SPV crosscheck update (row inserted via SQL as target) | SQL insert 14:43 UTC; UI update 14:44 UTC (SPV session) | notification `23e026f2-6f24-46e9-aa6d-026464a860af` (insert trigger) | none | 1 (insert); update produced none; 0 push jobs; 0 projects | none | Request + notification deleted by exact ID; counts 125/87; audit_log 779→782 retained (append-only) |
+=======
+>>>>>>> origin/main
 
 The section below records the earlier inventory checkpoint and predates this test.
 
