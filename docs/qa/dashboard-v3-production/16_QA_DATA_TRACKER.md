@@ -34,3 +34,13 @@ Record IDs and relationships must be logged at creation time. Cleanup may target
 | projects 911ebda4-eaa7-416f-92bb-f123e6a6ab50 | QA_V3_PROJ_20261203_LEADER | DELETED |
 | todos 02815b66-8322-44ad-a46c-2672875de34d | QA_V3_TODO_20261203_LEADER | DELETED |
 | notifications af0c411d-7d81-446c-b4cd-0cdb4cf6763c | trigger to-do ditugaskan | DELETED |
+| qc_items 10e5b3d7-9e51-4672-b89c-4215ffde8b55 + qc_rounds 248d17e8-66ce-4c43-a363-2ddc5a89632f | QA_V3_QC_DEWI | DELETED |
+| notifications a7374f47-6639-4b30-afc3-01338cd83ecb (+ notifikasi keputusan QC ke Dewi) | QA | DELETED |
+| content_items cebe9fc2-4a36-4d22-8d91-dda002cefa24 | QA_V3_CONTENT_DEWI | DELETED |
+| storage konten/fc21dee2-c898-4271-950a-9d7bf0cee6a5/c0b4bf70-19e7-4420-a3ed-a606d3b86d89.webp | thumbnail uji | MASIH ADA (yatim, hapus manual di Storage) |
+| projects ed7a1dca-b090-4d2f-8f8e-c3bfaada15d8, project_tasks c3f037bc-24c6-4309-a3bf-480110de67c0 | QA Alin | DELETED |
+| kpi_indicators 2671ca09-c4ee-44cd-a6ed-51da3661527f | target diubah 2->3->2 | DIKEMBALIKAN (updated_at berubah) |
+| qc_items 2b17ad9d-83a7-4b86-ba4a-1aaeb2153163 | QA_V3_QC_ANNOT | DELETED |
+| marketing_requests 76c61444-15df-45fb-a3f2-6f23532eb33f | QA_V3_REQUEST_ILHAM | DELETED |
+| projects 59995ac3-8c98-4b02-8538-7b846633af18 | QA_V3_PROJECT_ILHAM | DELETED |
+| projects 17acc859-9f8b-46d0-bc69-ddad525d4a81 | QA_V3_PROJECT_SPV_LINTAS | DELETED |
