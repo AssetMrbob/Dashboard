@@ -31,5 +31,8 @@ export default async function ScriptPage({ params, searchParams }: { params: Pro
   const picRes=operational&&(profile.role==="super_admin"||team?.slug==="sosmed")?await supabase.rpc("sosmed_people"):{data:[],error:null};
   cekError(picRes.error,"PIC Sosmed");
   const eligiblePeople=(picRes.data??[]) as Person[];
-  return <ScriptDocumentPreview key={`${data.id}-${operational}`} operational={operational} eligiblePeople={eligiblePeople} me={profile} teamSlug={team?.slug} item={data} people={people} theme={sp.tema === "gelap" ? "dark" : "light"} />;
+  const pillarsRes=operational?await supabase.from("content_items").select("pillar").not("pillar","is",null).limit(500):{data:[],error:null};
+  const pillars=[...new Set((pillarsRes.data??[]).map(x=>x.pillar as string))].sort();
+  const canDelete=profile.role==="super_admin"||(profile.role==="leader"&&team?.slug==="sosmed");
+  return <ScriptDocumentPreview key={`${data.id}-${operational}`} pillars={pillars} canDelete={canDelete} operational={operational} eligiblePeople={eligiblePeople} me={profile} teamSlug={team?.slug} item={data} people={people} theme={sp.tema === "gelap" ? "dark" : "light"} />;
 }

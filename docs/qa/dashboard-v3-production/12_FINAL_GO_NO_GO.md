@@ -1,4 +1,24 @@
-# Final decision: NO-GO
+# Final decision (update 3 Des 2026 malam): CONDITIONAL GO, fungsional dan keamanan
+
+Produksi: `e3c97b2` (PR #31), Vercel `dpl_418HFDazNx6nnJBM5TogKezMvPnt` READY. Tidak ada perubahan kode produksi pada sesi QC ini; hanya dokumen.
+
+**Lolos (production, data QA dihapus by ID; baseline utuh):** B001, B003, B004, B005, B006, B007 terverifikasi. CRUD dan persistensi: KPI validasi (SPV), Kalender/Script, QC (ajukan oleh SPV, ACC oleh Leader), Booking, Project dan To-do (Leader tim sendiri, SPV semua). RLS lintas role (Staff, Leader, anon) tanpa kebocoran atau tulis lintas tim; upload terisolasi per folder; push notification nyata terkirim.
+
+**Syarat sebelum GO penuh:**
+1. Putuskan B008: view `marketing_request_tracking` terbuka untuk anon (125 baris judul+PIC).
+2. Aktifkan leaked password protection di Supabase Auth.
+3. Salin draft `v4_notification_archive` dan `v4_web_push` ke `supabase/migrations/` agar repo = produksi.
+4. Tinjau akun anggota, penugasan lintas divisi (REV-005), dan parity tanpa dashboard klasik (REV-004) sesuai keputusan owner.
+
+**Belum dilakukan / ditunda atas permintaan owner:** QA tampilan (visual, responsif, perangkat nyata; temuan sementara kpi-v3 di 768px dan kpi-management-v3 di 375px belum terkonfirmasi). Tes UI SPV untuk project lintas tim (butuh login SPV; RLS sudah PASS). Tambah akun tidak diuji (data akun dilindungi). Trend Radar dan Quick Overview Redesign tetap ditahan.
+
+**Revisi akhir owner** (jangan dikerjakan sebelum QC selesai): REV-001 sampai REV-006 di `11_RECOMMENDED_FIX_PLAN.md`.
+
+---
+Riwayat checkpoint sebelumnya (historis):
+
+
+Deployment checkpoint: `38d84ba3411996de5d5bae6ab72b0697133b9aef` is READY in production as `dpl_7EmE98Cg7X5ZhHtukNruZLBiLudU` with the requested alias. Application code is unchanged from `cadc33d`; this release aligns the verified B002 migration filename and QC documentation. The functional coverage gaps below still determine NO-GO.
 
 Deployment checkpoint: `38d84ba3411996de5d5bae6ab72b0697133b9aef` is READY in production as `dpl_7EmE98Cg7X5ZhHtukNruZLBiLudU` with the requested alias. Application code is unchanged from `cadc33d`; this release aligns the verified B002 migration filename and QC documentation. The functional coverage gaps below still determine NO-GO.
 

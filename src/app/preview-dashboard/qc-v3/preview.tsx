@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { mutateQcPreview } from "./actions";
 import { canOperateQc, canReviewQcItem } from "@/lib/request-qc-operational";
@@ -128,10 +129,12 @@ export function QcDashboardPreview({
     setTimeout(() => setToast(""), 6000);
   };
 
-  const kirim = (e: React.FormEvent) => {
+  const kirim = async (e: React.FormEvent) => {
     e.preventDefault();
     if(submitBusy.current)return;
-    if(writable&&!window.confirm("Kirim pengajuan QC aktual? Reviewer akan menerima notifikasi."))return;
+    if(!title.trim())return setFormError("Judul wajib diisi.");
+    if(!/^https?:\/\/\S+$/i.test(url.trim()))return setFormError("Link karya harus diawali http:// atau https://.");
+    if(writable&&!await askConfirm("Kirim pengajuan QC aktual? Reviewer akan menerima notifikasi."))return;
     setFormError("");
     submitBusy.current=true;
     start(async () => {
@@ -543,10 +546,10 @@ export function QcDashboardPreview({
       )}
 
       <Dialog open={open} onOpenChange={v=>{if(!submitBusy.current)setOpen(v)}}><DialogContent open={open} size="lg" title="Ajukan QC Konten" description={writable?"Pengajuan aktual menggunakan workflow QC existing.":"Pratinjau form existing — tidak mengirim data."} className="md:max-w-[620px]">
-        <form onSubmit={kirim} className="p-5 space-y-4 text-xs">
+        <form noValidate onSubmit={kirim} className="p-5 space-y-4 text-xs">
           <div>
             <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-title">Judul konten / proyek *</label>
-            <Input id="qc-title" required maxLength={200} className="w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input id="qc-title" maxLength={200} className="w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div>
             <span className="mb-1.5 block text-[13px] font-medium">Tipe karya *</span>
@@ -577,7 +580,7 @@ export function QcDashboardPreview({
           </div>
           <div>
             <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-link">Link karya (Google Drive / Figma / Canva) *</label>
-            <Input id="qc-link" type="url" required className="w-full" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+            <Input id="qc-link" type="text" inputMode="url" className="w-full" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
           </div>
           <div>
             <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-catatan">Catatan (opsional)</label>

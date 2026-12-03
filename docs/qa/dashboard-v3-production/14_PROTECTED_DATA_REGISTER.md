@@ -32,3 +32,19 @@ Snapshot: 3 December 2026, production read-only audit. **A** means never mutate 
 | 4 QC items and 5 rounds, 2 todos | REVIEW | Existing authorship and dependencies are not classified at record level. Protect until owner classification. |
 
 Foreign keys alone do not capture side effects: Marketing Request, To-do, KPI, QC, content, project and notification triggers may create notifications, push jobs, synced projects, audit rows or derived work. No production QA mutation should start until recipients and external effects are isolated for the selected record and role.
+
+## Baseline checksum sebelum batch final (3 Des 2026 22:15 WIB)
+Metode: `md5(string_agg(row::text,'|' order by id))` per tabel (tabel tanpa id: order by konstanta). Gunakan untuk membandingkan setelah migrasi/deploy.
+| Tabel | Baris | md5 |
+|---|---|---|
+| marketing_requests | 125 | 87c5471fa78179ba77954b215d63a356 |
+| kpi_indicators | 348 | cc971908a43fbdd56cc0503852e73857 |
+| periods | 4 | bf093f566ea567084d9411fa6687b80e |
+| kpi_realisasi | 0 | - |
+| social_posts | 45 | 026084d018e3f37fcaa84921d867fc4d |
+| social_daily | 30 | 77c67be3070560eda245354528effefb |
+| follower_metrics | 24 | 381cec374b98b845e03d8b54a1aedf54 |
+| profiles | 11 | ef17be6025dac9423499b6181e5f8939 |
+| teams | 2 | f6b093aa2d27baef643d264068eca02a |
+| ads_creative_snapshots | 2 | 2a39b4f2b348dcb1deabc551465825a9 |
+Backup/rollback: perubahan batch ini hanya skema (fungsi, view grants, tabel baru, policy); file rollback di `supabase/rollback/`. Tidak ada UPDATE/DELETE pada tabel di atas.

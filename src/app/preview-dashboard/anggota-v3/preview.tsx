@@ -1,6 +1,8 @@
 "use client";
 
+import { SelectField, MultiPick } from "@/components/spv3/select-field";
 import { useMemo, useRef, useState } from "react";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import Link from "next/link";
 import { ChevronRight, Search, ChartNoAxesCombined, ListTodo, CalendarDays, ShieldCheck, Settings } from "lucide-react";
 import type { Role,Team } from "@/lib/types";
@@ -36,28 +38,30 @@ function RouteRow({href,label,icon:Icon}:{href:string;label:string;icon:typeof L
   return <Link href={href} className="s3-focus flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-[13px] font-medium hover:bg-[var(--s3-nested)]"><Icon className="size-4 shrink-0 text-[var(--s3-muted)]"/><span className="flex-1">{label}</span><ChevronRight className="size-4 text-[var(--s3-muted)]"/></Link>;
 }
 
+const bad=(d:FormData)=>{const t=(k:string)=>String(d.get(k)??"").trim();if(!t("full_name"))return "Nama lengkap wajib diisi.";if(!t("nickname"))return "Nama panggilan wajib diisi.";if(!/^\S+@\S+\.\S+$/.test(t("email")))return "Format email belum valid.";if(String(d.get("role"))!=="super_admin"&&!t("team_id"))return "Pilih tim terlebih dahulu.";return "";};
 function NewAccountForm({teams}:{teams:Team[]}) {
   const router=useRouter();
   const [role,setRole]=useState<Role>("member");
   const [pending,setPending]=useState(false);
   const [notice,setNotice]=useState("");
   const busy=useRef(false);
-  return <form className="space-y-3" onSubmit={async e=>{
+  return <form noValidate className="space-y-3" onSubmit={async e=>{
     e.preventDefault();if(busy.current)return;
     const form=e.currentTarget;const data=new FormData(form);
-    if(!window.confirm("Buat akun baru dengan role dan tim yang dipilih?"))return;
+    const problem=bad(data);if(problem){setNotice(problem);return;}
+    if(!await askConfirm("Buat akun baru dengan role dan tim yang dipilih?"))return;
     busy.current=true;setPending(true);setNotice("");
     try{const result=await createPreviewMember(data);setNotice(result.message);if(result.ok){form.reset();setRole("member");router.refresh();}}
     catch{setNotice("Status pembuatan akun belum dapat dikonfirmasi. Muat ulang daftar sebelum mencoba lagi.");}
     finally{busy.current=false;setPending(false);}
   }}>
     <fieldset disabled={pending} className="space-y-2">
-      <label className="block text-xs">Nama lengkap<Input name="full_name" required maxLength={100}/></label>
-      <label className="block text-xs">Nama panggilan<Input name="nickname" required maxLength={40}/></label>
+      <label className="block text-xs">Nama lengkap<Input name="full_name" maxLength={100}/></label>
+      <label className="block text-xs">Nama panggilan<Input name="nickname" maxLength={40}/></label>
       <label className="block text-xs">Jabatan<Input name="job_title" maxLength={100}/></label>
-      <label className="block text-xs">Email login<Input name="email" type="email" required maxLength={254}/></label>
-      <label className="block text-xs">Role<select name="role" value={role} onChange={e=>setRole(e.target.value as Role)} className="s3-focus block h-10 w-full rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-sm">{(["member","leader","super_admin"] as Role[]).map(r=><option key={r} value={r}>{ROLE[r]}</option>)}</select></label>
-      {role==="super_admin"?<input type="hidden" name="team_id" value=""/>:<label className="block text-xs">Tim<select name="team_id" required defaultValue="" className="s3-focus block h-10 w-full rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-sm"><option value="">Pilih tim</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+      <label className="block text-xs">Email login<Input name="email" type="email" maxLength={254}/></label>
+      <label className="block text-xs">Role<SelectField name="role" value={role} onChange={v=>setRole(v as Role)} options={(["member","leader","super_admin"] as Role[]).map(r=>({value:r,label:ROLE[r]}))}/></label>
+      {role==="super_admin"?<input type="hidden" name="team_id" value=""/>:<label className="block text-xs">Tim<SelectField name="team_id" placeholder="Pilih tim" options={[{value:"",label:"Pilih tim"},...teams.map(t=>({value:t.id,label:t.name}))]}/></label>}
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="fills_daily" defaultChecked/>Wajib To-do &amp; laporan harian</label>
     </fieldset>
     <p className="text-xs text-[var(--s3-muted)]">Password awal unik dibuat otomatis. Sampaikan hanya kepada pemilik akun.</p>
@@ -83,25 +87,26 @@ function MemberAccountForm({member:m,teams}:{member:DirectoryMember;teams:Team[]
   return <div className="s3-nested space-y-3 p-3">
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="secondary" disabled={pending} onClick={()=>{setRole(m.role);setTeamId(m.teamId??"");setEditing(v=>!v);setNotice("");}}>{editing?"Batal edit":"Edit anggota"}</Button>
-      {!m.isSelf&&<Button size="sm" variant="secondary" disabled={pending||editing} onClick={()=>{if(window.confirm((m.active?"Nonaktifkan ":"Aktifkan ")+m.name+"?"))void run(()=>togglePreviewMember(m.id,!m.active,m.version!));}}>{m.active?"Nonaktifkan":"Aktifkan"}</Button>}
+      {!m.isSelf&&<Button size="sm" variant="secondary" disabled={pending||editing} onClick={async()=>{if(await askConfirm((m.active?"Nonaktifkan ":"Aktifkan ")+m.name+"?"))void run(()=>togglePreviewMember(m.id,!m.active,m.version!));}}>{m.active?"Nonaktifkan":"Aktifkan"}</Button>}
     </div>
-    {!m.isSelf&&!editing&&<Button size="sm" variant="secondary" disabled={pending||!m.version} onClick={()=>{if(m.version&&window.confirm("Reset password "+m.name+"? Password lama tidak akan berlaku."))void run(async()=>{const result=await resetPreviewMemberPassword(m.id,m.version!);return result.ok?{ok:true,message:"Password sementara (sampaikan secara privat): "+result.message}:result;});}}>Reset password</Button>}
-    {!m.isSelf&&!m.active&&!editing&&<Button size="sm" variant="secondary" disabled={pending||!m.version} onClick={()=>{if(m.version&&window.confirm("Hapus permanen akun "+m.name+"? Riwayat terkait dapat terdampak. Tindakan tidak dapat dibatalkan.")&&window.prompt("Ketik nama panggilan akun untuk konfirmasi")===m.name)void run(()=>deletePreviewMember(m.id,m.version!));}}>Hapus akun</Button>}
-    {editing&&<form className="space-y-3" onSubmit={e=>{
+    {!m.isSelf&&!editing&&<Button size="sm" variant="secondary" disabled={pending||!m.version} onClick={async()=>{if(m.version&&await askConfirm("Reset password "+m.name+"? Password lama tidak akan berlaku."))void run(async()=>{const result=await resetPreviewMemberPassword(m.id,m.version!);return result.ok?{ok:true,message:"Password sementara (sampaikan secara privat): "+result.message}:result;});}}>Reset password</Button>}
+    {!m.isSelf&&!m.active&&!editing&&<Button size="sm" variant="secondary" disabled={pending||!m.version} onClick={async()=>{if(m.version&&await askConfirm("Hapus permanen akun "+m.name+"? Riwayat terkait dapat terdampak. Tindakan tidak dapat dibatalkan.")&&window.prompt("Ketik nama panggilan akun untuk konfirmasi")===m.name)void run(()=>deletePreviewMember(m.id,m.version!));}}>Hapus akun</Button>}
+    {editing&&<form noValidate className="space-y-3" onSubmit={async e=>{
       e.preventDefault();if(busy.current||!m.version)return;
       const form=new FormData(e.currentTarget);
-      if(!window.confirm("Simpan perubahan akun "+m.name+"? Role, tim dan kewajiban laporan dapat berubah."))return;
+      const problem=bad(form);if(problem){setNotice(problem);return;}
+      if(!await askConfirm("Simpan perubahan akun "+m.name+"? Role, tim dan kewajiban laporan dapat berubah."))return;
       void run(()=>editPreviewMember(form,m.version!));
     }}>
       <input type="hidden" name="id" value={m.id}/>
       <fieldset disabled={pending} className="space-y-2">
-        <label className="block text-xs">Nama lengkap<Input name="full_name" defaultValue={m.fullName} required maxLength={100}/></label>
-        <label className="block text-xs">Nama panggilan<Input name="nickname" defaultValue={m.name} required maxLength={40}/></label>
+        <label className="block text-xs">Nama lengkap<Input name="full_name" defaultValue={m.fullName} maxLength={100}/></label>
+        <label className="block text-xs">Nama panggilan<Input name="nickname" defaultValue={m.name} maxLength={40}/></label>
         <label className="block text-xs">Jabatan<Input name="job_title" defaultValue={m.job} maxLength={100}/></label>
-        <label className="block text-xs">Email login<Input name="email" type="email" defaultValue={m.email??""} required maxLength={254}/></label>
-        <label className="block text-xs">Role<select name="role" value={role} onChange={e=>setRole(e.target.value as Role)} className="s3-focus block h-10 w-full rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-sm">{(m.isSelf?["super_admin"] as Role[]:["member","leader","super_admin"] as Role[]).map(r=><option key={r} value={r}>{ROLE[r]}</option>)}</select></label>
+        <label className="block text-xs">Email login<Input name="email" type="email" defaultValue={m.email??""} maxLength={254}/></label>
+        <label className="block text-xs">Role<SelectField name="role" value={role} onChange={v=>setRole(v as Role)} options={(m.isSelf?["super_admin"] as Role[]:["member","leader","super_admin"] as Role[]).map(r=>({value:r,label:ROLE[r]}))}/></label>
         <input type="hidden" name="team_id" value={role==="super_admin"?"":teamId}/>
-        <label className="block text-xs">Tim<select value={role==="super_admin"?"":teamId} disabled={role==="super_admin"} onChange={e=>setTeamId(e.target.value)} required={role!=="super_admin"} className="s3-focus block h-10 w-full rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-sm"><option value="">Pilih tim</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        <label className="block text-xs">Tim<SelectField value={role==="super_admin"?"":teamId} disabled={role==="super_admin"} onChange={setTeamId} placeholder="Pilih tim" options={[{value:"",label:"Pilih tim"},...teams.map(t=>({value:t.id,label:t.name}))]}/></label>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="fills_daily" defaultChecked={m.fillsDaily}/>Wajib To-do & laporan harian</label>
       </fieldset>
       <Button type="submit" size="sm" disabled={pending}>{pending?"Menyimpan…":"Simpan anggota"}</Button>

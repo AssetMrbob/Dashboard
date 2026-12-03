@@ -5,6 +5,14 @@
 - Built-in browser, SPV session, prod: B001 PASS (legend 'Hari ini (3 Des)', no 30 Nov fixture), B003 PASS (Tim Sosmed modal opens, no crash), B004 PASS for SPV team modal (live indicators; realisasi empty). Read-only; no data written.
 - Leader Sosmed, prod: B005 PASS (insight modal opens), B001 Leader PASS ('Hari ini (3 Des)'), B004 PASS (Zakki KPI tab: 10 live indicators, realisasi empty). All B001/B003/B004/B005 now browser VERIFIED on `38d84ba`.
 - Leader Sosmed To-do CRUD PASS on prod: create/update/reload/delete verified by SQL; QA row `d18eb05d-...` removed, todos back to 2, no notifications created. Built-in browser suppresses native confirm() (stubbed for delete); B007 blank refresh not reproduced in built-in browser.
+<<<<<<< HEAD
+- PR #31 merged to main `e3c97b2` (B007 skeleton theme fix + docs); production deployment `dpl_418HFD…` was BUILDING at last check; B007 retest on new deployment still pending (owner asked to defer).
+- Leader Marketing (prod): B001/B005 PASS; cross-user KPI URL isolation PASS; Marketing Request public-form create PASS, QA row+notification cleaned (see 16_QA_DATA_TRACKER).
+- Production now `e3c97b2` READY (B007 fix live; retest deferred by owner). Staff Marketing (Alin): Daily Report PASS, QA data cleaned; forbidden Leader/SPV pages denied.
+- Staff Sosmed (Cindy): cross-user KPI URL isolation PASS, kpi-management redirect, Leader/SPV denied. REV-001 (hide/redirect forbidden pages) logged in 11_RECOMMENDED_FIX_PLAN as owner's final revision note, deferred until QC done.
+- SPV: Marketing Request crosscheck update PASS (QA row cleaned). KPI config writes intentionally not tested (protected).
+=======
+>>>>>>> origin/main
 - Next: other modules per role (Daily Report, Marketing Request via Leader Marketing/Staff, QC, KPI target) one role session at a time; then visual/responsive and security checks.
 - (superseded) Next: Leader Sosmed (B005, B001 leader, B004 member KPI), then CRUD per role with QA_V3_* records. Sessions are logged in one role at a time by the owner.
 
@@ -55,3 +63,46 @@
 - Blockers: real sessions for all five roles became available in Chrome, but no staging target or disposable QA records exist. Production mutations avoided to protect operational records. Staff Sosmed and Staff Marketing Daily Report forms loaded without submission after earlier navigation delays.
 - Last successful tests on final code: typecheck; ESLint `--quiet`; 479/479 Vitest; local RLS runner exit 0; Next.js production build 65/65 routes; `git diff --check`.
 - Next steps: reconcile migration history; obtain authorized nonproduction QA setup for five roles; run role matrix and safe CRUD readback; deploy local fixes to staging and browser retest; complete owner visual QC and release review.
+- SPV KPI validate: PASS, cleaned (2026-12-03). Next: B007 skeleton retest, booking/calendar, QC module, visual/responsive.
+- Calendar/Script SPV PASS+cleaned; B007 PASS. Next: responsive/visual QC, QC module.
+- Responsive 375px (SPV, 3 Des): spv-live, leader-v3, request-v3 tanpa overflow horizontal. kpi-management-v3: innerWidth emulasi 637 vs viewport 375 (tabel min-w-640 sudah di container overflow-auto; tidak ada elemen bocor), bottom nav tidak terlihat di screenshot. Belum terkonfirmasi, kemungkinan artefak emulasi; verifikasi di perangkat nyata. Tablet/desktop & dark mode: belum.
+- REV-002 ditambahkan (kalender tetap tampil saat kosong).
+- QC create SPV PASS+cleaned. Next: booking-v3, anggota-v3, pengaturan-v3, social-v3 read checks, tablet/desktop+dark visual, RLS tests.
+- Booking SPV create PASS+cleaned. Next: anggota-v3, pengaturan-v3, social-v3, tablet/desktop+dark, RLS.
+- RLS Staff (Alin) PASS 8/8 (rollback). Next: RLS anon+Leader lintas tim, anggota/pengaturan/social read, visual tablet/desktop+dark.
+- RLS anon + Leader Sosmed PASS (no cross-team writes). Next: anggota/pengaturan/social read checks, tablet/desktop+dark, final summary.
+- Read checks SPV (3 Des): anggota-v3 (11 akun, 2 tim; Tambah akun TIDAK diuji, akun dilindungi), pengaturan-v3 (profil, tema, ganti password; tidak diubah), social-v3 (478.440 views KPI, 20 konten, followers +1.163; data Metricool tidak diubah) render normal.
+- Gap V3 parity (tautan ke dashboard klasik): social-v3 "Kelola metrik · Mode Klasik"; pengaturan-v3 "Buka pengaturan akun aktif"; scripts-v3/[id] "Editor existing: format, pillar, upload thumbnail, hapus" -> /kalender/<id>. Untuk "tanpa dashboard klasik", fitur Kelola metrik, pengaturan akun, serta format/pillar/thumbnail/hapus konten belum ada di V3. Catat ke REV (keputusan owner).
+- Visual tablet 768 + gelap (SPV): spv-live OK (sw 753), booking-v3 OK (sw 768), tampilan gelap konsisten. kpi-v3: documentElement.scrollWidth 991 > 768 padahal tidak ada elemen di luar container scroll (tabel min 900px ada di `s3-kpi-scroll` overflow-auto); pola sama dengan kpi-management-v3 di 375px. Belum terkonfirmasi (kemungkinan artefak emulasi pane); WAJIB cek di perangkat nyata (iPad/HP) sebelum final. Jika terbukti, perbaiki dengan `overflow-x:clip`/`contain: inline-size` pada pembungkus tabel.
+- Belum dilakukan: QC Leader review/ACC (butuh login Leader), tes upload/notifikasi push, sisa visual (mobile gelap, desktop penuh), migration equivalence recap, deploy akhir (tidak ada perubahan kode produksi sejak e3c97b2).
+- Leader QC ACC PASS+cleaned; push nyata terverifikasi. REV-005 ditambahkan. Next: Weekly Target/Project create as Leader (Dewi) lalu SPV.
+- Project Leader/SPV: PASS (multi per orang OK, Leader tim sendiri OK, SPV semua OK). Gap: project lintas divisi/multi-PIC belum ada (REV-005). Next: tugas mingguan child tasks, final wrap.
+- To-do Leader/SPV assign PASS+cleaned. Sisa: SPV UI project lintas tim (butuh login SPV), upload, visual mobile gelap/desktop, rekap migrasi.
+
+## Migration equivalence (3 Des 2026, read-only)
+Database (31 migrasi tercatat) vs repo `supabase/migrations` (30 file):
+- Sama/ekuivalen: 0001-0019, 0022 (dicatat di DB sebagai `marketing_requests`), 0023, 0024, legacy_request_history, request_completion_dates, request_received_dates, lock_request_date_triggers, v3_booking_notifications, v3_final_collaboration. Nama berbeda untuk 0013/0014/0012 (urutan versi tanggal) tetapi isinya ada.
+- Ada di DB, TIDAK di `migrations/` repo: `v4_notification_archive` (kolom notifications.archived_at) dan `v4_web_push` (creative_push_devices, creative_push_jobs). Di repo hanya sebagai `supabase/drafts/v4_*.sql`. Dampak: DB baru yang dibangun dari repo tidak punya arsip notifikasi dan web push. Rekomendasi: salin draft ke `supabase/migrations/` dengan versi 20261203064346 (archive/webpush sesuai urutan DB) agar repo = produksi.
+- Ada di repo, tidak tercatat di riwayat DB: 0020_ads_creative_snapshots, 0021_ads_creative_advertiser_filter. Tabel `ads_creative_snapshots` ada di produksi, jadi kemungkinan diterapkan manual/tanpa riwayat. Tidak ada tindakan pada data; cukup tercatat agar tidak diterapkan ganda (gunakan IF NOT EXISTS).
+Tidak ada migrasi yang saya terapkan selama QC; tidak ada perubahan skema.
+- Migrasi + advisor keamanan tercatat (07_SECURITY_AUDIT). Sisa: visual mobile gelap/desktop, upload, tes SPV UI lintas tim, final GO/NO-GO.
+- REV-006 ditambahkan (project di bawah to-do, all project tim, arsip, filter+sort deadline).
+- Upload/storage RLS PASS (07_SECURITY_AUDIT). Sisa: visual mobile gelap + desktop, final GO/NO-GO update.
+- 12_FINAL_GO_NO_GO diperbarui (CONDITIONAL GO fungsional/keamanan). QA tampilan ditunda atas permintaan owner.
+
+## 3 Des 2026 — Batch FINAL REVISION
+- [x] B008 DB migration applied + verified; kode tracking + tombol salin link siap (belum di-push). tsc bersih (build copy di $HOME/build, Linux).
+- Baseline checksum protected data tersimpan di 14_PROTECTED_DATA_REGISTER.md.
+- [x] Sinkron migrasi: v4_notification_archive/v4_web_push/booking/collaboration identik dengan riwayat produksi (md5 tanpa komentar) → disalin ke `supabase/migrations/` bernama `<versi produksi>_*.sql`; semua file lama di-rename ke versi produksi; 0020/0021 didaftarkan ke riwayat (versi 20261125200001/2) tanpa dijalankan ulang; `supabase/migrations/README.md` menjelaskan prosedur. Build segar dari repo di PGlite (33 file, urutan nama) sukses; skema = produksi (index 99, policy 79, trigger 63, view, constraint 277, 93 fungsi identik; beda hanya lokasi ekstensi gen_random_uuid). Skrip uji: $HOME/build/freshbuild.mjs (di sesi, tidak di repo).
+- [x] Leaked password protection: plan Free → tidak didukung, didokumentasikan (07_SECURITY_AUDIT.md).
+
+## REV-001..006 status (2026-12-03, updated)
+| ID | Status | Catatan |
+|---|---|---|
+| REV-001 hide/redirect halaman terlarang per role | DONE (kode, tsc OK; deploy+verifikasi browser PENDING) | spv-live & leader-v3 redirect via previewRoleHome |
+| REV-002 kalender grid selalu tampil (mobile) | DONE (kode, tsc OK; verifikasi browser PENDING) | grid 7 kolom + daftar hari |
+| REV-003 hapus UI native browser | DONE (kode, tsc/eslint/vitest OK; verifikasi browser PENDING) | confirm/alert → askConfirm (ConfirmHost di layout); select → SelectField/MultiPick; date/time/datetime → DateField/TimeField/DateTimeField; form QC/anggota/team-issue noValidate + error inline |
+| REV-004 paritas V3 standalone | DONE (kode; verifikasi browser PENDING) | social-v3 MetricsManager (follower, metrik konten, kecualikan KPI); link pengaturan klasik dihapus (profil/avatar/password sudah di V3); scripts-v3/[id] ContentExtras (format, pillar, thumbnail, hapus) |
+| REV-005 project multi-PIC lintas tim | DONE di DB (RLS teruji) + UI; deploy PENDING | migration 20261203152646/152917 |
+| REV-006 project di To-do, arsip, filter deadline | DONE (kode, 4 unit test); deploy PENDING | |
+| B008 tracking token | DONE di DB, deploy PENDING | |

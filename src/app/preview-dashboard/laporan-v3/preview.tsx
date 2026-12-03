@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/spv3/date-field";
 import * as React from "react";
 import { ChevronDown, Check, Circle, Send } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
@@ -101,7 +102,7 @@ function PreviewContent(props: Props) {
     <PageHeader title="Team Report" date={formatLongDate(today)} indicator={<PreviewIndicator>PREVIEW READ-ONLY</PreviewIndicator>} />
     <div className="s3-surface flex flex-wrap items-center gap-3 p-3" aria-label="Filter laporan">
       <Tabs value={teamFilter} onValueChange={(value) => { setTeamFilter(value as TeamFilter); setMemberId(null); }}><TabsList aria-label="Filter tim"><TabsTrigger value="all">Semua Tim</TabsTrigger><TabsTrigger value="sosmed" disabled={me.role !== "super_admin" && props.teamSlug !== "sosmed"}>Sosmed</TabsTrigger><TabsTrigger value="marketing" disabled={me.role !== "super_admin" && props.teamSlug !== "marketing"}>Marketing</TabsTrigger></TabsList></Tabs>
-      <label className="flex items-center gap-2 text-[12px] font-semibold text-[var(--s3-muted)]">Tanggal <Input type="date" value={date} min={dates[0]} max={today} onChange={(event) => setDate(event.target.value)} className="w-[160px]" /></label>
+      <label className="flex items-center gap-2 text-[12px] font-semibold text-[var(--s3-muted)]">Tanggal <DateField ariaLabel="Tanggal" clearable={false} value={date} min={dates[0]} max={today} onChange={(v) => v && setDate(v)} className="w-[180px]" /></label>
       {date && <Button variant="ghost" size="sm" onClick={() => setDate("")}>Semua tanggal</Button>}
       <MemberPicker value={memberId} onChange={setMemberId} membersList={teamMembers} />
     </div>

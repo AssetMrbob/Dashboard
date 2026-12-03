@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -100,7 +101,7 @@ export function AppShell({
       const href = navItem?.href;
       if (!href) return;
       const destination = isPreview ? resolvePreviewNavigation(href,{role,pathname,mode:searchParams.get("mode"),fixture:dataFixture,theme,memberId:searchParams.get("u"),teamSlug:searchParams.get("tim")??teamSlug}) : href;
-      if(!destination){window.alert("Modul ini belum tersedia dalam mode contoh. Buka dashboard aktual secara terpisah untuk melihat data asli.");return;}
+      if(!destination){void askConfirm({title:"Modul belum tersedia",message:"Modul ini belum tersedia dalam mode contoh. Buka dashboard aktual secara terpisah untuk melihat data asli.",confirmLabel:"Mengerti",cancelLabel:"Tutup"});return;}
       router.push(destination);
     },
     [isPreview, pathname, role, router, searchParams, teamSlug, theme, dataFixture]
