@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import "@/components/spv3/theme.css";
-import { getMe, isLeaderOrAdmin } from "@/lib/auth";
+import { getMe } from "@/lib/auth";
+import { previewRoleHome } from "@/lib/preview-navigation";
 import { loadSpvLiveDashboard } from "@/lib/spv-live-loader";
 import { Spv3LiveDashboard } from "@/components/spv3/spv3-live-dashboard";
-import { AlertTriangle, Lock, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -81,27 +81,8 @@ export default async function SpvLiveDashboardPage({
 
   const { supabase, profile } = authResult;
 
-  if (!isLeaderOrAdmin(profile)) {
-    return (
-      <div
-        data-spv3={initialTheme}
-        className="flex min-h-dvh flex-col items-center justify-center bg-[var(--s3-canvas)] p-4 text-[var(--s3-text)]"
-      >
-        <div className="s3-surface flex max-w-[480px] flex-col items-center gap-4 rounded-[20px] p-8 text-center">
-          <div className="grid size-12 place-items-center rounded-xl bg-[var(--s3-bad-soft)] text-[var(--s3-bad)]">
-            <Lock className="size-6" aria-hidden />
-          </div>
-          <h2 className="text-[18px] font-bold">Akses Terbatas (Leader / Super Admin Saja)</h2>
-          <p className="text-[13px] text-[var(--s3-muted)]">
-            Akun Anda ({profile.nickname}) tidak memiliki izin akses ke Dashboard SPV Tim.
-          </p>
-          <Button variant="secondary" asChild>
-            <Link href="/preview-dashboard/staff-v3?mode=live">Kembali ke Dashboard Staff</Link>
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  // REV-001: halaman SPV tidak diberikan ke role lain; alihkan ke dashboard role sendiri (RLS tetap menolak di sisi server).
+  if (profile.role !== "super_admin") redirect(previewRoleHome(profile.role));
 
   // 3. Muat Data Aktual Melalui Loader
   const result = await loadSpvLiveDashboard(supabase, profile);

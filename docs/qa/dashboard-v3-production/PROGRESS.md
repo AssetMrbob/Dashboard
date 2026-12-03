@@ -86,3 +86,20 @@ Tidak ada migrasi yang saya terapkan selama QC; tidak ada perubahan skema.
 - REV-006 ditambahkan (project di bawah to-do, all project tim, arsip, filter+sort deadline).
 - Upload/storage RLS PASS (07_SECURITY_AUDIT). Sisa: visual mobile gelap + desktop, final GO/NO-GO update.
 - 12_FINAL_GO_NO_GO diperbarui (CONDITIONAL GO fungsional/keamanan). QA tampilan ditunda atas permintaan owner.
+
+## 3 Des 2026 — Batch FINAL REVISION
+- [x] B008 DB migration applied + verified; kode tracking + tombol salin link siap (belum di-push). tsc bersih (build copy di $HOME/build, Linux).
+- Baseline checksum protected data tersimpan di 14_PROTECTED_DATA_REGISTER.md.
+- [x] Sinkron migrasi: v4_notification_archive/v4_web_push/booking/collaboration identik dengan riwayat produksi (md5 tanpa komentar) → disalin ke `supabase/migrations/` bernama `<versi produksi>_*.sql`; semua file lama di-rename ke versi produksi; 0020/0021 didaftarkan ke riwayat (versi 20261125200001/2) tanpa dijalankan ulang; `supabase/migrations/README.md` menjelaskan prosedur. Build segar dari repo di PGlite (33 file, urutan nama) sukses; skema = produksi (index 99, policy 79, trigger 63, view, constraint 277, 93 fungsi identik; beda hanya lokasi ekstensi gen_random_uuid). Skrip uji: $HOME/build/freshbuild.mjs (di sesi, tidak di repo).
+- [x] Leaked password protection: plan Free → tidak didukung, didokumentasikan (07_SECURITY_AUDIT.md).
+
+## REV-001..006 status (2026-12-03, updated)
+| ID | Status | Catatan |
+|---|---|---|
+| REV-001 hide/redirect halaman terlarang per role | DONE (kode, tsc OK; deploy+verifikasi browser PENDING) | spv-live & leader-v3 redirect via previewRoleHome |
+| REV-002 kalender grid selalu tampil (mobile) | DONE (kode, tsc OK; verifikasi browser PENDING) | grid 7 kolom + daftar hari |
+| REV-003 hapus UI native browser | DONE (kode, tsc/eslint/vitest OK; verifikasi browser PENDING) | confirm/alert → askConfirm (ConfirmHost di layout); select → SelectField/MultiPick; date/time/datetime → DateField/TimeField/DateTimeField; form QC/anggota/team-issue noValidate + error inline |
+| REV-004 paritas V3 standalone | DONE (kode; verifikasi browser PENDING) | social-v3 MetricsManager (follower, metrik konten, kecualikan KPI); link pengaturan klasik dihapus (profil/avatar/password sudah di V3); scripts-v3/[id] ContentExtras (format, pillar, thumbnail, hapus) |
+| REV-005 project multi-PIC lintas tim | DONE di DB (RLS teruji) + UI; deploy PENDING | migration 20261203152646/152917 |
+| REV-006 project di To-do, arsip, filter deadline | DONE (kode, 4 unit test); deploy PENDING | |
+| B008 tracking token | DONE di DB, deploy PENDING | |

@@ -7,6 +7,7 @@
  *
  * Operational writes require explicit opt-in; fixture and default preview are read-only.
  */
+import { TimeField } from "@/components/spv3/time-field";
 import {
   Fragment,
   useEffect,
@@ -18,6 +19,8 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
+import { DateField } from "@/components/spv3/date-field";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import {
   Plus,
   Check,
@@ -400,24 +403,7 @@ function DateNav({
           />
           Besok
         </button>
-        <label className={cn(tabCls(tab === "other"), "relative cursor-pointer")}>
-          <CalendarRange
-            className={cn(
-              "size-4",
-              tab === "other" ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"
-            )}
-          />
-          {tab === "other"
-            ? formatDate(date, { weekday: "short", day: "numeric", month: "short" })
-            : "Tanggal Lain"}
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => e.target.value && onGo(e.target.value)}
-            className="absolute inset-0 opacity-0 cursor-pointer"
-            aria-label="Pilih tanggal"
-          />
-        </label>
+        <DateField value={date} onChange={(v) => v && onGo(v)} clearable={false} ariaLabel="Pilih tanggal" placeholder={tab === "other" ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "Tanggal Lain"} className="w-44" />
       </div>
 
       {/* Archive button */}
@@ -604,7 +590,7 @@ export function TodoV3Board({
     finally { busyRef.current = false; }
   }
   async function remove(id: string) {
-    if (!canEdit || !todosRef.current.some(t => t.id === id && t.user_id === target.id) || !window.confirm("Hapus to-do ini?")) return;
+    if (!canEdit || !todosRef.current.some(t => t.id === id && t.user_id === target.id) || !await askConfirm("Hapus to-do ini?")) return;
     if (!beginWrite(canEdit)) return;
     try {
       const { data, error } = await createClient().from("todos").delete().eq("id", id).eq("user_id", target.id).eq("date", date).select("id");
@@ -1078,14 +1064,7 @@ function DesktopRow({
 
         {/* Jam */}
         <td className="px-0.5">
-          <input
-            type="time"
-            disabled={!canEdit}
-            value={t.start_time?.slice(0, 5) ?? ""}
-            aria-label={`Jam: ${t.title}`}
-            onChange={(e) => onPatch({ start_time: e.target.value || null })}
-            className={cn(ghostCell, "s3-tnum")}
-          />
+          <TimeField disabled={!canEdit} value={t.start_time?.slice(0, 5) ?? ""} ariaLabel={`Jam: ${t.title}`} onChange={(v) => onPatch({ start_time: v || null })} />
         </td>
 
         {/* Kategori */}
@@ -1197,14 +1176,7 @@ function DesktopRow({
 
         {/* Deadline */}
         <td className="px-0.5">
-          <input
-            type="date"
-            disabled={!canEdit}
-            value={t.deadline ?? ""}
-            aria-label={`Deadline: ${t.title}`}
-            onChange={(e) => onPatch({ deadline: e.target.value || null })}
-            className={cn(ghostCell, "s3-tnum", deadlineTone(t, today))}
-          />
+          <DateField disabled={!canEdit} value={t.deadline ?? ""} ariaLabel={`Deadline: ${t.title}`} onChange={(v) => onPatch({ deadline: v || null })} className={cn("min-w-[140px]", deadlineTone(t, today))} />
         </td>
 
         {/* Aksi */}
@@ -1388,28 +1360,13 @@ function MobileCard({
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
                   Jam
                 </label>
-                <input
-                  type="time"
-                  className="w-full h-10 px-3 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm s3-tnum"
-                  disabled={!canEdit}
-                  value={t.start_time?.slice(0, 5) ?? ""}
-                  onChange={(e) => onPatch({ start_time: e.target.value || null })}
-                />
+                <TimeField disabled={!canEdit} value={t.start_time?.slice(0, 5) ?? ""} ariaLabel="Jam" onChange={(v) => onPatch({ start_time: v || null })} />
               </div>
               <div>
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
                   Deadline
                 </label>
-                <input
-                  type="date"
-                  className={cn(
-                    "w-full h-10 px-3 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm s3-tnum",
-                    deadlineTone(t, today)
-                  )}
-                  disabled={!canEdit}
-                  value={t.deadline ?? ""}
-                  onChange={(e) => onPatch({ deadline: e.target.value || null })}
-                />
+                <DateField disabled={!canEdit} value={t.deadline ?? ""} ariaLabel="Deadline" onChange={(v) => onPatch({ deadline: v || null })} className={cn("w-full", deadlineTone(t, today))} />
               </div>
               <div>
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">

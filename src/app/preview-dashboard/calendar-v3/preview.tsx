@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { addDays, formatDate } from "@/lib/date";
 import { TEMPLATES, CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, stage, type ContentItem, type Person, type Platform } from "@/lib/content";
 import type { Role } from "@/lib/types";
+import { useConfirm } from "@/components/spv3/confirm-dialog";
 
 const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
 const DAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
@@ -28,12 +29,14 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
   const router = useRouter();
   const writable=canOperateContent(operational,fixture,teamSlug,role);
   const busy=useRef(false);
+  const [confirm,confirmDialog]=useConfirm();
   const [creating,setCreating]=useState(false);
   const [notice,setNotice]=useState("");
   const suffix=(fixture?"mode=fixture":writable?"mode=operasional":"")+(theme==="dark"?`${fixture||writable?"&":""}tema=gelap`:"");
   async function createContent(){
     const template=TEMPLATES.find(t=>t.platform===platform);
-    if(!writable||!template||busy.current||!window.confirm("Buat konten baru tanpa jadwal?"))return;
+    if(!writable||!template||busy.current)return;
+    if(!(await confirm({title:"Buat konten baru tanpa jadwal?",message:"Konten kosong akan dibuat tanpa tanggal tayang.",confirmLabel:"Buat konten"})))return;
     busy.current=true;setCreating(true);setNotice("");
     try{
       const result=await createClient().from("content_items").insert({platform:template.platform,format:template.format,template:template.key,content:template.blocks,publish_at:null,title:"Tanpa judul"}).select("id").single();
@@ -86,10 +89,15 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
         <div className="ml-auto flex gap-1"><Button size="sm" variant={view === "kalender" ? "primary" : "secondary"} onClick={() => setView("kalender")}><CalendarDays className="size-4" /> Kalender</Button><Button size="sm" variant={view === "tabel" ? "primary" : "secondary"} onClick={() => setView("tabel")}><Table2 className="size-4" /> Tabel</Button></div>
       </div>
       {view === "kalender" ? <>
-        <div className="space-y-3 md:hidden">{days.filter((d) => d.startsWith(month) && filteredScheduled.some((c) => c.publish_at && localDate(c.publish_at) === d)).map((d) => <div key={d} className="s3-nested p-3"><strong className="text-[13px]">{formatDate(d, { weekday: "long", day: "numeric", month: "short" })}</strong><div className="mt-2 space-y-1">{filteredScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).map(item)}</div></div>)}{filteredScheduled.length === 0 && <p className="text-[13px] text-[var(--s3-muted)]">Belum ada konten terjadwal untuk filter ini.</p>}</div>
+        <div className="space-y-3 md:hidden">
+          <div role="grid" aria-label="Kalender bulan" className="grid grid-cols-7 overflow-hidden rounded-xl border border-[var(--s3-border)]">{DAYS.map((d) => <div key={d} className="border-b border-[var(--s3-border)] p-1 text-center text-[11px] font-semibold text-[var(--s3-muted)]">{d}</div>)}{days.map((d) => { const n = filteredScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).length; return <div key={d} className={`flex min-h-12 flex-col items-center gap-0.5 border-b border-r border-[var(--s3-border)] p-1 ${d.startsWith(month) ? "" : "bg-[var(--s3-nested)] opacity-60"}`}><span className={`inline-grid size-6 place-items-center text-[12px] ${d === today ? "rounded-full bg-[var(--s3-action)] font-bold text-[var(--s3-on-action)]" : ""}`}>{Number(d.slice(8))}</span>{n > 0 && <span className="rounded-full bg-[var(--s3-soft)] px-1.5 text-[10px] font-bold text-[var(--s3-action-text)]">{n}</span>}</div>; })}</div>
+          {days.filter((d) => d.startsWith(month) && filteredScheduled.some((c) => c.publish_at && localDate(c.publish_at) === d)).map((d) => <div key={d} className="s3-nested p-3"><strong className="text-[13px]">{formatDate(d, { weekday: "long", day: "numeric", month: "short" })}</strong><div className="mt-2 space-y-1">{filteredScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).map(item)}</div></div>)}
+          {filteredScheduled.length === 0 && <p className="text-[12px] text-[var(--s3-muted)]">Belum ada konten terjadwal untuk filter ini.</p>}
+        </div>
         <div className="hidden overflow-x-auto md:block"><div className="grid min-w-[700px] grid-cols-7 border-b border-[var(--s3-border)]">{DAYS.map((d) => <div key={d} className="p-2 text-[12px] font-semibold text-[var(--s3-muted)]">{d}</div>)}</div><div className="grid min-w-[700px] grid-cols-7">{days.map((d) => <div key={d} className={`min-h-32 space-y-1 border-b border-r border-[var(--s3-border)] p-1.5 ${d.startsWith(month) ? "" : "bg-[var(--s3-nested)]"}`}><span className={`inline-grid size-6 place-items-center text-[12px] ${d === today ? "rounded-full bg-[var(--s3-action)] font-bold text-[var(--s3-on-action)]" : ""}`}>{Number(d.slice(8))}</span>{gridScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).map(item)}</div>)}</div></div>
       </> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-[12px]"><thead className="border-b border-[var(--s3-border)] text-[var(--s3-muted)]"><tr><th className="p-2"><button onClick={() => setSort("title")}>Judul ↕</button></th><th className="p-2"><button onClick={() => setSort("date")}>Publish ↕</button></th><th className="p-2">Format</th><th className="p-2">PIC</th><th className="p-2">Pillar</th><th className="p-2">Naskah</th><th className="p-2">Produksi</th><th className="p-2">Thumbnail</th><th className="p-2">Konten</th><th className="p-2">Link</th></tr></thead><tbody>{[...filtered].sort((a,b) => sort === "title" ? a.title.localeCompare(b.title) : (a.publish_at ?? "9").localeCompare(b.publish_at ?? "9")).map((c) => <tr key={c.id} className="border-b border-[var(--s3-border)]"><td className="p-2 font-semibold"><Link href={link(c)}>{c.title}</Link></td><td className="p-2">{c.publish_at ? `${localDate(c.publish_at)} ${localTime(c.publish_at)}` : "Belum"}</td><td className="p-2">{c.format ? FORMAT_LABEL[c.format] : "—"}</td><td className="p-2">{who(c.pic_id)}</td><td className="p-2">{c.pillar ?? "—"}</td><td className="p-2">{SCRIPT_LABEL[c.script_status]}</td><td className="p-2">{c.production_status ? PRODUCTION_LABEL[c.production_status] : "—"}</td><td className="p-2">{c.thumbnail_status ? THUMB_LABEL[c.thumbnail_status] : "—"}</td><td className="p-2">{c.content_status ? CONTENT_LABEL[c.content_status] : "—"}</td><td className="p-2">{c.post_url && isHttpUrl(c.post_url) ? <a href={c.post_url} target="_blank" rel="noreferrer" className="text-[var(--s3-action-text)]">Buka</a> : "—"}</td></tr>)}</tbody></table>{!filtered.length && <p className="p-6 text-center text-[13px] text-[var(--s3-muted)]">Belum ada konten untuk filter ini.</p>}</div>}
     </section>
     <Section title={`Belum dijadwalkan · ${filteredUnscheduled.length}`}><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filteredUnscheduled.map((c) => <Link key={c.id} href={link(c)} className="s3-surface p-4 hover:border-[var(--s3-brand-border)]"><strong className="block text-[13px]">{c.title}</strong><div className="mt-2 flex gap-2"><Pill tone={c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill>{c.format && <Pill>{FORMAT_LABEL[c.format]}</Pill>}</div></Link>)}{!filteredUnscheduled.length && <p className="text-[13px] text-[var(--s3-muted)]">Tidak ada konten belum dijadwalkan untuk filter ini.</p>}</div></Section>
+    {confirmDialog}
   </AppShell>;
 }

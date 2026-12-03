@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { createClient } from "@/lib/supabase/client";
@@ -44,7 +45,7 @@ function PasswordPreview({operational,userId}:{operational:boolean;userId:string
   const [notice,setNotice]=useState("");
   async function changePassword(){
     if(!operational||busy.current||!validNewPassword(password,confirm))return;
-    if(!window.confirm("Perbarui password akun aktual dan keluarkan sesi perangkat lain?"))return;
+    if(!await askConfirm("Perbarui password akun aktual dan keluarkan sesi perangkat lain?"))return;
     busy.current=true;setSaving(true);setNotice("");let updated=false;
     try{
       const db=createClient();const {data,error}=await db.auth.getUser();
@@ -81,7 +82,6 @@ function PasswordPreview({operational,userId}:{operational:boolean;userId:string
     </div>
     {notice&&<p role="status" className="text-xs">{notice}</p>}
     <Button type="button" disabled={!operational||saving||!validNewPassword(password,confirm)} onClick={changePassword} className="w-full">{saving?"Menyimpan…":"Perbarui password"}</Button>
-    <Link href="/pengaturan" className="s3-focus rounded-md text-center text-[12px] font-medium text-[var(--s3-action-text)] hover:underline">Buka pengaturan akun aktif</Link>
   </section>;
 }
 
@@ -96,7 +96,7 @@ export function SettingsPreview({ account,userId,operational=false }: { account:
   async function onAvatar(e:React.ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];e.target.value="";
     if(!operational||!file||uploadBusy.current)return;
-    if(!window.confirm("Ganti foto profil akun aktual?"))return;
+    if(!await askConfirm("Ganti foto profil akun aktual?"))return;
     uploadBusy.current=true;setUploading(true);setAvatarNotice("");
     try{
       const db=createClient();const {data,error}=await db.auth.getUser();

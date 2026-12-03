@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { prepareTargetItems, targetFingerprint } from "@/lib/kpi-target-operational";
@@ -60,7 +61,7 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
   const filtered = scope.filter(r=>status==="all"||r.status===status);
   const summary = kpiTargetSummary(rows,period,today,workdaysBetween);
   const themeParam = (params:URLSearchParams) => {if(operational)params.set("mode","operasional");if(document.documentElement.dataset.spv3==="dark")params.set("tema","gelap");return params;};
-  const navigate = (next:Tab, u=user.id, p=period?.id??"") => { if(busy.current || (editing && !window.confirm("Buang perubahan target yang belum disimpan?"))) return; router.push("/preview-dashboard/kpi-management-v3?"+themeParam(new URLSearchParams({tab:next,u,p})).toString()); };
+  const navigate = async (next:Tab, u=user.id, p=period?.id??"") => { if(busy.current || (editing && !await askConfirm("Buang perubahan target yang belum disimpan?"))) return; router.push("/preview-dashboard/kpi-management-v3?"+themeParam(new URLSearchParams({tab:next,u,p})).toString()); };
   const review = (r:QueueRow) => router.push("/preview-dashboard/kpi-v3?"+themeParam(new URLSearchParams({u:r.userId,p:r.periodId,review:r.indicatorId,from:"validation"})).toString());
   const update = (key:string, patch:Partial<TargetRow>) => { if(busy.current||locked(key))return;setRows(old=>old.map(r=>r.key===key?{...r,...patch}:r)); };
   const save = async () => {
@@ -69,7 +70,7 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
       const prepared=prepareTargetItems(rows,targets,linkedIndicatorIds);
       if(prepared.error)return setMessage(prepared.error);
       const removed=targets.filter(t=>!rows.some(r=>r.key===t.id)).length;
-      if(!window.confirm(`Simpan target KPI ${user.nickname}?${removed?" "+removed+" indikator akan dihapus.":""}`))return;
+      if(!await askConfirm(`Simpan target KPI ${user.nickname}?${removed?" "+removed+" indikator akan dihapus.":""}`))return;
       busy.current=true;setSaving(true);setMessage("");
       try{
         const db=createClient();

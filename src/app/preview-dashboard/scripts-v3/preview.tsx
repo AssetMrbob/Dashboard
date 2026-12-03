@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canOperateContent, validContentPlatform } from "@/lib/content-operational";
@@ -51,7 +52,7 @@ export function ScriptsPreview({ me, teamSlug, members, items, theme, fixture = 
       if(!writable||busy.current)return;
       const platform=template.defaultPlatform;
       if(!validContentPlatform(platform)){setNotice("Pilih platform yang valid.");return;}
-      if(!window.confirm("Buat naskah baru?"))return;
+      if(!await askConfirm("Buat naskah baru?"))return;
       busy.current=true;setCreating(true);setNotice("");
       try{
         const result=await createClient().from("content_items").insert({title:template.title,platform,format:template.id==="carousel_edu"?"carousel":"reels_video",template:template.id,content:template.blocks,source:"dashboard",publish_at:null}).select("id").single();

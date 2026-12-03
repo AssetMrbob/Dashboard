@@ -161,3 +161,11 @@ export interface FollowerMetric {
   catatan: string;
   created_at: string;
 }
+
+/** REV-005: tugas mingguan/subtugas project lintas divisi. */
+export const PROJECT_TASK_FIELDS = "id,project_id,parent_id,title,pic_id,deadline,week_start,status,progress,sort_order,updated_at";
+export type ProjectTask = {
+  id: string; project_id: string; parent_id: string | null; title: string; pic_id: string | null;
+  deadline: string | null; week_start: string | null; status: ProjectStatus; progress: number; sort_order: number; updated_at: string;
+};
+export type ProjectRosterRow = { project_id: string; user_id: string; nickname: string; team_id: string | null; team_name: string | null; member_role: "pemilik" | "anggota" | "pengelola" };

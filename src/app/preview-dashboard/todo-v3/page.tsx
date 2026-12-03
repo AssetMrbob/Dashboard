@@ -3,6 +3,8 @@ import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { todayWib } from "@/lib/date";
 import { formatLongDate } from "@/lib/date";
 import { loadTodoV3 } from "@/lib/todo-v3-loader";
+import { loadProjectsV3 } from "@/lib/project-v3-loader";
+import { ProjectSection } from "@/components/spv3/project-section";
 import { TodoV3Board } from "@/components/spv3/todo-v3-board";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
@@ -22,7 +24,7 @@ export default async function TodoV3PreviewPage({
     mode?: string;
   }>;
 }) {
-  const { supabase, profile, team } = await getMe();
+  const { supabase, profile, team, teams } = await getMe();
 
   const sp = await searchParams;
   const isDark = sp.tema === "gelap";
@@ -32,6 +34,7 @@ export default async function TodoV3PreviewPage({
   const userId = sp.u ?? profile.id;
 
   const data = await loadTodoV3(supabase, profile, userId, date);
+  const projectData = await loadProjectsV3(supabase, profile);
   const isOwn = data.me.id === data.target.id;
 
   return (
@@ -72,6 +75,17 @@ export default async function TodoV3PreviewPage({
             projects={data.projects}
             focusApproval={sp.approval === "1" && data.canSwitch}
             isLive={!operational}
+            operational={operational}
+          />
+          <ProjectSection
+            key={`project-${operational}`}
+            me={data.me}
+            members={projectData.members}
+            teams={teams}
+            initial={projectData.projects}
+            initialTasks={projectData.tasks}
+            initialRoster={projectData.roster}
+            today={data.today}
             operational={operational}
           />
         </div>

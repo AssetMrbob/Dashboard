@@ -1,5 +1,7 @@
 "use client";
+import { SelectField, MultiPick } from "@/components/spv3/select-field";
 import { useCallback,useEffect,useRef,useState } from "react";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell,CheckCheck,ChevronRight,RefreshCw,Trash2,Archive,ArchiveRestore,Mail,ClipboardCheck,CalendarDays,ListTodo,FileText,ChartNoAxesColumn,Inbox,Video } from "lucide-react";
@@ -83,7 +85,7 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
   async function remove(id?:string){
     if(busy.current)return;
     const cutoff=new Date().toISOString();
-    if(!window.confirm(id?"Hapus notifikasi ini?":"Hapus semua notifikasi milik akun ini, termasuk yang belum dibaca?"))return;
+    if(!await askConfirm(id?"Hapus notifikasi ini?":"Hapus semua notifikasi milik akun ini, termasuk yang belum dibaca?"))return;
     busy.current=true;seq.current++;setSaving(true);setError("");let ok=false;
     try{
       const db=createClient();const auth=await db.auth.getUser();
@@ -165,7 +167,7 @@ export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark
       <span className="text-xs text-[var(--s3-muted)]">{n.unread??"—"} belum dibaca</span>
     </div>
     <div className="flex flex-wrap items-center gap-3 border-b border-[var(--s3-border)] p-4">
-      <label className="text-xs font-medium">Kategori <select className="s3-focus ml-2 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">Semua</option>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></label>
+      <label className="text-xs font-medium">Kategori <span className="ml-2 inline-block w-40 align-middle"><SelectField value={category} onChange={setCategory} options={[{value:"all",label:"Semua"},...CATEGORIES.map(x=>({value:x,label:x}))]}/></span></label>
       <div className="ml-auto flex flex-wrap items-center gap-2"><Button variant="secondary" size="sm" disabled={n.saving} onClick={()=>void n.refresh()}><RefreshCw className="size-4"/>Muat ulang</Button><Button variant="secondary" size="sm" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button><Button size="sm" variant="ghost" className="text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua</Button></div>
     </div>
     {!n.archiveAvailable&&!n.loading&&<p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">Arsip belum aktif pada database ini.</p>}

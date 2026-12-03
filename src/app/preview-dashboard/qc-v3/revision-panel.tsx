@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
 import clsx from "clsx";
 import {
@@ -83,9 +84,9 @@ export function QcRevisionPanelPreview({
   const nextNo = (rondeLapis.at(-1)?.round_no ?? 0) + 1;
   const lapisLabel = QC_LAYER_LABEL[item.layer];
 
-  const jalankan = (fn: () => Promise<{ ok: boolean; message: string }>) => {
+  const jalankan = async (fn: () => Promise<{ ok: boolean; message: string }>) => {
     if(busy.current)return;
-    if(operational&&!window.confirm("Kirim keputusan atau revisi QC aktual?"))return;
+    if(operational&&!await askConfirm("Kirim keputusan atau revisi QC aktual?"))return;
     setError("");busy.current=true;
     start(async () => {
       try {

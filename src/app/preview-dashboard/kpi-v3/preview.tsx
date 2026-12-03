@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, CircleDashed, XCircle, Ellipsis, Gauge, Check, X, ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
@@ -100,9 +101,9 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const dirtyCount = rows.filter(r => r.d.dirty).length;
   const canSubmitRow = (d: Draft) => isSubmittableKpi(d.stage,d.dirty,numeric(d.value),operational);
   const submitCount = rows.filter(r => canSubmitRow(r.d)).length;
-  const navigate = (u: string, p: string) => {
+  const navigate = async (u: string, p: string) => {
     if (busy.current) return;
-    if (dirtyCount && !window.confirm("Buang perubahan yang belum disimpan?")) return;
+    if (dirtyCount && !await askConfirm("Buang perubahan yang belum disimpan?")) return;
     const params = new URLSearchParams({ u, p });
     if (operational) params.set("mode","operasional");
     if (document.documentElement.dataset.spv3 === "dark") params.set("tema", "gelap");
@@ -119,7 +120,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     if (writable) {
       if (!period) return;
       const pending = rows.filter(r=>canSubmitRow(r.d));
-      if (!window.confirm(`Ajukan ${pending.length} indikator?`)) return;
+      if (!await askConfirm(`Ajukan ${pending.length} indikator?`)) return;
       if (!pending.length) return;
       busy.current = true; setSaving(true); setMessage("");
       let completed = 0;
@@ -153,7 +154,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     if (!canValidate || drafts[id].stage !== "diajukan" || (stage === "ditolak" && !note.trim())) return;
     if (writable) {
       if (busy.current || !period) return;
-      if (!window.confirm(stage==="valid"?"Validasi realisasi yang tersimpan?":"Tolak realisasi yang tersimpan?")) return;
+      if (!await askConfirm(stage==="valid"?"Validasi realisasi yang tersimpan?":"Tolak realisasi yang tersimpan?")) return;
       const original = stored.find(x=>x.indicator_id===id);
       if (!original || !original.updated_at || !canReviewStoredKpi(original.status,original.updated_at,drafts[id].dirty)) return setMessage("Muat ulang data pengajuan terlebih dahulu.");
       busy.current=true;setSaving(true);setMessage("");
@@ -178,7 +179,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   return (
     <AppShell role={actingRole} teamSlug={myTeam?.slug} activeHref={fromValidation ? "/validasi" : actingRole==="member"?"/target-kpi":"/scorecard"} initialTheme={initialTheme} dataFixture={fixture}>
       {operational && !writable && <p className="text-[12px] text-[var(--s3-muted)]">Hanya periode berjalan yang dapat diubah.</p>}
-      {fromValidation && <div><Button variant="ghost" size="sm" onClick={() => { const params = new URLSearchParams({p: period?.id ?? ""}); if (operational) params.set("mode","operasional"); if (document.documentElement.dataset.spv3 === "dark") params.set("tema","gelap"); if (busy.current || (dirtyCount && !window.confirm("Buang perubahan yang belum disimpan?"))) return; router.push(`/preview-dashboard/kpi-management-v3?${params}`); }}><ArrowLeft className="size-4"/>Antrean validasi</Button></div>}
+      {fromValidation && <div><Button variant="ghost" size="sm" onClick={async () => { const params = new URLSearchParams({p: period?.id ?? ""}); if (operational) params.set("mode","operasional"); if (document.documentElement.dataset.spv3 === "dark") params.set("tema","gelap"); if (busy.current || (dirtyCount && !await askConfirm("Buang perubahan yang belum disimpan?"))) return; router.push(`/preview-dashboard/kpi-management-v3?${params}`); }}><ArrowLeft className="size-4"/>Antrean validasi</Button></div>}
       <PageHeader title="KPI" date={period ? periodLabel(period) : undefined} indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : writable ? "OPERASIONAL LOKAL" : operational ? "PERIODE TERKUNCI" : "DATA AKTUAL · SIMULASI"}</PreviewIndicator>} action={<>
         {fixture ? <div className="flex flex-wrap gap-1">{(["staff","leader","spv"] as const).map(role => <Button key={role} size="sm" variant={(role === "staff" ? actingRole === "member" : role === "leader" ? actingRole === "leader" : actingRole === "super_admin") ? "primary" : "secondary"} onClick={() => fixtureLink(role)}>{role === "spv" ? "SPV" : role === "staff" ? "Staff" : "Leader"}</Button>)}</div> : <>
           {members.length > 1 && <Select value={user.id} onValueChange={id => navigate(id, period?.id ?? "")}><SelectTrigger aria-label="Anggota"><SelectValue /></SelectTrigger><SelectContent>{members.map(m => <SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select>}

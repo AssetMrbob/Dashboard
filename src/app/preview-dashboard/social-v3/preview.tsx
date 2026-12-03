@@ -79,6 +79,9 @@ import {
 } from "./additional";
 import { Angka, Kartu, Pil } from "./ui";
 import { ContentDetail } from "./content-detail";
+import { MetricsManager } from "./metrics-manager";
+import { askConfirm } from "@/components/spv3/confirm-dialog";
+import { createClient } from "@/lib/supabase/client";
 import { InsightList as SharedInsightList, type InsightEntry } from "@/components/spv3/insight-list";
 import { runDeepInsight } from "./deep-insight-action";
 import { DeepInsightPage } from "@/components/spv3/deep-insight-page";
@@ -491,8 +494,21 @@ export function PerformaPreview({
     me.role === "super_admin" ||
     (me.role === "leader" && teams.find((t) => t.id === me.team_id)?.name === "Sosmed");
 
-  // The classic editor already enforces mutation permissions and supports both platforms.
-  const classicHref = `/performa/${platform}${selectedPeriodId?"?p="+encodeURIComponent(selectedPeriodId):""}`;
+  const canEditMetrics = me.role === "super_admin" || (!!me.team_id && teams.find((t) => t.id === me.team_id)?.name === "Sosmed");
+  const [manageOpen, setManageOpen] = useState(false);
+  const [kpiBusy, setKpiBusy] = useState<string | null>(null);
+  const [kpiMsg, setKpiMsg] = useState("");
+  async function toggleKecualikan(itemId: string) {
+    const info = postInfo[itemId];
+    if (!info || kpiBusy) return;
+    const next = !info.kecualikan;
+    if (!(await askConfirm({ title: next ? "Kecualikan konten dari KPI?" : "Sertakan kembali konten ke KPI?", message: "Perubahan ini memengaruhi perhitungan KPI periode berjalan.", confirmLabel: next ? "Kecualikan" : "Sertakan" }))) return;
+    setKpiBusy(itemId); setKpiMsg("");
+    const { error } = await createClient().rpc("set_kecualikan_kpi", { p_post: info.postId, p_kecualikan: next, p_alasan: "" });
+    setKpiBusy(null);
+    if (error) return setKpiMsg(`Gagal mengubah status KPI. ${pesanError(error)}`);
+    startTransition(() => router.refresh());
+  }
 
   // BarisKonten for DaftarKonten
   const baris: BarisKonten[] = useMemo(() => {
@@ -700,13 +716,15 @@ export function PerformaPreview({
       {/* =========================================================================
           1. HEADER & CONTROLS
           ========================================================================= */}
-      <PageHeader title={ig ? "Performa Instagram" : "Performa TikTok"} indicator={<PreviewIndicator>PRATINJAU · BACA SAJA</PreviewIndicator>} />
+      <PageHeader title={ig ? "Performa Instagram" : "Performa TikTok"} indicator={<PreviewIndicator>{canEditMetrics ? "OPERASIONAL" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Select value={selectedPeriodId || undefined} onValueChange={switchPeriod}>
           <SelectTrigger aria-label="Pilih periode" className="w-full sm:w-[230px]"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
           <SelectContent>{periods.map(p=><SelectItem key={p.id} value={p.id}>{formatDate(p.start_date)} – {formatDate(p.end_date, {day:"numeric",month:"short"})}</SelectItem>)}</SelectContent>
         </Select>
-        <Button variant="secondary" size="sm" asChild><Link href={classicHref} prefetch={false}>Kelola metrik · Mode Klasik</Link></Button>
+        {canEditMetrics && <Button variant="secondary" size="sm" onClick={() => setManageOpen(true)}>Kelola metrik</Button>}
+        {kpiMsg && <span role="status" className="text-xs text-[var(--s3-muted)]">{kpiMsg}</span>}
+        {canEditMetrics && <MetricsManager open={manageOpen} onOpenChange={setManageOpen} platform={platform as "instagram" | "tiktok"} meId={me.id} items={platformItems} metricsMap={metricsMap} onSaved={() => startTransition(() => router.refresh())} />}
       </div>
 
 
@@ -850,9 +868,7 @@ export function PerformaPreview({
                   <div className="flex flex-wrap items-center justify-end gap-1">
                     <Button size="sm" variant="ghost" onClick={()=>setFocusedContent(b.id)}>Detail</Button>
                     {canKecualikan && postInfo[b.id] && (
-                      <Button asChild size="sm" variant="secondary">
-                        <Link href={classicHref} prefetch={false} title="Pengecualian KPI dikelola di Mode Klasik">Kelola KPI di Klasik</Link>
-                      </Button>
+                      <Button size="sm" variant="secondary" disabled={kpiBusy === b.id} onClick={() => void toggleKecualikan(b.id)}>{postInfo[b.id].kecualikan ? "Sertakan KPI" : "Kecualikan KPI"}</Button>
                     )}
                   </div>
                 );
