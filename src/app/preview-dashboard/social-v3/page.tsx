@@ -17,7 +17,7 @@ import "@/components/spv3/theme.css";
 import "./theme.css";
 
 export const metadata = {
-  title: "Social Media Performance — Preview",
+  title: "Social Media Performance",
   robots: { index:false, follow:false },
   description: "Executive Social Media Performance Dashboard",
 };

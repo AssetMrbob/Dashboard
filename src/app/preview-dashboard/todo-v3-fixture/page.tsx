@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import "@/components/spv3/theme.css";
 import { AppShell } from "@/components/spv3/app-shell";
@@ -17,6 +18,7 @@ export default async function TodoV3FixturePage({
 }: {
   searchParams: Promise<{ tema?: string; u?: string }>;
 }) {
+  if (process.env.NODE_ENV === "production") notFound();
   const { tema, u } = await searchParams;
   const data = loadStaffFixture(u || "m-a");
 

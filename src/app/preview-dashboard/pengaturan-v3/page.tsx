@@ -4,7 +4,7 @@ import { AppShell } from "@/components/spv3/app-shell";
 import { SettingsPreview } from "./preview";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "Pengaturan — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "Pengaturan", robots: { index: false, follow: false } };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tema?: string; mode?:string }> }) {
   const { profile, team } = await getMe();

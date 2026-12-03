@@ -1,0 +1,22 @@
+import {notFound} from "next/navigation";
+import {getMe} from "@/lib/auth";
+import {todoOperationalEnabled} from "@/lib/todo-operational";
+import {ScriptDocumentPreview} from "../../[id]/preview";
+import type {ContentItem,Person} from "@/lib/content";
+import type {AdScript} from "../workspace";
+import "@/components/spv3/theme.css";
+export const metadata={title:"Naskah Iklan",robots:{index:false,follow:false}};
+export default async function Page({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{tema?:string;mode?:string}>}){
+ const {supabase,profile,team}=await getMe();const [{id},sp]=await Promise.all([params,searchParams]);
+ if(!/^[0-9a-f-]{36}$/i.test(id)||sp.mode==="fixture")notFound();
+ const r=await supabase.from("ad_scripts").select("*").eq("id",id).maybeSingle<AdScript>();
+ if(r.error)throw Error("Naskah iklan belum dapat dimuat.");if(!r.data)notFound();
+ const ad=r.data;
+ const peopleResult=await supabase.rpc("ad_script_people",{p_script:id});
+ if(peopleResult.error)throw Error("Daftar anggota naskah belum dapat dimuat.");
+ const people:Person[]=((peopleResult.data??[]) as {id:string;nickname:string}[]).map(p=>({...p,job_title:"",avatar_url:null}));
+ // Adapter for the shared document UI. Organic-only metadata is hidden and never written to ad_scripts.
+ const item:ContentItem={...ad,platform:ad.platform==="other"?"instagram":ad.platform,format:null,pic_id:null,pillar:null,script_status:"draft",production_status:null,thumbnail_status:null,content_status:null,revision_count:0,is_idea:false,publish_at:null,post_url:null,talent:"",reference:"",assets:"",thumbnail_url:null,template:"promo_iklan",source:"ad_script"};
+ const operational=todoOperationalEnabled(process.env.NODE_ENV,sp.mode);
+ return <ScriptDocumentPreview key={`${id}-${operational}`} me={profile} teamSlug={team?.slug} item={item} theme={sp.tema==="gelap"?"dark":"light"} operational={operational} people={people} eligiblePeople={people} ad={{platform:ad.platform}}/>;
+}

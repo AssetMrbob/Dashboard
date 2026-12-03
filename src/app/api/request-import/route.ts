@@ -11,9 +11,9 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Silakan login." }, { status: 401 });
-  const { data: profile } = await supabase.from("profiles").select("role,team_id").eq("id", user.id).single();
+  const { data: profile } = await supabase.from("profiles").select("role,team_id,active").eq("id", user.id).single();
   const { data: marketing } = await supabase.from("teams").select("id").eq("slug", "marketing").single();
-  if (!profile || !marketing || !(profile.role === "super_admin" || (profile.role === "leader" && profile.team_id === marketing.id)))
+  if (!profile?.active || !marketing || !(profile.role === "super_admin" || (profile.role === "leader" && profile.team_id === marketing.id)))
     return NextResponse.json({ error: "Hanya leader Marketing yang boleh mengimpor antrean." }, { status: 403 });
 
   let items: ReturnType<typeof legacyRequests>;

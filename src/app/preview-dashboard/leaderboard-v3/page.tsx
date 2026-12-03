@@ -10,7 +10,7 @@ import { AppShell } from "@/components/spv3/app-shell";
 import { LeaderboardPreview, type RankingMember } from "./preview";
 import "@/components/spv3/theme.css";
 
-export const metadata={title:"Leaderboard — Preview",robots:{index:false,follow:false}};
+export const metadata={title:"Leaderboard",robots:{index:false,follow:false}};
 
 /** Read-only; uses the existing validated-score ranking engine and authenticated RLS. */
 export default async function LeaderboardPage({searchParams}:{searchParams:Promise<{p?:string;tim?:string;tema?:string}>}){

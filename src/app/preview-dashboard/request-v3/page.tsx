@@ -7,7 +7,7 @@ import type { MarketingRequest, RequestTracking } from "@/lib/requests";
 import { RequestPreview } from "./preview";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "Marketing Request — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "Marketing Request", robots: { index: false, follow: false } };
 
 export default async function RequestPage({ searchParams }: { searchParams: Promise<{ r?: string; tema?: string; mode?: string }> }) {
   const { supabase, profile, team, teams } = await getMe();

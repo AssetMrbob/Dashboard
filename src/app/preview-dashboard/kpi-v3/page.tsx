@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { effectiveFollowerTarget, isFollowerTarget } from "@/lib/follower-target-yoy";
@@ -16,12 +17,13 @@ import { skorIndikator, skorKpi } from "@/lib/skor";
 import { MEMBERS, TEAMS } from "@/components/spv3/fixtures";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "KPI — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "KPI", robots: { index: false, follow: false } };
 
 /** Preview uses the existing Scorecard SELECT and automatic calculation, no mutation. */
 export default async function KpiV3Page({ searchParams }: { searchParams: Promise<{ u?: string; p?: string; tema?: string; mode?: string; role?: string; review?: string; from?: string }> }) {
   const { supabase, profile, teams } = await getMe();
   const sp = await searchParams;
+  if (process.env.NODE_ENV === "production" && sp.mode === "fixture") notFound();
   const initialTheme = sp.tema === "gelap" ? "dark" : "light";
   const operational = todoOperationalEnabled(process.env.NODE_ENV, sp.mode);
   if (sp.mode === "fixture") {

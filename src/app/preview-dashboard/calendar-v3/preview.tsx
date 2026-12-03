@@ -33,7 +33,7 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
   const suffix=(fixture?"mode=fixture":writable?"mode=operasional":"")+(theme==="dark"?`${fixture||writable?"&":""}tema=gelap`:"");
   async function createContent(){
     const template=TEMPLATES.find(t=>t.platform===platform);
-    if(!writable||!template||busy.current||!window.confirm("Buat konten baru tanpa jadwal di database aktual?"))return;
+    if(!writable||!template||busy.current||!window.confirm("Buat konten baru tanpa jadwal?"))return;
     busy.current=true;setCreating(true);setNotice("");
     try{
       const result=await createClient().from("content_items").insert({platform:template.platform,format:template.format,template:template.key,content:template.blocks,publish_at:null,title:"Tanpa judul"}).select("id").single();
@@ -71,7 +71,7 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
   </Link>;
   return <AppShell role={role} teamSlug={teamSlug} activeHref="/kalender" initialTheme={theme} dataFixture={fixture}>
     <PageHeader title="Content Calendar" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : writable?"OPERASIONAL LOKAL":"PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
-    {writable&&<p className="text-[12px] text-[var(--s3-warn)]">Konten baru disimpan pada database terhubung; gunakan konten pengujian.</p>}{notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
+    {notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
     <div className="flex flex-wrap items-center gap-2">
       {PLATFORMS.map((p) => <Button key={p} variant={p === platform ? "primary" : "secondary"} size="sm" onClick={() => nav(month, p)}>{PLATFORM_LABEL[p]}</Button>)}
       <Link href={`/preview-dashboard/scripts-v3${suffix?"?"+suffix:""}`} className="ml-auto text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Scripts →</Link>{writable&&<Button size="sm" disabled={creating} onClick={createContent}>{creating?"Membuat…":"Tambah konten"}</Button>}

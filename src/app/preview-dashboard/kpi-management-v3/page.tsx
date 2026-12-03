@@ -10,7 +10,7 @@ import type { KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
 import { KpiManagement, type QueueRow } from "./preview";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "KPI Validation — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "Target KPI", robots: { index: false, follow: false } };
 
 export default async function KpiManagementPage({ searchParams }: { searchParams: Promise<{ p?: string; u?: string; tab?: string; tema?: string; mode?: string }> }) {
   const { supabase, profile, team } = await getMe();

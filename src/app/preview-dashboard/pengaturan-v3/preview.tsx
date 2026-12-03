@@ -60,7 +60,7 @@ function PasswordPreview({operational,userId}:{operational:boolean;userId:string
   const checks = [{ label: "Minimal 8 karakter", valid: password.length >= 8 }, { label: "Konfirmasi password sama", valid: password.length > 0 && password === confirm }];
   return <section className="s3-surface flex min-w-0 flex-col gap-3 p-3 sm:p-4">
     <h2 className="flex items-center gap-2 border-b border-[var(--s3-border)] pb-3 text-[16px] font-semibold"><Lock className="size-4 text-[var(--s3-muted)]" aria-hidden/>Keamanan akun</h2>
-    <p className="text-[12px] text-[var(--s3-muted)]">{operational?"Password baru akan mengubah akun yang sedang login. Gunakan akun pengujian.":"Gunakan password contoh untuk menguji validasi. Tidak ada perubahan kata sandi di preview."}</p>
+    <p className="text-[12px] text-[var(--s3-muted)]">{operational?"Password baru digunakan pada login berikutnya.":"Gunakan password contoh untuk menguji validasi. Tidak ada perubahan kata sandi di preview."}</p>
     <div className="space-y-1.5">
       <label htmlFor={id+"password"} className="block text-[13px] font-medium">Password baru</label>
       <div className="relative">

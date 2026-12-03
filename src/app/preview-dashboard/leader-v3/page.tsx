@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "@/components/spv3/theme.css";
@@ -9,7 +11,7 @@ import { AlertCircle, Lock, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Dashboard Leader v3 (Pratinjau Terisolasi)",
+  title: "Dashboard Leader",
   robots: { index: false, follow: false },
 };
 
@@ -29,6 +31,7 @@ export default async function LeaderV3Page({
   }>;
 }) {
   const sp = await searchParams;
+  if (process.env.NODE_ENV === "production" && sp.mode === "fixture") notFound();
   const initialTheme = sp.tema === "gelap" ? "dark" : "light";
   const teamSlug = sp.tim === "marketing" ? "marketing" : "sosmed";
   const forceFixture = sp.mode === "fixture";
@@ -90,9 +93,9 @@ export default async function LeaderV3Page({
               <Button variant="primary" asChild>
                 <Link href="/preview-dashboard/staff-v3">Buka Dashboard Staff</Link>
               </Button>
-              <Button variant="secondary" asChild>
+              {process.env.NODE_ENV !== "production" && <Button variant="secondary" asChild>
                 <Link href="/preview-dashboard/leader-v3?mode=fixture">Buka Mode Fixture</Link>
-              </Button>
+              </Button>}
             </div>
           </div>
         </div>
@@ -129,11 +132,11 @@ export default async function LeaderV3Page({
               </p>
             </div>
             <div className="flex gap-2.5 mt-2">
-              <Button variant="primary" asChild>
+              {process.env.NODE_ENV !== "production" && <Button variant="primary" asChild>
                 <Link href={`/preview-dashboard/leader-v3?mode=fixture&tim=${teamSlug}`}>
                   Buka Data Contoh Fixture
                 </Link>
-              </Button>
+              </Button>}
             </div>
           </div>
         </div>
@@ -142,6 +145,7 @@ export default async function LeaderV3Page({
   }
 
   // 3. Mode Fixture (Default jika tidak ada akun login atau dibuka publik)
+  if (process.env.NODE_ENV === "production") redirect("/login");
   const fixtureData = loadLeaderFixture(teamSlug);
 
   return (

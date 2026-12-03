@@ -9,11 +9,12 @@ import { ScriptDocumentPreview } from "./preview";
 import { fixtureItem, fixtureMembers } from "../fixtures";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "Script Editor — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "Script Editor", robots: { index: false, follow: false } };
 
 export default async function ScriptPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tema?: string; mode?: string }> }) {
   const { supabase, profile, team } = await getMe();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
+  if (process.env.NODE_ENV === "production" && sp.mode === "fixture") notFound();
   if (sp.mode === "fixture") {
     const item = fixtureItem(id);
     if (!item) notFound();

@@ -83,7 +83,7 @@ function MemberAccountForm({member:m,teams}:{member:DirectoryMember;teams:Team[]
   return <div className="s3-nested space-y-3 p-3">
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="secondary" disabled={pending} onClick={()=>{setRole(m.role);setTeamId(m.teamId??"");setEditing(v=>!v);setNotice("");}}>{editing?"Batal edit":"Edit anggota"}</Button>
-      {!m.isSelf&&<Button size="sm" variant="secondary" disabled={pending||editing} onClick={()=>{if(window.confirm((m.active?"Nonaktifkan ":"Aktifkan ")+m.name+" pada database aktual?"))void run(()=>togglePreviewMember(m.id,!m.active,m.version!));}}>{m.active?"Nonaktifkan":"Aktifkan"}</Button>}
+      {!m.isSelf&&<Button size="sm" variant="secondary" disabled={pending||editing} onClick={()=>{if(window.confirm((m.active?"Nonaktifkan ":"Aktifkan ")+m.name+"?"))void run(()=>togglePreviewMember(m.id,!m.active,m.version!));}}>{m.active?"Nonaktifkan":"Aktifkan"}</Button>}
     </div>
     {!m.isSelf&&!editing&&<Button size="sm" variant="secondary" disabled={pending||!m.version} onClick={()=>{if(m.version&&window.confirm("Reset password "+m.name+"? Password lama tidak akan berlaku."))void run(async()=>{const result=await resetPreviewMemberPassword(m.id,m.version!);return result.ok?{ok:true,message:"Password sementara (sampaikan secara privat): "+result.message}:result;});}}>Reset password</Button>}
     {!m.isSelf&&!m.active&&!editing&&<Button size="sm" variant="secondary" disabled={pending||!m.version} onClick={()=>{if(m.version&&window.confirm("Hapus permanen akun "+m.name+"? Riwayat terkait dapat terdampak. Tindakan tidak dapat dibatalkan.")&&window.prompt("Ketik nama panggilan akun untuk konfirmasi")===m.name)void run(()=>deletePreviewMember(m.id,m.version!));}}>Hapus akun</Button>}
@@ -183,7 +183,6 @@ export function MembersPreview({members,isAdmin,periodLabel,periodId,workday,pas
   },[members,search]);
   return <div className="min-w-0 space-y-3 pb-3">
     <PageHeader title="Anggota" date={members.length+" akun · "+groupCount+" tim"} indicator={<PreviewIndicator>{operational?"OPERASIONAL":"PRATINJAU"}</PreviewIndicator>} action={isAdmin?(operational?<Button size="sm" onClick={()=>setCreateOpen(true)}>Tambah akun</Button>:<Button asChild size="sm" variant="secondary"><Link href="/anggota"><Settings className="size-4"/>Kelola akun</Link></Button>):undefined}/>
-    {operational&&<p className="text-[12px] text-[var(--s3-warn)]">Perubahan akun aktual dapat memengaruhi hak akses dan disiplin. Gunakan akun pengujian.</p>}
     <div className="relative max-w-[420px]"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]"/><Input ref={inputRef} aria-label="Cari anggota atau jabatan" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari anggota atau jabatan" className="pl-9"/></div>
     <div className="grid items-start gap-3 lg:grid-cols-2">
       {groups.map(g=><section key={g.key} className="s3-surface min-w-0 p-3">

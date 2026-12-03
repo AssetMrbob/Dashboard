@@ -4,7 +4,7 @@ import type { RequestTracking } from "@/lib/requests";
 import { RequestPreview } from "../request-v3/preview";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "Tracking Request — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "Tracking Request", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /** Same sanitized public tracking view and row cap as existing public page. */

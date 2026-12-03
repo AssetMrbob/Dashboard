@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { previewRoleHome } from "@/lib/preview-navigation";
@@ -9,13 +10,14 @@ import { CalendarPreview } from "./preview";
 import { fixtureItems, fixturePeople } from "../scripts-v3/fixtures";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "Content Calendar — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "Content Calendar", robots: { index: false, follow: false } };
 const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ p?: string; m?: string; tema?: string; mode?: string }> }) {
   const { supabase, profile, team } = await getMe();
   if (profile.role !== "super_admin" && team?.slug !== "sosmed") redirect(previewRoleHome(profile.role));
   const sp = await searchParams;
+  if (process.env.NODE_ENV === "production" && sp.mode === "fixture") notFound();
   const platform = PLATFORMS.includes(sp.p as Platform) ? sp.p as Platform : "instagram";
   const today = todayWib();
   const fixture = sp.mode === "fixture";

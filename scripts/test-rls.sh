@@ -53,6 +53,8 @@ psql_local() {
 }
 psql_local -f "$ROOT/supabase/tests/_local_stub.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do
+  # Apply collaboration after baseline tests to preserve its column-level grants.
+  [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   echo "migrasi: $(basename "$f")"
   psql_local -f "$f"
 done
@@ -93,3 +95,9 @@ wait "$booking_pid" || { cat "$TMP/booking-a.log"; exit 1; }
 if [ "$rc" = "0" ] || ! grep -q '23P01' "$TMP/booking-b.log"; then cat "$TMP/booking-b.log"; echo "Concurrent collision was not correctly rejected" >&2; exit 1; fi
 [ "$(psql_local -At -c "select count(*) from public.take_bookings where purpose like 'QA concurrent %'")" = "1" ] || { echo "Concurrent persistence check failed"; exit 1; }
 echo 'PASS: concurrent bookings — only one transaction committed; SQLSTATE 23P01 for overlapping device.'
+
+# V3 final: only the disposable local cluster, never production.
+psql_local -f "$ROOT/supabase/migrations/20261203075801_v3_final_collaboration.sql"
+psql_local -f "$ROOT/supabase/tests/v3_collaboration_test.sql"
+psql_local -f "$ROOT/supabase/tests/v3_shared_editor_test.sql"
+echo "PASS: V3 collaboration and shared editor RLS."

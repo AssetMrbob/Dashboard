@@ -8,7 +8,7 @@ import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "To-do V3 — Pratinjau Phase 07A" };
+export const metadata = { title: "To-do" };
 
 /** Authenticated To-do. Default read-only; explicit local development operational mode. */
 export default async function TodoV3PreviewPage({
@@ -38,7 +38,7 @@ export default async function TodoV3PreviewPage({
     <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/todo" initialTheme={isDark ? "dark" : "light"}>
         <div className="w-full min-w-0 py-5">
 
-          <div className="mb-6"><PageHeader title="To-do List" date={formatLongDate(date)} indicator={<PreviewIndicator>{operational ? "OPERASIONAL LOKAL · DATA AKTUAL" : isOwn ? "PREVIEW READ-ONLY" : `ANGGOTA: ${data.target.nickname}`}</PreviewIndicator>} action={<>
+          <div className="mb-6"><PageHeader title="To-do List" date={formatLongDate(date)} indicator={<PreviewIndicator>{operational ? "OPERASIONAL LOKAL · DATA AKTUAL" : isOwn ? "PREVIEW READ-ONLY" : `ANGGOTA: ${data.target.nickname}`}</PreviewIndicator>} action={!operational&&<>
               <div className="flex items-center gap-2">
                 {/* Dark mode toggle */}
                 <a
@@ -58,7 +58,6 @@ export default async function TodoV3PreviewPage({
             </>} /></div>
 
           {/* ── Board ────────────────────────────────────────────────────── */}
-          {operational && <p className="mb-3 text-[12px] text-[var(--s3-warn)]">Perubahan disimpan ke database yang terhubung. Gunakan tugas pengujian yang disepakati.</p>}
           <TodoV3Board
             key={`${data.target.id}-${date}-${operational}`}
             me={data.me}

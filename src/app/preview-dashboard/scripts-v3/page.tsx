@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { visibleMembers } from "@/lib/members";
@@ -7,11 +8,12 @@ import { ScriptsPreview } from "./preview";
 import { fixtureItems, fixtureMembers } from "./fixtures";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "Scripts — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "Naskah", robots: { index: false, follow: false } };
 
 export default async function ScriptsPage({ searchParams }: { searchParams: Promise<{ tema?: string; mode?: string }> }) {
   const { supabase, profile, team } = await getMe();
   const sp = await searchParams;
+  if (process.env.NODE_ENV === "production" && sp.mode === "fixture") notFound();
   if (sp.mode === "fixture") return <ScriptsPreview me={profile} teamSlug={team?.slug} members={fixtureMembers} items={fixtureItems} theme={sp.tema === "gelap" ? "dark" : "light"} fixture />;
   const [members, result] = await Promise.all([
     visibleMembers(supabase, false),

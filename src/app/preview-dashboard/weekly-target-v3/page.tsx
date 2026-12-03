@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { visibleMembers } from "@/lib/members";
@@ -9,12 +10,13 @@ import { MEMBERS, TEAMS } from "@/components/spv3/fixtures";
 import { WeeklyPreview } from "./preview";
 import "@/components/spv3/theme.css";
 
-export const metadata = { title: "Weekly Target — Preview", robots: { index: false, follow: false } };
+export const metadata = { title: "Weekly Target", robots: { index: false, follow: false } };
 
 /** Authenticated preview; only explicit development mode can persist. */
 export default async function WeeklyTargetV3Page({searchParams}: {searchParams: Promise<{tema?:string;mode?:string}>}) {
   const {supabase,profile,teams}=await getMe();
   const sp=await searchParams;
+  if (process.env.NODE_ENV === "production" && sp.mode === "fixture") notFound();
   const initialTheme=sp.tema==="gelap"?"dark":"light";
   if(sp.mode==="fixture"){
     return <WeeklyPreview key="fixture" {...fixtureData()} initialTheme={initialTheme} fixture />;

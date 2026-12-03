@@ -14,7 +14,7 @@ import { AppShell } from "@/components/spv3/app-shell";
 import { MembersPreview, type DirectoryMember } from "./preview";
 import "@/components/spv3/theme.css";
 
-export const metadata = {title:"Anggota — Preview",robots:{index:false,follow:false}};
+export const metadata = {title:"Anggota",robots:{index:false,follow:false}};
 
 /** Read-only directory. Existing session, RLS, score formula and dashboard aggregates. */
 export default async function MembersPage({searchParams}:{searchParams:Promise<{tema?:string;mode?:string}>}){

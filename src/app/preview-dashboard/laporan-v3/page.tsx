@@ -8,7 +8,7 @@ import { LaporanPreview } from "./preview";
 import "@/components/spv3/theme.css";
 
 export const metadata: Metadata = {
-  title: "Laporan V3 — Pratinjau Data Aktual",
+  title: "Team Report",
   robots: { index: false, follow: false },
 };
 

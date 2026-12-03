@@ -22,6 +22,9 @@ export function notificationV3Href(link:string|null,role:Role,theme:"light"|"dar
   else if(p==="/laporan")dest=role!=="member"&&u.searchParams.get("scope")==="team"?"laporan-v3":"reporting-v3";
   else if(p==="/request"){dest="request-v3";const id=u.searchParams.get("r");if(id&&/^[0-9a-f-]{36}$/i.test(id))q.set("r",id);}
   else if(p==="/kalender"||p.startsWith("/kalender/"))dest="calendar-v3";
+  else if(p==="/naskah/ads")dest="scripts-v3/ads";
+  else if(/^\/naskah\/ads\/[0-9a-f-]{36}$/i.test(p))dest="scripts-v3/ads/"+p.split("/").at(-1);
+  else if(/^\/naskah\/[0-9a-f-]{36}$/i.test(p))dest="scripts-v3/"+p.split("/").at(-1);
   else if(p==="/naskah"||p.startsWith("/naskah/"))dest="scripts-v3";
   else if(p==="/target-mingguan"||p.startsWith("/target-mingguan/"))dest="weekly-target-v3";
   else if(p==="/target-kpi"||p==="/validasi"){dest=role==="member"?"kpi-v3":"kpi-management-v3";if(p==="/target-kpi"&&role!=="member")q.set("tab","target");}

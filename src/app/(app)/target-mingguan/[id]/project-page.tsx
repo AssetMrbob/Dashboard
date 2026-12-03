@@ -37,8 +37,8 @@ const STATUS_STYLE: Record<ProjectStatus, string> = {
   selesai: "bg-hijau-soft text-hijau",
 };
 
-export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
-  me: Profile; owner: Profile | null; initial: Project; today: string; canApprove: boolean; isNew: boolean;
+export function ProjectPage({ me, owner, initial, today, canApprove, isNew, backHref="/target-mingguan", requestHref, v3=false, readOnly=false }: {
+  me: Profile; owner: Profile | null; initial: Project; today: string; canApprove: boolean; isNew: boolean; backHref?:string; requestHref?:string; v3?:boolean; readOnly?:boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
@@ -53,7 +53,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
   titleRef.current = title;
   const pRef = useRef(p);
   pRef.current = p;
-  const canEdit = p.user_id === me.id || me.role !== "member";
+  const canEdit = !readOnly && (p.user_id === me.id || me.role === "super_admin" || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
 
   const { save, state: saving, setState: setSaving, conflict, error, setError, busy } = useVersionedSave<Project>({
     supabase, table: "projects", id: initial.id, version: initial.updated_at, select: PROJECT_FIELDS,
@@ -103,7 +103,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
       return;
     }
     pendingContent.current = null;
-    router.push("/target-mingguan");
+    router.push(backHref);
   }
 
   const done = p.status === "selesai";
@@ -113,7 +113,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
   return (
     <div className="max-w-3xl mx-auto">
       <div className="flex items-center justify-between gap-3 mb-8">
-        <Link href="/target-mingguan" className="btn-ghost -ml-2 px-2"><ChevronLeft className="size-4" />Target Mingguan</Link>
+        <Link href={backHref} className="btn-ghost -ml-2 px-2"><ChevronLeft className="size-4" />Target Mingguan</Link>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted inline-flex items-center gap-1.5" role="status" aria-live="polite">
             {saving === "saving" && <><Loader2 className="size-3.5 animate-spin" aria-hidden />Menyimpan</>}
@@ -125,7 +125,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
 
       {conflict && <ConflictBanner onReload={reload} />}
       <StatusMessage message={error || msg} onClose={() => { setError(""); setMsg(""); }} className="mb-4" />
-      {p.request_id && <Link href={`/request?r=${p.request_id}`} className="mb-4 inline-flex items-center rounded-lg bg-kobalt-soft px-3 py-2 text-xs font-bold text-kobalt">Lihat brief request lengkap</Link>}
+      {p.request_id && <Link href={requestHref??`/request?r=${p.request_id}`} className="mb-4 inline-flex items-center rounded-lg bg-kobalt-soft px-3 py-2 text-xs font-bold text-kobalt">Lihat brief request lengkap</Link>}
 
       {/* Ikon + judul */}
       <div className="relative">
@@ -245,7 +245,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew }: {
 
       {/* Isi halaman */}
       <div className="mt-5 min-h-[50vh]">
-        <BlockEditor initial={initial.content ?? []} onChange={onContent} editable={canEdit && !conflict} userId={me.id} />
+        <BlockEditor initial={initial.content ?? []} onChange={onContent} editable={canEdit && !conflict} userId={me.id} useSpvTheme={v3} />
       </div>
     </div>
   );

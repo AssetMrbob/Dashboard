@@ -69,7 +69,7 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
       const prepared=prepareTargetItems(rows,targets,linkedIndicatorIds);
       if(prepared.error)return setMessage(prepared.error);
       const removed=targets.filter(t=>!rows.some(r=>r.key===t.id)).length;
-      if(!window.confirm(`Simpan target KPI ${user.nickname} ke database aktual?${removed?" "+removed+" indikator akan dihapus.":""}`))return;
+      if(!window.confirm(`Simpan target KPI ${user.nickname}?${removed?" "+removed+" indikator akan dihapus.":""}`))return;
       busy.current=true;setSaving(true);setMessage("");
       try{
         const db=createClient();
@@ -104,7 +104,7 @@ export function KpiManagement({me, teamSlug, members, user, periods, period, tab
   };
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref={tab==="target"?"/target-kpi":"/validasi"} initialTheme={initialTheme}>
     <PageHeader title={tab==="validation"?"KPI Validation":"Target KPI"} indicator={<PreviewIndicator>{operational ? (tab==="validation"?"OPERASIONAL LOKAL · VALIDASI":writable?"OPERASIONAL LOKAL · TARGET":"TARGET READ-ONLY"):"PRATINJAU · SIMULASI"}</PreviewIndicator>} action={periods.length>0&&<div className="flex items-center gap-2"><CalendarDays className="size-4 shrink-0 text-[var(--s3-muted)]"/><Filter label="Periode" value={period?.id??periods[0].id} options={periods.map(p=>({value:p.id,label:periodLabel(p)}))} onChange={p=>navigate(tab,user.id,p)}/></div>}/>
-    {operational && tab==="target" && <p className="s3-nested p-3 text-[12px] text-[var(--s3-muted)]">{writable?"Penyimpanan menggunakan database aktual. Indikator yang memiliki realisasi dikunci. Target YoY hanya untuk tampilan; nilai manual tetap tersimpan.":"Periode arsip atau target di luar hak akses tidak dapat diubah."}</p>}
+    {operational && tab==="target" && !writable && <p className="text-[12px] text-[var(--s3-muted)]">Target periode ini tidak dapat diubah.</p>}
     <Tabs value={tab} onValueChange={v=>navigate(v==="target"?"target":"validation")} className="min-w-0">
       <TabsList className="w-fit gap-1 p-1"><TabsTrigger value="validation" className="h-8 px-3 text-[13px] font-medium">Validasi KPI</TabsTrigger><TabsTrigger value="target" className="h-8 px-3 text-[13px] font-medium">Pengaturan Target</TabsTrigger></TabsList>
       <TabsContent value="validation" className="mt-3 space-y-3">

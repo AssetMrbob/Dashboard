@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import "@/components/spv3/theme.css";
@@ -10,7 +12,7 @@ import { AlertCircle, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Dashboard Staff v3 (Pratinjau Terisolasi)",
+  title: "Dashboard Staff",
   robots: { index: false, follow: false },
 };
 
@@ -31,6 +33,7 @@ export default async function StaffV3Page({
   }>;
 }) {
   const sp = await searchParams;
+  if (process.env.NODE_ENV === "production" && sp.mode === "fixture") notFound();
   const initialTheme = sp.tema === "gelap" ? "dark" : "light";
   const fixtureMemberId = sp.u || "m-a";
   const forceFixture = sp.mode === "fixture";
@@ -92,11 +95,11 @@ export default async function StaffV3Page({
                 </p>
               </div>
               <div className="flex gap-2.5 mt-2">
-                <Button variant="primary" asChild>
+                {process.env.NODE_ENV !== "production" && <Button variant="primary" asChild>
                   <Link href={`/preview-dashboard/staff-v3?mode=fixture&u=${fixtureMemberId}`}>
                     Buka Mode Fixture Staf
                   </Link>
-                </Button>
+                </Button>}
                 <Button variant="secondary" asChild>
                   <Link href="/preview-dashboard/leader-v3">Kembali ke Dashboard Leader</Link>
                 </Button>
@@ -136,11 +139,11 @@ export default async function StaffV3Page({
               </p>
             </div>
             <div className="flex gap-2.5 mt-2">
-              <Button variant="primary" asChild>
+              {process.env.NODE_ENV !== "production" && <Button variant="primary" asChild>
                 <Link href={`/preview-dashboard/staff-v3?mode=fixture&u=${fixtureMemberId}`}>
                   Buka Data Contoh Fixture
                 </Link>
-              </Button>
+              </Button>}
             </div>
           </div>
         </div>
@@ -149,6 +152,7 @@ export default async function StaffV3Page({
   }
 
   // 3. Mode Fixture (Default jika tidak ada akun login atau dibuka via ?mode=fixture)
+  if (process.env.NODE_ENV === "production") redirect("/login");
   const fixtureData = loadStaffFixture(fixtureMemberId);
 
   return (
