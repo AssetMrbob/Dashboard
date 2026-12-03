@@ -1,5 +1,11 @@
 # Dashboard V3 QC — checkpoint
 
+## Latest deployment checkpoint — 3 December 2026
+
+- GitHub `main` and tested QC branch reached `38d84ba3411996de5d5bae6ab72b0697133b9aef`. Automatic Vercel production deployment `dpl_7EmE98Cg7X5ZhHtukNruZLBiLudU` is READY; alias `https://creative-dashboard-creative-mrbob.vercel.app` is assigned. This commit changes only QC documentation and the verified booking migration filename relative to app release `cadc33d`.
+- Staff Sosmed notification bell/list and unread filter passed read-only on production. In-tab navigation to the full list and a To-do hard refresh each left one Chrome tab blank grey; fresh tabs loaded both routes. Source of this tab-specific behavior is not established. Vercel runtime error/fatal query for app deployment `cadc33d` returned no entries in the queried 30-minute window; this does not rule out client-side failures.
+- Next independent checks: authenticated B001/B003/B004/B005 browser retest using the relevant SPV/Leader sessions; five-role CRUD and permission/persistence matrix with identified QA records; owner visual/responsive QC. Do not repeat 479 unit tests, local RLS, lint, typecheck, or build unless application source changes.
+
 ## 3 December 2026 — production release continuation
 
 - B002 production migration equivalence verified read-only: all nine booking/notification function bodies match the local SQL; columns, defaults, constraints, triggers, indexes, RLS and key grants match. Local migration file renamed from `20261203015944` to production's recorded `20261203021009`. No database migration was replayed. This resolves the known production version mismatch; other environments were not inventoried.
