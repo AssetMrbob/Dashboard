@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  GraduationCap,
   Eye,
   EyeOff,
   ShieldAlert,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 import { QUICK_USERS, type QuickUser } from "@/lib/quick-login-users";
 import { CustomDropdown } from "@/components/custom-dropdown";
+import { BrandLogo } from "@/components/brand-logo";
 
 type AntiSlopLoginViewProps = {
   isStandalone?: boolean;
@@ -75,9 +75,7 @@ export function AntiSlopLoginView({ isStandalone = false }: AntiSlopLoginViewPro
       {/* 3. Header Minimalis (Navigasi Ringan) */}
       <header className="relative z-10 w-full px-5 py-4 sm:px-8 sm:py-5 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="size-8 rounded-lg bg-kobalt text-white grid place-items-center shadow-sm">
-            <GraduationCap className="size-5" strokeWidth={2.2} />
-          </div>
+          <BrandLogo compact className="size-9" />
           <div className="text-white font-extrabold text-sm tracking-tight drop-shadow-sm">
             Mr. Bob <span className="font-normal opacity-80 text-xs">Creative</span>
           </div>

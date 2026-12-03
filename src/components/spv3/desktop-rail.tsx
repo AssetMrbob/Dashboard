@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Ellipsis, Sun, Moon, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/brand-logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Role } from "@/lib/types";
@@ -42,6 +43,7 @@ export function DesktopRail({
       aria-label="Menu utama"
       className="s3-surface s3-desktop-rail z-20 hidden flex-col p-2 md:flex"
     >
+      <div className="mb-2 grid h-11 shrink-0 place-items-center border-b border-[var(--s3-border)] pb-2"><BrandLogo compact className="size-9" /></div>
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
       {mainItems.map((n) => {
         const isActive = activeHref === n.href || (n.previewHref && activeHref === n.previewHref);
