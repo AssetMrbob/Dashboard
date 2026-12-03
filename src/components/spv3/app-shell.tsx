@@ -13,6 +13,7 @@ import { resolvePreviewNavigation } from "@/lib/preview-navigation";
 import { useTheme } from "next-themes";
 import { V3NotificationBell } from "./notification-center";
 import { BrandLogo } from "@/components/brand-logo";
+import { PwaSettings } from "@/components/pwa-settings";
 
 type ShellTheme = "light" | "dark";
 const AppShellThemeContext = React.createContext<{ theme: ShellTheme; setTheme: (theme: ShellTheme) => void } | null>(null);
@@ -132,7 +133,7 @@ export function AppShell({
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><V3NotificationBell role={role} theme={theme}/></div>}
+            {showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><div className="flex items-center gap-2"><PwaSettings/><V3NotificationBell role={role} theme={theme}/></div></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
         </div>

@@ -6,6 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Creative Dashboard", template: "%s · Creative Dashboard" },
   description: "Dashboard kerja tim Creative Marketing",
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
