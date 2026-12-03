@@ -1,0 +1,31 @@
+/* Booking: same data and inline editor, mobile cards instead of a wide table. */
+@media (max-width: 767px) {
+ .booking-table-wrap,.booking-calendar-wrap { overflow-x: visible; min-width:0; }
+ .booking-table { display:block; min-width:0; width:100%; }
+ .booking-table colgroup,.booking-table thead { display:none; }
+ .booking-table tbody { display:block; padding:8px 10px; }
+ .booking-table tr:not(.booking-record) { display:block; }
+ .booking-table tr:not(.booking-record)>td { display:block; width:100%; border:0; }
+ .booking-table .booking-record { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; padding:12px; margin-bottom:8px; border:1px solid var(--s3-border); border-radius:12px; background:var(--s3-card); }
+ .booking-table .booking-record>td { display:block; min-width:0; border:0; padding:0; }
+ .booking-table .booking-record>td::before { display:block; color:var(--s3-muted); font-size:10px; font-weight:600; padding:0 6px 2px; }
+ .booking-table .booking-record>td:nth-child(1)::before { content:"Tanggal"; }
+ .booking-table .booking-record>td:nth-child(2)::before { content:"Lokasi"; }
+ .booking-table .booking-record>td:nth-child(3)::before { content:"Jam (WIB)"; }
+ .booking-table .booking-record>td:nth-child(4)::before { content:"Kebutuhan"; }
+ .booking-table .booking-record>td:nth-child(5)::before { content:"Camera"; }
+ .booking-table .booking-record>td:nth-child(6)::before { content:"Mic"; }
+ .booking-table .booking-record>td:nth-child(7)::before { content:"Phone"; }
+ .booking-table .booking-record>td:nth-child(8)::before { content:"Person"; }
+ .booking-table .booking-record>td:nth-child(9)::before { content:"Status"; }
+ .booking-table .booking-record>td:nth-child(4),.booking-table .booking-record>td:nth-child(8) { grid-column:1/-1; }
+ .booking-table .booking-record>td:nth-child(10) { align-self:end; justify-self:end; }
+ .booking-table .booking-record>td>button { min-height:36px; }
+ .booking-table .booking-editor { border-color:var(--s3-brand-border); }
+ .booking-table .booking-editor input { min-height:36px; }
+ .booking-calendar { min-width:0; }
+ .booking-calendar-head { display:none; }
+ .booking-calendar-days { display:flex; flex-direction:column; }
+ .booking-calendar-day { min-height:0; border-right:0; border-top:1px solid var(--s3-border); padding:12px; }
+ .booking-calendar-day .booking-day-label { display:flex; }
+}

@@ -25,3 +25,19 @@ export const localDate=(iso:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:"
 export const localTime=(iso:string)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(iso));
 export const bookingInstant=(date:string,time:string)=>date+"T"+time+":00+07:00";
 export const unitName=(id:string)=>BOOKING_UNITS.find(x=>x.id===id)?.label??id;
+
+export type BookingPeriod="today"|"week"|"month";
+export function bookingWeekStart(day:string){
+ const d=new Date(day+"T00:00:00Z");
+ d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));
+ return d.toISOString().slice(0,10);
+}
+export function bookingRowsForPeriod(items:TakeBooking[],period:BookingPeriod,today:string,week:string,month:string){
+ const end=new Date(week+"T00:00:00Z");
+ end.setUTCDate(end.getUTCDate()+7);
+ const weekEnd=end.toISOString().slice(0,10);
+ return items.filter(b=>{
+  const day=localDate(b.starts_at);
+  return period==="today"?day===today:period==="week"?day>=week&&day<weekEnd:day.slice(0,7)===month;
+ }).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
+}

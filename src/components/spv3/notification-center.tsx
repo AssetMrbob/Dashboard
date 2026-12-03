@@ -102,8 +102,13 @@ export function V3NotificationBell({role,theme}:{role:Role;theme:"light"|"dark"}
   return <Popover open={open} onOpenChange={v=>{setOpen(v);if(v)void n.refresh();}}>
     <PopoverTrigger asChild><button className="s3-focus relative grid size-10 place-items-center rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)]" aria-label={n.unread===null?"Notifikasi":`Notifikasi, ${n.unread} belum dibaca`}><Bell className="size-5"/>{!!n.unread&&<span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--s3-bad)] px-1 text-center text-[10px] font-bold text-white">{n.unread>99?"99+":n.unread}</span>}</button></PopoverTrigger>
     <PopoverContent align="end" className="w-[min(390px,92vw)] rounded-2xl border-[var(--s3-border)] bg-[var(--s3-card)] p-0 text-[var(--s3-text)] shadow-xl">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--s3-border)] p-3"><div><h2 className="text-sm font-bold">Notifikasi</h2><p className="text-xs text-[var(--s3-muted)]">{n.unread===null?"—":n.unread} belum dibaca</p></div><Button size="sm" variant="ghost" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button></div>
-      <div className="flex justify-end border-b border-[var(--s3-border)] px-3 py-1"><Button size="sm" variant="ghost" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--s3-border)] p-3">
+        <div className="shrink-0"><h2 className="text-sm font-bold">Notifikasi</h2><p className="text-xs text-[var(--s3-muted)]">{n.unread===null?"—":n.unread} belum dibaca</p></div>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <Button size="sm" variant="ghost" className="gap-1 px-2 text-xs" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-3.5"/>Tandai semua</Button>
+          <Button size="sm" variant="ghost" className="gap-1 px-2 text-xs text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-3.5"/>Hapus semua</Button>
+        </div>
+      </div>
       {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
       <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} role={role} theme={theme} mark={n.mark} remove={n.remove} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
       <Link href={"/preview-dashboard/notifications-v3"+(theme==="dark"?"?tema=gelap":"")} onClick={()=>setOpen(false)} className="block border-t border-[var(--s3-border)] p-3 text-center text-xs font-semibold text-[var(--s3-action-text)]">Lihat semua notifikasi</Link>
@@ -118,9 +123,8 @@ export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark
     <div className="flex flex-wrap items-center gap-3 border-b border-[var(--s3-border)] p-4">
       <label className="text-xs font-medium">Kategori <select className="s3-focus ml-2 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">Semua</option>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></label>
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={unreadOnly} onChange={e=>setUnreadOnly(e.target.checked)}/>Belum dibaca saja</label>
-      <div className="ml-auto flex items-center gap-2"><Button variant="secondary" size="sm" disabled={n.saving} onClick={()=>void n.refresh()}><RefreshCw className="size-4"/>Muat ulang</Button><Button variant="secondary" size="sm" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button></div>
+      <div className="ml-auto flex flex-wrap items-center gap-2"><Button variant="secondary" size="sm" disabled={n.saving} onClick={()=>void n.refresh()}><RefreshCw className="size-4"/>Muat ulang</Button><Button variant="secondary" size="sm" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button><Button size="sm" variant="ghost" className="text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua</Button></div>
     </div>
-    <div className="flex justify-end px-4 pt-2"><Button size="sm" variant="ghost" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua notifikasi</Button></div>
     <p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">{n.unread??"—"} belum dibaca · menampilkan maksimal 100 notifikasi terbaru.</p>
     {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
     {filtered.length?<NotificationList items={filtered} role={role} theme={theme} mark={n.mark} remove={n.remove} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}
