@@ -51,11 +51,12 @@ export function AppShell({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [theme, setLocalTheme] = React.useState<"light" | "dark">(initialTheme);
-  const {resolvedTheme,setTheme:setStoredTheme}=useTheme();
-  const actualMode=isPreview&&!dataFixture&&searchParams.get("mode")==="operasional"&&process.env.NODE_ENV==="development";
+  const {theme:storedTheme,setTheme:setStoredTheme}=useTheme();
+  // Tema pilihan pengguna dipakai di semua halaman nyata (production dan operasional); fixture tetap mengikuti initialTheme.
+  const actualMode=isPreview&&!dataFixture&&searchParams.get("mode")!=="fixture";
   const setTheme=React.useCallback((next:"light"|"dark")=>{setLocalTheme(next);if(actualMode)setStoredTheme(next);},[actualMode,setStoredTheme]);
   React.useEffect(()=>{setLocalTheme(initialTheme);},[initialTheme]);
-  React.useEffect(()=>{if(actualMode&&!searchParams.has("tema")&&(resolvedTheme==="dark"||resolvedTheme==="light"))setLocalTheme(resolvedTheme);},[actualMode,resolvedTheme,searchParams]);
+  React.useEffect(()=>{if(actualMode&&!searchParams.has("tema")&&(storedTheme==="dark"||storedTheme==="light"))setLocalTheme(storedTheme);},[actualMode,storedTheme,searchParams]);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [focusNavOpen, setFocusNavOpen] = React.useState(false);
 
