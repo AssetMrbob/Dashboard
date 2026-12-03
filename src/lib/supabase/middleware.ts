@@ -1,5 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { v3DefaultEnabled } from "@/lib/todo-operational";
+import { previewRoleHome } from "@/lib/preview-navigation";
 
 export async function updateSession(request: NextRequest) {
   const isLogin = request.nextUrl.pathname.startsWith("/login");
@@ -39,6 +41,16 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
+  }
+  if (user && (isLogin || request.nextUrl.pathname === "/") && v3DefaultEnabled(process.env.NODE_ENV)) {
+    const { data: profile } = await supabase.from("profiles").select("role,active").eq("id",user.id).maybeSingle();
+    if (profile?.active && ["super_admin","leader","member"].includes(profile.role)) {
+      const url = new URL(previewRoleHome(profile.role),request.url);
+      if(request.nextUrl.searchParams.get("tema")==="gelap")url.searchParams.set("tema","gelap");
+      const redirect = NextResponse.redirect(url);
+      response.cookies.getAll().forEach(cookie=>redirect.cookies.set(cookie));
+      return redirect;
+    }
   }
   if (user && isLogin) {
     const url = request.nextUrl.clone();

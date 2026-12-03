@@ -1,5 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
+import { v3DefaultEnabled } from "@/lib/todo-operational";
+import { previewRoleHome } from "@/lib/preview-navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema } from "@/lib/validasi/login";
@@ -26,7 +28,7 @@ export async function login(_: { error: string }, form: FormData) {
   if (loginEmailLimiter.blocked(emailKey)) return { error: TERLALU_BANYAK };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     if (error.status === 429) {
       console.error("[login] rate limit Supabase", error.code);
@@ -37,5 +39,9 @@ export async function login(_: { error: string }, form: FormData) {
     return { error: SALAH };
   }
   loginEmailLimiter.reset(emailKey);
+  if (data.user && v3DefaultEnabled(process.env.NODE_ENV)) {
+    const { data: profile } = await supabase.from("profiles").select("role,active").eq("id",data.user.id).maybeSingle();
+    if (profile?.active && ["super_admin","leader","member"].includes(profile.role)) redirect(previewRoleHome(profile.role));
+  }
   redirect("/");
 }
