@@ -120,7 +120,7 @@ export function AppShell({
     <TooltipProvider delayDuration={150}>
       <div
         data-spv3={theme}
-        className="min-h-dvh bg-[var(--s3-canvas)] text-[var(--s3-text)] antialiased transition-colors duration-150"
+        className="s3-dashboard-glass min-h-dvh bg-[var(--s3-canvas)] text-[var(--s3-text)] antialiased transition-colors duration-150"
       >
         {banner}
 

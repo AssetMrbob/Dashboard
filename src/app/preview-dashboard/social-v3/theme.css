@@ -12,7 +12,19 @@
 }
 .performa-v3 .bg-surface { border-radius: var(--s3-radius); }
 .performa-v3 .bg-sunken { border-radius: var(--s3-radius-sm); }
-.performa-v3 .bg-surface.border-line { box-shadow: var(--s3-shadow); }
+.s3-dashboard-glass .performa-v3 .bg-surface.border-line {
+  background: transparent;
+  border-color: var(--s3-glass-rim);
+  box-shadow: inset 0 0 0 1px var(--s3-glass-sheen), var(--s3-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(1.18);
+  backdrop-filter: blur(22px) saturate(1.18);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .s3-dashboard-glass .performa-v3 .bg-surface.border-line { background: var(--s3-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .s3-dashboard-glass .performa-v3 .bg-surface.border-line { background: var(--s3-card); }
+}
 .performa-v3 .text-emerald-400, .performa-v3 .text-emerald-500, .performa-v3 .text-emerald-600 { color: var(--s3-ok); }
 .performa-v3 .decoration-emerald-400 { text-decoration-color: var(--s3-brand); }
 .performa-v3 .text-amber-500, .performa-v3 .text-amber-600 { color: var(--s3-warn); }
