@@ -5,6 +5,11 @@
 - Built-in browser, SPV session, prod: B001 PASS (legend 'Hari ini (3 Des)', no 30 Nov fixture), B003 PASS (Tim Sosmed modal opens, no crash), B004 PASS for SPV team modal (live indicators; realisasi empty). Read-only; no data written.
 - Leader Sosmed, prod: B005 PASS (insight modal opens), B001 Leader PASS ('Hari ini (3 Des)'), B004 PASS (Zakki KPI tab: 10 live indicators, realisasi empty). All B001/B003/B004/B005 now browser VERIFIED on `38d84ba`.
 - Leader Sosmed To-do CRUD PASS on prod: create/update/reload/delete verified by SQL; QA row `d18eb05d-...` removed, todos back to 2, no notifications created. Built-in browser suppresses native confirm() (stubbed for delete); B007 blank refresh not reproduced in built-in browser.
+- PR #31 merged to main `e3c97b2` (B007 skeleton theme fix + docs); production deployment `dpl_418HFD…` was BUILDING at last check; B007 retest on new deployment still pending (owner asked to defer).
+- Leader Marketing (prod): B001/B005 PASS; cross-user KPI URL isolation PASS; Marketing Request public-form create PASS, QA row+notification cleaned (see 16_QA_DATA_TRACKER).
+- Production now `e3c97b2` READY (B007 fix live; retest deferred by owner). Staff Marketing (Alin): Daily Report PASS, QA data cleaned; forbidden Leader/SPV pages denied.
+- Staff Sosmed (Cindy): cross-user KPI URL isolation PASS, kpi-management redirect, Leader/SPV denied. REV-001 (hide/redirect forbidden pages) logged in 11_RECOMMENDED_FIX_PLAN as owner's final revision note, deferred until QC done.
+- SPV: Marketing Request crosscheck update PASS (QA row cleaned). KPI config writes intentionally not tested (protected).
 - Next: other modules per role (Daily Report, Marketing Request via Leader Marketing/Staff, QC, KPI target) one role session at a time; then visual/responsive and security checks.
 - (superseded) Next: Leader Sosmed (B005, B001 leader, B004 member KPI), then CRUD per role with QA_V3_* records. Sessions are logged in one role at a time by the owner.
 
@@ -55,3 +60,15 @@
 - Blockers: real sessions for all five roles became available in Chrome, but no staging target or disposable QA records exist. Production mutations avoided to protect operational records. Staff Sosmed and Staff Marketing Daily Report forms loaded without submission after earlier navigation delays.
 - Last successful tests on final code: typecheck; ESLint `--quiet`; 479/479 Vitest; local RLS runner exit 0; Next.js production build 65/65 routes; `git diff --check`.
 - Next steps: reconcile migration history; obtain authorized nonproduction QA setup for five roles; run role matrix and safe CRUD readback; deploy local fixes to staging and browser retest; complete owner visual QC and release review.
+- SPV KPI validate: PASS, cleaned (2026-12-03). Next: B007 skeleton retest, booking/calendar, QC module, visual/responsive.
+- Calendar/Script SPV PASS+cleaned; B007 PASS. Next: responsive/visual QC, QC module.
+- Responsive 375px (SPV, 3 Des): spv-live, leader-v3, request-v3 tanpa overflow horizontal. kpi-management-v3: innerWidth emulasi 637 vs viewport 375 (tabel min-w-640 sudah di container overflow-auto; tidak ada elemen bocor), bottom nav tidak terlihat di screenshot. Belum terkonfirmasi, kemungkinan artefak emulasi; verifikasi di perangkat nyata. Tablet/desktop & dark mode: belum.
+- REV-002 ditambahkan (kalender tetap tampil saat kosong).
+- QC create SPV PASS+cleaned. Next: booking-v3, anggota-v3, pengaturan-v3, social-v3 read checks, tablet/desktop+dark visual, RLS tests.
+- Booking SPV create PASS+cleaned. Next: anggota-v3, pengaturan-v3, social-v3, tablet/desktop+dark, RLS.
+- RLS Staff (Alin) PASS 8/8 (rollback). Next: RLS anon+Leader lintas tim, anggota/pengaturan/social read, visual tablet/desktop+dark.
+- RLS anon + Leader Sosmed PASS (no cross-team writes). Next: anggota/pengaturan/social read checks, tablet/desktop+dark, final summary.
+- Read checks SPV (3 Des): anggota-v3 (11 akun, 2 tim; Tambah akun TIDAK diuji, akun dilindungi), pengaturan-v3 (profil, tema, ganti password; tidak diubah), social-v3 (478.440 views KPI, 20 konten, followers +1.163; data Metricool tidak diubah) render normal.
+- Gap V3 parity (tautan ke dashboard klasik): social-v3 "Kelola metrik · Mode Klasik"; pengaturan-v3 "Buka pengaturan akun aktif"; scripts-v3/[id] "Editor existing: format, pillar, upload thumbnail, hapus" -> /kalender/<id>. Untuk "tanpa dashboard klasik", fitur Kelola metrik, pengaturan akun, serta format/pillar/thumbnail/hapus konten belum ada di V3. Catat ke REV (keputusan owner).
+- Visual tablet 768 + gelap (SPV): spv-live OK (sw 753), booking-v3 OK (sw 768), tampilan gelap konsisten. kpi-v3: documentElement.scrollWidth 991 > 768 padahal tidak ada elemen di luar container scroll (tabel min 900px ada di `s3-kpi-scroll` overflow-auto); pola sama dengan kpi-management-v3 di 375px. Belum terkonfirmasi (kemungkinan artefak emulasi pane); WAJIB cek di perangkat nyata (iPad/HP) sebelum final. Jika terbukti, perbaiki dengan `overflow-x:clip`/`contain: inline-size` pada pembungkus tabel.
+- Belum dilakukan: QC Leader review/ACC (butuh login Leader), tes upload/notifikasi push, sisa visual (mobile gelap, desktop penuh), migration equivalence recap, deploy akhir (tidak ada perubahan kode produksi sejak e3c97b2).
