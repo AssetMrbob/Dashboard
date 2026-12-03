@@ -1,5 +1,9 @@
 # Executive summary
 
+**Continuation, 3 December:** Exact production inventory and protected-data classification are recorded in `13_DATABASE_INVENTORY.md`–`17_PRE_LAUNCH_DATA_RESET_PLAN.md`. All 125 imported Marketing Requests and 45 Metricool posts remain untouched. Production Staff KPI visibly says “Simulasi lokal”; live V3 KPI writes are therefore not verified. No CRUD test was run because current accounts and trigger recipients are not isolated; active web push could contact real members. No new QA data exists. Navigation was observed, but black flicker was not captured. Existing four fixes remain unverified in a browser. The verdict remains **NO-GO**.
+
+Local continuation fixes keep theme tokens through V3 route changes and replace a classic KPI detail link with authenticated live rows and a V3 link. Latest unit/lint/typecheck/build checks pass; the new navigation fixture regression passes. Authenticated browser verification of these changes remains outstanding because usable local E2E credentials were unavailable. No production deployment occurred.
+
 3 December 2026. Production alias: `https://creative-dashboard-creative-mrbob.vercel.app`. Active deployment `dpl_6hjfVJm6vdhvHEujmTAaDfgkqjAG` uses commit `b35d728e2068c70a59169fe90be9154f0bc412ec`; GitHub CI run 189 succeeded. The earlier `eaeb3c7` deployment is superseded.
 
 Three P1 defects were reproduced: SPV and Leader reporting timelines read November fixture data while dashboards showed 3 December (B001); clicking SPV Tim Sosmed twice crashed the app (B003); clicking the Leader Sosmed discipline insight also crashed (B005). A P2 fixture leak in live KPI detail was confirmed in the Leader Sosmed session (B004). Local fixes have **not** been deployed or browser verified.

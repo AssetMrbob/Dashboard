@@ -61,8 +61,10 @@ export function AppShell({
   React.useEffect(() => {
     const root = document.documentElement;
     root.dataset.spv3 = theme;
-    return () => { delete root.dataset.spv3; };
-  }, [theme]);
+    // Preview pages share a parent layout. Keep the canvas tokens while one
+    // page unmounts and the next page (or its loading boundary) renders.
+    return () => { if (!isPreview) delete root.dataset.spv3; };
+  }, [theme, isPreview]);
 
   const showLogout = !dataFixture && searchParams.get("mode") !== "fixture" && pathname !== "/preview-dashboard/spv-v3" && pathname !== "/preview-dashboard/todo-v3-fixture";
   const dark = theme === "dark";

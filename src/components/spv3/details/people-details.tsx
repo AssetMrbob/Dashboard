@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar } from "@/components/ui/avatar";
@@ -16,23 +17,15 @@ import { Section, StatGrid, Pill, TwoCol, Stack, FixtureNote } from "../kit";
 import { useDetail } from "../detail-context";
 import { MemberLink, OutputTable, TodoTable } from "./overview-details";
 import { useSpvData } from "../data-context";
+import { useAppShellTheme } from "../app-shell";
+import { createClient } from "@/lib/supabase/client";
+import type { KpiIndicator, KpiRealisasi } from "@/lib/types";
 
 const SOURCE: Record<string, string> = { otomatis: "Otomatis", semi_otomatis: "Semi otomatis", manual: "Manual", dikosongkan: "Dikosongkan" };
 
 function KpiTable({ userIds }: { userIds: string[] }) {
   const spv = useSpvData();
-  if (spv?.isLive) {
-    const params = new URLSearchParams();
-    if (userIds.length === 1) params.set("u", userIds[0]);
-    return (
-      <div className="s3-nested p-4 text-[13px]">
-        <p>Target KPI aktual tersedia di halaman Target KPI. Pilih anggota untuk melihat indikatornya.</p>
-        <Button asChild variant="link" className="mt-2">
-          <a href={`/target-kpi?${params.toString()}`}>Buka Target KPI</a>
-        </Button>
-      </div>
-    );
-  }
+  if (spv.isLive) return <LiveKpiTable userIds={userIds} />;
   const rows = KPI.filter((k) => userIds.includes(k.user_id));
   if (!rows.length) return <EmptyState title="Target KPI belum diatur" />;
   return (
@@ -53,6 +46,65 @@ function KpiTable({ userIds }: { userIds: string[] }) {
       })}</TableBody>
     </Table>
   );
+}
+
+function LiveKpiTable({ userIds }: { userIds: string[] }) {
+  const spv = useSpvData();
+  const { theme } = useAppShellTheme();
+  const periodId = spv.period?.id;
+  const idsKey = userIds.join(",");
+  const [rows, setRows] = React.useState<KpiIndicator[]>([]);
+  const [actual, setActual] = React.useState<KpiRealisasi[]>([]);
+  const [error, setError] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    if (!periodId || !idsKey) { setRows([]); setActual([]); setLoading(false); return; }
+    let active = true;
+    setLoading(true);
+    setError(false);
+    const load = async () => {
+      try {
+        const db = createClient();
+        const indicators = await db.from("kpi_indicators").select("*").eq("period_id", periodId).in("user_id", idsKey.split(",")).order("sort_order").returns<KpiIndicator[]>();
+        if (indicators.error) throw indicators.error;
+        const selected = indicators.data ?? [];
+        const realisasi = selected.length
+          ? await db.from("kpi_realisasi").select("*").in("indicator_id", selected.map(row => row.id)).returns<KpiRealisasi[]>()
+          : { data: [] as KpiRealisasi[], error: null };
+        if (realisasi.error) throw realisasi.error;
+        if (active) { setRows(selected); setActual(realisasi.data ?? []); }
+      } catch {
+        if (active) setError(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [periodId, idsKey]);
+
+  if (loading) return <p className="text-[13px] text-[var(--s3-muted)]">Memuat KPI aktual…</p>;
+  if (error) return <EmptyState title="KPI belum dapat dimuat" />;
+  if (!rows.length) return <EmptyState title="Target KPI belum diatur" />;
+  return <div className="space-y-3">
+    <div className="overflow-x-auto"><Table>
+      <TableHeader><TableRow>{userIds.length > 1 && <TableHead>Anggota</TableHead>}<TableHead>Indikator</TableHead><TableHead>Bobot</TableHead><TableHead>Target</TableHead><TableHead>Sumber</TableHead><TableHead>Realisasi tercatat</TableHead></TableRow></TableHeader>
+      <TableBody>{rows.map(row => {
+        const result = actual.find(item => item.indicator_id === row.id && item.user_id === row.user_id);
+        const member = spv.members.find(item => item.id === row.user_id);
+        return <TableRow key={row.id}>
+          {userIds.length > 1 && <TableCell>{member?.nickname ?? "Anggota"}</TableCell>}
+          <TableCell className="font-medium">{row.name}</TableCell>
+          <TableCell className="s3-tnum">{row.weight}</TableCell>
+          <TableCell className="s3-tnum">{Number(row.target).toLocaleString("id-ID")} {row.unit}</TableCell>
+          <TableCell>{SOURCE[row.source]}</TableCell>
+          <TableCell>{result ? <span className="s3-tnum">{Number(result.nilai).toLocaleString("id-ID")} <Pill tone={result.status === "valid" ? "brand" : result.status === "ditolak" ? "bad" : "warn"}>{result.status}</Pill></span> : "—"}</TableCell>
+        </TableRow>;
+      })}</TableBody>
+    </Table></div>
+    {userIds.length === 1 && <Button asChild variant="link"><Link href={`/preview-dashboard/kpi-v3?u=${encodeURIComponent(userIds[0])}${periodId ? `&p=${encodeURIComponent(periodId)}` : ""}${theme === "dark" ? "&tema=gelap" : ""}`}>Buka KPI V3</Link></Button>}
+  </div>;
 }
 
 /* ---------- Detail tim ---------- */

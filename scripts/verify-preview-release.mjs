@@ -87,6 +87,12 @@ try {
     // DOMContentLoaded alone does not establish that React click handlers are ready.
     mark("wait for source AppShell hydration");
     await page.waitForFunction(()=>document.documentElement.dataset.spv3==="dark",undefined,{timeout:30000});
+    await page.evaluate(()=>{
+      window.__v3ThemeDrops=[];
+      new MutationObserver(()=>{
+        if(document.documentElement.dataset.spv3!=="dark")window.__v3ThemeDrops.push(document.documentElement.dataset.spv3??"missing");
+      }).observe(document.documentElement,{attributes:true,attributeFilter:["data-spv3"]});
+    });
     const rail=page.getByRole("navigation",{name:"Menu utama",exact:true});
     const todo=rail.getByRole("button",{name:"To-do",exact:true});
     mark("click desktop To-do");
@@ -101,6 +107,8 @@ try {
     mark("verify destination theme and visible content");
     await page.waitForFunction(()=>document.documentElement.dataset.spv3==="dark",undefined,{timeout:30000});
     await page.locator("h1").first().waitFor({state:"visible"});
+    assert.deepEqual(await page.evaluate(()=>window.__v3ThemeDrops),[],"V3 theme tokens dropped during route change");
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),"rgb(18, 20, 22)","Document canvas does not match dark V3 shell");
   });
   if(!navigationOnly) await check("staff report CTA names read-only destination",async page=>{
     await visit(page,"/preview-dashboard/staff-v3?mode=fixture&u=m-d");

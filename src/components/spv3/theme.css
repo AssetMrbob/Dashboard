@@ -78,6 +78,12 @@
   color-scheme: dark;
 }
 
+/* Keep the document canvas aligned with the V3 shell during route loading. */
+html[data-spv3], html[data-spv3] body {
+  background: var(--s3-canvas);
+  color: var(--s3-text);
+}
+
 /* Permukaan dasar (dipakai Card dan komponen lain, jangan diulang di tempat lain) */
 .s3-surface {
   background: var(--s3-card);
