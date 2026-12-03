@@ -7,24 +7,23 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? React.useEffec
 
 /**
  * Route-loading skeleton. The V3 colour tokens only exist under `[data-spv3]`,
- * which AppShell sets after the page mounts. Without a scoped attribute here the
- * skeleton rendered with undefined tokens on top of the dark document base
- * (black flash on reload/navigation). Resolve the theme before first paint.
+ * which AppShell sets after the page mounts. The skeleton therefore carries its
+ * own `data-spv3-boot` marker: theme.css resolves it from the `dark` class that
+ * next-themes puts on <html> before first paint, so the server-rendered HTML is
+ * already in the right theme (no light flash on dark reload/navigation).
+ * `?tema=` still wins when present.
  */
 export default function Loading() {
-  const [theme, setTheme] = React.useState<"light" | "dark">("light");
-
   useIsomorphicLayoutEffect(() => {
     const root = document.documentElement;
     const requested = new URLSearchParams(window.location.search).get("tema");
-    const next = requested === "gelap" ? "dark" : requested === "terang" ? "light" : root.dataset.spv3 === "dark" ? "dark" : "light";
-    root.dataset.spv3 = next;
-    setTheme(next);
+    const dark = requested === "gelap" ? true : requested === "terang" ? false : root.classList.contains("dark") || root.dataset.spv3 === "dark";
+    root.dataset.spv3 = dark ? "dark" : "light";
   }, []);
 
   return (
     <main
-      data-spv3={theme}
+      data-spv3-boot=""
       role="status"
       aria-busy="true"
       aria-label="Memuat dashboard"
