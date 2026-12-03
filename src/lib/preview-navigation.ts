@@ -23,7 +23,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
     "/scorecard":"kpi-v3", "/validasi":"kpi-management-v3",
     "/anggota":"anggota-v3", "/leaderboard":"leaderboard-v3", "/panduan":"panduan-v3",
     "/pengaturan":"pengaturan-v3", "/request":"request-v3", "/qc":"qc-v3",
-    "/kalender":"calendar-v3", "/naskah":"scripts-v3", "/target-mingguan":"weekly-target-v3",
+    "/booking":"booking-v3", "/kalender":"calendar-v3", "/naskah":"scripts-v3", "/target-mingguan":"weekly-target-v3",
     "/performa-clean?platform=instagram":"social-v3?platform=instagram",
     "/performa-clean?platform=tiktok":"social-v3?platform=tiktok",
     "/preview-dashboard/trend-radar":"trend-radar",
