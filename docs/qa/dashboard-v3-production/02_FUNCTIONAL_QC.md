@@ -11,22 +11,36 @@
 | SPV `/preview-dashboard/spv-live` | Production Chrome, real session | FAIL: reporting timeline uses 30 Nov fixture despite 3 Dec page date | Browser AX, 3 Dec |
 | SPV To-do navigation | Production Chrome | PASS: page rendered after load | Browser AX, 3 Dec |
 | SPV To-do member filter | Production Chrome | PASS: selecting Dewi changed toggle state | Browser AX, 3 Dec |
-| SPV To-do date filter | Production Chrome | BLOCKED: browser control failed; no result observed | Browser control, 3 Dec |
+| SPV To-do date filter | Production Chrome | PASS: Besok selected, URL `d=2026-12-04`, heading 4 Dec | Browser AX, 3 Dec |
+| SPV team detail | Production Chrome | FAIL: clicking Tim Sosmed crashed to global error screen twice; B003 | Browser AX, 3 Dec |
+| SPV Team Report | Production Chrome | PASS: Sosmed tab reduced displayed team total from 10 to 5; issue history empty state loaded | Browser AX, 3 Dec |
+| Target KPI | Production Chrome | PASS: target table and validation tab rendered; no write tested | Browser AX, 3 Dec |
+| Content Calendar | Production Chrome | PASS: December empty state and table view rendered | Browser AX, 3 Dec |
+| QC | Production Chrome | PASS: 4 records and a revision detail with history rendered; media playback unavailable for inspected item, root cause unconfirmed | Browser AX, 3 Dec |
+| Instagram Analytics | Production Chrome | PASS: summary, content list, and content detail rendered; unavailable retention displayed as dash | Browser AX, 3 Dec |
+| TikTok Analytics | Production Chrome | PASS: summary rendered; unavailable retention displayed as dash | Browser AX, 3 Dec |
+| Booking | Production Chrome | PASS: empty list and add form rendered; save disabled for invalid input; form canceled | Browser AX, 3 Dec |
+| Weekly Target | Production Chrome | PARTIAL: empty projects page rendered; archive action outcome not verified | Browser AX, 3 Dec |
+| Marketing Request | Production Chrome | PASS: 125 requests loaded, Waiting filter showed 16, legacy detail opened | Browser AX, 3 Dec |
 
 ## Module coverage
 
 | Module | Functional | Data | Permission | Reason |
 |---|---|---|---|---|
-| SPV overview | PARTIAL | FAIL: B001 | PARTIAL | Real SPV session only |
+| SPV overview and team detail | FAIL: B003 | FAIL: B001 | PARTIAL | Real SPV session only; local fixes not deployed |
 | Public request | PARTIAL | NOT RUN | PARTIAL | Validation only |
 | Authentication | PARTIAL | N/A | PARTIAL | Anonymous redirect only |
 | Leader Marketing, Leader Sosmed | NOT RUN | NOT RUN | NOT RUN | No role sessions |
 | Staff Marketing, Staff Sosmed | NOT RUN | NOT RUN | NOT RUN | No role sessions |
-| To-do | PARTIAL | NOT RUN | PARTIAL | SPV page and member filter only |
-| Daily Report, KPI, Weekly Target, Projects | NOT RUN | NOT RUN | NOT RUN | No safe test data/staging |
-| Marketing Request, QC, Calendar, Scripts, Shared Editor | NOT RUN | NOT RUN | NOT RUN | No safe test data/staging |
-| Team Issues, Booking, Notifications | NOT RUN | NOT RUN | NOT RUN | No safe test data/staging |
-| Social Analytics, Metricool, Retention, Ads/Leads, Inbox | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
+| To-do | PARTIAL | PARTIAL | PARTIAL | SPV member and date filters tested; CRUD not tested |
+| Target KPI, Weekly Target | PARTIAL | PARTIAL | PARTIAL | Read-only SPV views; writes and persistence not tested |
+| Daily Report, Projects | NOT RUN | NOT RUN | NOT RUN | No safe test data/staging |
+| Marketing Request, QC, Calendar | PARTIAL | PARTIAL | PARTIAL | Read-only SPV filters and details; writes not tested |
+| Scripts, Shared Editor | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
+| Team Issues, Booking | PARTIAL | PARTIAL | PARTIAL | Read-only SPV views; writes not tested |
+| Notifications | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
+| Instagram, TikTok | PARTIAL | PARTIAL | PARTIAL | Read-only SPV views; data reconciliation not completed |
+| Metricool, Retention, Ads/Leads, Inbox | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
 | Reporting, Leaderboard, Members, Settings | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
 
-These are coverage labels, not PASS claims. Trend Radar and Quick Overview redesign remain out of scope.
+These are coverage labels, not end-to-end PASS claims. The production UI checks used an existing SPV account and did not create or change operational records. Other role sessions were unavailable. Trend Radar and Quick Overview redesign remain out of scope.

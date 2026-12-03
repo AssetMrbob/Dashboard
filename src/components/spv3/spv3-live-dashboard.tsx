@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import type { SpvDashboardData } from "@/lib/spv-live-types";
+import { flattenSpvTeamSummaries } from "@/lib/spv-team-summary";
 import type { Role } from "@/lib/types";
 import { SpvDataProvider } from "./data-context";
 import { CircularProgress } from "./circular-progress";
@@ -451,7 +452,7 @@ export function Spv3LiveDashboard({
             members: data.members,
             stats: data.stats as unknown as import("./stats").MemberStat[],
             summary: data.summary,
-            teamSummaries: data.teamSummaries as unknown as import("./data-context").SpvTeamSummaryItem[],
+            teamSummaries: flattenSpvTeamSummaries(data.teamSummaries),
             trend: data.trend,
             outputSlices: data.outputSlices,
             pendingTodos: data.pendingTodos,

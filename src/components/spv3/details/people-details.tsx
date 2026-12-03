@@ -20,6 +20,19 @@ import { useSpvData } from "../data-context";
 const SOURCE: Record<string, string> = { otomatis: "Otomatis", semi_otomatis: "Semi otomatis", manual: "Manual", dikosongkan: "Dikosongkan" };
 
 function KpiTable({ userIds }: { userIds: string[] }) {
+  const spv = useSpvData();
+  if (spv?.isLive) {
+    const params = new URLSearchParams();
+    if (userIds.length === 1) params.set("u", userIds[0]);
+    return (
+      <div className="s3-nested p-4 text-[13px]">
+        <p>Target KPI aktual tersedia di halaman Target KPI. Pilih anggota untuk melihat indikatornya.</p>
+        <Button asChild variant="link" className="mt-2">
+          <a href={`/target-kpi?${params.toString()}`}>Buka Target KPI</a>
+        </Button>
+      </div>
+    );
+  }
   const rows = KPI.filter((k) => userIds.includes(k.user_id));
   if (!rows.length) return <EmptyState title="Target KPI belum diatur" />;
   return (
