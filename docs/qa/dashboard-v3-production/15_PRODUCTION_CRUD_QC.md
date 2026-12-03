@@ -2,6 +2,8 @@
 
 ## 3 December continuation
 
+**Leader Sosmed To-do CRUD — PASS** (built-in browser, prod `38d84ba`): create via UI + SQL readback (`QA_V3_TODO_20261203_LEADER_SOSMED`), update (done=true) readback, hard reload shows the row with no blank screen (B007 blank refresh did not reproduce here), delete via UI (needs `confirm()`; the pane suppresses native dialogs, so confirm was stubbed in the tab) + readback 0 rows. No notification rows were created. Not yet covered: cross-role visibility, forbidden-role attempt, other modules.
+
 Staff Sosmed To-do create/edit passed UI action and SQL readback for `8bc3e556-c391-4b83-a589-16c7d8bec4fe`. Hard refresh did not render the page in the tested Chrome tab, so UI persistence remains unverified; a new KPI tab rendered normally. The QA row was removed by exact ID/title and zero matching rows remain. No other production CRUD workflow passed. Protected-table snapshot hashes all matched after cleanup.
 
 The original checkpoint below predates this authorized test.
