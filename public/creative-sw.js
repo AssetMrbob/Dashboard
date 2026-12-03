@@ -11,8 +11,8 @@ function safeTarget(value) {
 self.addEventListener("push", event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch {}
-  const title = typeof data.title === "string" ? data.title.slice(0, 100) : "Creative Dashboard";
-  const body = typeof data.body === "string" ? data.body.slice(0, 220) : "Ada aktivitas baru. Buka dashboard untuk melihat detail.";
+  const title = typeof data.title === "string" ? data.title.slice(0, 70) : "Notifikasi";
+  const body = typeof data.body === "string" ? data.body.slice(0, 200) : "Ada aktivitas baru. Buka dashboard untuk melihat detail.";
   event.waitUntil(self.registration.showNotification(title, {
     body, icon: "/pwa-icon.png", tag: typeof data.id === "string" ? data.id.slice(0, 100) : "creative-update",
     data: { url: safeTarget(data.url) }

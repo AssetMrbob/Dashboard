@@ -75,7 +75,7 @@ export function PwaSettings() {
     setBusy(true);
     try {
       const registration = await navigator.serviceWorker.ready;
-      await registration.showNotification("Creative Dashboard", {
+      await registration.showNotification("Notifikasi Uji", {
         body: "Notifikasi uji perangkat berhasil. Klik untuk membuka dashboard.",
         icon: "/pwa-icon.png", tag: "creative-device-test", data: { url: "/" }
       });
