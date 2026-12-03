@@ -16,7 +16,7 @@ import { OptionSelect } from "./filters";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
 import { SpvDataProvider, type SpvDataContextValue } from "./data-context";
-import { AppShell } from "./app-shell";
+import { AppShell, DashboardHeaderNotification } from "./app-shell";
 import { PageHeader, PreviewIndicator } from "./page-header";
 import { fadeUp, stagger } from "./motion";
 import { dayLabel, hhmm, disciplineLabel } from "./stats";
@@ -62,6 +62,7 @@ function LeaderDashboardInner({
   return (
     <AppShell
       dataFixture={isFixture}
+      notificationInHeader={!isFixture}
       role="leader"
       teamSlug={team.slug}
       activeHref="/preview-dashboard/leader-v3"
@@ -107,7 +108,7 @@ function LeaderDashboardInner({
     >
       <motion.div initial="hidden" animate="show" variants={stagger} className="flex flex-col gap-4">
         {/* 1. Header Judul & Ringkasan Tim */}
-        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(data.today, { weekday: "long", day: "numeric", month: "long" })} indicator={<PreviewIndicator>{isFixture ? "DATA CONTOH" : "DATA AKTUAL (LIVE)"}</PreviewIndicator>} /></motion.div>
+        <motion.div {...sectionAnim}><PageHeader title="Dashboard" date={dayLabel(data.today, { weekday: "long", day: "numeric", month: "long" })} indicator={isFixture ? <PreviewIndicator>DATA CONTOH</PreviewIndicator> : undefined} action={!isFixture ? <DashboardHeaderNotification role="leader" /> : undefined} /></motion.div>
 
         {/* 2. Ringkasan pelaporan hari ini, sama dengan SPV */}
         <ReportingSummaryBar

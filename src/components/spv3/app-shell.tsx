@@ -22,6 +22,12 @@ export function useAppShellTheme() {
   return value;
 }
 
+/** Notification action for dashboard headers, sharing the shell's active theme. */
+export function DashboardHeaderNotification({ role }: { role: Role }) {
+  const { theme } = useAppShellTheme();
+  return <V3NotificationBell role={role} theme={theme} />;
+}
+
 export interface AppShellProps {
   role?: Role;
   teamSlug?: string;
@@ -32,6 +38,7 @@ export interface AppShellProps {
   isPreview?: boolean;
   focusMode?: boolean;
   dataFixture?: boolean;
+  notificationInHeader?: boolean;
 }
 
 export function AppShell({
@@ -44,6 +51,7 @@ export function AppShell({
   isPreview = true,
   focusMode = false,
   dataFixture = false,
+  notificationInHeader = false,
 }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -132,7 +140,7 @@ export function AppShell({
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><V3NotificationBell role={role} theme={theme}/></div>}
+            {showLogout && isPreview && !notificationInHeader && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><V3NotificationBell role={role} theme={theme}/></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
         </div>
