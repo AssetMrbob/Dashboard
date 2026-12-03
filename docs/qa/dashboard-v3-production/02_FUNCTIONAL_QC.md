@@ -29,6 +29,14 @@
 | Leader Sosmed To-do scope | Production Chrome | PASS: only own account and four Sosmed members selectable; selecting Cindy changed filter | Browser AX, 3 Dec |
 | Leader Sosmed Team Report scope | Production Chrome | PASS: 5 Sosmed members shown; Marketing tab disabled | Browser AX, 3 Dec |
 | Leader Sosmed Target KPI scope | Production Chrome | PASS: member selector listed only Dewi, Cindy, Mario, Sulton, Zakki; page marked read-only | Browser AX, 3 Dec |
+| Leader Marketing overview | Production Chrome, real session | PARTIAL: five Marketing members and team metrics rendered; timeline still showed 30 Nov fixture legend (B001) | Browser AX, 3 Dec |
+| Leader Marketing To-do scope | Production Chrome | PASS: selector showed Saya, Ajib, Alin, Amar, Reni only | Browser AX, 3 Dec |
+| Leader Marketing Team Report scope | Production Chrome | PASS: Sosmed tab disabled, Marketing total five | Browser AX, 3 Dec |
+| Leader Marketing Target KPI scope | Production Chrome | PASS: selector showed Ilham, Ajib, Alin, Amar, Reni only; target page marked read-only | Browser AX, 3 Dec |
+| Staff Sosmed overview | Production Chrome, real session | PASS: personal metrics, active KPI indicators, output status, and discipline history rendered | Browser AX, 3 Dec |
+| Staff Sosmed Laporan Harian navigation | Production Chrome | BLOCKED: URL changed to `/preview-dashboard/reporting-v3`, but page content did not become observable during check | Browser AX, 3 Dec |
+| Staff Marketing overview | Production Chrome, real session | PASS: personal metrics, Marketing KPI indicators, and late-report state after 16:30 rendered | Browser AX, 3 Dec |
+| Staff Marketing To-do navigation | Production Chrome | BLOCKED: URL changed to `/preview-dashboard/todo-v3`, but page content still reflected prior dashboard during check | Browser AX, 3 Dec |
 
 ## Module coverage
 
@@ -38,8 +46,9 @@
 | Public request | PARTIAL | NOT RUN | PARTIAL | Validation only |
 | Authentication | PARTIAL | N/A | PARTIAL | Anonymous redirect only |
 | Leader Sosmed | FAIL: B005 | FAIL: B001/B004 | PARTIAL | Real session; overview, member, To-do, Team Report, KPI scope checked; writes not tested |
-| Leader Marketing | NOT RUN | NOT RUN | NOT RUN | No role session |
-| Staff Marketing, Staff Sosmed | NOT RUN | NOT RUN | NOT RUN | No role sessions |
+| Leader Marketing | PARTIAL | FAIL: B001 | PARTIAL | Real session; overview and team-scoped filters checked; writes not tested |
+| Staff Sosmed | PARTIAL | PARTIAL | PARTIAL | Real session; overview checked, reporting navigation unresolved; writes not tested |
+| Staff Marketing | PARTIAL | PARTIAL | PARTIAL | Real session; overview checked, To-do navigation unresolved; writes not tested |
 | To-do | PARTIAL | PARTIAL | PARTIAL | SPV member and date filters tested; CRUD not tested |
 | Target KPI, Weekly Target | PARTIAL | PARTIAL | PARTIAL | Read-only SPV views; writes and persistence not tested |
 | Daily Report, Projects | NOT RUN | NOT RUN | NOT RUN | No safe test data/staging |
@@ -51,4 +60,4 @@
 | Metricool, Retention, Ads/Leads, Inbox | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
 | Reporting, Leaderboard, Members, Settings | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
 
-These are coverage labels, not end-to-end PASS claims. The production UI checks used existing SPV and Leader Sosmed accounts and did not create or change operational records. Other role sessions were unavailable. Trend Radar and Quick Overview redesign remain out of scope.
+These are coverage labels, not end-to-end PASS claims. The production UI checks used existing sessions for all five roles and did not create or change operational records. The Staff navigation checks remained inconclusive; no application defect is inferred from the browser observation alone. Trend Radar and Quick Overview redesign remain out of scope.
