@@ -64,7 +64,7 @@ export function DesktopRail({
     const rect = item.getBoundingClientRect();
     if (rect.top < viewport.top) container.scrollTop += rect.top - viewport.top;
     else if (rect.bottom > viewport.bottom) container.scrollTop += rect.bottom - viewport.bottom;
-  }, [activeHref, collapsed, closed]);
+  }, [activeHref, collapsed]);
 
   const itemClass = cn(
     "s3-focus flex min-h-10 w-full shrink-0 items-center rounded-[12px] text-[13px] font-medium transition-colors duration-150 cursor-pointer",
