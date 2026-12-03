@@ -56,7 +56,7 @@ export function DesktopRail({
     const item = activeRef.current;
     const parent = item?.parentElement;
     if (item && parent) {
-      const top = item.offsetTop - parent.offsetTop;
+      const top = item.offsetTop;
       if (top < parent.scrollTop) parent.scrollTop = top;
       else if (top + item.offsetHeight > parent.scrollTop + parent.clientHeight)
         parent.scrollTop = top + item.offsetHeight - parent.clientHeight;
