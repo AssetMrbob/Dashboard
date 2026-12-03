@@ -59,6 +59,18 @@ export function AppShell({
   React.useEffect(()=>{if(actualMode&&!searchParams.has("tema")&&(storedTheme==="dark"||storedTheme==="light"))setLocalTheme(storedTheme);},[actualMode,storedTheme,searchParams]);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [focusNavOpen, setFocusNavOpen] = React.useState(false);
+  const [railCollapsed, setRailCollapsed] = React.useState(false);
+
+  React.useEffect(() => {
+    try { setRailCollapsed(window.localStorage.getItem("spv3-rail-collapsed") === "1"); } catch { /* Storage may be unavailable. */ }
+  }, []);
+  const toggleRail = React.useCallback(() => {
+    setRailCollapsed((current) => {
+      const next = !current;
+      try { window.localStorage.setItem("spv3-rail-collapsed", next ? "1" : "0"); } catch { /* Keep local state. */ }
+      return next;
+    });
+  }, []);
 
   React.useEffect(() => {
     const root = document.documentElement;
@@ -120,12 +132,15 @@ export function AppShell({
     <TooltipProvider delayDuration={150}>
       <div
         data-spv3={theme}
+        data-s3-rail-collapsed={railCollapsed ? "" : undefined}
         className="s3-dashboard-glass min-h-dvh bg-[var(--s3-canvas)] text-[var(--s3-text)] antialiased transition-colors duration-150"
       >
         {banner}
 
         <div className={`s3-shell-layout${focusMode ? " s3-shell-layout--focus" : ""}`}>
           {!focusMode && <DesktopRail
+            collapsed={railCollapsed}
+            onToggleCollapsed={toggleRail}
             role={role}
             teamSlug={teamSlug}
             activeHref={activeHref}

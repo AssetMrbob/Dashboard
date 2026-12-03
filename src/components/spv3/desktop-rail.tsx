@@ -1,15 +1,33 @@
 "use client";
 
 import * as React from "react";
-import { Ellipsis, Sun, Moon, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BrandLogo } from "@/components/brand-logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Role } from "@/lib/types";
 import { getRoleNavItems, type NavItemDef } from "@/lib/role-nav";
 
 export { getRoleNavItems, type NavItemDef };
+
+// Preserve the existing navigation order and role filtering inside each group.
+const order = [
+  "/", "/todo", "/laporan", "/laporan-harian",
+  "/target-kpi", "/target-mingguan", "/request",
+  "/kalender", "/booking", "/naskah", "/qc",
+  "/performa-clean", "/performa-clean?platform=instagram",
+  "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar",
+  "/anggota", "/validasi", "/scorecard", "/leaderboard",
+  "/panduan", "/pengaturan",
+];
+
+const groups = [
+  { id: "daily", label: "Kerja Harian", hrefs: ["/todo", "/laporan", "/laporan-harian"] },
+  { id: "target", label: "Target", hrefs: ["/target-kpi", "/target-mingguan", "/request"] },
+  { id: "content", label: "Konten & QC", hrefs: ["/kalender", "/booking", "/naskah", "/qc"] },
+  { id: "performance", label: "Performa", hrefs: ["/performa-clean", "/performa-clean?platform=instagram", "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar"] },
+  { id: "team", label: "Tim & KPI", hrefs: ["/anggota", "/validasi", "/scorecard", "/leaderboard"] },
+  { id: "other", label: "Lainnya", hrefs: ["/panduan", "/pengaturan"] },
+] as const;
 
 export function DesktopRail({
   role = "super_admin",
@@ -20,6 +38,8 @@ export function DesktopRail({
   onNav,
   splitSocial = false,
   showLogout = false,
+  collapsed = false,
+  onToggleCollapsed,
 }: {
   role?: Role;
   teamSlug?: string;
@@ -29,91 +49,143 @@ export function DesktopRail({
   onNav?: (item: NavItemDef) => void;
   splitSocial?: boolean;
   showLogout?: boolean;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }) {
-  const { mainItems, moreItems } = React.useMemo(
-    () => getRoleNavItems(role, teamSlug, splitSocial),
-    [role, teamSlug, splitSocial]
-  );
+  const items = React.useMemo(() => {
+    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, splitSocial);
+    const rank = (href: string) => {
+      const index = order.indexOf(href);
+      return index < 0 ? order.length : index;
+    };
+    return [...mainItems, ...moreItems].sort((a, b) => rank(a.href) - rank(b.href));
+  }, [role, teamSlug, splitSocial]);
 
-  const itemClass =
-    "s3-focus grid size-11 shrink-0 place-items-center rounded-[14px] transition-colors duration-150 cursor-pointer";
+  const sections = React.useMemo(() => {
+    const known = new Set<string>(groups.flatMap((group) => group.hrefs));
+    const extra = items.filter((item) => item.href !== "/" && !known.has(item.href));
+    return groups.map((group) => ({
+      id: group.id,
+      label: group.label,
+      items: [
+        ...items.filter((item) => group.hrefs.some((href) => href === item.href)),
+        ...(group.id === "other" ? extra : []),
+      ],
+    })).filter((group) => group.items.length > 0);
+  }, [items]);
+  const dashboard = items.find((item) => item.href === "/");
+  const activeGroup = sections.find((group) => group.items.some((item) => activeHref === item.href || activeHref === item.previewHref))?.id;
+  const [closedGroups, setClosedGroups] = React.useState<Set<string>>(() => new Set());
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const activeRef = React.useRef<HTMLButtonElement>(null);
+
+  React.useEffect(() => {
+    if (!activeGroup) return;
+    setClosedGroups((current) => {
+      if (!current.has(activeGroup)) return current;
+      const next = new Set(current);
+      next.delete(activeGroup);
+      return next;
+    });
+  }, [activeGroup]);
+
+  React.useEffect(() => {
+    const item = activeRef.current;
+    const scroll = scrollRef.current;
+    if (!item || !scroll) return;
+    const itemRect = item.getBoundingClientRect();
+    const scrollRect = scroll.getBoundingClientRect();
+    if (itemRect.top < scrollRect.top) scroll.scrollTop -= scrollRect.top - itemRect.top;
+    else if (itemRect.bottom > scrollRect.bottom) scroll.scrollTop += itemRect.bottom - scrollRect.bottom;
+  }, [activeHref, collapsed, closedGroups]);
+
+  const itemClass = cn(
+    "s3-focus s3-rail-item flex min-h-10 w-full shrink-0 items-center gap-2.5 rounded-[12px] text-left text-[13px] font-medium cursor-pointer",
+    collapsed ? "justify-center px-0" : "px-2.5"
+  );
+  const inactiveClass = "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]";
+
+  const renderItem = (item: NavItemDef, revealIndex = 0) => {
+    const isActive = activeHref === item.href || activeHref === item.previewHref;
+    const Icon = item.icon;
+    const button = <button key={item.href} type="button" ref={isActive ? activeRef : undefined}
+      aria-label={collapsed ? item.label : undefined} aria-current={isActive ? "page" : undefined}
+      onClick={() => onNav?.(item)}
+      style={{ "--s3-rail-index": Math.min(revealIndex, 16) } as React.CSSProperties}
+      className={cn(itemClass, isActive ? "bg-[var(--s3-action)] font-semibold text-[var(--s3-on-action)]" : inactiveClass)}>
+      <span className="s3-rail-icon-glass grid size-7 shrink-0 place-items-center rounded-[9px]">
+        <Icon className="s3-rail-icon size-[18px]" strokeWidth={1.8} aria-hidden />
+      </span>
+      {!collapsed && <span className="s3-rail-label min-w-0 break-words" style={{ animationDelay: `${75 + Math.min(revealIndex, 12) * 10}ms` }}>{item.label}</span>}
+    </button>;
+    return collapsed ? <Tooltip key={item.href}><TooltipTrigger asChild>{button}</TooltipTrigger><TooltipContent side="right" sideOffset={14} className="s3-rail-flyout"><Icon className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden /><span>{item.label}</span></TooltipContent></Tooltip> : button;
+  };
 
   return (
-    <nav
-      aria-label="Menu utama"
-      className="s3-surface s3-desktop-rail z-20 hidden flex-col p-2 md:flex"
-    >
-      <div className="mb-2 grid h-11 shrink-0 place-items-center border-b border-[var(--s3-border)] pb-2"><BrandLogo compact className="size-10" /></div>
-      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
-      {mainItems.map((n) => {
-        const isActive = activeHref === n.href || (n.previewHref && activeHref === n.previewHref);
-        const Icon = n.icon;
-        return (
-          <Tooltip key={n.href}>
+    <nav aria-label="Menu utama" data-collapsed={collapsed ? "true" : "false"} className="s3-surface s3-desktop-rail s3-premium-rail z-20 hidden flex-col p-2 md:flex">
+      <div className={cn("mb-2 flex h-12 shrink-0 items-center border-b border-[var(--s3-border)] pb-2", collapsed ? "justify-center" : "gap-2 px-1")}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" onClick={onToggleCollapsed} aria-label={collapsed ? "Perluas sidebar" : "Perkecil sidebar"}
+              aria-expanded={!collapsed} aria-controls="s3-desktop-nav-items"
+              className="s3-focus s3-rail-toggle grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--s3-muted)] hover:text-[var(--s3-text)]">
+              {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{collapsed ? "Perluas sidebar" : "Perkecil sidebar"}</TooltipContent>
+        </Tooltip>
+        {!collapsed && <span className="s3-rail-label min-w-0 flex-1 truncate text-[13px] font-bold">Creative Marketing</span>}
+      </div>
+      <div id="s3-desktop-nav-items" ref={scrollRef} className="s3-rail-scroll relative flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
+        {dashboard && renderItem(dashboard)}
+        {sections.map((group, groupIndex) => (
+          <section key={group.id} aria-label={group.label} className="min-w-0">
+            {collapsed ? <div aria-hidden className="mx-2 my-2 border-t border-[var(--s3-border)]" /> :
+              <button type="button" aria-expanded={!closedGroups.has(group.id)} aria-controls={`s3-nav-${group.id}`}
+                onClick={() => setClosedGroups((current) => {
+                  const next = new Set(current);
+                  if (next.has(group.id)) next.delete(group.id);
+                  else next.add(group.id);
+                  return next;
+                })}
+                className="s3-focus s3-rail-group mt-2 flex min-h-8 w-full cursor-pointer items-center justify-between rounded-lg px-2 text-left text-[11px] font-semibold text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]">
+                <span className="s3-rail-label" style={{ animationDelay: `${85 + groupIndex * 22}ms` }}>{group.label}</span>
+                <ChevronDown className={cn("size-3.5 transition-transform duration-150", closedGroups.has(group.id) && "-rotate-90")} aria-hidden />
+              </button>}
+            <div id={`s3-nav-${group.id}`} hidden={!collapsed && closedGroups.has(group.id)} className={cn("space-y-1", !collapsed && "pl-1")}>
+              {group.items.map((item, itemIndex) => renderItem(item, 1 + groupIndex * 3 + itemIndex))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <div className="mt-2 shrink-0 space-y-1 border-t border-[var(--s3-border)] pt-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" onClick={onTheme} aria-label={collapsed ? (dark ? "Mode terang" : "Mode gelap") : undefined}
+              className={cn(itemClass, inactiveClass)}>
+              <span className="s3-rail-icon-glass grid size-7 shrink-0 place-items-center rounded-[9px]">
+                {dark ? <Sun className="size-[18px]" aria-hidden /> : <Moon className="size-[18px]" aria-hidden />}
+              </span>
+              {!collapsed && (dark ? "Mode terang" : "Mode gelap")}
+            </button>
+          </TooltipTrigger>
+          {collapsed && <TooltipContent side="right">{dark ? "Mode terang" : "Mode gelap"}</TooltipContent>}
+        </Tooltip>
+        {showLogout && <form action="/auth/logout" method="post">
+          <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={n.label}
-                aria-current={isActive ? "page" : undefined}
-                onClick={() => onNav?.(n)}
-                className={cn(
-                  itemClass,
-                  isActive
-                    ? "bg-[var(--s3-action)] text-[var(--s3-on-action)]"
-                    : "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"
-                )}
-              >
-                <Icon className="size-5" strokeWidth={1.8} aria-hidden />
+              <button type="submit" aria-label={collapsed ? "Keluar" : undefined}
+                className={cn(itemClass, "text-[var(--s3-bad)] hover:bg-[var(--s3-soft)]")}>
+                <span className="s3-rail-icon-glass grid size-7 shrink-0 place-items-center rounded-[9px]">
+                  <LogOut className="size-[18px]" aria-hidden />
+                </span>
+                {!collapsed && "Keluar"}
               </button>
             </TooltipTrigger>
-            <TooltipContent side="right">{n.label}</TooltipContent>
+            {collapsed && <TooltipContent side="right">Keluar</TooltipContent>}
           </Tooltip>
-        );
-      })}
-
-      <Popover>
-        <PopoverTrigger
-          className={cn(itemClass, "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]")}
-          aria-label="Menu lainnya"
-        >
-          <Ellipsis className="size-5" aria-hidden />
-        </PopoverTrigger>
-        <PopoverContent side="right" className="w-[220px] p-1.5">
-          {moreItems.map((n) => {
-            const MoreIcon = n.icon;
-            return (
-              <button
-                key={n.href}
-                type="button"
-                onClick={() => onNav?.(n)}
-                className="s3-focus flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-[var(--s3-text)] hover:bg-[var(--s3-nested)]"
-              >
-                <MoreIcon className="size-4 text-[var(--s3-muted)]" aria-hidden />
-                <span>{n.label}</span>
-              </button>
-            );
-          })}
-        </PopoverContent>
-      </Popover>
+        </form>}
       </div>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onTheme}
-            aria-label={dark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
-            className={cn(itemClass, "text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]")}
-          >
-            {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="right">{dark ? "Mode terang" : "Mode gelap"}</TooltipContent>
-      </Tooltip>
-      {showLogout && <form action="/auth/logout" method="post" className="mt-1"><Tooltip>
-        <TooltipTrigger asChild><button type="submit" aria-label="Keluar" className={cn(itemClass, "text-[var(--s3-bad)] hover:bg-[var(--s3-soft)]")}><LogOut className="size-5" aria-hidden /></button></TooltipTrigger>
-        <TooltipContent side="right">Keluar</TooltipContent>
-      </Tooltip></form>}
     </nav>
   );
 }
