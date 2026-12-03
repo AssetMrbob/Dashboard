@@ -1,5 +1,13 @@
 # Dashboard V3 QC — checkpoint
 
+## Takeover by Claude — 3 Dec 21:2x WIB
+- Codex worktree `fix/v3-comprehensive-qc` verified clean at `f093bd6` (docs only); `origin/main` = `38d84ba` = Vercel prod `dpl_7EmE98Cg...` READY (GitHub + Vercel MCP). No unpushed code.
+- Built-in browser, SPV session, prod: B001 PASS (legend 'Hari ini (3 Des)', no 30 Nov fixture), B003 PASS (Tim Sosmed modal opens, no crash), B004 PASS for SPV team modal (live indicators; realisasi empty). Read-only; no data written.
+- Leader Sosmed, prod: B005 PASS (insight modal opens), B001 Leader PASS ('Hari ini (3 Des)'), B004 PASS (Zakki KPI tab: 10 live indicators, realisasi empty). All B001/B003/B004/B005 now browser VERIFIED on `38d84ba`.
+- Leader Sosmed To-do CRUD PASS on prod: create/update/reload/delete verified by SQL; QA row `d18eb05d-...` removed, todos back to 2, no notifications created. Built-in browser suppresses native confirm() (stubbed for delete); B007 blank refresh not reproduced in built-in browser.
+- Next: other modules per role (Daily Report, Marketing Request via Leader Marketing/Staff, QC, KPI target) one role session at a time; then visual/responsive and security checks.
+- (superseded) Next: Leader Sosmed (B005, B001 leader, B004 member KPI), then CRUD per role with QA_V3_* records. Sessions are logged in one role at a time by the owner.
+
 ## Latest deployment checkpoint — 3 December 2026
 
 - GitHub `main` and tested QC branch reached `38d84ba3411996de5d5bae6ab72b0697133b9aef`. Automatic Vercel production deployment `dpl_7EmE98Cg7X5ZhHtukNruZLBiLudU` is READY; alias `https://creative-dashboard-creative-mrbob.vercel.app` is assigned. This commit changes only QC documentation and the verified booking migration filename relative to app release `cadc33d`.
