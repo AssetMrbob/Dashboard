@@ -33,3 +33,19 @@ No P0 or P3 defect was confirmed. Media playback failure on one QC detail remain
 - Ditemukan 3 Des 23:26 WIB (Leader Marketing, produksi `5ae8b57`): setelah pindah halaman/reload, kerangka "Memuat dashboard…" tampil terang sekitar 1 detik sebelum berubah gelap.
 - Penyebab: `loading.tsx` memilih tema dari atribut `data-spv3` yang belum ada saat reload (dan dihapus saat pindah rute), sehingga selalu mulai terang.
 - Perbaikan (belum di-commit/diuji di browser): kerangka memakai `data-spv3-boot`; `theme.css` memilih token gelap lewat class `dark` di `<html>` (dipasang next-themes sebelum paint). typecheck, 483 test, dan build lolos lokal.
+
+### B011 — Label "boleh lintas divisi" dan kotak anggota salah untuk Staff (P3)
+- Ditemukan 3 Des 2026 (Alin, Staff Marketing, produksi `5ae8b57`): form project menampilkan legend "boleh lintas divisi" dan kotak daftar anggota kosong. Staff hanya boleh membuat project untuk dirinya sendiri (`project-v3-loader.ts` mengisi daftar anggota hanya `[profile]` untuk member).
+- Dampak: teks menyesatkan, tidak ada kebocoran data. Fix: sembunyikan kotak anggota dan ganti legend untuk `role === "member"` di `src/components/spv3/project-section.tsx`. Belum diperbaiki.
+
+### B012 — Ubah format konten gagal setelah judul diketik (P2)
+- Ditemukan 4 Des 2026 (Dewi, scripts-v3 editor): setelah judul tersimpan otomatis, memilih Format "Carousel" menampilkan "Konten sudah diubah orang lain. Muat ulang halaman sebelum menyimpan." dan format kembali ke Reels/Video. Setelah muat ulang, ubah format berhasil.
+- Penyebab dugaan: token versi (updated_at) di panel pengaturan konten tidak diperbarui setelah autosave judul, sehingga dianggap konflik dengan diri sendiri. Belum diperbaiki.
+- Catatan terkait: judul baru ditambahkan ke teks placeholder "Tanpa judul" (nilai awal bukan kosong).
+
+### B013 — Thumbnail yatim di storage setelah konten dihapus (P3)
+- Ditemukan 4 Des 2026: hapus konten menghapus baris `content_items`, tetapi objek `konten/fc21dee2-.../c0b4bf70-....webp` tetap ada. Objek uji ini (1 file kecil) tidak bisa dihapus lewat SQL (dilindungi); hapus lewat dashboard Supabase Storage.
+- Fix: hapus objek storage saat konten dihapus. Belum diperbaiki.
+
+### Catatan: Kelola metrik (tidak diperbaiki, akan dimatikan)
+- Form Follower di Kelola metrik gagal menyimpan ("Gagal menyimpan") karena kode mengirim kolom `created_by`, padahal tabel `follower_metrics` memakai `recorded_by` dan `sumber`. Owner memutuskan fitur ini dimatikan (data otomatis dari API), jadi tidak diperbaiki. Pilihan Pillar di editor konten hanya berisi "Tanpa pillar" (belum ada daftar pillar).
