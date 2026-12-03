@@ -5,14 +5,11 @@
 - Built-in browser, SPV session, prod: B001 PASS (legend 'Hari ini (3 Des)', no 30 Nov fixture), B003 PASS (Tim Sosmed modal opens, no crash), B004 PASS for SPV team modal (live indicators; realisasi empty). Read-only; no data written.
 - Leader Sosmed, prod: B005 PASS (insight modal opens), B001 Leader PASS ('Hari ini (3 Des)'), B004 PASS (Zakki KPI tab: 10 live indicators, realisasi empty). All B001/B003/B004/B005 now browser VERIFIED on `38d84ba`.
 - Leader Sosmed To-do CRUD PASS on prod: create/update/reload/delete verified by SQL; QA row `d18eb05d-...` removed, todos back to 2, no notifications created. Built-in browser suppresses native confirm() (stubbed for delete); B007 blank refresh not reproduced in built-in browser.
-<<<<<<< HEAD
 - PR #31 merged to main `e3c97b2` (B007 skeleton theme fix + docs); production deployment `dpl_418HFD…` was BUILDING at last check; B007 retest on new deployment still pending (owner asked to defer).
 - Leader Marketing (prod): B001/B005 PASS; cross-user KPI URL isolation PASS; Marketing Request public-form create PASS, QA row+notification cleaned (see 16_QA_DATA_TRACKER).
 - Production now `e3c97b2` READY (B007 fix live; retest deferred by owner). Staff Marketing (Alin): Daily Report PASS, QA data cleaned; forbidden Leader/SPV pages denied.
 - Staff Sosmed (Cindy): cross-user KPI URL isolation PASS, kpi-management redirect, Leader/SPV denied. REV-001 (hide/redirect forbidden pages) logged in 11_RECOMMENDED_FIX_PLAN as owner's final revision note, deferred until QC done.
 - SPV: Marketing Request crosscheck update PASS (QA row cleaned). KPI config writes intentionally not tested (protected).
-=======
->>>>>>> origin/main
 - Next: other modules per role (Daily Report, Marketing Request via Leader Marketing/Staff, QC, KPI target) one role session at a time; then visual/responsive and security checks.
 - (superseded) Next: Leader Sosmed (B005, B001 leader, B004 member KPI), then CRUD per role with QA_V3_* records. Sessions are logged in one role at a time by the owner.
 
