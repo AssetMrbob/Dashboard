@@ -1,0 +1,4 @@
+import "@/components/spv3/theme.css";
+export default function Loading(){
+ return <main role="status" aria-busy="true" aria-label="Memuat dashboard" className="min-h-dvh bg-[var(--s3-canvas)] p-5 text-[var(--s3-text)]"><div className="mx-auto max-w-[1280px] animate-pulse space-y-4 motion-reduce:animate-none"><div className="h-8 w-48 rounded-lg bg-[var(--s3-nested)]"/><div className="h-28 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)]"/><div className="grid grid-cols-2 gap-3 md:grid-cols-5">{Array.from({length:5},(_,i)=><div key={i} className="h-24 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]"/>)}</div><div className="h-56 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)]"/><p className="text-center text-xs text-[var(--s3-muted)]">Memuat dashboard…</p></div></main>;
+}

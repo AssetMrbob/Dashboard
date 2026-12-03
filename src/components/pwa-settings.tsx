@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Bell, Settings, Power } from "lucide-react";
+import { Download, Bell, Settings, Power, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -18,6 +18,8 @@ export function PwaSettings() {
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [platform,setPlatform]=useState<"mac"|"windows"|"mobile"|"other">("other");
+  const [browser,setBrowser]=useState<"edge"|"chrome"|"other">("other");
 
   useEffect(() => {
     const media = window.matchMedia("(display-mode: standalone)");
@@ -29,6 +31,9 @@ export function PwaSettings() {
     const onInstalled = () => { setInstalled(true); setInstallEvent(null); };
     let active = true;
     refresh();
+    const ua=navigator.userAgent;
+    setPlatform(/iPhone|iPad|Android/i.test(ua)?"mobile":/Macintosh/i.test(ua)?"mac":/Windows/i.test(ua)?"windows":"other");
+    setBrowser(/Edg\//.test(ua)?"edge":/Chrome\//.test(ua)?"chrome":"other");
     window.addEventListener("beforeinstallprompt", install);
     window.addEventListener("appinstalled", onInstalled);
     window.addEventListener("focus", refresh);
@@ -79,7 +84,7 @@ export function PwaSettings() {
         body: "Notifikasi uji perangkat berhasil. Klik untuk membuka dashboard.",
         icon: "/pwa-icon.png", tag: "creative-device-test", data: { url: "/" }
       });
-      setMessage("Notifikasi uji dikirim ke sistem perangkat. Ini bukan uji Web Push dari server.");
+      setMessage("Banner uji dikirim. Jika tidak muncul, periksa izin notifikasi sistem.");
     } catch { setMessage("Notifikasi uji gagal. Periksa pengaturan notifikasi sistem."); }
     finally { setBusy(false); }
   }
@@ -103,13 +108,15 @@ export function PwaSettings() {
           <div className="min-w-0 flex-1"><p className="text-sm font-medium">Notifikasi perangkat</p><p className="text-xs text-[var(--s3-muted)]">{permission === "granted" ? "Izin aktif" : permission === "denied" ? "Diblokir browser" : permission === "unsupported" ? "Tidak didukung" : "Belum diizinkan"}</p></div>
           {permission === "default" && <Button type="button" size="sm" disabled={busy||!ready} onClick={()=>void enableNotifications()}>Izinkan</Button>}
         </div>
-        {permission === "granted" && <Button type="button" size="sm" variant="secondary" className="mt-2 ml-7" disabled={busy||!ready} onClick={()=>void testNotification()}>Tes notifikasi</Button>}
+        {permission === "granted" && <Button type="button" size="sm" variant="secondary" className="mt-2 ml-7" disabled={busy||!ready} onClick={()=>void testNotification()}>Tes banner perangkat</Button>}
         <p className="mt-2 ml-7 text-xs text-[var(--s3-muted)]">Web Push server belum aktif.</p>
       </div>
-      <details className="border-t border-[var(--s3-border)] pt-3">
-        <summary className="cursor-pointer text-sm font-medium"><Power className="mr-2 inline size-4 text-[var(--s3-muted)]" aria-hidden/>Start on startup</summary>
-        <p className="mt-2 text-xs leading-relaxed text-[var(--s3-muted)]">Setelah install, aktifkan Run on login pada pengaturan aplikasi Chrome/Edge jika tersedia. Di macOS, aplikasi yang sudah terpasang dapat ditambahkan ke Login Items. Izin ini tidak dapat diaktifkan otomatis oleh website.</p>
-      </details>
+      {platform!=="mobile"&&<div className="border-t border-[var(--s3-border)] pt-3">
+        <div className="flex items-center gap-3"><Power className="size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden/><div className="min-w-0 flex-1"><p className="text-sm font-medium">Buka saat startup</p><p className="text-xs text-[var(--s3-muted)]">Aktifkan sekali di perangkat ini.</p></div></div>
+        {browser!=="other"?<div className="ml-7 mt-2 space-y-2"><Button type="button" size="sm" variant="secondary" onClick={async()=>{const address=browser==="edge"?"edge://apps":"chrome://apps";try{await navigator.clipboard.writeText(address);setMessage("Alamat disalin. Tempel di address bar, buka Creative Dashboard, lalu pilih Launch at startup.");}catch{setMessage("Buka "+address+" lalu pilih Launch at startup.");}}}><Copy className="size-3.5"/>Salin alamat pengaturan</Button><p className="text-xs text-[var(--s3-muted)]">{browser==="edge"?"edge://apps":"chrome://apps"} → Creative Dashboard → Launch at startup.</p></div>:null}
+        {platform==="mac"&&<a href="x-apple.systempreferences:com.apple.LoginItems-Settings.extension" className="ml-7 mt-2 inline-flex rounded-lg border border-[var(--s3-border)] px-3 py-2 text-xs font-medium">Buka Login Items Mac</a>}
+        {platform==="windows"&&<a href="ms-settings:startupapps" className="ml-7 mt-2 inline-flex rounded-lg border border-[var(--s3-border)] px-3 py-2 text-xs font-medium">Buka Startup Apps Windows</a>}
+      </div>}
       {message && <p role="status" className="rounded-lg bg-[var(--s3-nested)] p-3 text-xs leading-relaxed">{message}</p>}
     </PopoverContent>
   </Popover>;
