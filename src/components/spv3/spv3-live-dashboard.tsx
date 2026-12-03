@@ -360,6 +360,10 @@ function LiveOverview({
             <div className="p-5 pt-3">
               <ReportingTimeline
                 userIds={filteredStats.map((s) => s.id)}
+                membersData={data.members}
+                dates={data.elapsed}
+                reports={data.rawReports}
+                today={data.today}
                 onSelectReport={(userId, date) => open({ kind: "report", userId, date })}
                 onSelectDate={(date) => open({ kind: "day", date })}
               />

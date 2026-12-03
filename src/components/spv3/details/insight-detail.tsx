@@ -37,6 +37,10 @@ export function InsightDetail({ id }: { id: string }) {
         >
           <ReportingTimeline
             userIds={ins.evidenceVisualization.userIds}
+            membersData={spv?.members}
+            dates={spv?.elapsed}
+            reports={spv?.rawReports}
+            today={spv?.today}
             onSelectReport={(userId, date) => open({ kind: "report", userId, date })}
             onSelectDate={(date) => open({ kind: "day", date })}
           />

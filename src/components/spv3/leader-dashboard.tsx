@@ -304,6 +304,10 @@ function LeaderDashboardInner({
             <div className="p-5 pt-3">
               <ReportingTimeline
                 userIds={filteredMembers.map((m) => m.id)}
+                membersData={data.members.map((m) => m.profile)}
+                dates={data.elapsed}
+                reports={data.rawReports}
+                today={data.today}
                 onSelectReport={(userId, date) => detail.open({ kind: "report", userId, date })}
                 onSelectDate={(date) => detail.open({ kind: "day", date })}
               />
@@ -375,7 +379,7 @@ export function LeaderDashboard({
       outputSlices: initialData.outputSlices,
       pendingTodos: initialData.pending,
       rawTodos: [],
-      rawReports: [],
+      rawReports: initialData.rawReports,
       activity: initialData.activity,
       insights: initialData.insights,
     };

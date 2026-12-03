@@ -1,4 +1,4 @@
-import type { Period, Team, Todo } from "@/lib/types";
+import type { DailyReport, Period, Team, Todo } from "@/lib/types";
 import type {
   SpvActivityItem,
   SpvDayPoint,
@@ -16,6 +16,7 @@ export interface LeaderDashboardData {
   isPastDeadline: boolean;
   workdays: string[];
   elapsed: string[];
+  rawReports: DailyReport[];
   summary: SpvSummary;
   members: SpvMemberStat[];
   trend: SpvDayPoint[];
