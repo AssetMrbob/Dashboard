@@ -6,7 +6,7 @@ Three P1 defects were reproduced: SPV and Leader reporting timelines read Novemb
 
 Read-only browser checks now cover SPV To-do filters, Team Report, Target KPI, Calendar, QC, Instagram, TikTok, Booking, Weekly Target, Marketing Request, both Leader dashboards and scoped selectors, and both Staff dashboards. The detailed matrix in `02_FUNCTIONAL_QC.md` records what was observed. This is partial coverage; no five-role CRUD or persistence claim is supported.
 
-The listed browser subset contains 33 cases: 24 PASS, 4 FAIL, 3 PARTIAL, 2 BLOCKED, and no NOT RUN among those listed cases. The narrow pass fraction is 24/31 conclusive or partial checks (77.4%); it does not measure overall application readiness. Untested workflows are separately marked NOT RUN in the module matrix.
+The listed browser subset contains 34 cases: 27 PASS, 4 FAIL, 3 PARTIAL, and no BLOCKED or NOT RUN among those listed cases. The narrow pass fraction is 27/34 (79.4%); it does not measure overall application readiness. Untested workflows are separately marked NOT RUN in the module matrix.
 
 Production booking migration is recorded as version `20261203021009` (`v3_booking_notifications`) while the repository file is `20261203015944`. Booking RPC and private GiST overlap constraint exist in production, but migration equivalence was not fully proven.
 
