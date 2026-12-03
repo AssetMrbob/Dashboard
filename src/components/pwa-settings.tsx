@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Download, Bell, Settings, Power, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -10,6 +10,18 @@ type InstallEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 type PermissionState = NotificationPermission | "unsupported";
+const CATEGORIES=["QC","Booking","To-do","Laporan","Request","KPI","Konten","Lainnya"];
+type PushStatus={enabled:boolean;registered:boolean;publicKey?:string;categories?:string[];showDetails?:boolean};
+async function pushApi(payload:Record<string,unknown>){
+ const res=await fetch("/api/device-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store"});
+ const data=await res.json();
+ if(!res.ok)throw new Error(typeof data.error==="string"?data.error:"Web Push belum tersedia.");
+ return data;
+}
+function vapidBytes(key:string){
+ const s=key.replace(/-/g,"+").replace(/_/g,"/");
+ return Uint8Array.from(atob(s.padEnd(Math.ceil(s.length/4)*4,"=")),x=>x.charCodeAt(0));
+}
 
 export function PwaSettings() {
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
@@ -18,6 +30,20 @@ export function PwaSettings() {
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [push,setPush]=useState<PushStatus>({enabled:false,registered:false});
+  const [categories,setCategories]=useState(CATEGORIES);
+  const [showDetails,setShowDetails]=useState(true);
+  const refreshPush=useCallback(async()=>{
+   try{
+    const registration=await navigator.serviceWorker.ready;
+    if(!registration.pushManager)return;
+    const sub=await registration.pushManager.getSubscription();
+    const status:PushStatus=await pushApi({action:"status",endpoint:sub?.endpoint});
+    setPush(status);
+    setCategories(status.categories??CATEGORIES);setShowDetails(status.showDetails??true);
+   }catch{setPush({enabled:false,registered:false});}
+  },[]);
+  useEffect(()=>{if(!ready)return;void refreshPush();},[ready,refreshPush]);
   const [platform,setPlatform]=useState<"mac"|"windows"|"mobile"|"other">("other");
   const [browser,setBrowser]=useState<"edge"|"chrome"|"other">("other");
 
@@ -71,9 +97,36 @@ export function PwaSettings() {
     try {
       const next = await Notification.requestPermission();
       setPermission(next);
-      setMessage(next === "granted" ? "Izin perangkat aktif. Pengiriman Web Push dari server belum terhubung." : "Izin belum aktif. Kamu dapat mengubahnya di pengaturan browser.");
+      setMessage(next === "granted" ? "Izin perangkat aktif." : "Izin belum aktif. Kamu dapat mengubahnya di pengaturan browser.");
+      if(next==="granted"&&ready)await refreshPush();
     } catch { setMessage("Browser tidak dapat meminta izin notifikasi."); }
     finally { setBusy(false); }
+  }
+  async function savePush() {
+    if(!ready||!push.enabled||!push.publicKey)return;
+    setBusy(true);
+    try{
+      if(Notification.permission!=="granted"){const granted=await Notification.requestPermission();setPermission(granted);if(granted!=="granted")return;}
+      const registration=await navigator.serviceWorker.ready;
+      let sub=await registration.pushManager.getSubscription();
+      if(!sub)sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidBytes(push.publicKey)});
+      await pushApi({action:"register",subscription:sub.toJSON(),categories,showDetails});
+      await refreshPush();setMessage("Notifikasi server aktif pada perangkat ini.");
+    }catch(e){setMessage(e instanceof Error?e.message:"Pendaftaran perangkat gagal.");}
+    finally{setBusy(false);}
+  }
+  async function disablePush(){
+    setBusy(true);
+    try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+      if(sub){await pushApi({action:"revoke",endpoint:sub.endpoint});await sub.unsubscribe();}
+      await refreshPush();setMessage("Web Push pada perangkat ini dinonaktifkan.");
+    }catch{setMessage("Belum dapat menonaktifkan perangkat. Coba lagi.");}finally{setBusy(false);}
+  }
+  async function testServer(){
+    setBusy(true);
+    try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(!sub)throw Error("Aktifkan Web Push terlebih dahulu.");
+      await pushApi({action:"test",endpoint:sub.endpoint});setMessage("Tes server masuk antrean. Tutup jendela aplikasi untuk menguji notifikasi latar belakang.");
+    }catch(e){setMessage(e instanceof Error?e.message:"Tes server gagal.");}finally{setBusy(false);}
   }
   async function testNotification() {
     if (!ready || permission !== "granted") return;
@@ -109,7 +162,15 @@ export function PwaSettings() {
           {permission === "default" && <Button type="button" size="sm" disabled={busy||!ready} onClick={()=>void enableNotifications()}>Izinkan</Button>}
         </div>
         {permission === "granted" && <Button type="button" size="sm" variant="secondary" className="mt-2 ml-7" disabled={busy||!ready} onClick={()=>void testNotification()}>Tes banner perangkat</Button>}
-        <p className="mt-2 ml-7 text-xs text-[var(--s3-muted)]">Web Push server belum aktif.</p>
+        <div className="ml-7 mt-3 space-y-2">
+          {!push.enabled?<p className="text-xs text-[var(--s3-muted)]">Web Push server belum aktif.</p>:<>
+            <p className="text-xs font-medium">{push.registered?"Web Push aktif di perangkat ini":"Terima notifikasi meski aplikasi ditutup"}</p>
+            <div className="grid grid-cols-2 gap-2">{CATEGORIES.map(c=><label key={c} className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={categories.includes(c)} disabled={busy} onChange={e=>setCategories(prev=>e.target.checked?[...prev,c]:prev.filter(x=>x!==c))}/>{c}</label>)}</div>
+            <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={showDetails} disabled={busy} onChange={e=>setShowDetails(e.target.checked)}/>Tampilkan judul konten dan nama pengirim pada banner perangkat</label>
+            <div className="flex flex-wrap gap-2"><Button type="button" size="sm" disabled={busy||!ready||permission==="denied"} onClick={()=>void savePush()}>{push.registered?"Simpan preferensi":"Aktifkan Web Push"}</Button>
+            {push.registered&&<><Button type="button" size="sm" variant="secondary" disabled={busy} onClick={()=>void testServer()}>Tes Web Push</Button><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={()=>void disablePush()}>Nonaktifkan</Button></>}</div>
+          </>}
+        </div>
       </div>
       {platform!=="mobile"&&<div className="border-t border-[var(--s3-border)] pt-3">
         <div className="flex items-center gap-3"><Power className="size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden/><div className="min-w-0 flex-1"><p className="text-sm font-medium">Buka saat startup</p><p className="text-xs text-[var(--s3-muted)]">Aktifkan sekali di perangkat ini.</p></div></div>
