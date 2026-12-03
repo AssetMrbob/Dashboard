@@ -1,5 +1,11 @@
 # Production CRUD QC — current evidence
 
+## 3 December continuation
+
+Staff Sosmed To-do create/edit passed UI action and SQL readback for `8bc3e556-c391-4b83-a589-16c7d8bec4fe`. Hard refresh did not render the page in the tested Chrome tab, so UI persistence remains unverified; a new KPI tab rendered normally. The QA row was removed by exact ID/title and zero matching rows remain. No other production CRUD workflow passed. Protected-table snapshot hashes all matched after cleanup.
+
+The original checkpoint below predates this authorized test.
+
 Production mutation is authorized only for separately marked QA records. **No mutation was performed in this checkpoint.** Exact inventory and dependency review found triggers that can notify real members, enqueue push jobs, or sync project/request state. Existing five-role sessions are real members, not isolated QA recipients. The production V3 write path also depends on private `V3_OPERATIONAL_ENABLED`; its deployed value has not been confirmed here. Using service-role SQL would not test role permission and is excluded.
 
 | Workflow | Read-only evidence | Production CRUD / persistence / forbidden-role result |

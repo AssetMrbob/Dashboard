@@ -2,6 +2,18 @@
 
 ## Executed browser checks
 
+### Release continuation on `cadc33d` (3 December 2026)
+
+| Case | Environment | Result | Evidence |
+|---|---|---|---|
+| Staff Sosmed Daily Report → To-do dark navigation | Production Chrome | PASS: destination retained `tema=gelap` and rendered To-do | Browser AX |
+| Staff Sosmed KPI scorecard label | Production Chrome | PASS: “Data aktual” with Cindy's 10 indicators and actual 12.7 score | Browser AX |
+| Staff Sosmed KPI first indicator detail | Production Chrome | PASS: actual Naskah IG contribution 0 and evidence fields opened | Browser AX |
+| Staff Sosmed To-do create and edit | Production Chrome + Supabase SQL | PARTIAL: QA row `8bc3e556-c391-4b83-a589-16c7d8bec4fe` created and edited title persisted in SQL; after hard refresh, Chrome tab remained blank, so UI refresh readback failed. Exact row cleaned and zero matching QA rows verified. | Browser AX + SQL readback/cleanup |
+| Protected data after QA cleanup | Production Supabase SQL | PASS: counts and ordered row hashes for eight protected tables match baseline | `14_PROTECTED_DATA_REGISTER.md` |
+
+Rows below are the earlier baseline and should not be repeated solely to recreate PASS evidence.
+
 | Case | Environment | Result | Evidence |
 |---|---|---|---|
 | Anonymous `/` | Production IAB | PASS: redirect to `/login` | Browser AX, 3 Dec |
@@ -61,4 +73,4 @@
 | Metricool, Retention, Ads/Leads, Inbox | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
 | Reporting, Leaderboard, Members, Settings | NOT RUN | NOT RUN | NOT RUN | No authenticated flow verified |
 
-These are coverage labels, not end-to-end PASS claims. The production UI checks used existing sessions for all five roles and did not create or change operational records. Trend Radar and Quick Overview redesign remain out of scope.
+These are coverage labels, not end-to-end PASS claims. The earlier baseline used existing sessions for all five roles. The release continuation created and cleaned one marked QA To-do; see `16_QA_DATA_TRACKER.md`. Trend Radar and Quick Overview redesign remain out of scope.

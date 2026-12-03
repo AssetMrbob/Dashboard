@@ -1,5 +1,13 @@
 # QA data tracker
 
+## 3 December continuation
+
+| Table | Record ID | Module | Created by / at | Related IDs | Storage files | Notifications | KPI effect | Cleanup status |
+|---|---|---|---|---|---|---|---|---|
+| `todos` | `8bc3e556-c391-4b83-a589-16c7d8bec4fe` | Staff Sosmed To-do create/edit | Cindy / 3 Dec 2026 13:51 UTC | none observed | none | not independently verified | undone task, no completed-output effect | Exact ID and title deleted; zero matching QA rows verified |
+
+The section below records the earlier inventory checkpoint and predates this test.
+
 No records, files, notifications or Auth users were created by this QC run as of 3 December 2026. `todos.title LIKE 'QA_V3_%'` and `marketing_requests.title LIKE 'QA_V3_%'` both returned 0 at inventory time; these checks do not assert that all historical QA data is absent.
 
 | Table | Record ID | Module | Created by / at | Related IDs | Storage files | Notifications | KPI effect | Cleanup status |

@@ -1,5 +1,9 @@
 # Final decision: NO-GO
 
+Latest release continuation: `cadc33d` deployed automatically and is READY as `dpl_H7jW3opk6TA4DExEPGg6YYuofM9x` on the production alias. Staff Sosmed dark navigation, actual KPI label and one detail path passed browser smoke. To-do create/edit passed database readback, and its exact QA row was cleaned. Chrome hard refresh stayed blank in the tested To-do tab. Five-role CRUD, B001/B003/B005 retest, B002 migration equivalence and owner visual/responsive QC remain open. Protected-table counts and hashes match the baseline. Verdict remains **NO-GO**.
+
+Historical findings below refer to earlier checkpoints before this deployment.
+
 Latest follow-up: 479 unit tests, local RLS (309 checks reported), lint, sequential typecheck and build (65/65 pages) pass after the KPI label correction. Operational production flag is already `true`; the unconditional “Simulasi lokal” label is fixed locally. Deployment and authenticated CRUD verification are still outstanding, so NO-GO remains.
 
 3 December continuation: production data inventory is complete for current Postgres public/Auth/Storage counts, but external effects and record-level reset choices remain under review. Production KPI remains visibly simulated. No production CRUD or browser verification of the four local fixes was performed. Navigation black flicker has not been captured or resolved. See `13`–`17` for protection, QA tracking, and reset proposal. This is **not** an approved release or reset decision.
