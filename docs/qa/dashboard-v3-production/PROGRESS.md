@@ -84,3 +84,5 @@ Database (31 migrasi tercatat) vs repo `supabase/migrations` (30 file):
 Tidak ada migrasi yang saya terapkan selama QC; tidak ada perubahan skema.
 - Migrasi + advisor keamanan tercatat (07_SECURITY_AUDIT). Sisa: visual mobile gelap/desktop, upload, tes SPV UI lintas tim, final GO/NO-GO.
 - REV-006 ditambahkan (project di bawah to-do, all project tim, arsip, filter+sort deadline).
+- Upload/storage RLS PASS (07_SECURITY_AUDIT). Sisa: visual mobile gelap + desktop, final GO/NO-GO update.
+- 12_FINAL_GO_NO_GO diperbarui (CONDITIONAL GO fungsional/keamanan). QA tampilan ditunda atas permintaan owner.

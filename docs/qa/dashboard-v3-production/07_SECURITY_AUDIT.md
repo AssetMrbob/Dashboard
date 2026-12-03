@@ -14,3 +14,9 @@ Prioritas rekomendasi: (1) cek view marketing_request_tracking, (2) leaked passw
 
 ### Temuan: marketing_request_tracking terbaca publik (3 Des 2026)
 Sebagai `anon` (tanpa login), view `public.marketing_request_tracking` mengembalikan seluruh 125 baris. Kolom: id, division, title, requested_deadline, scheduled_date, status, review_status, pic_name, created_at, updated_at, completed_at, received_on. Tidak ada kontak/deskripsi/brief, tetapi judul request internal dan nama PIC terbuka bagi siapa pun yang memegang anon key (key itu publik di klien). Kemungkinan sengaja untuk halaman tracking publik `/request-tracking-v3`/form-request. Keputusan owner: (a) tetap publik (terima risikonya), (b) batasi ke baris milik pemohon lewat token/ID tracking, atau (c) wajib login. Tidak diubah selama QC. Prioritas: sedang (P2).
+
+## Storage / upload (3 Des 2026)
+- Bucket `konten` (privat) dan `uploads` (PUBLIK): batas 2 MB, hanya image/jpeg|png|webp|gif.
+- Policy: tulis hanya ke folder `<auth.uid()>/...`; baca `uploads` hanya milik sendiri via API (URL publik tetap bisa dibuka siapa pun yang tahu path); `konten` dibaca lewat `storage_konten_can_read`; hapus/ubah `konten` pemilik atau super admin.
+- Uji RLS (rollback) sebagai Staff Alin: upload ke folder Mario (uploads dan konten) DIBLOKIR; upload ke folder sendiri diizinkan; hapus langsung dari tabel storage ditolak (harus lewat Storage API). PASS.
+- Catatan: `uploads` publik sehingga avatar bisa diakses via URL; pastikan hanya avatar/gambar non-sensitif yang disimpan di sana. Tes upload lewat UI (ganti foto, thumbnail konten) tidak dijalankan di produksi agar profil dan konten asli tidak berubah.
