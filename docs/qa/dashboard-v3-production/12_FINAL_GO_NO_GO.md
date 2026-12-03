@@ -5,7 +5,7 @@ Produksi: `main` `5ae8b57` (PR #35), Vercel `dpl_GnBW1jKywLQqsTproKhHuCEZA8Hm` R
 ## Uji ulang akhir per role (browser, produksi `5ae8b57`)
 | Role | REV-001 | REV-002/005/006 | REV-003 | B009 tema |
 |---|---|---|---|---|
-| SPV (Bayu) | Lolos | REV-005 lolos (project lintas tim); REV-002/006 tidak diuji ulang malam ini | Lolos | n/a |
+| SPV (Bayu) | Lolos | REV-005 lolos (project lintas tim); REV-002, REV-006, review QC, dan tulis target KPI lolos (4 Des) | Lolos | n/a |
 | Leader Sosmed (Dewi) | Lolos (`spv-live` dialihkan) | Lolos (kalender grid 7 kolom, project/arsip/filter deadline) | Lolos | Lolos |
 | Leader Marketing (Ilham) | Lolos (`spv-live` dan `calendar-v3` dialihkan; kalender/performa khusus Sosmed) | Lolos | Lolos (Request Marketing 16/3/0/106) | Lolos (terang dan gelap bertahan antar halaman) |
 | Staff Sosmed (Cindy) | Lolos | Lolos | Lolos | n/a |
@@ -46,7 +46,7 @@ Produksi: `e3c97b2` (PR #31), Vercel `dpl_418HFDazNx6nnJBM5TogKezMvPnt` READY. T
 3. Salin draft `v4_notification_archive` dan `v4_web_push` ke `supabase/migrations/` agar repo = produksi. **SELESAI:** ke-35 versi migration di Supabase production sama dengan nama file di repo (dicek 3 Des 23:00 WIB).
 4. Tinjau akun anggota, penugasan lintas divisi (REV-005), dan parity tanpa dashboard klasik (REV-004) sesuai keputusan owner.
 
-**Belum dilakukan / ditunda atas permintaan owner:** QA tampilan (visual, responsif, perangkat nyata; temuan sementara kpi-v3 di 768px dan kpi-management-v3 di 375px belum terkonfirmasi). Tes UI SPV untuk project lintas tim (butuh login SPV; RLS sudah PASS). Tambah akun tidak diuji (data akun dilindungi). Trend Radar dan Quick Overview Redesign tetap ditahan.
+**Belum dilakukan / ditunda atas permintaan owner:** QA tampilan (visual, responsif, perangkat nyata; temuan sementara kpi-v3 di 768px dan kpi-management-v3 di 375px belum terkonfirmasi). Uji langsung 3-4 Des: Alin, Dewi (editor konten, QC) dan Bayu (review QC, target KPI) lolos; temuan B011-B013 (P2-P3) belum diperbaiki; Kelola metrik dimatikan oleh owner. Tambah akun tidak diuji (data akun dilindungi). Trend Radar dan Quick Overview Redesign tetap ditahan.
 
 **Revisi akhir owner** (jangan dikerjakan sebelum QC selesai): REV-001 sampai REV-006 di `11_RECOMMENDED_FIX_PLAN.md`.
 
