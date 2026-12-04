@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Cloud, LogOut, Moon, Search, Settings, UserRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PwaSettings } from "@/components/pwa-settings";
 import type { Role } from "@/lib/types";
 import { getRoleNavItems, type NavItemDef } from "@/lib/role-nav";
+import type { StoredSearchResult } from "@/lib/dashboard-search";
 import { V3NotificationBell } from "./notification-center";
 
 export type DashboardSearchItem = {
@@ -29,6 +31,11 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [profileOpen, setProfileOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  const [storedResults, setStoredResults] = React.useState<StoredSearchResult[]>([]);
+  const [searching, setSearching] = React.useState(false);
+  const [searchError, setSearchError] = React.useState("");
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const nav = React.useMemo(() => {
     const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, true);
     return [...mainItems, ...moreItems];
@@ -41,6 +48,37 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
     const term = query.trim().toLocaleLowerCase("id-ID");
     return (term ? all.filter((item) => `${item.label} ${item.group} ${item.keywords ?? ""}`.toLocaleLowerCase("id-ID").includes(term)) : all).slice(0, 16);
   }, [nav, onNav, query, searchItems]);
+
+  React.useEffect(() => {
+    const term = query.trim();
+    if (!searchOpen || term.length < 2) { setStoredResults([]); setSearching(false); setSearchError(""); return; }
+    const controller = new AbortController();
+    setStoredResults([]);
+    setSearching(true);
+    setSearchError("");
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/dashboard-search", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", cache: "no-store", body: JSON.stringify({ query: term }), signal: controller.signal });
+        if (!response.ok) throw new Error("Pencarian belum dapat dimuat.");
+        const payload = await response.json() as { results: StoredSearchResult[] };
+        if (!controller.signal.aborted) setStoredResults(payload.results);
+      } catch {
+        if (!controller.signal.aborted) setSearchError("Pencarian belum dapat dimuat.");
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, 300);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [query, searchOpen]);
+
+  const openStoredResult = (result: StoredSearchResult) => {
+    if (!result.href.startsWith("/preview-dashboard/")) return;
+    const url = new URL(result.href, window.location.origin);
+    if (searchParams.get("mode") === "operasional") url.searchParams.set("mode", "operasional");
+    if (theme === "dark") url.searchParams.set("tema", "gelap");
+    setSearchOpen(false);
+    router.push(url.pathname + url.search);
+  };
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -68,12 +106,19 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
       <PopoverContent align="start" className="w-[min(480px,calc(100vw-32px))] p-2">
         <label className="flex items-center gap-2 rounded-lg border border-[var(--s3-border)] px-3">
           <Search className="size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden />
-          <input autoFocus aria-label="Cari halaman dan isi dashboard" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari menu, anggota, metrik, insight…" className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--s3-muted)]" />
+          <input autoFocus aria-label="Cari seluruh dashboard" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari naskah, isi, project, request…" className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--s3-muted)]" />
         </label>
         <div className="mt-2 max-h-[min(55dvh,420px)] overflow-y-auto">
-          {results.length ? results.map((item) => <button key={item.id} type="button" onClick={() => { setSearchOpen(false); item.onSelect(); }} className="s3-focus flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-soft)]">
+          {results.map((item) => <button key={item.id} type="button" onClick={() => { setSearchOpen(false); item.onSelect(); }} className="s3-focus flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-soft)]">
             <span className="min-w-0 truncate font-medium">{item.label}</span><span className="shrink-0 text-[11px] text-[var(--s3-muted)]">{item.group}</span>
-          </button>) : <p className="px-3 py-5 text-center text-[12px] text-[var(--s3-muted)]">Tidak ada hasil.</p>}
+          </button>)}
+          {storedResults.map((item) => <button key={item.id} type="button" onClick={() => openStoredResult(item)} className="s3-focus flex w-full cursor-pointer flex-col gap-1 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-soft)]">
+            <span className="flex w-full items-center justify-between gap-3"><span className="min-w-0 truncate font-medium">{item.title}</span><span className="shrink-0 text-[11px] text-[var(--s3-muted)]">{item.group}</span></span>
+            {item.snippet !== item.title && <span className="w-full truncate text-[11px] text-[var(--s3-muted)]">{item.snippet}</span>}
+          </button>)}
+          {searching && <p role="status" className="px-3 py-3 text-[12px] text-[var(--s3-muted)]">Mencari di semua data…</p>}
+          {searchError && <p role="alert" className="px-3 py-3 text-[12px] text-[var(--s3-bad)]">{searchError}</p>}
+          {!results.length && !storedResults.length && !searching && !searchError && <p className="px-3 py-5 text-center text-[12px] text-[var(--s3-muted)]">Tidak ada hasil.</p>}
         </div>
       </PopoverContent>
     </Popover>
