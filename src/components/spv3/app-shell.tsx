@@ -62,7 +62,10 @@ export function AppShell({
   const [railCollapsed, setRailCollapsed] = React.useState(false);
 
   React.useEffect(() => {
-    try { setRailCollapsed(window.localStorage.getItem("spv3-rail-collapsed") === "1"); } catch { /* Storage may be unavailable. */ }
+    try {
+      const saved = window.localStorage.getItem("spv3-rail-collapsed");
+      setRailCollapsed(saved === "1" || (saved === null && window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches));
+    } catch { /* Storage may be unavailable. */ }
   }, []);
   const toggleRail = React.useCallback(() => {
     setRailCollapsed((current) => {

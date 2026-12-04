@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { mutateQcPreview } from "./actions";
@@ -78,6 +78,8 @@ export function QcDashboardPreview({
   const router=useRouter();
   const writable=canOperateQc(operational,fixture,loadError);
   const submitBusy=useRef(false);
+  const detailRef=useRef<HTMLDivElement>(null);
+  const detailBackRef=useRef<HTMLButtonElement>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewRound, setViewRound] = useState<string | null>(null);
   const [draftAnn, setDraftAnn] = useState<QcAnnotation[]>([]);
@@ -86,6 +88,38 @@ export function QcDashboardPreview({
   const [statusFilter, setStatusFilter] = useState("semua");
   const [typeFilter, setTypeFilter] = useState("semua");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches) setViewMode("grid");
+  }, []);
+  useEffect(() => {
+    if (!activeId) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    detailBackRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setActiveId(null);
+        setSelectedAnnId(null);
+      } else if (event.key === "Tab") {
+        const focusable = Array.from(detailRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? []);
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable.at(-1)!;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previousFocus?.focus();
+    };
+  }, [activeId]);
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [pending, start] = useTransition();
@@ -129,6 +163,12 @@ export function QcDashboardPreview({
     setTimeout(() => setToast(""), 6000);
   };
 
+  const openDetail = (id: string) => {
+    setActiveId(id);
+    setViewRound(null);
+    setDraftAnn([]);
+  };
+
   const kirim = async (e: React.FormEvent) => {
     e.preventDefault();
     if(submitBusy.current)return;
@@ -169,10 +209,11 @@ export function QcDashboardPreview({
       )}
 
       {active && (
-        <div className="fixed inset-0 z-50 bg-[#0c0e12] text-main flex flex-col overflow-hidden">
+        <div ref={detailRef} role="dialog" aria-modal="true" aria-label="Detail Quality Control" className="fixed inset-0 z-50 bg-[#0c0e12] text-main flex flex-col overflow-hidden">
           {/* Floating Back / Close Button */}
           <div className="absolute top-3 left-3 z-50 flex items-center gap-2">
             <button
+              ref={detailBackRef}
               type="button"
               onClick={() => {
                 setActiveId(null);
@@ -186,9 +227,9 @@ export function QcDashboardPreview({
           </div>
 
           {/* Main workspace */}
-          <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative md:overflow-y-auto lg:flex-row lg:overflow-hidden">
             {/* Center Canvas */}
-            <div className="flex-1 min-h-0 flex flex-col relative overflow-hidden bg-[#0b0d11]">
+            <div className="flex-1 min-h-0 flex flex-col relative overflow-hidden bg-[#0b0d11] md:h-[48dvh] md:min-h-[320px] md:flex-none lg:h-auto lg:min-h-0 lg:flex-1">
               {shown && (
                 <DriveAnnotator
                   key={shown.id}
@@ -319,10 +360,10 @@ export function QcDashboardPreview({
                   return (
                     <tr
                       key={item.id}
-                      onClick={() => {
-                        setActiveId(item.id);
-                        setViewRound(null);
-                        setDraftAnn([]);
+                      tabIndex={-1}
+                      onClick={(event) => {
+                        event.currentTarget.focus();
+                        openDetail(item.id);
                       }}
                       className="hover:bg-[var(--s3-nested)]/50 transition-colors cursor-pointer group"
                     >
@@ -432,9 +473,9 @@ export function QcDashboardPreview({
 
                       {/* 7. Aksi */}
                       <td className="py-3.5 px-4 text-right">
-                        <span className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--s3-border)] px-2.5 text-[12px] font-semibold text-[var(--s3-action-text)] group-hover:bg-[var(--s3-soft)]">
+                        <button type="button" onClick={(event) => { event.stopPropagation(); openDetail(item.id); }} aria-label={`Review ${item.title}`} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--s3-border)] px-2.5 text-[12px] font-semibold text-[var(--s3-action-text)] group-hover:bg-[var(--s3-soft)] cursor-pointer">
                           Review <ChevronRight className="size-3.5" />
-                        </span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -470,7 +511,7 @@ export function QcDashboardPreview({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => { setActiveId(item.id); setViewRound(null); setDraftAnn([]); }}
+                onClick={() => openDetail(item.id)}
                 className="s3-surface hover:border-[var(--s3-brand-border)] text-left p-5 flex flex-col justify-between gap-3.5 cursor-pointer"
               >
                 <div className="space-y-3">

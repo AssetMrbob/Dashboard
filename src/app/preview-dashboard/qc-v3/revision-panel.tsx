@@ -116,7 +116,7 @@ export function QcRevisionPanelPreview({
     );
 
   return (
-    <aside className="w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col h-full overflow-hidden text-[13px]">
+    <aside className="w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col h-full overflow-hidden md:h-auto md:overflow-visible lg:h-full lg:overflow-hidden text-[13px]">
       {/* Panel Header */}
       <div className="p-3 border-b border-[var(--s3-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--s3-card)]">
         <div>
