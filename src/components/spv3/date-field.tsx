@@ -19,7 +19,7 @@ export function DateField({ value, onChange, ariaLabel, placeholder = "Pilih tan
   return <div className={`flex items-center gap-1 ${className}`}>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={ariaLabel} className="s3-focus inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-left text-[13px] text-[var(--s3-text)] disabled:opacity-50">
+        <button type="button" disabled={disabled} aria-label={ariaLabel} className="s3-control s3-focus inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-left text-[13px] text-[var(--s3-text)] disabled:opacity-50">
           <CalendarDays className="size-4 shrink-0 text-[var(--s3-muted)]" />
           <span className={`truncate ${selected ? "" : "text-[var(--s3-muted)]"}`}>{selected ? formatDate(value) : placeholder}</span>
         </button>

@@ -13,7 +13,7 @@ export function SelectTrigger({ className, children, ...props }: React.Component
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "s3-focus inline-flex h-11 min-w-[150px] items-center justify-between gap-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3.5 text-[13px] font-semibold text-[var(--s3-text)] hover:bg-[var(--s3-nested)] data-[placeholder]:text-[var(--s3-muted)] cursor-pointer",
+        "s3-control s3-focus inline-flex h-11 min-w-[150px] items-center justify-between gap-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3.5 text-[13px] font-semibold text-[var(--s3-text)] hover:bg-[var(--s3-nested)] data-[placeholder]:text-[var(--s3-muted)] cursor-pointer",
         className
       )}
       {...props}

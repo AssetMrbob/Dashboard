@@ -91,6 +91,7 @@ export function AppShell({
   }, [theme, isPreview]);
 
   const showLogout = !dataFixture && searchParams.get("mode") !== "fixture" && pathname !== "/preview-dashboard/spv-v3" && pathname !== "/preview-dashboard/todo-v3-fixture";
+  const showTopBar = isPreview && showLogout && !focusMode;
   const dark = theme === "dark";
   const toggleTheme = React.useCallback(() => {
     setTheme(theme === "dark" ? "light" : "dark");
@@ -159,11 +160,11 @@ export function AppShell({
             onTheme={toggleTheme}
             onNav={handleNav}
             showLogout={showLogout}
-            topBarMode={Boolean(glassPreview)}
+            topBarMode={showTopBar}
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {glassPreview && headerProfile ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} profile={headerProfile} searchItems={dashboardSearchItems} /> :
+            {showTopBar ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} profile={headerProfile ?? { name: "Profil", avatar: null }} searchItems={dashboardSearchItems} /> :
               showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><div className="flex items-center gap-2"><PwaSettings/><V3NotificationBell role={role} theme={theme}/></div></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>

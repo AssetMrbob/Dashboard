@@ -9,6 +9,7 @@ import { PwaSettings } from "@/components/pwa-settings";
 import type { Role } from "@/lib/types";
 import { getRoleNavItems, type NavItemDef } from "@/lib/role-nav";
 import type { StoredSearchResult } from "@/lib/dashboard-search";
+import { createClient } from "@/lib/supabase/client";
 import { V3NotificationBell } from "./notification-center";
 
 export type DashboardSearchItem = {
@@ -34,8 +35,21 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   const [storedResults, setStoredResults] = React.useState<StoredSearchResult[]>([]);
   const [searching, setSearching] = React.useState(false);
   const [searchError, setSearchError] = React.useState("");
+  const [resolvedProfile, setResolvedProfile] = React.useState(profile);
+  const displayProfile = profile.name === "Profil" ? resolvedProfile : profile;
   const router = useRouter();
   const searchParams = useSearchParams();
+  React.useEffect(() => {
+    if (profile.name !== "Profil") return;
+    let active = true;
+    const db = createClient();
+    void db.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data } = await db.from("profiles").select("nickname,avatar_url").eq("id", user.id).maybeSingle();
+      if (active && data) setResolvedProfile({ name: data.nickname, avatar: data.avatar_url });
+    });
+    return () => { active = false; };
+  }, [profile.name]);
   const nav = React.useMemo(() => {
     const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, true);
     return [...mainItems, ...moreItems];
@@ -97,14 +111,14 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   return <div className="s3-surface s3-premium-rail s3-preview-topbar flex min-h-[64px] items-center justify-between gap-3 px-3 sm:px-4">
     <Popover open={searchOpen} onOpenChange={(open) => { setSearchOpen(open); if (!open) setQuery(""); }}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Cari di dashboard" className="s3-focus flex h-10 min-w-0 w-[min(320px,48vw)] items-center gap-2.5 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]/70 px-3 text-left text-[12px] text-[var(--s3-muted)] shadow-sm cursor-pointer">
+        <button type="button" aria-label="Cari di dashboard" className="s3-control s3-focus flex h-10 min-w-0 w-[min(320px,48vw)] items-center gap-2.5 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]/70 px-3 text-left text-[12px] text-[var(--s3-muted)] shadow-sm cursor-pointer">
           <Search className="size-4 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1 truncate">Cari apa saja</span>
           <kbd className="hidden rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] font-medium sm:inline">⌘K</kbd>
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(480px,calc(100vw-32px))] p-2">
-        <label className="flex items-center gap-2 rounded-lg border border-[var(--s3-border)] px-3">
+        <label className="s3-control flex items-center gap-2 rounded-lg border border-[var(--s3-border)] px-3">
           <Search className="size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden />
           <input autoFocus aria-label="Cari seluruh dashboard" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari naskah, isi, project, request…" className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--s3-muted)]" />
         </label>
@@ -132,9 +146,9 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
       <V3NotificationBell role={role} theme={theme} />
       <button type="button" aria-label="Pengaturan" title="Pengaturan" onClick={openSettings} className="s3-focus s3-preview-icon grid size-10 cursor-pointer place-items-center rounded-xl"><Settings className="size-[18px]" strokeWidth={1.8} aria-hidden /></button>
       <Popover open={profileOpen} onOpenChange={setProfileOpen}>
-        <PopoverTrigger asChild><button type="button" aria-label={`Profil ${profile.name}`} className="s3-focus grid size-10 cursor-pointer place-items-center rounded-full border border-[var(--s3-border)] p-0.5"><Avatar name={profile.name} src={profile.avatar} size={32} /></button></PopoverTrigger>
+        <PopoverTrigger asChild><button type="button" aria-label={`Profil ${displayProfile.name}`} className="s3-focus grid size-10 cursor-pointer place-items-center rounded-full border border-[var(--s3-border)] p-0.5"><Avatar name={displayProfile.name} src={displayProfile.avatar} size={32} /></button></PopoverTrigger>
         <PopoverContent align="end" className="w-56 space-y-1 p-2">
-          <p className="truncate border-b border-[var(--s3-border)] px-2 py-2 text-[12px] font-semibold">{profile.name}</p>
+          <p className="truncate border-b border-[var(--s3-border)] px-2 py-2 text-[12px] font-semibold">{displayProfile.name}</p>
           <button type="button" onClick={openSettings} className="s3-focus flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] hover:bg-[var(--s3-soft)]"><UserRound className="size-4" aria-hidden /> Ganti foto profil</button>
           <div className="py-1"><PwaSettings /></div>
           <form action="/auth/logout" method="post"><button type="submit" className="s3-focus flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] text-[var(--s3-bad)] hover:bg-[var(--s3-soft)]"><LogOut className="size-4" aria-hidden /> Keluar / ganti akun</button></form>

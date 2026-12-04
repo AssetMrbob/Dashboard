@@ -122,7 +122,6 @@ const ghostCell =
 function MetricCards({ todos, date, today }: { todos: Todo[]; date: string; today: string }) {
   const done = todos.filter((t) => t.done).length;
   const total = todos.length;
-  const remaining = total - done;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
   const dateLabel =
@@ -132,40 +131,8 @@ function MetricCards({ todos, date, today }: { todos: Todo[]; date: string; toda
       ? "Besok"
       : formatDate(date, { weekday: "short", day: "numeric", month: "short" });
 
-  const cards: Array<{ label: string; value: number; tone?: "ok" | "warn" | "neutral" }> = [
-    { label: "Total Tugas", value: total },
-    { label: "Selesai", value: done, tone: done > 0 ? "ok" : "neutral" },
-    { label: "Belum Selesai", value: remaining, tone: remaining > 0 ? "warn" : "neutral" },
-  ];
-
   return (
-    <div className="space-y-3">
-      {/* Three metric cards */}
-      <div className="grid grid-cols-3 gap-3">
-        {cards.map(({ label, value, tone }) => (
-          <div
-            key={label}
-            className="s3-surface flex flex-col justify-center min-h-[88px] px-5 py-4"
-          >
-            <p className="text-xs font-semibold text-[var(--s3-muted)] mb-1 leading-tight">
-              {label}
-            </p>
-            <p
-              className={cn(
-                "text-3xl font-black s3-tnum leading-none",
-                tone === "ok" && "text-[var(--s3-ok)]",
-                tone === "warn" && value > 0 && "text-[var(--s3-warn)]",
-                (!tone || tone === "neutral" || (tone === "warn" && value === 0)) &&
-                  "text-[var(--s3-text)]"
-              )}
-            >
-              {value}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      {/* Full-width progress card */}
+    <div>
       <div className="s3-surface px-5 py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="text-sm font-semibold text-[var(--s3-muted)] shrink-0">
           Progres {dateLabel}
@@ -179,9 +146,6 @@ function MetricCards({ todos, date, today }: { todos: Todo[]; date: string; toda
               transition={{ duration: 0.5, ease: "easeOut" }}
             />
           </div>
-          <span className="text-sm font-black s3-tnum text-[var(--s3-text)] shrink-0">
-            {done}/{total}
-          </span>
           <span
             className={cn(
               "text-xs font-black px-2 py-0.5 rounded-full s3-tnum shrink-0",
@@ -664,9 +628,6 @@ export function TodoV3Board({
         )}
       </AnimatePresence>
 
-      {/* ── Metric cards + progress bar ─────────────────────────────────── */}
-      <MetricCards todos={todos} date={date} today={today} />
-
       {/* ── Member switcher (Leader / SPV) ──────────────────────────────── */}
       {members.length > 1 && (
         <div
@@ -960,6 +921,8 @@ export function TodoV3Board({
           </div>
         </div>
       </div>
+
+      <MetricCards todos={todos} date={date} today={today} />
 
       {/* Calendar archive modal */}
       <TodoCalendarArchive
