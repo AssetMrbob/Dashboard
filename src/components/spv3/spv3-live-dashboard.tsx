@@ -20,6 +20,7 @@ import { ReportingTimeline } from "./reporting-timeline";
 import { DisciplineComparison } from "./discipline-comparison";
 import { OptionSelect } from "./filters";
 import { AppShell } from "./app-shell";
+import type { DashboardSearchItem } from "./dashboard-preview-header";
 import { PageHeader, PreviewIndicator } from "./page-header";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
@@ -425,16 +426,47 @@ function LiveOverview({
   );
 }
 
+function LiveShell({ data, role, teamSlug, initialTheme, glassPreview, headerProfile }: {
+  data: SpvDashboardData;
+  role: Role;
+  teamSlug?: string;
+  initialTheme: "light" | "dark";
+  glassPreview?: "plain" | "layered";
+  headerProfile?: { name: string; avatar: string | null };
+}) {
+  const { open } = useDetail();
+  const searchItems = React.useMemo<DashboardSearchItem[]>(() => [
+    { id: "metric-reports", label: "Laporan hari ini", group: "Metrik", onSelect: () => open({ kind: "reports-today" }) },
+    { id: "metric-today", label: "To-do hari ini", group: "Metrik", onSelect: () => open({ kind: "today" }) },
+    { id: "metric-period", label: "To-do periode", group: "Metrik", onSelect: () => open({ kind: "period" }) },
+    { id: "metric-discipline", label: "Disiplin laporan", group: "Metrik", onSelect: () => open({ kind: "discipline" }) },
+    { id: "metric-output", label: "Output selesai", group: "Metrik", onSelect: () => open({ kind: "output" }) },
+    ...data.teams.map((team) => ({ id: `team-${team.id}`, label: team.name, group: "Tim", onSelect: () => open({ kind: "team" as const, id: team.id }) })),
+    ...data.stats.map((member) => ({ id: `member-${member.id}`, label: member.nickname, group: "Anggota", keywords: `${member.teamName} ${member.job}`, onSelect: () => open({ kind: "member" as const, id: member.id }) })),
+    ...data.insights.map((insight) => ({ id: `insight-${insight.id}`, label: insight.title, group: "Insight", keywords: insight.summary, onSelect: () => open({ kind: "insight" as const, id: insight.id }) })),
+    ...data.pendingTodos.map((todo) => ({ id: `todo-${todo.id}`, label: todo.title, group: "Menunggu ACC", onSelect: () => open({ kind: "pending" as const }) })),
+    ...data.activity.map((activity, index) => ({ id: `activity-${index}`, label: activity.title, group: "Aktivitas", onSelect: () => open({ kind: "activity" as const }) })),
+  ], [data, open]);
+  return <AppShell role={role} teamSlug={teamSlug} activeHref="/" initialTheme={initialTheme} glassPreview={glassPreview} headerProfile={headerProfile} dashboardSearchItems={searchItems}>
+    <LiveOverview data={data} />
+    <DetailHost />
+  </AppShell>;
+}
+
 export function Spv3LiveDashboard({
   data,
   role,
   teamSlug,
   initialTheme = "light",
+  glassPreview,
+  headerProfile,
 }: {
   data: SpvDashboardData;
   role: Role;
   teamSlug?: string;
   initialTheme?: "light" | "dark";
+  glassPreview?: "plain" | "layered";
+  headerProfile?: { name: string; avatar: string | null };
 }) {
   return (
     <DetailProvider>
@@ -462,10 +494,7 @@ export function Spv3LiveDashboard({
             insights: data.insights,
           }}
         >
-          <AppShell role={role} teamSlug={teamSlug} activeHref="/" initialTheme={initialTheme}>
-            <LiveOverview data={data} />
-            <DetailHost />
-          </AppShell>
+          <LiveShell data={data} role={role} teamSlug={teamSlug} initialTheme={initialTheme} glassPreview={glassPreview} headerProfile={headerProfile} />
         </SpvDataProvider>
     </DetailProvider>
   );

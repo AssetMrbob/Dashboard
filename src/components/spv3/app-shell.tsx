@@ -15,6 +15,7 @@ import { useTheme } from "next-themes";
 import { V3NotificationBell } from "./notification-center";
 import { BrandLogo } from "@/components/brand-logo";
 import { PwaSettings } from "@/components/pwa-settings";
+import { DashboardPreviewHeader, type DashboardSearchItem } from "./dashboard-preview-header";
 
 type ShellTheme = "light" | "dark";
 const AppShellThemeContext = React.createContext<{ theme: ShellTheme; setTheme: (theme: ShellTheme) => void } | null>(null);
@@ -34,6 +35,9 @@ export interface AppShellProps {
   isPreview?: boolean;
   focusMode?: boolean;
   dataFixture?: boolean;
+  glassPreview?: "plain" | "layered";
+  headerProfile?: { name: string; avatar: string | null };
+  dashboardSearchItems?: DashboardSearchItem[];
 }
 
 export function AppShell({
@@ -46,6 +50,9 @@ export function AppShell({
   isPreview = true,
   focusMode = false,
   dataFixture = false,
+  glassPreview,
+  headerProfile,
+  dashboardSearchItems = [],
 }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -136,7 +143,7 @@ export function AppShell({
       <div
         data-spv3={theme}
         data-s3-rail-collapsed={railCollapsed ? "" : undefined}
-        className="s3-dashboard-glass min-h-dvh bg-[var(--s3-canvas)] text-[var(--s3-text)] antialiased transition-colors duration-150"
+        className={`s3-dashboard-glass${glassPreview ? ` s3-glass-preview--${glassPreview}` : ""} min-h-dvh bg-[var(--s3-canvas)] text-[var(--s3-text)] antialiased transition-colors duration-150`}
       >
         {banner}
 
@@ -152,10 +159,12 @@ export function AppShell({
             onTheme={toggleTheme}
             onNav={handleNav}
             showLogout={showLogout}
+            topBarMode={Boolean(glassPreview)}
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><div className="flex items-center gap-2"><PwaSettings/><V3NotificationBell role={role} theme={theme}/></div></div>}
+            {glassPreview && headerProfile ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} profile={headerProfile} searchItems={dashboardSearchItems} /> :
+              showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><div className="flex items-center gap-2"><PwaSettings/><V3NotificationBell role={role} theme={theme}/></div></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
         </div>

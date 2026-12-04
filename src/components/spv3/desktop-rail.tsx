@@ -40,6 +40,7 @@ export function DesktopRail({
   showLogout = false,
   collapsed = false,
   onToggleCollapsed,
+  topBarMode = false,
 }: {
   role?: Role;
   teamSlug?: string;
@@ -51,6 +52,7 @@ export function DesktopRail({
   showLogout?: boolean;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  topBarMode?: boolean;
 }) {
   const items = React.useMemo(() => {
     const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, splitSocial);
@@ -58,8 +60,8 @@ export function DesktopRail({
       const index = order.indexOf(href);
       return index < 0 ? order.length : index;
     };
-    return [...mainItems, ...moreItems].sort((a, b) => rank(a.href) - rank(b.href));
-  }, [role, teamSlug, splitSocial]);
+    return [...mainItems, ...moreItems].filter((item) => !topBarMode || item.href !== "/pengaturan").sort((a, b) => rank(a.href) - rank(b.href));
+  }, [role, teamSlug, splitSocial, topBarMode]);
 
   const sections = React.useMemo(() => {
     const known = new Set<string>(groups.flatMap((group) => group.hrefs));
@@ -158,7 +160,7 @@ export function DesktopRail({
           </section>
         ))}
       </div>
-      <div className="mt-2 shrink-0 space-y-1 border-t border-[var(--s3-border)] pt-2">
+      {!topBarMode && <div className="mt-2 shrink-0 space-y-1 border-t border-[var(--s3-border)] pt-2">
         <Tooltip>
           <TooltipTrigger asChild>
             <button type="button" onClick={onTheme} aria-label={collapsed ? (dark ? "Mode terang" : "Mode gelap") : undefined}
@@ -185,7 +187,7 @@ export function DesktopRail({
             {collapsed && <TooltipContent side="right">Keluar</TooltipContent>}
           </Tooltip>
         </form>}
-      </div>
+      </div>}
     </nav>
   );
 }

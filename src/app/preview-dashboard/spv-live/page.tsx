@@ -21,10 +21,11 @@ export const metadata: Metadata = {
 export default async function SpvLiveDashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tema?: string }>;
+  searchParams: Promise<{ tema?: string; glass?: string }>;
 }) {
-  const { tema } = await searchParams;
+  const { tema, glass } = await searchParams;
   const initialTheme = tema === "gelap" ? "dark" : "light";
+  const glassPreview = glass === "polos" ? "plain" : glass === "bertekstur" ? "layered" : undefined;
 
   // 1. Cek Ketersediaan Kredensial Lingkungan
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -105,5 +106,5 @@ export default async function SpvLiveDashboardPage({
     );
   }
 
-  return <Spv3LiveDashboard data={result.data} role={profile.role} teamSlug={result.data.teams.find((team) => team.id === profile.team_id)?.slug} initialTheme={initialTheme} />;
+  return <Spv3LiveDashboard data={result.data} role={profile.role} teamSlug={result.data.teams.find((team) => team.id === profile.team_id)?.slug} initialTheme={initialTheme} glassPreview={glassPreview} headerProfile={{ name: profile.nickname, avatar: profile.avatar_url }} />;
 }

@@ -138,6 +138,38 @@ html[data-spv3], html[data-spv3] body {
   background: transparent;
   border-color: var(--s3-glass-rim);
 }
+
+/* Dashboard-only comparison: identical content, different glass backgrounds. */
+[data-spv3].s3-dashboard-glass.s3-glass-preview--plain {
+  background: #fff;
+}
+[data-spv3="dark"].s3-dashboard-glass.s3-glass-preview--plain {
+  background: #0e1116;
+}
+.s3-glass-preview--plain .s3-surface {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .96),
+    inset 0 -1px 0 rgb(66 83 94 / .08),
+    0 18px 30px -17px rgb(33 59 75 / .28),
+    0 4px 10px -5px rgb(33 59 75 / .15);
+}
+[data-spv3="dark"].s3-glass-preview--plain .s3-surface {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22),
+    inset 0 -1px 0 rgb(0 0 0 / .28),
+    0 18px 30px -16px rgb(0 0 0 / .65),
+    0 4px 10px -4px rgb(0 0 0 / .3);
+}
+[data-spv3].s3-dashboard-glass.s3-glass-preview--layered {
+  background: radial-gradient(ellipse 44% 24% at 18% 22%, rgb(19 196 233 / .24), transparent 85%),
+    radial-gradient(ellipse 38% 26% at 84% 52%, rgb(87 153 178 / .18), transparent 85%),
+    radial-gradient(ellipse 48% 22% at 34% 84%, rgb(19 196 233 / .13), transparent 85%),
+    #f8fafb;
+}
+[data-spv3="dark"].s3-dashboard-glass.s3-glass-preview--layered {
+  background: radial-gradient(ellipse 44% 24% at 18% 22%, rgb(19 196 233 / .22), transparent 85%),
+    radial-gradient(ellipse 38% 26% at 84% 52%, rgb(73 131 157 / .23), transparent 85%),
+    radial-gradient(ellipse 48% 22% at 34% 84%, rgb(19 196 233 / .13), transparent 85%),
+    #0e1116;
+}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .s3-dashboard-glass .s3-surface { background: var(--s3-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .s3-dashboard-glass .s3-nested { background: var(--s3-card); }
@@ -160,6 +192,32 @@ html[data-spv3], html[data-spv3] body {
 [data-spv3="dark"].s3-dashboard-glass .s3-premium-rail {
   background: transparent;
   box-shadow: 0 10px 22px -16px rgb(0 0 0 / 0.48);
+}
+.s3-dashboard-glass .s3-preview-topbar {
+  border-radius: 22px;
+  border-color: var(--s3-glass-rim);
+  background: rgb(255 255 255 / .28);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .88), 0 10px 22px -14px rgb(29 57 72 / .24);
+  -webkit-backdrop-filter: blur(28px) saturate(1.25);
+  backdrop-filter: blur(28px) saturate(1.25);
+}
+[data-spv3="dark"].s3-dashboard-glass .s3-preview-topbar {
+  background: rgb(25 31 39 / .26);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 12px 24px -13px rgb(0 0 0 / .5);
+}
+.s3-preview-topbar .s3-preview-theme { background: rgb(255 255 255 / .34); }
+[data-spv3="dark"] .s3-preview-topbar .s3-preview-theme { background: rgb(255 255 255 / .08); }
+.s3-preview-topbar .s3-preview-theme > span { background: rgb(255 255 255 / .88); }
+[data-spv3="dark"] .s3-preview-topbar .s3-preview-theme > span { background: rgb(92 116 130 / .68); }
+.s3-preview-topbar .s3-preview-icon:hover,
+.s3-preview-topbar .s3-preview-icon:focus-visible { background: rgb(255 255 255 / .38); }
+[data-spv3="dark"] .s3-preview-topbar .s3-preview-icon:hover,
+[data-spv3="dark"] .s3-preview-topbar .s3-preview-icon:focus-visible { background: rgb(255 255 255 / .1); }
+.s3-preview-topbar button[aria-label^="Notifikasi"] { border-color: transparent; background: transparent; }
+.s3-preview-topbar button[aria-label^="Notifikasi"]:hover { background: rgb(255 255 255 / .38); }
+[data-spv3="dark"] .s3-preview-topbar button[aria-label^="Notifikasi"]:hover { background: rgb(255 255 255 / .1); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .s3-dashboard-glass .s3-preview-topbar { background: var(--s3-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 .s3-premium-rail .s3-rail-toggle {
   background: rgb(255 255 255 / 0.36);
