@@ -197,7 +197,7 @@ export function AppShell({
           </DialogPrimitive.Trigger>
           <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[var(--s3-overlay)]" />
-            <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(340px,88vw)] flex-col overflow-y-auto border-r border-[var(--s3-border)] bg-[var(--s3-card)] p-5 text-[var(--s3-text)] shadow-xl outline-none">
+            <DialogPrimitive.Content className="s3-glass-overlay fixed inset-y-0 left-0 z-50 flex w-[min(340px,88vw)] flex-col overflow-y-auto border-r border-[var(--s3-border)] bg-[var(--s3-card)] p-5 text-[var(--s3-text)] shadow-xl outline-none">
               <div className="mb-5 flex items-center justify-between">
                 <DialogPrimitive.Title className="text-[16px] font-bold">Navigasi</DialogPrimitive.Title>
                 <DialogPrimitive.Description className="sr-only">Pilih halaman aplikasi atau ganti tema.</DialogPrimitive.Description>

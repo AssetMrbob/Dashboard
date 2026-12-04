@@ -166,14 +166,14 @@ export function AppShell({ groups, user, topRight, quickLogin, banner, children 
       <a href="#konten" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-kobalt focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white dark:focus:text-black">Lewati ke konten</a>
       {banner && <div className="sticky top-0 z-40">{banner}</div>}
       {/* Desktop */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-sidebar" style={banner ? { top: "1.75rem" } : undefined}>
+      <aside className="glass-structural hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-sidebar" style={banner ? { top: "1.75rem" } : undefined}>
         <div className="h-16 flex items-center px-5"><Brand /></div>
         <NavList groups={groups} />
         <UserBlock user={user} quickLogin={quickLogin} />
       </aside>
 
       {/* HP & tablet */}
-      <header className="lg:hidden sticky top-0 z-30 h-14 flex items-center gap-2 px-3 border-b border-line bg-sidebar/90 backdrop-blur" style={banner ? { top: "1.75rem" } : undefined}>
+      <header className="glass-structural lg:hidden sticky top-0 z-30 h-14 flex items-center gap-2 px-3 border-b border-line bg-sidebar/90 backdrop-blur" style={banner ? { top: "1.75rem" } : undefined}>
         <button className="btn-ghost h-9 px-2" onClick={() => setOpen(true)} aria-label="Buka menu" aria-expanded={open} aria-controls={menuId}>
           <Menu className="size-5" />
         </button>

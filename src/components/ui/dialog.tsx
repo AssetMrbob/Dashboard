@@ -56,7 +56,7 @@ export function DialogContent({
             <DialogPrimitive.Content asChild forceMount onCloseAutoFocus={(e) => { if (onCloseAutoFocus) { e.preventDefault(); onCloseAutoFocus(); } }}>
               <motion.div
                 className={cn(
-                  "pointer-events-auto flex flex-col overflow-hidden bg-[var(--s3-card)] text-[var(--s3-text)] font-sans outline-none",
+                  "s3-glass-overlay pointer-events-auto flex flex-col overflow-hidden bg-[var(--s3-card)] text-[var(--s3-text)] font-sans outline-none",
                   "w-screen h-[100dvh] rounded-none md:h-auto md:rounded-[20px] md:border md:border-[var(--s3-border)] shadow-[0_30px_80px_-24px_rgb(0_0_0/0.45)]",
                   "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] md:pt-0 md:pb-0",
                   SIZE[size],

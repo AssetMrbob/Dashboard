@@ -34,7 +34,7 @@ export function SelectContent({ className, children, ...props }: React.Component
         sideOffset={6}
         collisionPadding={12}
         className={cn(
-          "z-[60] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[14px] border border-[var(--s3-border)] bg-[var(--s3-card)] p-1.5 text-[var(--s3-text)] shadow-[0_18px_40px_-16px_rgb(0_0_0/0.35)] font-sans",
+          "s3-glass-overlay z-[60] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[14px] border border-[var(--s3-border)] bg-[var(--s3-card)] p-1.5 text-[var(--s3-text)] shadow-[0_18px_40px_-16px_rgb(0_0_0/0.35)] font-sans",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0",
           className
         )}

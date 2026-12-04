@@ -15,7 +15,7 @@ export function PopoverContent({ className, align = "start", sideOffset = 6, ...
         sideOffset={sideOffset}
         collisionPadding={12}
         className={cn(
-          "z-[60] rounded-[14px] border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-[var(--s3-text)] shadow-[0_18px_40px_-16px_rgb(0_0_0/0.35)] outline-none font-sans",
+          "s3-glass-overlay z-[60] rounded-[14px] border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-[var(--s3-text)] shadow-[0_18px_40px_-16px_rgb(0_0_0/0.35)] outline-none font-sans",
           className
         )}
         {...props}

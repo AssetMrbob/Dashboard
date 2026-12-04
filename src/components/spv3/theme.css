@@ -8,7 +8,7 @@
   --s3-rail-edge: 24px;
   --s3-rail-width: 224px;
   --s3-rail-gap: 24px;
-  --s3-canvas: #f3f5f6;
+  --s3-canvas: var(--glass-canvas);
   --s3-card: #ffffff;
   --s3-nested: #f5f7f8;
   --s3-border: #e8ecef;
@@ -44,7 +44,7 @@
   color-scheme: light;
 }
 [data-spv3="dark"], html.dark:not([data-spv3]) [data-spv3-boot] {
-  --s3-canvas: #121416;
+  --s3-canvas: var(--glass-canvas);
   --s3-card: #1d2024;
   --s3-nested: #25292e;
   --s3-border: #2c3035;
@@ -561,3 +561,66 @@ html[data-spv3], html[data-spv3] body {
 .script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.56); color: #18181b; }
 [data-spv3="dark"] .script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.72); color: #18181b; }
 .script-document [data-script-commented="true"] .bn-inline-content { background: rgb(250 204 21 / 0.45); }
+
+/* Premium Neutral Glass V2.0. Existing dimensions, spacing, and interaction states stay intact. */
+[data-spv3].s3-dashboard-glass {
+  --s3-canvas: var(--glass-canvas);
+  --s3-glass-rim: var(--glass-rim-bottom);
+  --s3-glass-sheen: var(--glass-rim-top);
+  --s3-muted: #4b5563;
+  background: var(--glass-canvas);
+}
+[data-spv3="dark"].s3-dashboard-glass { --s3-muted: #a6aab4; }
+[data-spv3].s3-dashboard-glass:is(.s3-glass-preview--plain, .s3-glass-preview--layered) { background: var(--glass-canvas); }
+
+.s3-dashboard-glass .s3-surface {
+  background-color: var(--glass-base);
+  background-image: var(--glass-material);
+  border-color: var(--glass-rim-top) var(--glass-rim-right) var(--glass-rim-bottom) var(--glass-rim-left);
+  box-shadow: var(--glass-shadow-standard);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+}
+.s3-dashboard-glass .s3-nested {
+  background: var(--glass-nested-base);
+  border-color: var(--glass-rim-bottom);
+  box-shadow: inset 0 1px 1px var(--glass-rim-top), inset 0 -1px 1px var(--glass-rim-bottom);
+}
+[data-spv3].s3-dashboard-glass .s3-premium-rail,
+[data-spv3].s3-dashboard-glass .s3-preview-topbar {
+  background-color: var(--glass-base);
+  background-image: var(--glass-material);
+  border-color: var(--glass-rim-top) var(--glass-rim-right) var(--glass-rim-bottom) var(--glass-rim-left);
+  box-shadow: var(--glass-shadow-structural);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+}
+.s3-dashboard-glass .s3-rail-icon-glass,
+.s3-dashboard-glass .s3-rail-toggle,
+.s3-dashboard-glass .s3-rail-flyout {
+  background-color: var(--glass-nested-base);
+  background-image: var(--glass-material);
+  border-color: var(--glass-rim-top) var(--glass-rim-right) var(--glass-rim-bottom) var(--glass-rim-left);
+  box-shadow: var(--glass-shadow-structural);
+}
+.s3-dashboard-glass .s3-rail-item[aria-current="page"] {
+  background-image: var(--glass-material-featured);
+  box-shadow: var(--glass-shadow-standard);
+}
+[data-spv3] .s3-glass-overlay {
+  background-color: var(--glass-overlay-base);
+  background-image: var(--glass-material);
+  border-color: var(--glass-rim-top) var(--glass-rim-right) var(--glass-rim-bottom) var(--glass-rim-left);
+  box-shadow: var(--glass-shadow-standard);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+}
+.s3-dashboard-glass :is(input, textarea, select, .s3-kpi-table td, .s3-kpi-table th) { background-image: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .s3-dashboard-glass :is(.s3-surface, .s3-nested, .s3-premium-rail, .s3-preview-topbar),
+  [data-spv3] .s3-glass-overlay { background: var(--s3-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .s3-dashboard-glass :is(.s3-surface, .s3-nested, .s3-premium-rail, .s3-preview-topbar),
+  [data-spv3] .s3-glass-overlay { background: var(--s3-card); }
+}

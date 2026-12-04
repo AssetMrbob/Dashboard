@@ -159,3 +159,38 @@
   .login-field, .login-submit { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) { .login-panel { background: #132637; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Login uses the same neutral glass material; the existing form geometry stays unchanged. */
+.login-page {
+  --login-ink: #111827;
+  --login-muted: #4b5563;
+  --login-border: #8e9ead;
+  --login-input: var(--glass-solid);
+  --login-panel: var(--glass-base);
+  --login-nested: var(--glass-nested-base);
+  background: var(--glass-canvas);
+}
+.dark .login-page {
+  --login-ink: #f2f8fb;
+  --login-muted: #cbd5e1;
+  --login-border: #637181;
+  --login-input: var(--glass-solid);
+}
+.login-panel {
+  background-color: var(--glass-base);
+  background-image: var(--glass-material-featured);
+  border-color: var(--glass-rim-top) var(--glass-rim-right) var(--glass-rim-bottom) var(--glass-rim-left);
+  box-shadow: var(--glass-shadow-standard);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+}
+.login-panel::before { background: linear-gradient(115deg, transparent 22%, var(--glass-rim-top) 48%, transparent 68%); }
+.login-field-icon { color: var(--login-muted); }
+.login-quick { background: var(--glass-nested-base); }
+.login-submit { background: var(--login-brand); border-color: var(--login-brand); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .login-panel { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .login-panel { background: var(--glass-solid); }
+}

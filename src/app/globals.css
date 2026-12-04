@@ -35,18 +35,33 @@
 }
 
 :root {
-  --bg: #ffffff;
-  --surface: #ffffff;
+  --bg: #d6dbe3;
+  --surface: rgb(255 255 255 / .68);
   --sunken: #f5f8fc;
   --border: #e5eaf1;
   --border-control: #7f8ba0;   /* 3.44:1 di putih: batas kolom isian & tombol garis (WCAG 1.4.11) */
   --text: #0f1b2d;
   --muted: #5f6e84;   /* 5.19:1 di putih, 4.87:1 di --sunken */
-  --sidebar: #ffffff;
+  --sidebar: rgb(255 255 255 / .68);
   --glass: rgb(255 255 255 / .66);
   --glass-strong: rgb(255 255 255 / .82);
   --glass-border: rgb(15 27 45 / .10);
   --glass-shadow: 0 8px 30px rgb(15 27 45 / .07);
+  /* Premium Neutral Glass V2.0 — shared light material. */
+  --glass-canvas: #d6dbe3;
+  --glass-solid: #f3f7fc;
+  --glass-base: rgb(255 255 255 / .65);
+  --glass-rim-top: rgb(255 255 255 / 1);
+  --glass-rim-right: rgb(112 140 168 / .29);
+  --glass-rim-bottom: rgb(106 135 165 / .406);
+  --glass-rim-left: rgb(255 255 255 / .95);
+  --glass-material: radial-gradient(ellipse at 12% 0%, rgb(255 255 255 / .72), transparent 55%), radial-gradient(ellipse at 100% 100%, rgb(91 166 235 / .0682), transparent 74%), linear-gradient(150deg, rgb(255 255 255 / .65), rgb(243 247 252 / .38));
+  --glass-material-featured: radial-gradient(ellipse at 12% 0%, rgb(255 255 255 / .72), transparent 55%), radial-gradient(ellipse at 100% 100%, rgb(91 166 235 / .11), transparent 74%), linear-gradient(150deg, rgb(255 255 255 / .65), rgb(243 247 252 / .38));
+  --glass-shadow-standard: inset 0 1px 1px rgb(255 255 255 / 1), inset 2px 2px 4px rgb(255 255 255 / .384), inset -1px -2px 3px rgb(105 135 170 / .2016), inset 0 -10px 24px rgb(150 175 205 / .1152), 0 7px 16px rgb(73 95 125 / .1586), 0 0 23px rgb(255 255 255 / .204);
+  --glass-shadow-structural: inset 0 1px 1px rgb(255 255 255 / .9), inset -1px -1px 2px rgb(105 135 170 / .16), 0 7px 18px rgb(73 95 125 / .12);
+  --glass-backdrop: blur(18px) saturate(1.08);
+  --glass-nested-base: rgb(255 255 255 / .42);
+  --glass-overlay-base: rgb(250 252 255 / .88);
 
   /* Variabel Grafik & Performa Global (Light Mode) */
   --c-masuk: #0959a8;
@@ -58,19 +73,33 @@
   --c-pink: #a3175a;
   --c-abu: #6b788f;
 }
-.dark {
-  --bg: #000000;
-  --surface: #0c0e12;
+.dark:not([data-spv3="light"]), [data-spv3="dark"] {
+  --bg: #111318;
+  --surface: rgb(36 40 49 / .82);
   --sunken: #121519;
   --border: #22262e;
   --border-control: #626a78;   /* 3.85:1 di hitam */
   --text: #f1f3f6;
   --muted: #cbd5e1;
-  --sidebar: #000000;
+  --sidebar: rgb(36 40 49 / .82);
   --glass: rgb(255 255 255 / .08);
   --glass-strong: rgb(255 255 255 / .13);
   --glass-border: rgb(255 255 255 / .16);
   --glass-shadow: 0 8px 32px rgb(0 0 0 / .4);
+  --glass-canvas: #111318;
+  --glass-solid: #242831;
+  --glass-base: rgb(36 40 49 / .82);
+  --glass-rim-top: rgb(215 230 250 / .448);
+  --glass-rim-right: rgb(180 200 220 / .17);
+  --glass-rim-bottom: rgb(105 175 245 / .151);
+  --glass-rim-left: rgb(215 230 250 / .25);
+  --glass-material: radial-gradient(ellipse at 100% 100%, rgb(75 165 245 / .0494), transparent 68%), linear-gradient(155deg, #2c3039, #191d24);
+  --glass-material-featured: radial-gradient(ellipse at 100% 100%, rgb(75 165 245 / .13), transparent 68%), linear-gradient(155deg, #2c3039, #191d24);
+  --glass-shadow-standard: inset 0 1px 2px rgb(255 255 255 / .216), 0 7px 18px rgb(0 0 0 / .24), 0 0 22px rgb(150 180 220 / .076), 0 0 16px rgb(70 155 245 / .026);
+  --glass-shadow-structural: inset 0 1px 1px rgb(255 255 255 / .14), 0 7px 18px rgb(0 0 0 / .24), 0 0 14px rgb(150 180 220 / .06);
+  --glass-backdrop: blur(18px) saturate(1.08);
+  --glass-nested-base: rgb(255 255 255 / .12);
+  --glass-overlay-base: rgb(32 36 44 / .94);
   --color-kobalt: #38bdf8;
   --color-kobalt-soft: #0d2440;
   --color-kunyit: #f4c04d;
@@ -327,3 +356,29 @@ dialog.app-dialog::backdrop { background: rgb(0 0 0 / .4); }
 }
 html:has(.performa) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html:has(.performa) { scroll-behavior: auto; } }
+
+/* Legacy pages share the same neutral glass material as V3. Inputs and dense tables remain solid. */
+body .card:not([class*="bg-gradient"]):not(.bg-merah-soft):not(.bg-hijau-soft):not(.bg-kunyit-soft), body .glass {
+  background-color: var(--glass-base);
+  background-image: var(--glass-material);
+  border-color: var(--glass-rim-top) var(--glass-rim-right) var(--glass-rim-bottom) var(--glass-rim-left);
+  box-shadow: var(--glass-shadow-standard);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+}
+body .glass.glass-strong { background-color: var(--glass-overlay-base); }
+body .glass-structural {
+  background-color: var(--glass-base);
+  background-image: var(--glass-material);
+  border-color: var(--glass-rim-top) var(--glass-rim-right) var(--glass-rim-bottom) var(--glass-rim-left);
+  box-shadow: var(--glass-shadow-structural);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+}
+body .input, body .textarea, body dialog.app-dialog { background-color: var(--glass-solid); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  body :is(.card, .glass, .glass-structural) { background-color: var(--glass-solid); background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body :is(.card, .glass, .glass-structural) { background-color: var(--glass-solid); background-image: none; }
+}
