@@ -426,7 +426,7 @@ export function QcDashboardPreview({
                       <td className="py-3.5 px-3">
                         <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 font-bold text-[var(--s3-text)] whitespace-nowrap">
                           <RotateCcw className="size-3 text-[var(--s3-action-text)]" />
-                          {item.total_revisi === 0 ? "0x (Langsung ACC)" : `${item.total_revisi}x Revisi`}
+                          {item.total_revisi === 0 ? (item.status === "acc" ? "0x (Langsung ACC)" : "0x") : `${item.total_revisi}x Revisi`}
                         </span>
                       </td>
 

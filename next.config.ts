@@ -23,8 +23,10 @@ function contentSecurityPolicy() {
     "img-src": ["'self'", "data:", "blob:", sb.http],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", sb.http, sb.ws, ...(isDev ? ["ws:"] : [])],
-    // Pratinjau file Google Drive di halaman QC (alamat /file/d/ID/preview). Hanya Drive.
-    "frame-src": ["https://drive.google.com"],
+    // Video QC: stream Drive lewat /api/qc/stream-video (self) atau link file video langsung (.mp4/.webm/.mov) dari host https mana pun.
+    "media-src": ["'self'", "blob:", "https:"],
+    // Pratinjau QC yang disematkan: Google Drive (/file/d/ID/preview) dan YouTube (driveEmbedUrl mengubah link YouTube ke /embed/ID).
+    "frame-src": ["https://drive.google.com", "https://www.youtube.com"],
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

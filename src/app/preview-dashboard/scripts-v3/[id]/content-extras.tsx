@@ -8,31 +8,35 @@ import { SelectField } from "@/components/spv3/select-field";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { StorageImage } from "@/components/storage-image";
 import { createClient } from "@/lib/supabase/client";
-import { uploadKonten } from "@/lib/upload";
+import { removeKontenRef, uploadKonten } from "@/lib/upload";
 import { pesanError } from "@/lib/errors";
 import { FORMAT_LABEL, type ContentItem, type Format } from "@/lib/content";
 
-/** Paritas editor existing di V3: format, pillar, thumbnail (unggah), hapus konten. */
-export function ContentExtras({ item, meId, pillars, canDelete, backHref }: { item: ContentItem; meId: string; pillars: string[]; canDelete: boolean; backHref: string }) {
+type ExtrasPatch = Partial<Pick<ContentItem, "format" | "pillar" | "thumbnail_url">>;
+
+/**
+ * Paritas editor existing di V3: format, pillar, thumbnail (unggah), hapus konten.
+ * Simpan lewat `persist` milik editor induk (antrean + versi `updated_at` yang sama dengan autosave judul/isi),
+ * supaya autosave tidak membuat panel ini menganggap konten "diubah orang lain" (B012).
+ */
+export function ContentExtras({ item, meId, pillars, canDelete, backHref, persist }: { item: ContentItem; meId: string; pillars: string[]; canDelete: boolean; backHref: string; persist: (patch: ExtrasPatch) => Promise<boolean> }) {
   const router = useRouter();
   const [format, setFormat] = useState<string>(item.format ?? "");
   const [pillar, setPillar] = useState<string>(item.pillar ?? "");
   const [thumb, setThumb] = useState<string | null>(item.thumbnail_url);
-  const [version, setVersion] = useState(item.updated_at);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const pillarOptions = [{ value: "", label: "Tanpa pillar" }, ...[...new Set([...(item.pillar ? [item.pillar] : []), ...pillars])].map((p) => ({ value: p, label: p }))];
 
-  async function save(patch: Partial<Pick<ContentItem, "format" | "pillar" | "thumbnail_url">>) {
+  async function save(patch: ExtrasPatch) {
     if (lock.current) return false;
     lock.current = true; setBusy(true); setMsg("");
     try {
-      const { data, error } = await createClient().from("content_items").update(patch).eq("id", item.id).eq("updated_at", version).select("updated_at");
-      if (error) throw error;
-      if (!data?.length) { setMsg("Konten sudah diubah orang lain. Muat ulang halaman sebelum menyimpan."); return false; }
-      setVersion(data[0].updated_at as string); setMsg("Tersimpan."); return true;
+      const ok = await persist(patch);
+      setMsg(ok ? "Tersimpan." : "Belum tersimpan. Lihat pesan di atas editor.");
+      return ok;
     } catch (e) { setMsg(`Gagal menyimpan. ${pesanError(e)}`); return false; }
     finally { lock.current = false; setBusy(false); }
   }
@@ -41,7 +45,7 @@ export function ContentExtras({ item, meId, pillars, canDelete, backHref }: { it
     const f = e.target.files?.[0]; e.target.value = "";
     if (!f || lock.current) return;
     setBusy(true); setMsg("");
-    try { const url = await uploadKonten(f, meId); setBusy(false); if (await save({ thumbnail_url: url })) setThumb(url); }
+    try { const old = thumb; const url = await uploadKonten(f, meId); setBusy(false); if (await save({ thumbnail_url: url })) { setThumb(url); await removeKontenRef(old); } }
     catch (x) { setBusy(false); setMsg(pesanError(x, "thumbnail")); }
   }
 
@@ -52,6 +56,7 @@ export function ContentExtras({ item, meId, pillars, canDelete, backHref }: { it
     const { data, error } = await createClient().from("content_items").delete().eq("id", item.id).select("id");
     lock.current = false; setBusy(false);
     if (error || !data?.length) return setMsg(error ? `Gagal menghapus. ${pesanError(error)}` : "Konten tidak terhapus. Hanya Leader Sosmed dan SPV yang bisa menghapus.");
+    await removeKontenRef(thumb);
     router.push(backHref);
   }
 

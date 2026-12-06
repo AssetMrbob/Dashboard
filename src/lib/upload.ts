@@ -2,7 +2,7 @@
 import imageCompression from "browser-image-compression";
 import { createClient } from "@/lib/supabase/client";
 import { PesanError, pesanError } from "@/lib/errors";
-import { toStorageRef } from "@/lib/storage-url";
+import { parseStorageRef, toStorageRef } from "@/lib/storage-url";
 
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
@@ -60,4 +60,20 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   const path = `${userId}/avatar-${crypto.randomUUID()}.${EXT[blob.type] ?? "webp"}`;
   const supabase = await put(AVATAR_BUCKET, path, blob);
   return supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/**
+ * Hapus objek `storage://konten/...` setelah barisnya dihapus atau thumbnail diganti (B013).
+ * Best-effort: RLS storage hanya mengizinkan pengunggah atau SPV, jadi kegagalan diabaikan
+ * dan tidak membatalkan aksi utama. Referensi di luar bucket konten tidak disentuh.
+ */
+export async function removeKontenRef(ref: string | null | undefined): Promise<void> {
+  const parsed = ref ? parseStorageRef(ref) : null;
+  if (!parsed || parsed.bucket !== KONTEN_BUCKET) return;
+  try {
+    const { error } = await createClient().storage.from(KONTEN_BUCKET).remove([parsed.path]);
+    if (error) console.warn("[upload.hapus]", error.message);
+  } catch (err) {
+    console.warn("[upload.hapus]", err);
+  }
 }

@@ -15,7 +15,7 @@ import {
   type ContentItem, type ContentStatus, type Format, type Person, type Platform, type ProductionStatus, type ScriptStatus, type ThumbnailStatus,
 } from "@/lib/content";
 import { Avatar } from "@/components/avatar";
-import { uploadKonten } from "@/lib/upload";
+import { removeKontenRef, uploadKonten } from "@/lib/upload";
 import { StorageImage } from "@/components/storage-image";
 import { pesanError } from "@/lib/errors";
 import { useLeaveGuard, useVersionedSave } from "@/lib/use-autosave";
@@ -152,12 +152,13 @@ export function ContentPage({ me, initial, people, pillars, linkedTodos, canDele
       return;
     }
     pending.current = null;
+    await removeKontenRef(c.thumbnail_url);
     router.push(`/kalender?p=${c.platform}`);
   }
 
   async function onThumb(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]; if (!f) return;
-    try { const url = await uploadKonten(f, me.id); await save({ thumbnail_url: url }); }
+    try { const old = c.thumbnail_url; const url = await uploadKonten(f, me.id); if (await save({ thumbnail_url: url })) await removeKontenRef(old); }
     catch (x) { setErr(pesanError(x, "thumbnail")); }
   }
 

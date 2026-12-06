@@ -425,7 +425,7 @@ export function QcDashboard({
                       <td className="py-3.5 px-3">
                         <span className="chip font-bold text-main whitespace-nowrap">
                           <RotateCcw className="size-3 text-kobalt" />
-                          {item.total_revisi === 0 ? "0x (Langsung ACC)" : `${item.total_revisi}x Revisi`}
+                          {item.total_revisi === 0 ? (item.status === "acc" ? "0x (Langsung ACC)" : "0x") : `${item.total_revisi}x Revisi`}
                         </span>
                       </td>
 
