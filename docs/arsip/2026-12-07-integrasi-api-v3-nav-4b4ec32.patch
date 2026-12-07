@@ -1,0 +1,804 @@
+From 4b4ec321f8f1de2a6ac107cf6ed5cc2768f7ed6e Mon Sep 17 00:00:00 2001
+From: "Claude (Pak Jatmiko)" <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 08:13:14 +0000
+Subject: [PATCH] fix(v3): Creative Iklan & YouTube bisa dibuka dari menu V3
+
+- Halaman V3 baru: /preview-dashboard/creative-v3 dan /preview-dashboard/youtube-v3 (isi sama dengan halaman klasik)
+- Peta navigasi V3 + grup menu "Performa Marketing"
+- Warna .performa ikut mode gelap V3 (data-spv3="dark")
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UfMKEbAnxPTVscczMVpBoo
+---
+ src/app/(app)/performa/creative/content.tsx   | 177 ++++++++++++++++++
+ src/app/(app)/performa/creative/page.tsx      | 175 +----------------
+ .../(app)/performa/creative/platform-tabs.tsx |   4 +-
+ src/app/(app)/performa/youtube/content.tsx    | 131 +++++++++++++
+ src/app/(app)/performa/youtube/page.tsx       | 130 +------------
+ src/app/globals.css                           |   2 +-
+ .../preview-dashboard/creative-v3/page.tsx    |  18 ++
+ src/app/preview-dashboard/youtube-v3/page.tsx |  18 ++
+ src/components/spv3/desktop-rail.tsx          |   2 +
+ src/lib/preview-navigation.ts                 |   1 +
+ src/lib/role-nav.ts                           |   4 +-
+ 11 files changed, 357 insertions(+), 305 deletions(-)
+ create mode 100644 src/app/(app)/performa/creative/content.tsx
+ create mode 100644 src/app/(app)/performa/youtube/content.tsx
+ create mode 100644 src/app/preview-dashboard/creative-v3/page.tsx
+ create mode 100644 src/app/preview-dashboard/youtube-v3/page.tsx
+
+diff --git a/src/app/(app)/performa/creative/content.tsx b/src/app/(app)/performa/creative/content.tsx
+new file mode 100644
+index 0000000..eb4d925
+--- /dev/null
++++ b/src/app/(app)/performa/creative/content.tsx
+@@ -0,0 +1,177 @@
++import { getMe } from "@/lib/auth";
++import { visibleMembers } from "@/lib/members";
++import { cekError } from "@/lib/query-error";
++import { normalizePostUrl, type AdsRow, type AdsSnapshot } from "@/lib/ads-creative";
++import { CreativeDashboard } from "./creative-dashboard";
++import { PlatformTabs, parsePlatform } from "./platform-tabs";
++import { AdsApiView } from "./ads-api-view";
++import { muatIklanApi } from "@/lib/integrasi/sumber";
++import { pisahMarketing, rentangHari, ringkasIklan, type AdLabel } from "@/lib/integrasi/ads-api";
++import { SumberBelumSiap, WaktuAmbil, PilihHari } from "@/components/integrasi/status-sumber";
++import { todayWib } from "@/lib/date";
++
++
++type SnapshotMeta = Omit<AdsSnapshot, "rows">;
++
++export type CreativeSearch = { s?: string; platform?: string; hari?: string };
++
++/** Isi halaman Creative Iklan; dipakai halaman V3 (/preview-dashboard/creative-v3). */
++export async function CreativeIklan({ sp, basePath }: { sp: CreativeSearch; basePath: string }) {
++  const { supabase, profile, team } = await getMe();
++  if (profile.role !== "super_admin" && team?.slug !== "marketing") {
++    return <p role="alert" className="card p-6 text-sm">Performa Creative hanya tersedia untuk tim Marketing.</p>;
++  }
++  const platform = parsePlatform(sp.platform);
++  const canEdit = profile.role === "super_admin" || profile.role === "leader";
++
++  // ---- Google Ads / TikTok Ads: dibaca langsung dari API (read only, cache 1 jam) ----
++  if (platform !== "meta") {
++    const rentang = rentangHari(Number(sp.hari), todayWib());
++    const [hasil, labelsRes, mktRes, members] = await Promise.all([
++      muatIklanApi(platform, rentang.start, rentang.end),
++      supabase.from("ads_api_labels").select("platform,ad_id,produk,creator_id,editor_id,catatan").eq("platform", platform).limit(5000).returns<AdLabel[]>(),
++      supabase.from("teams").select("id").eq("slug", "marketing").maybeSingle<{ id: string }>(),
++      visibleMembers(supabase, false),
++    ]);
++    const labelsReady = !(labelsRes.error?.code === "42P01" || labelsRes.error?.code === "PGRST205");
++    if (labelsReady) cekError(labelsRes.error, "label iklan");
++    const labels = labelsReady ? labelsRes.data ?? [] : [];
++    const mktId = mktRes.data?.id;
++    const anggota = members.filter((m) => m.team_id === mktId).map((m) => ({ id: m.id, nickname: m.nickname }));
++    const nama = platform === "google" ? "Google Ads" : "TikTok Ads";
++    const href = (h: number) => `${basePath}?platform=${platform}&hari=${h}`;
++    return (
++      <div className="performa space-y-5">
++        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
++          <div>
++            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-main">Creative Iklan</h1>
++            <p className="mt-1 text-xs sm:text-sm text-muted">
++              {nama} · {rentang.start} s.d. {rentang.end}
++              {platform === "google" ? " · akun Ryant & Khabib (produk HOLIDAY)" : " · akun TikTok Ads Mr Bob"}
++            </p>
++          </div>
++          <PilihHari hari={rentang.hari} href={href} />
++        </div>
++        <PlatformTabs active={platform} basePath={basePath} />
++        {hasil.ok ? (
++          <>
++            <WaktuAmbil diambil={hasil.diambil} catatan="angka hari kemarin bisa masih berubah" />
++            {(() => {
++              const { tampil, tersembunyi } = pisahMarketing(ringkasIklan(hasil.data, labels));
++              return (
++                <AdsApiView
++                  platform={platform}
++                  rows={tampil}
++                  tersembunyi={canEdit ? tersembunyi : []}
++                  labels={labels}
++                  members={anggota}
++                  canEdit={canEdit}
++                  labelsReady={labelsReady}
++                />
++              );
++            })()}
++          </>
++        ) : (
++          <SumberBelumSiap sumber={nama} alasan={hasil.alasan} kurang={hasil.kurang} />
++        )}
++      </div>
++    );
++  }
++
++  const [members, { data: history, error: historyError }] = await Promise.all([
++    visibleMembers(supabase, false),
++    supabase.from("ads_creative_snapshots")
++      .select("id,period_start,period_end,row_count,imported_at")
++      .order("period_end", { ascending: false }).order("imported_at", { ascending: false })
++      .limit(30).returns<SnapshotMeta[]>(),
++  ]);
++  if (historyError?.code === "42P01" || historyError?.code === "PGRST205") {
++    return <p role="alert" className="card p-6 text-sm">Database Creative belum disiapkan. Jalankan migrasi 0020 sebelum mengimpor CSV.</p>;
++  }
++  cekError(historyError, "riwayat Creative");
++  const wanted = Number(sp.s);
++  const selected = Number.isSafeInteger(wanted) && (history ?? []).some((item) => item.id === wanted) ? wanted : history?.[0]?.id;
++
++  let snapshot: AdsSnapshot | null = null;
++  let olderLinks: string[] = [];
++  let prevPeriodStart: string | null = null;
++  const thumbnails: Record<string, string> = {};
++  const publishedDates: Record<string, string> = {};
++
++  if (selected) {
++    const currIdx = (history ?? []).findIndex((item) => item.id === selected);
++    const prevMeta = currIdx >= 0 && currIdx + 1 < (history ?? []).length ? (history ?? [])[currIdx + 1] : null;
++    prevPeriodStart = prevMeta?.period_start ?? null;
++    const olderMetas = currIdx >= 0 ? (history ?? []).slice(currIdx + 2) : [];
++
++    const [snapRes, olderRes, socialRes, contentRes] = await Promise.allSettled([
++      supabase.from("ads_creative_snapshots")
++        .select("id,period_start,period_end,row_count,imported_at,rows")
++        .eq("id", selected).single<AdsSnapshot>(),
++      olderMetas.length > 0
++        ? supabase.from("ads_creative_snapshots").select("rows").in("id", olderMetas.map((m) => m.id))
++        : Promise.resolve({ data: [] }),
++      supabase.from("social_posts").select("post_url,thumbnail_url,published_at").limit(1000),
++      supabase.from("content_items").select("post_url,thumbnail_url,publish_at").not("post_url", "is", null).limit(2000),
++    ]);
++
++    if (snapRes.status === "fulfilled") {
++      cekError(snapRes.value.error, "snapshot Creative");
++      snapshot = snapRes.value.data;
++    }
++
++    if (olderRes.status === "fulfilled" && olderRes.value.data) {
++      const olderSet = new Set<string>();
++      for (const item of olderRes.value.data as Array<{ rows?: AdsRow[] }>) {
++        if (Array.isArray(item.rows)) {
++          for (const r of item.rows) {
++            const link = r["LINK KONTEN"];
++            const nama = r["NAMA IKLAN"];
++            if (link) {
++              olderSet.add(normalizePostUrl(link));
++              olderSet.add(link.trim());
++            }
++            if (nama) olderSet.add(nama.trim());
++          }
++        }
++      }
++      olderLinks = Array.from(olderSet);
++    }
++
++    if (socialRes.status === "fulfilled" && socialRes.value.data) {
++      for (const sp of socialRes.value.data as Array<{ post_url: string; thumbnail_url: string | null; published_at: string }>) {
++        if (sp.post_url) {
++          const norm = normalizePostUrl(sp.post_url);
++          if (sp.thumbnail_url) thumbnails[norm] = sp.thumbnail_url;
++          if (sp.published_at) publishedDates[norm] = sp.published_at;
++        }
++      }
++    }
++
++    if (contentRes.status === "fulfilled" && contentRes.value.data) {
++      for (const ci of contentRes.value.data as Array<{ post_url: string; thumbnail_url: string | null; publish_at: string | null }>) {
++        if (ci.post_url) {
++          const norm = normalizePostUrl(ci.post_url);
++          if (ci.thumbnail_url && !thumbnails[norm]) thumbnails[norm] = ci.thumbnail_url;
++          if (ci.publish_at && !publishedDates[norm]) publishedDates[norm] = ci.publish_at;
++        }
++      }
++    }
++  }
++
++  return (
++    <div className="space-y-4">
++    <PlatformTabs active="meta" basePath={basePath} />
++    <CreativeDashboard
++      snapshot={snapshot}
++      history={history ?? []}
++      members={members}
++      canImport={canEdit}
++      prevPeriodStart={prevPeriodStart}
++      olderLinks={olderLinks}
++      thumbnails={thumbnails}
++      publishedDates={publishedDates}
++    />
++    </div>
++  );
++}
+diff --git a/src/app/(app)/performa/creative/page.tsx b/src/app/(app)/performa/creative/page.tsx
+index 79aabdd..8e60f36 100644
+--- a/src/app/(app)/performa/creative/page.tsx
++++ b/src/app/(app)/performa/creative/page.tsx
+@@ -1,176 +1,7 @@
+-import { getMe } from "@/lib/auth";
+-import { visibleMembers } from "@/lib/members";
+-import { cekError } from "@/lib/query-error";
+-import { normalizePostUrl, type AdsRow, type AdsSnapshot } from "@/lib/ads-creative";
+-import { CreativeDashboard } from "./creative-dashboard";
+-import { PlatformTabs, parsePlatform } from "./platform-tabs";
+-import { AdsApiView } from "./ads-api-view";
+-import { muatIklanApi } from "@/lib/integrasi/sumber";
+-import { pisahMarketing, rentangHari, ringkasIklan, type AdLabel } from "@/lib/integrasi/ads-api";
+-import { SumberBelumSiap, WaktuAmbil, PilihHari } from "@/components/integrasi/status-sumber";
+-import { todayWib } from "@/lib/date";
++import { CreativeIklan, type CreativeSearch } from "./content";
+ 
+ export const metadata = { title: "Performa Creative Marketing" };
+ 
+-type SnapshotMeta = Omit<AdsSnapshot, "rows">;
+-
+-export default async function CreativePage({ searchParams }: { searchParams: Promise<{ s?: string; platform?: string; hari?: string }> }) {
+-  const { supabase, profile, team } = await getMe();
+-  if (profile.role !== "super_admin" && team?.slug !== "marketing") {
+-    return <p role="alert" className="card p-6 text-sm">Performa Creative hanya tersedia untuk tim Marketing.</p>;
+-  }
+-  const sp = await searchParams;
+-  const platform = parsePlatform(sp.platform);
+-  const canEdit = profile.role === "super_admin" || profile.role === "leader";
+-
+-  // ---- Google Ads / TikTok Ads: dibaca langsung dari API (read only, cache 1 jam) ----
+-  if (platform !== "meta") {
+-    const rentang = rentangHari(Number(sp.hari), todayWib());
+-    const [hasil, labelsRes, mktRes, members] = await Promise.all([
+-      muatIklanApi(platform, rentang.start, rentang.end),
+-      supabase.from("ads_api_labels").select("platform,ad_id,produk,creator_id,editor_id,catatan").eq("platform", platform).limit(5000).returns<AdLabel[]>(),
+-      supabase.from("teams").select("id").eq("slug", "marketing").maybeSingle<{ id: string }>(),
+-      visibleMembers(supabase, false),
+-    ]);
+-    const labelsReady = !(labelsRes.error?.code === "42P01" || labelsRes.error?.code === "PGRST205");
+-    if (labelsReady) cekError(labelsRes.error, "label iklan");
+-    const labels = labelsReady ? labelsRes.data ?? [] : [];
+-    const mktId = mktRes.data?.id;
+-    const anggota = members.filter((m) => m.team_id === mktId).map((m) => ({ id: m.id, nickname: m.nickname }));
+-    const nama = platform === "google" ? "Google Ads" : "TikTok Ads";
+-    const href = (h: number) => `/performa/creative?platform=${platform}&hari=${h}`;
+-    return (
+-      <div className="performa space-y-5">
+-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+-          <div>
+-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-main">Creative Iklan</h1>
+-            <p className="mt-1 text-xs sm:text-sm text-muted">
+-              {nama} · {rentang.start} s.d. {rentang.end}
+-              {platform === "google" ? " · akun Ryant & Khabib (produk HOLIDAY)" : " · akun TikTok Ads Mr Bob"}
+-            </p>
+-          </div>
+-          <PilihHari hari={rentang.hari} href={href} />
+-        </div>
+-        <PlatformTabs active={platform} />
+-        {hasil.ok ? (
+-          <>
+-            <WaktuAmbil diambil={hasil.diambil} catatan="angka hari kemarin bisa masih berubah" />
+-            {(() => {
+-              const { tampil, tersembunyi } = pisahMarketing(ringkasIklan(hasil.data, labels));
+-              return (
+-                <AdsApiView
+-                  platform={platform}
+-                  rows={tampil}
+-                  tersembunyi={canEdit ? tersembunyi : []}
+-                  labels={labels}
+-                  members={anggota}
+-                  canEdit={canEdit}
+-                  labelsReady={labelsReady}
+-                />
+-              );
+-            })()}
+-          </>
+-        ) : (
+-          <SumberBelumSiap sumber={nama} alasan={hasil.alasan} kurang={hasil.kurang} />
+-        )}
+-      </div>
+-    );
+-  }
+-
+-  const [members, { data: history, error: historyError }] = await Promise.all([
+-    visibleMembers(supabase, false),
+-    supabase.from("ads_creative_snapshots")
+-      .select("id,period_start,period_end,row_count,imported_at")
+-      .order("period_end", { ascending: false }).order("imported_at", { ascending: false })
+-      .limit(30).returns<SnapshotMeta[]>(),
+-  ]);
+-  if (historyError?.code === "42P01" || historyError?.code === "PGRST205") {
+-    return <p role="alert" className="card p-6 text-sm">Database Creative belum disiapkan. Jalankan migrasi 0020 sebelum mengimpor CSV.</p>;
+-  }
+-  cekError(historyError, "riwayat Creative");
+-  const wanted = Number(sp.s);
+-  const selected = Number.isSafeInteger(wanted) && (history ?? []).some((item) => item.id === wanted) ? wanted : history?.[0]?.id;
+-
+-  let snapshot: AdsSnapshot | null = null;
+-  let olderLinks: string[] = [];
+-  let prevPeriodStart: string | null = null;
+-  const thumbnails: Record<string, string> = {};
+-  const publishedDates: Record<string, string> = {};
+-
+-  if (selected) {
+-    const currIdx = (history ?? []).findIndex((item) => item.id === selected);
+-    const prevMeta = currIdx >= 0 && currIdx + 1 < (history ?? []).length ? (history ?? [])[currIdx + 1] : null;
+-    prevPeriodStart = prevMeta?.period_start ?? null;
+-    const olderMetas = currIdx >= 0 ? (history ?? []).slice(currIdx + 2) : [];
+-
+-    const [snapRes, olderRes, socialRes, contentRes] = await Promise.allSettled([
+-      supabase.from("ads_creative_snapshots")
+-        .select("id,period_start,period_end,row_count,imported_at,rows")
+-        .eq("id", selected).single<AdsSnapshot>(),
+-      olderMetas.length > 0
+-        ? supabase.from("ads_creative_snapshots").select("rows").in("id", olderMetas.map((m) => m.id))
+-        : Promise.resolve({ data: [] }),
+-      supabase.from("social_posts").select("post_url,thumbnail_url,published_at").limit(1000),
+-      supabase.from("content_items").select("post_url,thumbnail_url,publish_at").not("post_url", "is", null).limit(2000),
+-    ]);
+-
+-    if (snapRes.status === "fulfilled") {
+-      cekError(snapRes.value.error, "snapshot Creative");
+-      snapshot = snapRes.value.data;
+-    }
+-
+-    if (olderRes.status === "fulfilled" && olderRes.value.data) {
+-      const olderSet = new Set<string>();
+-      for (const item of olderRes.value.data as Array<{ rows?: AdsRow[] }>) {
+-        if (Array.isArray(item.rows)) {
+-          for (const r of item.rows) {
+-            const link = r["LINK KONTEN"];
+-            const nama = r["NAMA IKLAN"];
+-            if (link) {
+-              olderSet.add(normalizePostUrl(link));
+-              olderSet.add(link.trim());
+-            }
+-            if (nama) olderSet.add(nama.trim());
+-          }
+-        }
+-      }
+-      olderLinks = Array.from(olderSet);
+-    }
+-
+-    if (socialRes.status === "fulfilled" && socialRes.value.data) {
+-      for (const sp of socialRes.value.data as Array<{ post_url: string; thumbnail_url: string | null; published_at: string }>) {
+-        if (sp.post_url) {
+-          const norm = normalizePostUrl(sp.post_url);
+-          if (sp.thumbnail_url) thumbnails[norm] = sp.thumbnail_url;
+-          if (sp.published_at) publishedDates[norm] = sp.published_at;
+-        }
+-      }
+-    }
+-
+-    if (contentRes.status === "fulfilled" && contentRes.value.data) {
+-      for (const ci of contentRes.value.data as Array<{ post_url: string; thumbnail_url: string | null; publish_at: string | null }>) {
+-        if (ci.post_url) {
+-          const norm = normalizePostUrl(ci.post_url);
+-          if (ci.thumbnail_url && !thumbnails[norm]) thumbnails[norm] = ci.thumbnail_url;
+-          if (ci.publish_at && !publishedDates[norm]) publishedDates[norm] = ci.publish_at;
+-        }
+-      }
+-    }
+-  }
+-
+-  return (
+-    <div className="space-y-4">
+-    <PlatformTabs active="meta" />
+-    <CreativeDashboard
+-      snapshot={snapshot}
+-      history={history ?? []}
+-      members={members}
+-      canImport={canEdit}
+-      prevPeriodStart={prevPeriodStart}
+-      olderLinks={olderLinks}
+-      thumbnails={thumbnails}
+-      publishedDates={publishedDates}
+-    />
+-    </div>
+-  );
++export default async function CreativePage({ searchParams }: { searchParams: Promise<CreativeSearch> }) {
++  return <CreativeIklan sp={await searchParams} basePath="/performa/creative" />;
+ }
+diff --git a/src/app/(app)/performa/creative/platform-tabs.tsx b/src/app/(app)/performa/creative/platform-tabs.tsx
+index 9ed5410..29c8375 100644
+--- a/src/app/(app)/performa/creative/platform-tabs.tsx
++++ b/src/app/(app)/performa/creative/platform-tabs.tsx
+@@ -12,13 +12,13 @@ export function parsePlatform(v: string | undefined): CreativePlatform {
+   return v === "google" || v === "tiktok" ? v : "meta";
+ }
+ 
+-export function PlatformTabs({ active }: { active: CreativePlatform }) {
++export function PlatformTabs({ active, basePath = "/performa/creative" }: { active: CreativePlatform; basePath?: string }) {
+   return (
+     <nav aria-label="Platform iklan" className="flex gap-1 overflow-x-auto border-b border-line">
+       {TABS.map((t) => (
+         <Link
+           key={t.id}
+-          href={t.id === "meta" ? "/performa/creative" : `/performa/creative?platform=${t.id}`}
++          href={t.id === "meta" ? basePath : `${basePath}?platform=${t.id}`}
+           aria-current={t.id === active ? "page" : undefined}
+           className={
+             "tap -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-bold " +
+diff --git a/src/app/(app)/performa/youtube/content.tsx b/src/app/(app)/performa/youtube/content.tsx
+new file mode 100644
+index 0000000..99432fd
+--- /dev/null
++++ b/src/app/(app)/performa/youtube/content.tsx
+@@ -0,0 +1,131 @@
++import { getMe } from "@/lib/auth";
++import { todayWib, formatDate } from "@/lib/date";
++import { angka } from "@/components/performa/chart";
++import { muatYoutube, type YoutubeData } from "@/lib/integrasi/sumber";
++import { rentangHari, ytRingkas } from "@/lib/integrasi/ads-api";
++import { SumberBelumSiap, WaktuAmbil, PilihHari } from "@/components/integrasi/status-sumber";
++
++const persen = (n: number | null) => (n === null ? "–" : `${angka(n, 1)}%`);
++const jam = (menit: number) => (menit >= 600 ? `${angka(menit / 60)} jam` : `${angka(menit)} mnt`);
++
++/** Isi halaman YouTube; dipakai halaman V3 (/preview-dashboard/youtube-v3). */
++export async function YoutubeIsiHalaman({ sp, basePath }: { sp: { hari?: string }; basePath: string }) {
++  const { profile, team } = await getMe();
++  if (profile.role !== "super_admin" && team?.slug !== "marketing") {
++    return <p role="alert" className="card p-6 text-sm">Performa YouTube hanya tersedia untuk tim Marketing.</p>;
++  }
++  const rentang = rentangHari(Number(sp.hari), todayWib());
++  const hasil = await muatYoutube(rentang.start, rentang.end);
++
++  return (
++    <div className="performa space-y-5">
++      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-line pb-4">
++        <div>
++          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-main">YouTube</h1>
++          <p className="mt-1 text-xs sm:text-sm text-muted">
++            {hasil.ok && hasil.data.channel.title ? `${hasil.data.channel.title} · ` : ""}
++            {rentang.start} s.d. {rentang.end}
++          </p>
++        </div>
++        <PilihHari hari={rentang.hari} href={(h) => `${basePath}?hari=${h}`} />
++      </div>
++
++      {!hasil.ok ? (
++        <SumberBelumSiap sumber="YouTube" alasan={hasil.alasan} kurang={hasil.kurang} />
++      ) : (
++        <YoutubeIsi data={hasil.data} diambil={hasil.diambil} />
++      )}
++    </div>
++  );
++}
++
++function YoutubeIsi({ data, diambil }: { data: YoutubeData; diambil: string }) {
++  const s = ytRingkas(data.harian);
++  const maks = Math.max(1, ...data.harian.map((h) => h.views));
++  return (
++    <>
++      <WaktuAmbil diambil={diambil} catatan="YouTube Analytics biasanya terlambat 2–3 hari" />
++      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
++        <Tile label="Subscriber" value={data.channel.subscribers === null ? "–" : angka(data.channel.subscribers)} />
++        <Tile label="Subscriber bersih" value={`${s.netSubs >= 0 ? "+" : ""}${angka(s.netSubs)}`} sub={`+${angka(s.gained)} / −${angka(s.lost)}`} />
++        <Tile label="Views" value={angka(s.views)} />
++        <Tile label="Waktu tonton" value={jam(s.minutes)} />
++        <Tile label="Rata-rata ditonton" value={persen(s.avgViewPct)} sub="persen durasi video" />
++      </div>
++
++      <section className="card overflow-hidden">
++        <h2 className="border-b border-line bg-surface-sunken p-4 text-sm font-extrabold text-main">Views per hari</h2>
++        {data.harian.length === 0 ? (
++          <p className="p-6 text-sm text-muted">Belum ada data harian pada rentang ini.</p>
++        ) : (
++          <ol className="space-y-1.5 p-4">
++            {data.harian.map((h) => (
++              <li key={h.day} className="grid grid-cols-[64px_1fr_auto] items-center gap-3 text-xs">
++                <span className="text-muted">{formatDate(h.day)}</span>
++                <span className="h-2.5 rounded-full bg-surface-sunken">
++                  <span className="block h-2.5 rounded-full bg-kobalt" style={{ width: `${(h.views / maks) * 100}%` }} />
++                </span>
++                <span className="w-28 text-right text-main">
++                  {angka(h.views)} views · {h.subsGained - h.subsLost >= 0 ? "+" : ""}{angka(h.subsGained - h.subsLost)} sub
++                </span>
++              </li>
++            ))}
++          </ol>
++        )}
++      </section>
++
++      <section className="card overflow-hidden">
++        <h2 className="border-b border-line bg-surface-sunken p-4 text-sm font-extrabold text-main">Video teratas</h2>
++        {data.top.length === 0 ? (
++          <p className="p-6 text-sm text-muted">Belum ada video yang ditonton pada rentang ini.</p>
++        ) : (
++          <div className="overflow-x-auto">
++            <table className="w-full text-xs">
++              <thead>
++                <tr className="border-b border-line bg-surface text-left text-muted">
++                  <th className="px-4 py-2.5">Video</th>
++                  <th className="px-3 py-2.5 text-right">Views</th>
++                  <th className="px-3 py-2.5 text-right">Waktu tonton</th>
++                  <th className="px-3 py-2.5 text-right">Rata-rata ditonton</th>
++                  <th className="px-3 py-2.5 text-right">Subscriber baru</th>
++                </tr>
++              </thead>
++              <tbody>
++                {data.top.map((v) => (
++                  <tr key={v.videoId} className="border-b border-line">
++                    <td className="px-4 py-2.5">
++                      <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 hover:underline">
++                        {v.thumbnail ? (
++                          // eslint-disable-next-line @next/next/no-img-element
++                          <img src={v.thumbnail} alt="" width={96} height={54} loading="lazy" className="h-[54px] w-24 shrink-0 rounded-md object-cover" />
++                        ) : <span className="h-[54px] w-24 shrink-0 rounded-md bg-surface-sunken" />}
++                        <span>
++                          <span className="block font-bold text-main">{v.title}</span>
++                          {v.publishedAt && <span className="text-muted">Tayang {formatDate(v.publishedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })}</span>}
++                        </span>
++                      </a>
++                    </td>
++                    <td className="px-3 py-2.5 text-right text-main">{angka(v.views)}</td>
++                    <td className="px-3 py-2.5 text-right text-main">{jam(v.minutes)}</td>
++                    <td className="px-3 py-2.5 text-right text-main">{persen(v.avgViewPct)}</td>
++                    <td className="px-3 py-2.5 text-right text-main">{angka(v.subsGained)}</td>
++                  </tr>
++                ))}
++              </tbody>
++            </table>
++          </div>
++        )}
++      </section>
++    </>
++  );
++}
++
++function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
++  return (
++    <div className="card p-3">
++      <p className="text-[11px] font-bold uppercase tracking-wide text-muted">{label}</p>
++      <p className="mt-1 text-lg font-black text-main">{value}</p>
++      {sub && <p className="text-[10px] text-muted">{sub}</p>}
++    </div>
++  );
++}
+diff --git a/src/app/(app)/performa/youtube/page.tsx b/src/app/(app)/performa/youtube/page.tsx
+index c8eacef..c4c3289 100644
+--- a/src/app/(app)/performa/youtube/page.tsx
++++ b/src/app/(app)/performa/youtube/page.tsx
+@@ -1,133 +1,7 @@
+-import { getMe } from "@/lib/auth";
+-import { todayWib, formatDate } from "@/lib/date";
+-import { angka } from "@/components/performa/chart";
+-import { muatYoutube, type YoutubeData } from "@/lib/integrasi/sumber";
+-import { rentangHari, ytRingkas } from "@/lib/integrasi/ads-api";
+-import { SumberBelumSiap, WaktuAmbil, PilihHari } from "@/components/integrasi/status-sumber";
++import { YoutubeIsiHalaman } from "./content";
+ 
+ export const metadata = { title: "Performa YouTube" };
+ 
+-const persen = (n: number | null) => (n === null ? "–" : `${angka(n, 1)}%`);
+-const jam = (menit: number) => (menit >= 600 ? `${angka(menit / 60)} jam` : `${angka(menit)} mnt`);
+-
+ export default async function YoutubePage({ searchParams }: { searchParams: Promise<{ hari?: string }> }) {
+-  const { profile, team } = await getMe();
+-  if (profile.role !== "super_admin" && team?.slug !== "marketing") {
+-    return <p role="alert" className="card p-6 text-sm">Performa YouTube hanya tersedia untuk tim Marketing.</p>;
+-  }
+-  const sp = await searchParams;
+-  const rentang = rentangHari(Number(sp.hari), todayWib());
+-  const hasil = await muatYoutube(rentang.start, rentang.end);
+-
+-  return (
+-    <div className="performa space-y-5">
+-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-line pb-4">
+-        <div>
+-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-main">YouTube</h1>
+-          <p className="mt-1 text-xs sm:text-sm text-muted">
+-            {hasil.ok && hasil.data.channel.title ? `${hasil.data.channel.title} · ` : ""}
+-            {rentang.start} s.d. {rentang.end}
+-          </p>
+-        </div>
+-        <PilihHari hari={rentang.hari} href={(h) => `/performa/youtube?hari=${h}`} />
+-      </div>
+-
+-      {!hasil.ok ? (
+-        <SumberBelumSiap sumber="YouTube" alasan={hasil.alasan} kurang={hasil.kurang} />
+-      ) : (
+-        <YoutubeIsi data={hasil.data} diambil={hasil.diambil} />
+-      )}
+-    </div>
+-  );
+-}
+-
+-function YoutubeIsi({ data, diambil }: { data: YoutubeData; diambil: string }) {
+-  const s = ytRingkas(data.harian);
+-  const maks = Math.max(1, ...data.harian.map((h) => h.views));
+-  return (
+-    <>
+-      <WaktuAmbil diambil={diambil} catatan="YouTube Analytics biasanya terlambat 2–3 hari" />
+-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+-        <Tile label="Subscriber" value={data.channel.subscribers === null ? "–" : angka(data.channel.subscribers)} />
+-        <Tile label="Subscriber bersih" value={`${s.netSubs >= 0 ? "+" : ""}${angka(s.netSubs)}`} sub={`+${angka(s.gained)} / −${angka(s.lost)}`} />
+-        <Tile label="Views" value={angka(s.views)} />
+-        <Tile label="Waktu tonton" value={jam(s.minutes)} />
+-        <Tile label="Rata-rata ditonton" value={persen(s.avgViewPct)} sub="persen durasi video" />
+-      </div>
+-
+-      <section className="card overflow-hidden">
+-        <h2 className="border-b border-line bg-surface-sunken p-4 text-sm font-extrabold text-main">Views per hari</h2>
+-        {data.harian.length === 0 ? (
+-          <p className="p-6 text-sm text-muted">Belum ada data harian pada rentang ini.</p>
+-        ) : (
+-          <ol className="space-y-1.5 p-4">
+-            {data.harian.map((h) => (
+-              <li key={h.day} className="grid grid-cols-[64px_1fr_auto] items-center gap-3 text-xs">
+-                <span className="text-muted">{formatDate(h.day)}</span>
+-                <span className="h-2.5 rounded-full bg-surface-sunken">
+-                  <span className="block h-2.5 rounded-full bg-kobalt" style={{ width: `${(h.views / maks) * 100}%` }} />
+-                </span>
+-                <span className="w-28 text-right text-main">
+-                  {angka(h.views)} views · {h.subsGained - h.subsLost >= 0 ? "+" : ""}{angka(h.subsGained - h.subsLost)} sub
+-                </span>
+-              </li>
+-            ))}
+-          </ol>
+-        )}
+-      </section>
+-
+-      <section className="card overflow-hidden">
+-        <h2 className="border-b border-line bg-surface-sunken p-4 text-sm font-extrabold text-main">Video teratas</h2>
+-        {data.top.length === 0 ? (
+-          <p className="p-6 text-sm text-muted">Belum ada video yang ditonton pada rentang ini.</p>
+-        ) : (
+-          <div className="overflow-x-auto">
+-            <table className="w-full text-xs">
+-              <thead>
+-                <tr className="border-b border-line bg-surface text-left text-muted">
+-                  <th className="px-4 py-2.5">Video</th>
+-                  <th className="px-3 py-2.5 text-right">Views</th>
+-                  <th className="px-3 py-2.5 text-right">Waktu tonton</th>
+-                  <th className="px-3 py-2.5 text-right">Rata-rata ditonton</th>
+-                  <th className="px-3 py-2.5 text-right">Subscriber baru</th>
+-                </tr>
+-              </thead>
+-              <tbody>
+-                {data.top.map((v) => (
+-                  <tr key={v.videoId} className="border-b border-line">
+-                    <td className="px-4 py-2.5">
+-                      <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 hover:underline">
+-                        {v.thumbnail ? (
+-                          // eslint-disable-next-line @next/next/no-img-element
+-                          <img src={v.thumbnail} alt="" width={96} height={54} loading="lazy" className="h-[54px] w-24 shrink-0 rounded-md object-cover" />
+-                        ) : <span className="h-[54px] w-24 shrink-0 rounded-md bg-surface-sunken" />}
+-                        <span>
+-                          <span className="block font-bold text-main">{v.title}</span>
+-                          {v.publishedAt && <span className="text-muted">Tayang {formatDate(v.publishedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })}</span>}
+-                        </span>
+-                      </a>
+-                    </td>
+-                    <td className="px-3 py-2.5 text-right text-main">{angka(v.views)}</td>
+-                    <td className="px-3 py-2.5 text-right text-main">{jam(v.minutes)}</td>
+-                    <td className="px-3 py-2.5 text-right text-main">{persen(v.avgViewPct)}</td>
+-                    <td className="px-3 py-2.5 text-right text-main">{angka(v.subsGained)}</td>
+-                  </tr>
+-                ))}
+-              </tbody>
+-            </table>
+-          </div>
+-        )}
+-      </section>
+-    </>
+-  );
+-}
+-
+-function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+-  return (
+-    <div className="card p-3">
+-      <p className="text-[11px] font-bold uppercase tracking-wide text-muted">{label}</p>
+-      <p className="mt-1 text-lg font-black text-main">{value}</p>
+-      {sub && <p className="text-[10px] text-muted">{sub}</p>}
+-    </div>
+-  );
++  return <YoutubeIsiHalaman sp={await searchParams} basePath="/performa/youtube" />;
+ }
+diff --git a/src/app/globals.css b/src/app/globals.css
+index 9ff35cc..8e3e474 100644
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -350,7 +350,7 @@ dialog.app-dialog::backdrop { background: rgb(0 0 0 / .4); }
+   --c-pink: #a3175a;
+   --c-abu: #6b788f;
+ }
+-.dark .performa {
++.dark:not([data-spv3="light"]) .performa, [data-spv3="dark"] .performa {
+   --sunken: #151920;
+   --border: #323946;
+   --border-control: #717b8c;
+diff --git a/src/app/preview-dashboard/creative-v3/page.tsx b/src/app/preview-dashboard/creative-v3/page.tsx
+new file mode 100644
+index 0000000..444c4ea
+--- /dev/null
++++ b/src/app/preview-dashboard/creative-v3/page.tsx
+@@ -0,0 +1,18 @@
++import { getMe } from "@/lib/auth";
++import { AppShell } from "@/components/spv3/app-shell";
++import { CreativeIklan, type CreativeSearch } from "@/app/(app)/performa/creative/content";
++import "@/components/spv3/theme.css";
++
++export const metadata = { title: "Creative Iklan", robots: { index: false, follow: false } };
++
++export default async function CreativeV3Page({ searchParams }: { searchParams: Promise<CreativeSearch & { tema?: string }> }) {
++  const { profile, team } = await getMe();
++  const sp = await searchParams;
++  return (
++    <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/preview-dashboard/creative-v3" initialTheme={sp.tema === "gelap" ? "dark" : "light"}>
++      <div className="min-w-0 pb-3">
++        <CreativeIklan sp={sp} basePath="/preview-dashboard/creative-v3" />
++      </div>
++    </AppShell>
++  );
++}
+diff --git a/src/app/preview-dashboard/youtube-v3/page.tsx b/src/app/preview-dashboard/youtube-v3/page.tsx
+new file mode 100644
+index 0000000..594fffe
+--- /dev/null
++++ b/src/app/preview-dashboard/youtube-v3/page.tsx
+@@ -0,0 +1,18 @@
++import { getMe } from "@/lib/auth";
++import { AppShell } from "@/components/spv3/app-shell";
++import { YoutubeIsiHalaman } from "@/app/(app)/performa/youtube/content";
++import "@/components/spv3/theme.css";
++
++export const metadata = { title: "YouTube", robots: { index: false, follow: false } };
++
++export default async function YoutubeV3Page({ searchParams }: { searchParams: Promise<{ hari?: string; tema?: string }> }) {
++  const { profile, team } = await getMe();
++  const sp = await searchParams;
++  return (
++    <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/preview-dashboard/youtube-v3" initialTheme={sp.tema === "gelap" ? "dark" : "light"}>
++      <div className="min-w-0 pb-3">
++        <YoutubeIsiHalaman sp={sp} basePath="/preview-dashboard/youtube-v3" />
++      </div>
++    </AppShell>
++  );
++}
+diff --git a/src/components/spv3/desktop-rail.tsx b/src/components/spv3/desktop-rail.tsx
+index e0fd15a..5e96a5b 100644
+--- a/src/components/spv3/desktop-rail.tsx
++++ b/src/components/spv3/desktop-rail.tsx
+@@ -17,6 +17,7 @@ const order = [
+   "/performa-clean", "/performa-clean?platform=instagram",
+   "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar",
+   "/anggota", "/validasi", "/scorecard", "/leaderboard",
++  "/performa/creative", "/performa/youtube",
+   "/panduan", "/pengaturan",
+ ];
+ 
+@@ -25,6 +26,7 @@ const groups = [
+   { id: "target", label: "Target", hrefs: ["/target-kpi", "/target-mingguan", "/request"] },
+   { id: "content", label: "Konten & QC", hrefs: ["/kalender", "/naskah", "/qc", "/booking"] },
+   { id: "performance", label: "Performa", hrefs: ["/performa-clean", "/performa-clean?platform=instagram", "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar"] },
++  { id: "marketing", label: "Performa Marketing", hrefs: ["/performa/creative", "/performa/youtube"] },
+   { id: "team", label: "Tim & KPI", hrefs: ["/anggota", "/validasi", "/scorecard", "/leaderboard"] },
+   { id: "other", label: "Lainnya", hrefs: ["/panduan", "/pengaturan"] },
+ ] as const;
+diff --git a/src/lib/preview-navigation.ts b/src/lib/preview-navigation.ts
+index 8709394..924b00d 100644
+--- a/src/lib/preview-navigation.ts
++++ b/src/lib/preview-navigation.ts
+@@ -27,6 +27,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
+     "/performa-clean?platform=instagram":"social-v3?platform=instagram",
+     "/performa-clean?platform=tiktok":"social-v3?platform=tiktok",
+     "/preview-dashboard/trend-radar":"trend-radar",
++    "/performa/creative":"creative-v3", "/performa/youtube":"youtube-v3",
+   };
+   const target=paths[href];if(!target)return null;
+   const [path,query]=target.split("?");
+diff --git a/src/lib/role-nav.ts b/src/lib/role-nav.ts
+index caa2054..853398c 100644
+--- a/src/lib/role-nav.ts
++++ b/src/lib/role-nav.ts
+@@ -97,8 +97,8 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
+ 
+   // Performa Marketing: Creative Iklan (Meta CSV + Google/TikTok Ads API) dan YouTube.
+   if (role === "super_admin" || teamSlug === "marketing") {
+-    mainItems.push({ href: "/performa/creative", label: "Creative Iklan", icon: Megaphone });
+-    mainItems.push({ href: "/performa/youtube", label: "YouTube", icon: MonitorPlay });
++    mainItems.push({ href: "/performa/creative", label: "Creative Iklan", icon: Megaphone, previewHref: "/preview-dashboard/creative-v3" });
++    mainItems.push({ href: "/performa/youtube", label: "YouTube", icon: MonitorPlay, previewHref: "/preview-dashboard/youtube-v3" });
+   }
+ 
+   if (splitSocial) moreItems.unshift({href:"/booking",label:"Jadwal Take & Booking",icon:CalendarClock});
+-- 
+2.34.1
+
