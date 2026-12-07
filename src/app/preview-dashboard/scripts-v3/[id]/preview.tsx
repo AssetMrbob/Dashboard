@@ -1,6 +1,6 @@
 "use client";
 
-import { DateTimeField } from "@/components/spv3/time-field";
+import { NotionDate, NotionSelect } from "@/components/spv3/notion-fields";
 import { SelectField, MultiPick } from "@/components/spv3/select-field";
 import dynamic from "next/dynamic";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
@@ -68,13 +68,9 @@ function PropRow({ icon: Icon, label, children }: { icon: React.ComponentType<{ 
     <dt className="flex min-w-0 items-center gap-2.5 text-[var(--s3-muted)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />{label}</dt>
     <dd className="m-0 min-w-0 break-words text-[var(--s3-text)]">{children}</dd></div>;
 }
-/** Pilihan berbentuk chip berwarna (seperti select Notion). */
+/** Pilihan berbentuk tag berwarna dengan dropdown ala Notion. */
 function ChipSelect({ label, value, options, tone, onChange, disabled }: { label: string; value: string | null; options: Record<string, string>; tone: (v: string | null) => import("@/components/spv3/content-chips").Tone; onChange: (v: string | null) => void; disabled: boolean }) {
-  const current = value && options[value] ? options[value] : null;
-  return <Select value={value ?? "__empty"} disabled={disabled} onValueChange={(v) => onChange(v === "__empty" ? null : v)}>
-    <SelectTrigger aria-label={label} className="h-7 w-auto min-w-0 gap-1.5 rounded-md border-0 px-2 text-[13px] font-medium shadow-none" style={current ? toneStyle(tone(value)) : undefined}>
-      <SelectValue>{current ?? <span className="font-normal text-[var(--s3-muted)]">Empty</span>}</SelectValue></SelectTrigger>
-    <SelectContent><SelectItem value="__empty">Kosong</SelectItem>{Object.entries(options).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent></Select>;
+  return <NotionSelect label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
 export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false }: { me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
@@ -435,21 +431,21 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           const mark=()=>{metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");};
           return <ContentExtras item={item} meId={me.id} pillars={pillars} canDelete={canDelete} backHref={back} persist={patch=>save(patch as Partial<EditorSaveRow>)}>{(x)=><div className="mt-5 text-[14px]">
             <div className="grid grid-cols-2 gap-x-6">
-              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Naskah</p><div className="mt-1.5 min-h-8">{meta("status")}</div></div>
-              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Konten</p><div className="mt-1.5 min-h-8"><ChipSelect label="Status Konten" value={contentStatus} options={CONTENT_LABEL} tone={contentTone} disabled={!canEdit} onChange={v=>{setContentStatus(v as ContentStatus|null);mark();}}/></div></div>
+              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Naskah</p><div className="mt-1 min-h-8"><NotionSelect label="Status Naskah" value={properties.status} disabled={!canEdit} onChange={v=>{if(v)persistProperties({...properties,status:v});}} options={properties.statusOptions.map(o=>({value:o.id,label:o.label,tone:o.color}))}/></div></div>
+              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Konten</p><div className="mt-1 min-h-8"><ChipSelect label="Status Konten" value={contentStatus} options={CONTENT_LABEL} tone={contentTone} disabled={!canEdit} onChange={v=>{setContentStatus(v as ContentStatus|null);mark();}}/></div></div>
             </div>
             <h2 className="mb-1 mt-8 text-[14px] font-semibold text-[var(--s3-muted)]">Properties</h2>
             <dl className="space-y-0.5">
               <PropRow icon={List} label="Platform"><Tag tone="green">{PLATFORM_LABEL[item.platform]}</Tag></PropRow>
               <PropRow icon={CircleDot} label="Pillar">{x.pillar}</PropRow>
-              <PropRow icon={CircleDot} label="Format">{x.format}</PropRow>
-              <PropRow icon={Paperclip} label="Asset">{meta("assets")}</PropRow>
+                            <PropRow icon={Paperclip} label="Asset">{meta("assets")}</PropRow>
               <PropRow icon={Link2} label="Referensi">{meta("reference")}</PropRow>
               <PropRow icon={ImageIcon} label="Thumbnail">{x.thumbnail}</PropRow>
               <PropRow icon={CircleDot} label="Status Thumbnail"><ChipSelect label="Status Thumbnail" value={thumbnail} options={THUMB_LABEL} tone={thumbTone} disabled={!canEdit} onChange={v=>{setThumbnail(v as ThumbnailStatus|null);mark();}}/></PropRow>
               <PropRow icon={Users} label="PIC">{meta("pic")}</PropRow>
               <PropRow icon={Loader} label="Status"><ChipSelect label="Status" value={production} options={PRODUCTION_LABEL} tone={productionTone} disabled={!canEdit} onChange={v=>{setProduction(v as ProductionStatus|null);mark();}}/></PropRow>
-              <PropRow icon={CalendarDays} label="Publish Date"><DateTimeField ariaLabel="Jadwal publish" value={publishAt} disabled={!canEdit} onChange={v=>{setPublishAt(v);mark();}}/></PropRow>
+              <PropRow icon={CalendarDays} label="Publish Date"><NotionDate label="Publish Date" value={publishAt} disabled={!canEdit} onChange={v=>{setPublishAt(v);mark();}}/></PropRow>
+              <PropRow icon={CircleDot} label="Format">{x.format}</PropRow>
               <PropRow icon={Link2} label="Link postingan">{meta("finalVideo")}</PropRow>
             </dl>
             <div className="mt-4 flex flex-wrap items-center gap-3">{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={saveMetadata}>{metaBusy?"Menyimpan…":"Simpan pengaturan konten"}</Button>}{x.remove}</div>

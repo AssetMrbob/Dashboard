@@ -4,7 +4,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SelectField } from "@/components/spv3/select-field";
+import { NotionSelect } from "@/components/spv3/notion-fields";
+import { pillarTone } from "@/components/spv3/content-chips";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { StorageImage } from "@/components/storage-image";
 import { createClient } from "@/lib/supabase/client";
@@ -61,10 +62,13 @@ export function ContentExtras({ item, meId, pillars, canDelete, backHref, persis
   }
 
   return <>{children({
-    pillar: <div className="max-w-[300px]"><SelectField value={pillar} disabled={busy} placeholder="Pilih pillar" options={pillarOptions}
-      onChange={async (v) => { const prev = pillar; setPillar(v); if (!(await save({ pillar: v || null }))) setPillar(prev); }} /></div>,
-    format: <div className="max-w-[300px]"><SelectField value={format} disabled={busy} placeholder="Pilih format" options={[{ value: "", label: "Belum dipilih" }, ...(Object.keys(FORMAT_LABEL) as Format[]).map((k) => ({ value: k, label: FORMAT_LABEL[k] }))]}
-      onChange={async (v) => { const prev = format; setFormat(v); if (!(await save({ format: (v || null) as Format | null }))) setFormat(prev); }} /></div>,
+    pillar: <NotionSelect label="Pillar" value={pillar || null} disabled={busy} createTone="purple"
+      options={pillarOptions.filter((o) => o.value).map((o) => ({ value: o.value, label: o.label, tone: pillarTone(o.value) }))}
+      onChange={async (v) => { const prev = pillar; setPillar(v ?? ""); if (!(await save({ pillar: v }))) setPillar(prev); }}
+      onCreate={async (text) => { const prev = pillar; setPillar(text); if (!(await save({ pillar: text }))) setPillar(prev); }} />,
+    format: <NotionSelect label="Format" value={format || null} disabled={busy}
+      options={(Object.keys(FORMAT_LABEL) as Format[]).map((k) => ({ value: k, label: FORMAT_LABEL[k], tone: pillarTone(k) }))}
+      onChange={async (v) => { const prev = format; setFormat(v ?? ""); if (!(await save({ format: v as Format | null }))) setFormat(prev); }} />,
     thumbnail: <div className="flex flex-wrap items-center gap-2">
       {thumb && <StorageImage src={thumb} alt="Thumbnail" className="h-16 rounded-lg border border-[var(--s3-border)]" />}
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onThumb} />

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PRODUCTION_LABEL, type ContentItem } from "@/lib/content";
 
 /** Chip properti ala Notion, dipakai di kalender dan halaman detail konten. */
-export const TONES = { green: "#22a06b", blue: "#3b82f6", purple: "#8b5cf6", brown: "#b08760", pink: "#e5557a", amber: "#d99a2b", gray: "#8b929c" } as const;
+export const TONES = { green: "#22a06b", blue: "#3b82f6", purple: "#8b5cf6", brown: "#b08760", pink: "#e5557a", amber: "#d99a2b", gray: "#8b929c", orange: "#d9730d", yellow: "#d4a017", red: "#e5484d" } as const;
 export type Tone = keyof typeof TONES;
 const PILLAR_TONES: Tone[] = ["pink", "green", "blue", "amber", "purple"];
 export const pillarTone = (v: string): Tone => PILLAR_TONES[[...v].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PILLAR_TONES.length];
