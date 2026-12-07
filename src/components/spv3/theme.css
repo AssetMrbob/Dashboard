@@ -623,6 +623,21 @@ html[data-spv3], html[data-spv3] body {
 }
 [data-spv3] .s3-control:hover:not(:disabled) { border-color: var(--control-border-hover); }
 [data-spv3] .s3-control:focus-visible, [data-spv3] .s3-control:focus-within { border-color: var(--control-focus); }
+[data-spv3] .s3-dashboard-search-trigger:focus-visible,
+[data-spv3] .s3-dashboard-search .s3-focus:focus-visible {
+  outline-color: var(--control-border-hover);
+}
+[data-spv3] .s3-dashboard-search-field:focus-within {
+  border-color: var(--control-border-hover);
+  box-shadow: 0 0 0 1px var(--control-border-hover), inset 0 1px 2px rgb(15 23 42 / .06);
+}
+[data-spv3] .s3-dashboard-search-field .s3-dashboard-search-input,
+[data-spv3] .s3-dashboard-search-field .s3-dashboard-search-input:focus-visible {
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
 [data-spv3] .s3-control:disabled { background: var(--glass-solid); opacity: 1; }
 [data-spv3] .s3-control::placeholder, [data-spv3] .s3-control input::placeholder { color: var(--control-placeholder); opacity: 1; }
 .s3-dashboard-glass :is(input, textarea, select, .s3-kpi-table td, .s3-kpi-table th) { background-image: none; }

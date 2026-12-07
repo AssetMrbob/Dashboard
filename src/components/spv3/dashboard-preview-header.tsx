@@ -111,22 +111,21 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   return <div className="s3-surface s3-premium-rail s3-preview-topbar flex min-h-[64px] items-center justify-between gap-3 px-3 sm:px-4">
     <Popover open={searchOpen} onOpenChange={(open) => { setSearchOpen(open); if (!open) setQuery(""); }}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Cari di dashboard" className="s3-control s3-focus flex h-10 min-w-0 w-[min(320px,48vw)] items-center gap-2.5 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]/70 px-3 text-left text-[12px] text-[var(--s3-muted)] shadow-sm cursor-pointer">
+        <button type="button" aria-label="Cari di dashboard" className="s3-control s3-focus s3-dashboard-search-trigger flex h-10 min-w-0 w-[min(320px,48vw)] items-center gap-2.5 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]/70 px-3 text-left text-[12px] text-[var(--s3-muted)] shadow-sm cursor-pointer">
           <Search className="size-4 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1 truncate">Cari apa saja</span>
-          <kbd className="hidden rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] font-medium sm:inline">⌘K</kbd>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(480px,calc(100vw-32px))] p-2">
-        <label className="s3-control flex items-center gap-2 rounded-lg border border-[var(--s3-border)] px-3">
+      <PopoverContent align="start" className="s3-dashboard-search w-[min(480px,calc(100vw-32px))] p-2">
+        <label className="s3-control s3-dashboard-search-field flex items-center gap-2 rounded-lg border border-[var(--s3-border)] px-3">
           <Search className="size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden />
-          <input autoFocus aria-label="Cari seluruh dashboard" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari naskah, isi, project, request…" className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--s3-muted)]" />
+          <input autoFocus aria-label="Cari seluruh dashboard" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari naskah, isi, project, request…" className="s3-dashboard-search-input h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--s3-muted)]" />
         </label>
         <div className="mt-2 max-h-[min(55dvh,420px)] overflow-y-auto">
-          {results.map((item) => <button key={item.id} type="button" onClick={() => { setSearchOpen(false); item.onSelect(); }} className="s3-focus flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-soft)]">
+          {results.map((item) => <button key={item.id} type="button" onClick={() => { setSearchOpen(false); item.onSelect(); }} className="s3-focus flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]">
             <span className="min-w-0 truncate font-medium">{item.label}</span><span className="shrink-0 text-[11px] text-[var(--s3-muted)]">{item.group}</span>
           </button>)}
-          {storedResults.map((item) => <button key={item.id} type="button" onClick={() => openStoredResult(item)} className="s3-focus flex w-full cursor-pointer flex-col gap-1 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-soft)]">
+          {storedResults.map((item) => <button key={item.id} type="button" onClick={() => openStoredResult(item)} className="s3-focus flex w-full cursor-pointer flex-col gap-1 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]">
             <span className="flex w-full items-center justify-between gap-3"><span className="min-w-0 truncate font-medium">{item.title}</span><span className="shrink-0 text-[11px] text-[var(--s3-muted)]">{item.group}</span></span>
             {item.snippet !== item.title && <span className="w-full truncate text-[11px] text-[var(--s3-muted)]">{item.snippet}</span>}
           </button>)}
