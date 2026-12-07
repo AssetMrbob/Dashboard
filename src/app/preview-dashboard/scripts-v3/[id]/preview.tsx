@@ -86,6 +86,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [ready, setReady] = useState(false);
   // Judul bawaan DB "Tanpa judul" ditampilkan sebagai placeholder, bukan nilai, agar judul baru tidak tersambung ke teks itu (B012).
   const [title, setTitle] = useState(item.title === "Tanpa judul" ? "" : item.title);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { const el = titleRef.current; if (!el) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; }, [title]);
   const [blocks, setBlocks] = useState<unknown[]>(Array.isArray(item.content) ? item.content : []);
   const [comments, setComments] = useState<Comment[]>([]);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
@@ -382,8 +384,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     <div className={`script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
       <article ref={documentRef} className={`script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 px-5 py-10 sm:px-8 lg:py-14 ${comments.length || composerOpen ? "2xl:col-start-2" : ""}`}>
         <div className="mx-auto w-full max-w-[740px]">
-        <Input aria-label="Judul naskah" value={title} readOnly={!canEdit} onChange={(event) => { setTitle(event.target.value); saveDraft(event.target.value, blocks); }}
-          className="h-auto w-full rounded-none border-0 bg-transparent p-0 text-[30px] font-bold tracking-tight focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
+        <textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
+          className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 bg-transparent p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
         {operational&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">{writable?isAd?"Judul dan isi tersimpan otomatis.":"Judul dan isi tersimpan otomatis. Simpan pengaturan konten setelah mengubahnya.":"Anda tidak punya akses untuk mengubah naskah ini."}</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
         {isAd&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaNotice("Platform belum disimpan.");}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={()=>void saveMetadata()}>Simpan platform</Button>}{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
         {!isAd&&<dl className="mt-4 space-y-0.5 text-[14px]">
