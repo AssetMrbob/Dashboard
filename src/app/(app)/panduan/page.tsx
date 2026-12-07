@@ -80,6 +80,10 @@ export default function PanduanPage() {
             Untuk indikator seperti <em>jumlah revisi</em> atau <em>kendala</em> dengan target 0:
             Realisasi 0 bernilai skor 100. Jika realisasi &gt; 0, skor bernilai 0.
           </p>
+          <p>
+            Jika target lebih dari 0 (batas maksimal, mis. 5 revisi): realisasi sampai batas itu bernilai 100.
+            Di atas batas, skor turun = Target ÷ Realisasi × 100. Contoh target 5: 10 revisi = 50, 20 revisi = 25.
+          </p>
           <p className="text-muted">
             Indikator yang belum diisi realisasinya bernilai 0, namun bobotnya tetap diperhitungkan dalam total pembagi.
           </p>

@@ -34,10 +34,18 @@ describe("KPI target operational payload",()=>{
     }
     expect(prepareTargetItems(drafts().map(r=>({...r,name:"Same"})),original,[]).error).toBeTruthy();
   });
-  it("protects linked realizations against modifications and deletion",()=>{
-    expect(prepareTargetItems(drafts().map(r=>({...r,target:r.key==="a"?101:r.target})),original,["a"]).error).toBeTruthy();
+  it("allows editing indicators that have realizations but blocks deleting them",()=>{
+    const edited=prepareTargetItems(drafts().map(r=>({...r,target:r.key==="a"?101:r.target})),original,["a"]);
+    expect(edited.error).toBeUndefined();
+    expect(edited.items?.find(r=>r.id==="a")?.target).toBe(101);
     expect(prepareTargetItems([{...drafts()[1],weight:100}],original,["a"]).error).toBeTruthy();
     expect(prepareTargetItems(drafts().map(r=>({...r,target:r.key==="b"?25:r.target})),original,["a"]).items).toHaveLength(2);
+  });
+  it("lets a new indicator be added by rebalancing weights of indicators with realizations",()=>{
+    const rows:TargetDraft[]=[{...drafts()[0],weight:30},{...drafts()[1],weight:50},{...drafts()[1],key:"new",name:"Baru",weight:20}];
+    const res=prepareTargetItems(rows,original,["a","b"]);
+    expect(res.error).toBeUndefined();
+    expect(res.items).toHaveLength(3);
   });
   it("fingerprint is order-independent but detects target changes",()=>{
     expect(targetFingerprint([...original].reverse())).toBe(targetFingerprint(original));

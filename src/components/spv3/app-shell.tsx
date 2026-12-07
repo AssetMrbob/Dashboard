@@ -58,12 +58,17 @@ export function AppShell({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [theme, setLocalTheme] = React.useState<"light" | "dark">(initialTheme);
-  const {theme:storedTheme,setTheme:setStoredTheme}=useTheme();
+  const {theme:storedTheme,resolvedTheme,setTheme:setStoredTheme}=useTheme();
   // Tema pilihan pengguna dipakai di semua halaman nyata (production dan operasional); fixture tetap mengikuti initialTheme.
   const actualMode=isPreview&&!dataFixture&&searchParams.get("mode")!=="fixture";
   const setTheme=React.useCallback((next:"light"|"dark")=>{setLocalTheme(next);if(actualMode)setStoredTheme(next);},[actualMode,setStoredTheme]);
   React.useEffect(()=>{setLocalTheme(initialTheme);},[initialTheme]);
-  React.useEffect(()=>{if(actualMode&&!searchParams.has("tema")&&(storedTheme==="dark"||storedTheme==="light"))setLocalTheme(storedTheme);},[actualMode,storedTheme,searchParams]);
+  // Belum memilih tema ("system") → ikuti mode gelap/terang perangkat (resolvedTheme).
+  React.useEffect(()=>{
+    if(!actualMode||searchParams.has("tema"))return;
+    const chosen=storedTheme==="system"||!storedTheme?resolvedTheme:storedTheme;
+    if(chosen==="dark"||chosen==="light")setLocalTheme(chosen);
+  },[actualMode,storedTheme,resolvedTheme,searchParams]);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [focusNavOpen, setFocusNavOpen] = React.useState(false);
   const [railCollapsed, setRailCollapsed] = React.useState(false);

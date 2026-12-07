@@ -18,9 +18,10 @@ export function prepareTargetItems(rows: TargetDraft[], original: KpiIndicator[]
   const items=rows.map((r,i)=>({...targetFields(r),sort_order:i+1,...(ids.has(r.key)?{id:r.key}:{})}));
   if(items.some(r=>!r.name||r.name.length>300||r.rule.length>2000||r.unit.length>20||!["max","min"].includes(r.direction)||!["manual","otomatis","semi_otomatis","dikosongkan"].includes(r.source))) return {error:"Periksa nama, aturan, satuan, arah dan sumber indikator."};
   if(new Set(items.map(r=>r.name.toLocaleLowerCase())).size!==items.length) return {error:"Ada nama indikator yang dobel."};
+  // Indikator yang sudah punya realisasi boleh diubah (bobot, target, nama) sampai periode berakhir,
+  // tetapi tidak boleh dihapus karena realisasinya ikut hilang.
   for(const id of linked) {
-    const old=original.find(r=>r.id===id), next=items.find(r=>r.id===id);
-    if(!old||!next||JSON.stringify(targetFields(old))!==JSON.stringify(targetFields(next))) return {error:"Indikator yang memiliki realisasi tidak boleh diubah atau dihapus dalam mode operasional ini."};
+    if(!items.some(r=>r.id===id)) return {error:"Indikator yang sudah punya realisasi tidak bisa dihapus."};
   }
   return {items};
 }

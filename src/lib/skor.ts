@@ -5,7 +5,10 @@ import { diffDays } from "@/lib/date";
  *   Skor (Max)  = Realisasi / Target × 100        (tidak dibatasi 100)
  *   Skor Akhir  = Skor × Bobot / 100
  *   Skor KPI    = Σ Skor Akhir
- * Indikator Min: target 0 dan realisasi 0 → 100; selain itu dihitung seperti Max.
+ * Indikator Min (makin kecil makin baik, mis. jumlah revisi), target adalah batas atas:
+ *   - target 0: realisasi 0 → 100, selain itu 0.
+ *   - target > 0: realisasi ≤ target → 100; di atas target skor turun = Target / Realisasi × 100
+ *     (target 5: 5 revisi = 100, 10 revisi = 50, 20 revisi = 25). Keputusan Owner 7 Des 2026.
  * Realisasi kosong (null) → kontribusi 0, bobot tetap (mis. akurasi revisi yang dikosongkan).
  */
 export type IndikatorSkor = { weight: number; target: number; direction: "max" | "min"; realisasi: number | null };
@@ -15,6 +18,7 @@ export function skorIndikator(i: IndikatorSkor): number | null {
   if (i.realisasi === null || Number.isNaN(i.realisasi)) return null;
   if (i.direction === "min" && i.target === 0) return i.realisasi === 0 ? 100 : 0;
   if (!(i.target > 0)) return 0; // target kosong atau negatif: tidak bisa dibagi
+  if (i.direction === "min") return i.realisasi <= i.target ? 100 : (i.target / i.realisasi) * 100;
   return (i.realisasi / i.target) * 100;
 }
 

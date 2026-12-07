@@ -12,7 +12,16 @@ describe("skorIndikator", () => {
   });
   it("Min: target 0 dan realisasi 0 → 100", () => expect(skorIndikator(ind({ direction: "min", target: 0, realisasi: 0 }))).toBe(100));
   it("Min: target 0 tapi realisasi > 0 → 0", () => expect(skorIndikator(ind({ direction: "min", target: 0, realisasi: 2 }))).toBe(0));
-  it("Min: target ≠ 0 dihitung seperti Max", () => expect(skorIndikator(ind({ direction: "min", target: 4, realisasi: 2 }))).toBe(50));
+  it("Min: target > 0, realisasi di bawah atau sama dengan target → 100", () => {
+    expect(skorIndikator(ind({ direction: "min", target: 5, realisasi: 0 }))).toBe(100);
+    expect(skorIndikator(ind({ direction: "min", target: 5, realisasi: 5 }))).toBe(100);
+  });
+  it("Min: target > 0, makin banyak melewati target makin kecil skornya", () => {
+    expect(skorIndikator(ind({ direction: "min", target: 5, realisasi: 10 }))).toBe(50);
+    expect(skorIndikator(ind({ direction: "min", target: 5, realisasi: 20 }))).toBe(25);
+    expect(skorIndikator(ind({ direction: "min", target: 5, realisasi: 10 }))!).toBeLessThan(skorIndikator(ind({ direction: "min", target: 5, realisasi: 6 }))!);
+  });
+  it("Max tidak berubah (tidak dibatasi 100)", () => expect(skorIndikator(ind({ direction: "max", target: 6, realisasi: 12 }))).toBe(200));
   it("Max dengan target 0 tidak error (skor 0)", () => expect(skorIndikator(ind({ target: 0, realisasi: 5 }))).toBe(0));
 });
 
