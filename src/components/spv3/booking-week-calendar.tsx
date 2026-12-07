@@ -16,7 +16,7 @@ const END_MIN = 16 * 60;
 const STEP = 30;
 const ROW_H = 40;
 const SLOTS = Array.from({ length: (END_MIN - START_MIN) / STEP }, (_, i) => START_MIN + i * STEP);
-const DAY_NAMES = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+const DAY_NAMES = ["Sen", "Sel", "Rab", "Kam", "Jum"];
 const CATS = ["Camera", "Mic", "Phone"] as const;
 const CAT_ICON = { Camera, Mic, Phone: Smartphone } as const;
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}.${String(m % 60).padStart(2, "0")}`;
@@ -33,7 +33,7 @@ type Draft = { id: string | null; date: string; start: number; end: number; name
 function weekStart(date: string) { const d = new Date(date + "T00:00:00Z"); return addDays(date, -((d.getUTCDay() + 6) % 7)); }
 function rangeLabel(start: string) {
   const f = (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("id-ID", { timeZone: "UTC", ...o }).format(new Date(d + "T00:00:00Z"));
-  return `${f(start, { day: "numeric", month: "short" })} – ${f(addDays(start, 6), { day: "numeric", month: "short", year: "numeric" })}`;
+  return `${f(start, { day: "numeric", month: "short" })} – ${f(addDays(start, 4), { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
 export function BookingWeekCalendar({ today, items: initial, people, onSave, submit, onSubmitted, canCreate = true, canEdit, initialWeek, publicMode = false, onWeekChange, nowMs }: {
@@ -62,7 +62,8 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
   const dragging = useRef(false);
   const canDrag = useRef(canCreate);
   canDrag.current = canCreate;
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
+  // Hanya hari kerja Senin–Jumat; Sabtu & Minggu tidak dipakai booking.
+  const days = useMemo(() => Array.from({ length: 5 }, (_, i) => addDays(week, i)), [week]);
   const name = (id: string) => people.find((p) => p.id === id)?.nickname ?? "—";
   const linesOf = (b: TakeBooking): { Icon: typeof MapPin; text: string; strong?: boolean }[] => [
     { Icon: MapPin, text: b.location, strong: true },
@@ -173,8 +174,7 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
           <button type="button" aria-label="Minggu berikutnya" onClick={() => setWeek(addDays(week, 7))} className="s3-focus grid size-10 cursor-pointer place-items-center rounded-r-xl hover:bg-[var(--s3-soft)]"><ChevronRight className="size-4" /></button>
         </div>
         <Button size="sm" variant="secondary" onClick={() => setWeek(weekStart(today))}>Minggu ini</Button>
-        <span className="ml-auto text-[12px] text-[var(--s3-muted)]">{canCreate ? "Klik atau seret di blok kosong untuk booking · 1 blok = 30 menit" : "1 blok = 30 menit"}</span>
-        {canCreate && <Button size="sm" onClick={() => { setDraft({ id: null, date: today, start: 9 * 60, end: 10 * 60, name: "", location: "", purpose: "", units: [], people: [], status: "booked" }); setError(""); }}><Plus className="size-4" />Booking</Button>}
+        {canCreate && <Button size="sm" className="ml-auto" onClick={() => { setDraft({ id: null, date: today, start: 9 * 60, end: 10 * 60, name: "", location: "", purpose: "", units: [], people: [], status: "booked" }); setError(""); }}><Plus className="size-4" />Booking</Button>}
       </div>
 
       <div className="overflow-x-auto rounded-[16px] border border-[var(--s3-border)] bg-[var(--s3-card)]">

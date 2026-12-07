@@ -2,6 +2,7 @@
 
 import { DateField } from "@/components/spv3/date-field";
 import { useState, useEffect, useRef } from "react";
+import { useTheme } from "next-themes";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
@@ -81,7 +82,15 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   const [dragId,setDragId]=useState<string|null>(null);
   const [dropGroup,setDropGroup]=useState<string|null>(null);
   const [limits,setLimits]=useState<Record<string,number>>({});
-  const [theme,setTheme]=useState(initialTheme);
+  const [theme,setLocalTheme]=useState(initialTheme);
+  // Tracking publik ikut tema pilihan pengguna (sama dengan halaman lain), bukan selalu terang.
+  const {theme:storedTheme,resolvedTheme,setTheme:setStoredTheme}=useTheme();
+  useEffect(()=>{
+    if(!publicView||new URLSearchParams(window.location.search).has("tema"))return;
+    const chosen=storedTheme==="system"||!storedTheme?resolvedTheme:storedTheme;
+    if(chosen==="dark"||chosen==="light")setLocalTheme(chosen);
+  },[publicView,storedTheme,resolvedTheme]);
+  const setTheme=(f:(t:"light"|"dark")=>"light"|"dark")=>{const next=f(theme);setLocalTheme(next);if(publicView)setStoredTheme(next);};
   useEffect(()=>{if(!publicView)return;document.documentElement.dataset.spv3=theme;return()=>{delete document.documentElement.dataset.spv3}},[publicView,theme]);
   const divs=[...new Set([...tracking.map(r=>r.division),...requests.map(r=>r.division)])].sort((a,b)=>a.localeCompare(b,"id"));
   const divisions=[{value:"semua",label:"Semua divisi"},...divs.map(d=>({value:d,label:d}))];

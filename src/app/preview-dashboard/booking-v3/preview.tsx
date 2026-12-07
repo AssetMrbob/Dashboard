@@ -31,7 +31,7 @@ export function BookingView(props:Props){
  function saved(day:string){const target=monday(day);setWeek(target);if(day.slice(0,7)!==month||target!==week)router.push(pageHref(day.slice(0,7))+"&w="+target);else if(!demo)router.refresh();}
  async function resetDemo(){if(!demo||!await askConfirm("Hapus seluruh jadwal DEMO pada browser ini?"))return;try{window.localStorage.removeItem(DEMO_KEY);setDemoRows([]);setDemoReady(true);setDemoError("");}catch{setDemoError("Reset demo gagal.");}}
  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/booking" initialTheme={theme} dataFixture={demo}>
-  <PageHeader title="Jadwal Take & Booking" date="Jadwal bersama tim Sosmed dan Marketing · WIB" action={demo?<Button size="sm" variant="ghost" onClick={resetDemo} title="Reset data demo lokal, bukan data tim">Reset demo</Button>:undefined}/>
+  <PageHeader title="Jadwal Take & Booking" action={demo?<Button size="sm" variant="ghost" onClick={resetDemo} title="Reset data demo lokal, bukan data tim">Reset demo</Button>:undefined}/>
   {!available?<div role="alert" className="s3-surface p-5 text-sm">{demo?(demoError||"Memuat jadwal demo…"):"Database booking belum tersedia. Pembuatan jadwal terkunci."}</div>:<> 
   <section className="s3-surface min-w-0 p-3">
    <BookingWeekCalendar key={week} today={today} items={items} people={people} initialWeek={week} nowMs={props.nowMs} canCreate={operational&&available} canEdit={editable}
