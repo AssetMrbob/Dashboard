@@ -467,7 +467,7 @@ export function StaffDashboard({
               ))}
 
               {todayTodos.length === 0 && (
-                <div className="py-8 text-center text-[13px] text-[var(--s3-muted)]">
+                <div className="py-3 text-center text-[13px] text-[var(--s3-muted)]">
                   Belum ada to-do terjadwal untuk hari ini.
                 </div>
               )}

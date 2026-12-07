@@ -61,7 +61,7 @@ export function LeaderboardPreview({rows,personal,scopeLabel,periodId,periods,se
         </div>
       </section>}
       {(!personal||rest.length>0)&&<section className="s3-surface flex min-w-0 flex-col p-3 sm:p-4">
-        <header className="flex min-h-8 items-center justify-between gap-2 border-b border-[var(--s3-border)] pb-2"><h2 className="text-[15px] font-semibold">{personal?"Skor pribadi":"Peringkat"}</h2><span className="text-[11px] text-[var(--s3-muted)]">Skor KPI</span></header>
+        <header className="flex min-h-8 items-center justify-between gap-2 border-b border-[var(--s3-border)] pb-2"><h2 className="text-[15px] font-semibold">{personal?"Skor pribadi":"Peringkat"}</h2><span className="text-[11px] text-[var(--s3-muted)]">Skor KPI tervalidasi</span></header>
         <div className="flex flex-1 flex-col divide-y divide-[var(--s3-border)]">
           {!rest.length&&<p className="flex flex-1 items-center justify-center px-3 py-4 text-center text-[12px] text-[var(--s3-muted)]">{rows.length?"Semua peserta sudah tampil di podium.":"Belum ada peserta dengan target KPI."}</p>}
           {rest.map(m=><Link key={m.id} href={href(m.id)} className="s3-focus flex min-h-[48px] flex-1 items-center gap-2 rounded-lg py-2 text-left hover:bg-[var(--s3-nested)]">
@@ -74,6 +74,6 @@ export function LeaderboardPreview({rows,personal,scopeLabel,periodId,periods,se
       </section>}
       {personal&&!rows.length&&<section className="s3-surface flex flex-col items-center gap-2 p-5 text-center"><Trophy className="size-6 text-[var(--s3-muted)]"/><h2 className="text-[14px] font-semibold">Belum ada target KPI</h2><p className="text-[12px] text-[var(--s3-muted)]">Tidak ada peserta yang dapat diperingkat pada periode ini.</p></section>}
     </div>
-    {rows.length>0&&<p className="px-1 text-[11px] text-[var(--s3-muted)]">{personal?"Hanya skor Anda yang ditampilkan, bukan ranking terhadap anggota lain.":top.length?"Peringkat berdasarkan realisasi valid pada cakupan tim yang dipilih. Skor seri memiliki peringkat sama.":"Belum ada skor positif tervalidasi untuk mengisi podium. Tanda — berarti belum ada indikator valid."}</p>}
+    {rows.length>0&&<p className="px-1 text-[11px] text-[var(--s3-muted)]">{personal?"Hanya skor Anda yang ditampilkan, bukan ranking. Ini skor tervalidasi; skor sementara ada di halaman Target KPI.":top.length?"Peringkat berdasarkan realisasi valid pada cakupan tim yang dipilih. Skor seri memiliki peringkat sama.":"Belum ada skor positif tervalidasi untuk mengisi podium. Tanda — berarti belum ada indikator valid."}</p>}
   </div>;
 }
