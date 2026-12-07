@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { Bell, Play, Volume2, VolumeX, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/ui/avatar";
@@ -139,8 +140,9 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
     };
   }, [handle]);
 
-  if (!toasts.length) return null;
-  return (
+  if (!toasts.length || typeof document === "undefined") return null;
+  // Portal ke body: header memakai backdrop-filter, yang mengunci posisi "fixed" di dalamnya.
+  return createPortal(
     <div className="pointer-events-none fixed inset-x-3 top-3 z-[70] flex flex-col items-end gap-2 sm:inset-x-auto sm:right-5 sm:w-[360px]" aria-live="polite">
       {toasts.map((t) => {
         const href = notificationV3Href(t.link, role, theme);
@@ -157,7 +159,8 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
           </div>
         );
       })}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -219,13 +222,13 @@ export function NotificationPrompt() {
   }, []);
   const needPerm = perm === "default";
   const needAudio = !audioOk && prefs.enabled;
-  if (hidden || (!needPerm && !needAudio)) return null;
+  if (hidden || (!needPerm && !needAudio) || typeof document === "undefined") return null;
   const enable = async () => {
     unlockAudioNow();
     if (needPerm) { try { setPerm(await Notification.requestPermission()); } catch { /* abaikan */ } }
     window.setTimeout(() => { if (playTone(prefs.tone, prefs.volume || 0.8)) setAudioOk(true); }, 150);
   };
-  return (
+  return createPortal(
     <div role="dialog" aria-label="Nyalakan notifikasi" className="fixed bottom-4 right-4 z-[65] flex w-[min(360px,calc(100vw-2rem))] items-start gap-3 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-4 text-[var(--s3-text)] shadow-xl max-md:bottom-24">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><Bell className="size-5" aria-hidden /></span>
       <div className="min-w-0 flex-1">
@@ -236,6 +239,7 @@ export function NotificationPrompt() {
           <button type="button" onClick={() => { setHidden(true); try { sessionStorage.setItem("mrbob:notif-prompt", "nanti"); } catch { /* abaikan */ } }} className="s3-focus h-9 rounded-lg px-3 text-[13px] text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]">Nanti</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
