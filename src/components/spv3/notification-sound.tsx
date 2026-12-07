@@ -225,7 +225,8 @@ export function NotificationPrompt() {
     setPerm(osPermission());
     setAudioOk(audioReady());
     try { setShownToday(localStorage.getItem(DAY_KEY) === today()); } catch { setShownToday(false); }
-    return onAudioReady(() => setAudioOk(true));
+    // Klik di mana saja juga membuka suara: catat hari ini supaya pop-up tidak muncul lagi sampai besok.
+    return onAudioReady(() => { setAudioOk(true); try { localStorage.setItem(DAY_KEY, today()); } catch { /* abaikan */ } });
   }, []);
   // Satu klik selalu menutup pop-up (walau izin ditutup/ditolak browser), supaya aplikasi tidak terkunci.
   const needPerm = perm === "default" && !clicked;
