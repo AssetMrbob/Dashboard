@@ -131,7 +131,7 @@ function NotificationList({items,meta={},role,theme,mark,remove,archive,archiveA
             {unread&&<span className="size-2 shrink-0 self-center rounded-full bg-[var(--s3-brand)]" aria-label="Belum dibaca"/>}
             <time dateTime={n.created_at} title={formatLongDate(n.created_at)} className={`ml-auto shrink-0 text-[11px] ${unread?"font-semibold text-[var(--s3-action-text)]":"text-[var(--s3-muted)]"}`}>{formatTime(n.created_at)}</time>
           </div>
-          <p className="mt-0.5 break-words text-[13px] leading-5">{message&&sender?<><span className="font-semibold">{sender.name}</span> {message}</>:n.title}</p>
+          <p className="mt-0.5 break-words text-[13px] leading-5">{message?message.charAt(0).toUpperCase()+message.slice(1):n.title}</p>
           {extra&&<p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-[12px] leading-5 text-[var(--s3-muted)]">{extra}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {href&&<Button type="button" size="sm" variant="secondary" disabled={saving} className="h-8 gap-1 px-2 text-xs" onClick={async()=>{if(!n.read_at&&!(await mark(n.id)))return;onNavigate?.();router.push(href);}}>{actionLabel[category]}<ChevronRight className="size-3.5" aria-hidden/></Button>}

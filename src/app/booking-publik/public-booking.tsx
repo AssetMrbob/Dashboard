@@ -5,6 +5,7 @@ import { BookingWeekCalendar, type WeekBookingDraft } from "@/components/spv3/bo
 import type { TakeBooking } from "@/lib/booking-v3";
 import { addDays } from "@/lib/date";
 import "@/components/spv3/theme.css";
+import { useTheme } from "next-themes";
 
 type Row = { id: string; location: string; purpose: string; starts_at: string; ends_at: string; resource_units: string[]; status: TakeBooking["status"] };
 
@@ -23,9 +24,9 @@ export function PublicBooking({ today }: { today: string }) {
   const [msg, setMsg] = useState("");
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    try { if (window.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark"); } catch { /* abaikan */ }
-  }, []);
+  // Ikut tema yang dipilih di dashboard (tersimpan di perangkat); belum memilih = tema perangkat.
+  const { resolvedTheme } = useTheme();
+  useEffect(() => { if (resolvedTheme === "dark" || resolvedTheme === "light") setTheme(resolvedTheme); }, [resolvedTheme]);
   useEffect(() => { document.documentElement.dataset.spv3 = theme; return () => { delete document.documentElement.dataset.spv3; }; }, [theme]);
 
   const load = useCallback(async (w: string) => {
