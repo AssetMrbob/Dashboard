@@ -15,6 +15,7 @@ export function SortTh({
   onSort,
   className,
   scope = "col",
+  quiet = false,
 }: {
   label: React.ReactNode;
   k: string;
@@ -22,6 +23,8 @@ export function SortTh({
   onSort: (k: string) => void;
   className?: string;
   scope?: "col";
+  /** Sembunyikan ikon urut pada kolom yang tidak aktif (tampilan spreadsheet polos). */
+  quiet?: boolean;
 }) {
   const aktif = sort?.key === k;
   const Icon = !aktif ? ChevronsUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
@@ -38,7 +41,7 @@ export function SortTh({
         title="Klik untuk mengurutkan"
       >
         {label}
-        <Icon className={clsx("size-3 shrink-0", !aktif && "opacity-40")} aria-hidden />
+        {quiet && !aktif ? null : <Icon className={clsx("size-3 shrink-0", !aktif && "opacity-40")} aria-hidden />}
       </button>
     </th>
   );

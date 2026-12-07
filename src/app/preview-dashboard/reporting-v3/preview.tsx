@@ -10,6 +10,7 @@ import { formatLongDate, formatTime, todayWib } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { buildWhatsAppText } from "@/app/preview-dashboard/reporting-v3/report-form";
+import { DEFAULT_CATEGORIES } from "@/lib/todo-categories";
 import type { DailyReport, Profile, Todo } from "@/lib/types";
 
 type Props = {
@@ -114,15 +115,15 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, init
             <div className="p-4 sm:p-5">
               {step === 0 ? (
                 todos.length ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[520px] text-[13px]">
-                      <thead><tr className="text-left text-[12px] text-[var(--s3-muted)]"><th className="w-10 pb-2 font-medium" /><th className="pb-2 font-medium">Pekerjaan</th><th className="w-40 pb-2 font-medium">Kategori</th><th className="w-36 pb-2 font-medium">Progress</th></tr></thead>
+                  <div className="overflow-x-auto rounded-[10px] border border-[var(--s3-border)]">
+                    <table className="w-full min-w-[520px] border-collapse text-[13px] [&_td+td]:border-l [&_th+th]:border-l [&_td]:border-[var(--s3-border)] [&_th]:border-[var(--s3-border)] [&_td]:px-2 [&_th]:px-2">
+                      <thead><tr className="bg-[var(--s3-nested)] text-left text-[12px] text-[var(--s3-muted)] [&>th]:py-2"><th className="w-10 font-medium" /><th className="font-medium">Pekerjaan</th><th className="w-40 font-medium">Kategori</th><th className="w-36 font-medium">Progress</th></tr></thead>
                       <tbody>
                         {todos.map((t) => (
                           <tr key={t.id} className="border-t border-[var(--s3-border)]">
                             <td className="py-2"><input type="checkbox" className="s3-choice size-5" aria-label={`Selesai: ${t.title}`} checked={t.done} disabled={!writable} onChange={(e) => void patch(t.id, { done: e.target.checked, progress: e.target.checked ? 100 : t.progress === 100 ? 0 : t.progress })} /></td>
                             <td className={`py-2 pr-3 ${t.done ? "text-[var(--s3-muted)] line-through" : ""}`}>{t.title}</td>
-                            <td className="py-2 pr-3"><input className={field} aria-label={`Kategori: ${t.title}`} defaultValue={t.category ?? t.output_type ?? ""} disabled={!writable} placeholder="—" onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (t.category ?? null)) void patch(t.id, { category: v }); }} /></td>
+                            <td className="py-2 pr-3"><select className={field} aria-label={`Kategori: ${t.title}`} value={t.category ?? ""} disabled={!writable} onChange={(e) => void patch(t.id, { category: e.target.value || null })}><option value="">—</option>{[...new Set([...DEFAULT_CATEGORIES, ...(t.category ? [t.category] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}</select></td>
                             <td className="py-2">
                               <div className="flex items-center gap-2">
                                 <input type="range" min={0} max={100} step={10} value={t.progress} disabled={!writable} aria-label={`Progress: ${t.title}`} className="w-20 accent-[var(--s3-brand)]"

@@ -25,7 +25,6 @@ import {
   Plus,
   Check,
   Clock,
-  Tag,
   Layers,
   Gauge,
   CalendarDays,
@@ -34,7 +33,6 @@ import {
   Sparkles,
   BadgeCheck,
   ArrowRightCircle,
-  CalendarRange,
   Calendar,
   Trash2,
   Maximize2,
@@ -117,56 +115,6 @@ const ghostCell =
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Metric cards
-// ─────────────────────────────────────────────────────────────────────────────
-
-function MetricCards({ todos, date, today }: { todos: Todo[]; date: string; today: string }) {
-  const done = todos.filter((t) => t.done).length;
-  const total = todos.length;
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-
-  const dateLabel =
-    date === today
-      ? "Hari ini"
-      : date === addDays(today, 1)
-      ? "Besok"
-      : formatDate(date, { weekday: "short", day: "numeric", month: "short" });
-
-  return (
-    <div>
-      <div className="s3-surface px-5 py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="text-sm font-semibold text-[var(--s3-muted)] shrink-0">
-          Progres {dateLabel}
-        </span>
-        <div className="flex-1 flex items-center gap-3 min-w-[120px]">
-          <div className="flex-1 h-2 rounded-full bg-[var(--s3-nested)] overflow-hidden">
-            <motion.div
-              className="h-full rounded-full bg-[var(--s3-action)]"
-              initial={{ width: 0 }}
-              animate={{ width: `${pct}%` }}
-              transition={{ duration: 0.5, ease: "easeOut" }}
-            />
-          </div>
-          <span
-            className={cn(
-              "text-xs font-black px-2 py-0.5 rounded-full s3-tnum shrink-0",
-              pct === 100
-                ? "bg-[color-mix(in_srgb,var(--s3-ok)_15%,transparent)] text-[var(--s3-ok)]"
-                : "bg-[var(--s3-brand-4)] text-[var(--s3-action-text)]"
-            )}
-          >
-            {pct}%
-          </span>
-        </div>
-        {total === 0 && (
-          <span className="text-xs text-[var(--s3-muted)]">Belum ada tugas di tanggal ini</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Status chips
 // ─────────────────────────────────────────────────────────────────────────────
 
 function StatusChips({ t }: { t: Todo }) {
@@ -428,7 +376,6 @@ export function TodoV3Board({
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
-  const [showNew, setShowNew] = useState(initial.length === 0);
   const [notice, setNotice] = useState("");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -664,18 +611,6 @@ export function TodoV3Board({
           archiveOpen={archiveOpen}
           onArchiveOpen={(open) => fixturePreview ? setNotice("Arsip tidak tersedia untuk data contoh.") : setArchiveOpen(open)}
         />
-        {canEdit && (
-          <button
-            className="inline-flex items-center gap-2 h-9 px-4 rounded-xl text-xs font-bold bg-[var(--s3-action)] text-[var(--s3-on-action)] hover:bg-[var(--s3-action-hover)] transition-colors shadow-sm cursor-pointer"
-            onClick={() => {
-              setShowNew(true);
-              setTimeout(() => newRef.current?.focus(), 0);
-            }}
-          >
-            <Plus className="size-4" />
-            Tambah To-do
-          </button>
-        )}
       </div>
 
       {/* ── Approval panel ──────────────────────────────────────────────── */}
@@ -744,185 +679,52 @@ export function TodoV3Board({
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[780px] border-collapse">
               <thead>
-                <tr className="border-b border-[var(--s3-border)] text-[var(--s3-muted)] text-[13px]">
-                  <SortTh
-                    className="w-10 py-2.5 pl-3 text-left"
-                    label={
-                      <>
-                        <span className="sr-only">Selesai</span>
-                        <Check className="size-4" strokeWidth={2.5} aria-hidden />
-                      </>
-                    }
-                    k="selesai"
-                    sort={tabel.sort}
-                    onSort={tabel.toggle}
-                  />
-                  <SortTh
-                    className="py-2.5 px-2 font-medium text-left"
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <Layers className="size-4" aria-hidden />
-                        Tugas
-                      </span>
-                    }
-                    k="tugas"
-                    sort={tabel.sort}
-                    onSort={tabel.toggle}
-                  />
-                  <SortTh
-                    className="w-28 py-2.5 px-2 font-medium text-left"
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock className="size-4" aria-hidden />
-                        Jam
-                      </span>
-                    }
-                    k="jam"
-                    sort={tabel.sort}
-                    onSort={tabel.toggle}
-                  />
-                  <SortTh
-                    className="w-40 py-2.5 px-2 font-medium text-left"
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <Tag className="size-4" aria-hidden />
-                        Kategori
-                      </span>
-                    }
-                    k="kategori"
-                    sort={tabel.sort}
-                    onSort={tabel.toggle}
-                  />
-                  <SortTh
-                    className="w-40 py-2.5 px-2 font-medium text-left"
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <Layers className="size-4" aria-hidden />
-                        Jenis Output
-                      </span>
-                    }
-                    k="output"
-                    sort={tabel.sort}
-                    onSort={tabel.toggle}
-                  />
-                  <SortTh
-                    className="w-32 py-2.5 px-2 font-medium text-left"
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <Gauge className="size-4" aria-hidden />
-                        Progress
-                      </span>
-                    }
-                    k="progress"
-                    sort={tabel.sort}
-                    onSort={tabel.toggle}
-                  />
-                  <SortTh
-                    className="w-36 py-2.5 px-2 font-medium text-left"
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <CalendarDays className="size-4" aria-hidden />
-                        Deadline
-                      </span>
-                    }
-                    k="deadline"
-                    sort={tabel.sort}
-                    onSort={tabel.toggle}
-                  />
-                  <th className="w-20 pr-3 text-right font-medium">
-                    <span className="sr-only">Aksi</span>
-                    Aksi
-                  </th>
+                <tr className="bg-[var(--s3-nested)] text-[12px] text-[var(--s3-muted)] [&>th]:border-b [&>th]:border-[var(--s3-border)] [&>th+th]:border-l">
+                  <SortTh quiet className="w-10 px-2 py-2 text-left font-medium" label={<><span className="sr-only">Selesai</span><Check className="size-4" strokeWidth={2.5} aria-hidden /></>} k="selesai" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className=" px-2 py-2 text-left font-medium" label={"Tugas"} k="tugas" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-28 px-2 py-2 text-left font-medium" label={"Jam"} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={"Kategori"} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={"Jenis Output"} k="output" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-32 px-2 py-2 text-left font-medium" label={"Progress"} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-36 px-2 py-2 text-left font-medium" label={"Deadline"} k="deadline" sort={tabel.sort} onSort={tabel.toggle} />
+                  <th className="w-16"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="[&>tr>td+td]:border-l [&>tr>td]:border-[var(--s3-border)]">
                 {sorted.map((t) => (
                   <DesktopRow key={t.id} {...rowProps(t)} />
                 ))}
 
-                {/* Quick entry row — always visible when canEdit */}
-                {canEdit && showNew && (
+                {/* Baris tambah di bawah kolom, seperti spreadsheet */}
+                {canEdit && (
                   <tr className="border-b border-[var(--s3-border)]">
-                    <td className="pl-3">
-                      <Plus className="size-4 text-[var(--s3-muted)]" aria-hidden />
-                    </td>
+                    <td className="pl-3 text-[var(--s3-muted)]"><Plus className="size-4" aria-hidden /></td>
                     <td colSpan={7} className="py-1">
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void add(draft, newRef);
-                        }}
-                      >
+                      <form onSubmit={(e) => { e.preventDefault(); void add(draft, newRef); }}>
                         <input
                           ref={newRef}
                           value={draft}
                           onChange={(e) => setDraft(e.target.value)}
                           aria-label="To-do baru"
                           aria-busy={adding}
-                          placeholder="Ketik tugas lalu tekan Enter"
-                          onKeyDown={(e) => {
-                            if (e.key === "Escape" && !draft && todos.length > 0)
-                              setShowNew(false);
-                          }}
-                          className={cn(
-                            ghostCell,
-                            "placeholder:text-[var(--s3-muted)]",
-                            adding && "opacity-60"
-                          )}
+                          placeholder="Tambah tugas…"
+                          className={cn(ghostCell, "placeholder:text-[var(--s3-muted)]", adding && "opacity-60")}
                         />
                       </form>
                     </td>
                   </tr>
                 )}
 
-                {/* Empty state inline */}
-                {sorted.length === 0 && !showNew && (
-                  <tr>
-                    <td
-                      colSpan={8}
-                      className="py-10 text-center text-sm text-[var(--s3-muted)]"
-                    >
-                      {isLive
-                        ? "Tidak ada to-do di tanggal ini."
-                        : "Belum ada to-do — klik Tambah To-do untuk memulai."}
-                    </td>
-                  </tr>
+                {sorted.length === 0 && !canEdit && (
+                  <tr><td colSpan={8} className="py-8 text-center text-sm text-[var(--s3-muted)]">Tidak ada to-do di tanggal ini.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
 
-          {/* Centered "+ Tambah tugas" button below table */}
-          {canEdit && (
-            <div className="flex justify-center py-4 border-t border-[var(--s3-border)]">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowNew(true);
-                  setTimeout(() => newRef.current?.focus(), 0);
-                }}
-                className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm border border-[var(--s3-border)] hover:bg-[var(--s3-nested)] text-[var(--s3-muted)] hover:text-[var(--s3-text)] transition-colors cursor-pointer"
-              >
-                <Plus className="size-4" />
-                Tambah tugas
-              </button>
-            </div>
-          )}
-
-          {/* Completion summary footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-[var(--s3-border)] text-xs text-[var(--s3-muted)]">
-            <span className="s3-tnum">
-              {doneCount} dari {todos.length} selesai
-            </span>
-            <span>
-              Yang belum selesai otomatis pindah ke hari berikutnya. Hanya yang
-              dicentang dihitung ke KPI.
-            </span>
-          </div>
+          <div className="px-4 py-2 text-xs text-[var(--s3-muted)] s3-tnum">{doneCount} dari {todos.length} selesai</div>
         </div>
       </div>
-
-      <MetricCards todos={todos} date={date} today={today} />
 
       {/* Calendar archive modal */}
       <TodoCalendarArchive

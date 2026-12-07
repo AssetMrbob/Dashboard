@@ -11,6 +11,7 @@ import { todayWib } from "@/lib/date";
 import { visibleMembers } from "@/lib/members";
 import { isLeaderOrAdmin } from "@/lib/auth";
 import { cekError } from "@/lib/query-error";
+import { DEFAULT_CATEGORIES } from "@/lib/todo-categories";
 
 export type TodoV3Data = {
   me: Profile;
@@ -27,11 +28,6 @@ export type TodoV3Data = {
   isLive: true;
 };
 
-const DEFAULT_CATEGORIES = [
-  "Konten", "Desain Grafis", "Video Editing", "Copywriting / Naskah",
-  "Riset & Ide", "Quality Control (QC)", "Administrasi",
-  "Meeting & Koordinasi", "Request", "Campaign / Event", "Eksperimen / Trend",
-];
 
 const DEFAULT_OUTPUT_TYPES: Array<{ name: string; needs_approval: boolean }> = [
   { name: "Video Reels / TikTok", needs_approval: false },
