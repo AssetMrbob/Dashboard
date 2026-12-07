@@ -76,10 +76,10 @@ export function AbsenView({
 
   return (
     <AppShell role={me.role} teamSlug={teamSlug} activeHref="/absen" initialTheme={theme}>
-      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4 pb-8">
+      <div className="flex w-full min-w-0 flex-col gap-4 pb-8">
         <PageHeader title="Absen" date={`${formatLongDate(today)} · ${teamName}`} />
         {teamPicker.length > 1 ? (
-          <nav aria-label="Pilih tim" className="flex gap-1 rounded-xl bg-[var(--s3-nested)] p-1">
+          <nav aria-label="Pilih tim" className="flex w-full max-w-[360px] gap-1 rounded-xl bg-[var(--s3-nested)] p-1">
             {teamPicker.map((t) => (
               <Link key={t.slug} href={`/preview-dashboard/absen-v3?tim=${t.slug}`} aria-current={t.active ? "page" : undefined}
                 className={`s3-focus flex h-9 flex-1 items-center justify-center rounded-lg text-[13px] font-semibold ${t.active ? "bg-[var(--s3-card)] text-[var(--s3-text)] shadow-sm" : "text-[var(--s3-muted)] hover:text-[var(--s3-text)]"}`}>{t.name}</Link>
