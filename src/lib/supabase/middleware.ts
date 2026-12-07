@@ -1,13 +1,10 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { v3DefaultEnabled } from "@/lib/todo-operational";
-import { previewRoleHome } from "@/lib/preview-navigation";
+import { classicToV3 } from "@/lib/preview-navigation";
 
 export async function updateSession(request: NextRequest) {
   const isLogin = request.nextUrl.pathname.startsWith("/login");
-  const isPreview = request.nextUrl.pathname.startsWith("/uji-login-fullscreen") ||
-                    request.nextUrl.pathname.startsWith("/uji-dashboard-preview") ||
-                    (request.nextUrl.pathname.startsWith("/preview-dashboard") && !request.nextUrl.pathname.startsWith("/preview-dashboard/spv-live")) ||
+  const isPreview = (request.nextUrl.pathname.startsWith("/preview-dashboard") && !request.nextUrl.pathname.startsWith("/preview-dashboard/spv-live")) ||
                     request.nextUrl.pathname.startsWith("/dev");
   const isPublicRequest = request.nextUrl.pathname === "/form-request" || request.nextUrl.pathname === "/tracking-request" || request.nextUrl.pathname === "/api/public-request" || request.nextUrl.pathname === "/booking-publik" || request.nextUrl.pathname === "/api/public-booking";
 
@@ -42,14 +39,20 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
-  if (user && (isLogin || request.nextUrl.pathname === "/") && v3DefaultEnabled(process.env.NODE_ENV)) {
-    const { data: profile } = await supabase.from("profiles").select("role,active").eq("id",user.id).maybeSingle();
-    if (profile?.active && ["super_admin","leader","member"].includes(profile.role)) {
-      const url = new URL(previewRoleHome(profile.role),request.url);
-      if(request.nextUrl.searchParams.get("tema")==="gelap")url.searchParams.set("tema","gelap");
-      const redirect = NextResponse.redirect(url);
-      response.cookies.getAll().forEach(cookie=>redirect.cookies.set(cookie));
-      return redirect;
+  // Tampilan klasik sudah dihapus: "/", halaman login (saat sudah masuk) dan alamat lama dialihkan ke V3.
+  if (user) {
+    const path = request.nextUrl.pathname;
+    const sasaran = isLogin || path === "/" || classicToV3(path, request.nextUrl.searchParams, "member") !== null;
+    if (sasaran) {
+      const { data: profile } = await supabase.from("profiles").select("role,active").eq("id",user.id).maybeSingle();
+      if (profile?.active && ["super_admin","leader","member"].includes(profile.role)) {
+        const tujuan = classicToV3(isLogin ? "/" : path, request.nextUrl.searchParams, profile.role);
+        if (tujuan) {
+          const redirect = NextResponse.redirect(new URL(tujuan, request.url));
+          response.cookies.getAll().forEach(cookie=>redirect.cookies.set(cookie));
+          return redirect;
+        }
+      }
     }
   }
   if (user && isLogin) {

@@ -663,3 +663,25 @@ html[data-spv3], html[data-spv3] body {
   .s3-dashboard-glass :is(.s3-surface, .s3-nested, .s3-premium-rail, .s3-preview-topbar),
   [data-spv3] .s3-glass-overlay { background: var(--s3-card); }
 }
+
+/* Halaman V3 yang memakai utilitas lama (card, text-main, bg-kobalt, input, …):
+   bungkus dengan .s3-klasik agar warna, sudut, dan tombolnya mengikuti tema V3. */
+[data-spv3] .s3-klasik,
+[data-spv3] .s3-klasik .performa {
+  --surface: var(--s3-card);
+  --sunken: var(--s3-nested);
+  --border: var(--s3-border);
+  --border-control: var(--s3-line);
+  --text: var(--s3-text);
+  --muted: var(--s3-muted);
+  --color-kobalt: var(--s3-action);
+  color: var(--s3-text);
+}
+[data-spv3] .s3-klasik .card {
+  border-radius: var(--s3-radius);
+  box-shadow: var(--s3-shadow);
+}
+[data-spv3] .s3-klasik .bg-kobalt.text-white,
+[data-spv3] .s3-klasik .bg-kobalt .text-white { color: var(--s3-on-action); }
+[data-spv3] .s3-klasik .text-kobalt { color: var(--s3-action-text); }
+[data-spv3] .s3-klasik .input { border-radius: var(--s3-radius-sm); }

@@ -73,7 +73,7 @@ export async function registerOutputTypeAction(
       return { ok: false, message: `Gagal mendaftarkan ke database: ${error.message}` };
     }
 
-    revalidatePath("/todo");
+    revalidatePath("/preview-dashboard/todo-v3");
     return { ok: true, data: created };
   } catch (err: unknown) {
     return {

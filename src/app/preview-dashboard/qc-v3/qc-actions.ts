@@ -81,7 +81,7 @@ export async function submitQc(input: unknown): Promise<Result> {
     p_note: v.note,
   });
   if (error) return { ok: false, message: pesanError(error, "qc.submit") };
-  revalidatePath("/qc");
+  revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: "Terkirim ke leader." };
 }
 
@@ -92,7 +92,7 @@ export async function resubmitQc(input: unknown): Promise<Result> {
   const v = parsed.data;
   const { error } = await supabase.rpc("qc_resubmit", { p_item: v.item, p_url: v.url, p_note: v.note });
   if (error) return { ok: false, message: pesanError(error, "qc.resubmit") };
-  revalidatePath("/qc");
+  revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: "Revisi terkirim ke leader." };
 }
 
@@ -119,7 +119,7 @@ export async function reviewQc(input: unknown): Promise<Result> {
     p_annotations: v.annotations,
   });
   if (error) return { ok: false, message: pesanError(error, "qc.review") };
-  revalidatePath("/qc");
+  revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: v.decision === "acc" ? "ACC tersimpan." : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
 }
 
@@ -132,6 +132,6 @@ export async function forwardQc(input: unknown): Promise<Result> {
   if (!parsed.success) return { ok: false, message: pesanValidasi(parsed.error) };
   const { error } = await supabase.rpc("qc_forward", { p_item: parsed.data.item });
   if (error) return { ok: false, message: pesanError(error, "qc.forward") };
-  revalidatePath("/qc");
+  revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: "Diteruskan ke SPV. Notifikasi sudah dikirim." };
 }

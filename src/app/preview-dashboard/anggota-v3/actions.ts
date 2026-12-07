@@ -1,7 +1,7 @@
 "use server";
 import {getMe} from "@/lib/auth";
 import {todoOperationalEnabled} from "@/lib/todo-operational";
-import {saveMember,setActive,resetPassword,deleteMember} from "@/app/(app)/anggota/actions";
+import {saveMember,setActive,resetPassword,deleteMember} from "@/app/preview-dashboard/anggota-v3/akun-actions";
 import {idSchema} from "@/lib/validasi/anggota";
 import {canManageAccounts,canToggleAccount,accountFingerprint} from "@/lib/account-operational";
 import type {Profile} from "@/lib/types";

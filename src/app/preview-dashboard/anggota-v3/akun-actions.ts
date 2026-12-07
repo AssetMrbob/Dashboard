@@ -48,7 +48,7 @@ export async function saveMember(_: Result, form: FormData): Promise<Result> {
   if (v.id) {
     const { error } = await me.supabase.rpc("admin_update_user", { p_id: v.id, ...args });
     if (error) return { ok: false, message: pesanError(error, "anggota.update") };
-    revalidatePath("/anggota");
+    revalidatePath("/preview-dashboard/anggota-v3");
     return { ok: true, message: "Tersimpan." };
   }
   const password = v.password ?? randomPassword();
@@ -57,7 +57,7 @@ export async function saveMember(_: Result, form: FormData): Promise<Result> {
     const pesan = pesanError(error, "anggota.create");
     return { ok: false, message: error.code === "23505" ? "Nama panggilan atau email sudah dipakai." : pesan };
   }
-  revalidatePath("/anggota");
+  revalidatePath("/preview-dashboard/anggota-v3");
   return { ok: true, message: `Akun ${v.nickname} dibuat. Password awal: ${password}` };
 }
 
@@ -79,7 +79,7 @@ export async function setActive(id: string, active: boolean): Promise<Result> {
   if (parsed.data.id === me.profile.id) return { ok: false, message: "Tidak bisa menonaktifkan akun sendiri." };
   const { error } = await me.supabase.rpc("admin_set_active", { p_id: parsed.data.id, p_active: parsed.data.active });
   if (error) return { ok: false, message: pesanError(error, "anggota.aktif") };
-  revalidatePath("/anggota");
+  revalidatePath("/preview-dashboard/anggota-v3");
   return { ok: true, message: parsed.data.active ? "Akun diaktifkan." : "Akun dinonaktifkan." };
 }
 
@@ -91,6 +91,6 @@ export async function deleteMember(id: string): Promise<Result> {
   if (parsed.data === me.profile.id) return { ok: false, message: "Tidak bisa menghapus akun sendiri." };
   const { error } = await me.supabase.rpc("admin_delete_user", { p_id: parsed.data });
   if (error) return { ok: false, message: pesanError(error, "anggota.hapus") };
-  revalidatePath("/anggota");
+  revalidatePath("/preview-dashboard/anggota-v3");
   return { ok: true, message: "Akun dihapus." };
 }

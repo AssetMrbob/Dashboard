@@ -1,7 +1,7 @@
 "use server";
 import { getMe } from "@/lib/auth";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
-import { submitQc, reviewQc, resubmitQc, forwardQc } from "@/app/(app)/qc/actions";
+import { submitQc, reviewQc, resubmitQc, forwardQc } from "@/app/preview-dashboard/qc-v3/qc-actions";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 

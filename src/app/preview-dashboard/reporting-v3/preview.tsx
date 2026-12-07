@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatLongDate, formatTime, todayWib } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
-import { buildWhatsAppText } from "@/app/(app)/laporan/report-form";
+import { buildWhatsAppText } from "@/app/preview-dashboard/reporting-v3/report-form";
 import type { DailyReport, Profile, Todo } from "@/lib/types";
 import { ISSUE_FIXTURES } from "../laporan-v3/issue-fixtures";
 import { TeamIssueReport, type TeamIssueItem } from "@/components/spv3/team-issue-report";
