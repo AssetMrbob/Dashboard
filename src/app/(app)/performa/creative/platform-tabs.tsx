@@ -12,13 +12,13 @@ export function parsePlatform(v: string | undefined): CreativePlatform {
   return v === "google" || v === "tiktok" ? v : "meta";
 }
 
-export function PlatformTabs({ active }: { active: CreativePlatform }) {
+export function PlatformTabs({ active, basePath = "/performa/creative" }: { active: CreativePlatform; basePath?: string }) {
   return (
     <nav aria-label="Platform iklan" className="flex gap-1 overflow-x-auto border-b border-line">
       {TABS.map((t) => (
         <Link
           key={t.id}
-          href={t.id === "meta" ? "/performa/creative" : `/performa/creative?platform=${t.id}`}
+          href={t.id === "meta" ? basePath : `${basePath}?platform=${t.id}`}
           aria-current={t.id === active ? "page" : undefined}
           className={
             "tap -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-bold " +

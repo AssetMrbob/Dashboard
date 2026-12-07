@@ -97,8 +97,8 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
 
   // Performa Marketing: Creative Iklan (Meta CSV + Google/TikTok Ads API) dan YouTube.
   if (role === "super_admin" || teamSlug === "marketing") {
-    mainItems.push({ href: "/performa/creative", label: "Creative Iklan", icon: Megaphone });
-    mainItems.push({ href: "/performa/youtube", label: "YouTube", icon: MonitorPlay });
+    mainItems.push({ href: "/performa/creative", label: "Creative Iklan", icon: Megaphone, previewHref: "/preview-dashboard/creative-v3" });
+    mainItems.push({ href: "/performa/youtube", label: "YouTube", icon: MonitorPlay, previewHref: "/preview-dashboard/youtube-v3" });
   }
 
   if (splitSocial) moreItems.unshift({href:"/booking",label:"Jadwal Take & Booking",icon:CalendarClock});

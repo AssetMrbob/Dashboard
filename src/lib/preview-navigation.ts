@@ -27,6 +27,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
     "/performa-clean?platform=instagram":"social-v3?platform=instagram",
     "/performa-clean?platform=tiktok":"social-v3?platform=tiktok",
     "/preview-dashboard/trend-radar":"trend-radar",
+    "/performa/creative":"creative-v3", "/performa/youtube":"youtube-v3",
   };
   const target=paths[href];if(!target)return null;
   const [path,query]=target.split("?");
