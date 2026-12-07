@@ -11,7 +11,7 @@ export { getRoleNavItems, type NavItemDef };
 
 // Preserve the existing navigation order and role filtering inside each group.
 const order = [
-  "/", "/todo", "/laporan", "/laporan-harian",
+  "/", "/todo", "/laporan", "/absen", "/laporan-harian",
   "/target-kpi", "/target-mingguan", "/request",
   "/kalender", "/naskah", "/qc", "/booking",
   "/performa-clean", "/performa-clean?platform=instagram",
@@ -22,7 +22,7 @@ const order = [
 ];
 
 const groups = [
-  { id: "daily", label: "Kerja Harian", hrefs: ["/todo", "/laporan", "/laporan-harian"] },
+  { id: "daily", label: "Kerja Harian", hrefs: ["/todo", "/laporan", "/absen", "/laporan-harian"] },
   { id: "target", label: "Target", hrefs: ["/target-kpi", "/target-mingguan", "/request"] },
   { id: "content", label: "Konten & QC", hrefs: ["/kalender", "/naskah", "/qc", "/booking"] },
   { id: "performance", label: "Performa", hrefs: ["/performa-clean", "/performa-clean?platform=instagram", "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar"] },
