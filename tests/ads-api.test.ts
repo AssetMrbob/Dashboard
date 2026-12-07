@@ -107,3 +107,17 @@ describe("YouTube Analytics", () => {
     expect(() => parseYtReport({ rows: [] })).toThrow();
   });
 });
+
+import { namaRapi, lolosCtr } from "@/lib/integrasi/ads-api";
+describe("namaRapi & lolosCtr", () => {
+  it("merapikan nama berkas video TikTok", () => {
+    expect(namaRapi("10.1 [Ads] Holiday 4 - No HP (1)_NDpZorMV.mp4_holiday 10")).toBe("10.1 [Ads] Holiday 4 - No HP (1) holiday 10");
+    expect(namaRapi("SnapSave_App_451012387408566_1080p_SalojTVy.mp4_holiday win 3 benefit suasana kelas")).toBe("holiday win 3 benefit suasana kelas");
+    expect(namaRapi("Ad group 1")).toBe("Ad group 1");
+  });
+  it("target CTR lebih dari 1%", () => {
+    expect(lolosCtr(1.2)).toBe(true);
+    expect(lolosCtr(1)).toBe(false);
+    expect(lolosCtr(null)).toBe(false);
+  });
+});

@@ -8,7 +8,7 @@ import { AdsApiView } from "./ads-api-view";
 import { muatIklanApi } from "@/lib/integrasi/sumber";
 import { pisahMarketing, rentangHari, ringkasIklan, type AdLabel } from "@/lib/integrasi/ads-api";
 import { SumberBelumSiap, WaktuAmbil, PilihHari } from "@/components/integrasi/status-sumber";
-import { todayWib } from "@/lib/date";
+import { formatDate, todayWib } from "@/lib/date";
 
 
 type SnapshotMeta = Omit<AdsSnapshot, "rows">;
@@ -46,8 +46,7 @@ export async function CreativeIklan({ sp, basePath }: { sp: CreativeSearch; base
           <div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-main">Creative Iklan</h1>
             <p className="mt-1 text-xs sm:text-sm text-muted">
-              {nama} · {rentang.start} s.d. {rentang.end}
-              {platform === "google" ? " · akun Ryant & Khabib (produk HOLIDAY)" : " · akun TikTok Ads Mr Bob"}
+              {nama} · {formatDate(rentang.start)} – {formatDate(rentang.end)} · target CTR di atas 1%
             </p>
           </div>
           <PilihHari hari={rentang.hari} href={href} />
@@ -55,7 +54,7 @@ export async function CreativeIklan({ sp, basePath }: { sp: CreativeSearch; base
         <PlatformTabs active={platform} basePath={basePath} />
         {hasil.ok ? (
           <>
-            <WaktuAmbil diambil={hasil.diambil} catatan="angka hari kemarin bisa masih berubah" />
+            <WaktuAmbil diambil={hasil.diambil} />
             {(() => {
               const { tampil, tersembunyi } = pisahMarketing(ringkasIklan(hasil.data, labels));
               return (
