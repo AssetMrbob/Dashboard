@@ -27,13 +27,15 @@ export function InsightList({items,period,narrative,title="Insight Performa",dia
     finally {running.current=false;setBusy(false);}
   };
   return <>
-    <Card className={clsx("min-w-0 space-y-2.5 p-3 sm:p-4",className)}>
+    <Card className={clsx("min-w-0 space-y-2 p-3 sm:p-4",className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2"><Zap className="size-5 shrink-0 text-[var(--s3-action-text)]"/><h3 className="text-[16px] font-bold">Insight</h3></div>
-        <Button type="button" variant="ghost" size="sm" onClick={()=>{setDeepMode(false);setOpen(true);}} disabled={!items.length}>Detail analisis <ChevronRight className="size-4 shrink-0"/></Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button type="button" variant="ghost" size="sm" onClick={()=>{setDeepMode(false);setOpen(true);}} disabled={!items.length}>Detail analisis <ChevronRight className="size-4 shrink-0"/></Button>
+          {deepInsightPreview&&<Button size="sm" type="button" className="!bg-[var(--s3-output-3)] font-semibold !text-white hover:!bg-[var(--s3-output-4)]" disabled={!items.length} onClick={()=>{if(onDeepInsight){onDeepInsight();return;}setDeepMode(true);setOpen(true);}}><Sparkles className="size-4"/>Deep Insight</Button>}
+        </div>
       </div>
-      <p className="text-[13px] leading-relaxed text-[var(--s3-text)] sm:text-[14px]">{narrative}</p>
-      {deepInsightPreview&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-2"><span className="text-[11px] text-[var(--s3-muted)]">Smart Insight · Data dan aturan</span><Button size="sm" type="button" disabled={!items.length} onClick={()=>{if(onDeepInsight){onDeepInsight();return;}setDeepMode(true);setOpen(true);}}><Sparkles className="size-4"/>Deep Insight</Button></div>}
+      <p className="line-clamp-2 text-[13px] leading-relaxed text-[var(--s3-text)] sm:text-[14px]" title={narrative}>{narrative}</p>
     </Card>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent open={open} title={deepMode?(deepInsightRequest?"Deep Insight":"Deep Insight — Simulasi"):title} description={period??"Analisis periode terpilih"} size="xl" className={dialogClassName}>

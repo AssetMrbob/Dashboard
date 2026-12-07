@@ -29,8 +29,11 @@ export function DialogContent({
   className,
   children,
   onCloseAutoFocus,
+  solidOverlay = false,
 }: {
   onCloseAutoFocus?: () => void;
+  /** Latar gelap polos tanpa blur (lebih mudah dibaca). */
+  solidOverlay?: boolean;
   open: boolean;
   size?: keyof typeof SIZE;
   title: React.ReactNode;
@@ -45,7 +48,7 @@ export function DialogContent({
         <DialogPrimitive.Portal forceMount>
           <DialogPrimitive.Overlay asChild forceMount>
             <motion.div
-              className="fixed inset-0 z-50 bg-[var(--s3-overlay)] backdrop-blur-[7px]"
+              className={solidOverlay ? "fixed inset-0 z-50 bg-[var(--s3-overlay)]" : "fixed inset-0 z-50 bg-[var(--s3-overlay)] backdrop-blur-[7px]"}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}

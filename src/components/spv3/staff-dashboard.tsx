@@ -51,6 +51,7 @@ export function StaffDashboard({
   const params=useSearchParams();
   const reduce = useReducedMotion();
   const [data, setData] = React.useState<StaffDashboardData>(initialData);
+  const [showDone, setShowDone] = React.useState(false);
 
   // Perbarui state jika initialData berubah
   React.useEffect(() => {
@@ -167,7 +168,7 @@ export function StaffDashboard({
         <motion.section {...sectionAnim}>
           <div
             className={cn(
-              "s3-surface flex flex-wrap items-center justify-between gap-4 rounded-[20px] p-4 md:p-5 border",
+              "s3-surface flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3 border",
               todayReport
                 ? "border-[color-mix(in_srgb,var(--s3-ok)_30%,transparent)]"
                 : isPastDeadline
@@ -178,7 +179,7 @@ export function StaffDashboard({
             <div className="flex items-center gap-3.5 min-w-0">
               <div
                 className={cn(
-                  "grid size-12 shrink-0 place-items-center rounded-2xl shadow-sm",
+                  "grid size-10 shrink-0 place-items-center rounded-xl shadow-sm",
                   todayReport
                     ? "bg-[var(--s3-ok-soft)] text-[var(--s3-ok)]"
                     : isPastDeadline
@@ -225,7 +226,7 @@ export function StaffDashboard({
                       : "Batas 16:30 WIB"}
                   </span>
                 </div>
-                <p className="mt-0.5 text-[12.5px] text-[var(--s3-muted)]">
+                {!(todayReport && todayReport.on_time) && <p className="mt-0.5 text-[12.5px] text-[var(--s3-muted)]">
                   {todayReport
                     ? todayReport.on_time
                       ? "Laporan Anda telah tercatat rapi sebelum pukul 16:30 WIB. Kerja bagus!"
@@ -233,7 +234,7 @@ export function StaffDashboard({
                     : isPastDeadline
                       ? `${summary.todayDone} dari ${summary.todayTotal} to-do tuntas. Batas 16:30 WIB sudah terlewati; laporan akan tercatat terlambat.`
                       : `${summary.todayDone} dari ${summary.todayTotal} to-do tuntas. Pastikan kirim laporan sebelum batas toleransi sore ini.`}
-                </p>
+                </p>}
               </div>
             </div>
 
@@ -317,19 +318,17 @@ export function StaffDashboard({
           />
         </motion.section>
 
-        {/* 4. Wawasan Personal (Deterministik) */}
+        {/* 4+5. Perlu perhatian (kiri) + Fokus tugas hari ini (kanan) dalam satu baris */}
+        <div className="flex flex-wrap items-stretch gap-4">
         {insights.length > 0 && (
-          <motion.section {...sectionAnim} className="flex flex-col gap-2">
+          <motion.section {...sectionAnim} aria-label="Perlu perhatian" className="s3-surface flex min-w-0 flex-1 basis-[320px] flex-col rounded-[20px] p-4 md:p-5">
+            <h2 className="pb-1 text-[15px] font-bold text-[var(--s3-text)]">Perlu perhatian ({insights.length})</h2>
+            <div className="flex flex-1 flex-col justify-center divide-y divide-[var(--s3-border)]">
             {insights.map((ins) => (
               <div
                 key={ins.id}
                 className={cn(
-                  "s3-surface flex items-center justify-between gap-3 rounded-[16px] p-3 md:p-3.5 border text-[13px]",
-                  ins.severity === "bad"
-                    ? "border-[color-mix(in_srgb,var(--s3-bad)_30%,transparent)] bg-[color-mix(in_srgb,var(--s3-bad-soft)_25%,transparent)]"
-                    : ins.severity === "warn"
-                    ? "border-[color-mix(in_srgb,var(--s3-warn)_30%,transparent)] bg-[color-mix(in_srgb,var(--s3-warn-soft)_25%,transparent)]"
-                    : "border-[var(--s3-border)] bg-[var(--s3-nested)]"
+                  "flex items-center justify-between gap-3 py-2.5 text-[13px]"
                 )}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -362,20 +361,18 @@ export function StaffDashboard({
                 )}
               </div>
             ))}
+            </div>
           </motion.section>
         )}
 
         {/* 5. Fokus Tugas Hari Ini ("What to do next") */}
-        <motion.section {...sectionAnim}>
-          <Card className="s3-surface rounded-[20px] p-4 md:p-5">
+        <motion.section {...sectionAnim} className="flex min-w-0 flex-[1.3] basis-[420px]">
+          <Card className="s3-surface w-full rounded-[20px] p-4 md:p-5">
             <CardHeader className="p-0 pb-3 flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">
                   Fokus Tugas Hari Ini ({todayTodos.length})
                 </CardTitle>
-                <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                  {summary.todayDone} selesai • {summary.todayTotal - summary.todayDone} tersisa
-                </p>
               </div>
 
               <Button variant="link" size="sm" asChild>
@@ -386,10 +383,10 @@ export function StaffDashboard({
             </CardHeader>
 
             <div className="divide-y divide-[var(--s3-border)]">
-              {todayTodos.map((todo) => (
+              {todayTodos.filter((t) => showDone || !t.done).map((todo) => (
                 <div
                   key={todo.id}
-                  className="flex items-center justify-between gap-3 py-3 text-[13px] hover:bg-[var(--s3-nested)] px-2 rounded-xl transition-colors"
+                  className="flex items-center justify-between gap-3 py-2.5 text-[13px] hover:bg-[var(--s3-nested)] px-2 rounded-xl transition-colors"
                 >
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     <span
@@ -466,6 +463,13 @@ export function StaffDashboard({
                 </div>
               ))}
 
+              {todayTodos.some((t) => t.done) && (
+                <button type="button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}
+                  className="s3-focus flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-2.5 text-left text-[13px] text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]">
+                  <span><Check className="mr-1.5 inline size-3.5 text-[var(--s3-ok)]" strokeWidth={3} />{todayTodos.filter((t) => t.done).length} selesai</span>
+                  <span className="font-semibold text-[var(--s3-action-text)]">{showDone ? "Sembunyikan" : "Lihat"}</span>
+                </button>
+              )}
               {todayTodos.length === 0 && (
                 <div className="py-3 text-center text-[13px] text-[var(--s3-muted)]">
                   Belum ada to-do terjadwal untuk hari ini.
@@ -474,20 +478,13 @@ export function StaffDashboard({
             </div>
           </Card>
         </motion.section>
+        </div>
 
         {/* 6. Progres Target KPI Pribadi (Dinamis Sesuai Beban Anggota) */}
         <motion.section {...sectionAnim}>
           <Card className="s3-surface rounded-[20px] p-4 md:p-5">
-            <CardHeader className="p-0 pb-3 flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">
-                  Progres Target KPI Periode Berjalan
-                </CardTitle>
-                <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                  Dihitung otomatis dari bobot dan target indikator yang dibebankan kepada Anda
-                </p>
-              </div>
-
+            <CardHeader className="p-0 pb-2 flex-row items-center justify-between">
+              <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">Target KPI periode ini</CardTitle>
               <Button variant="link" size="sm" asChild>
                 <Link href={previewHref("/scorecard")!}>
                   Rapor Scorecard <ExternalLink className="size-3.5 ml-1" />
@@ -495,72 +492,31 @@ export function StaffDashboard({
               </Button>
             </CardHeader>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="flex flex-col divide-y divide-[var(--s3-border)]">
               {kpiProgress.map((kpi) => (
-                <div
-                  key={kpi.indicatorId}
-                  className="rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--s3-muted)]">
-                        Bobot {kpi.weight}%
-                      </div>
-                      <h4 className="mt-0.5 text-[14px] font-bold text-[var(--s3-text)]">
-                        {kpi.name}
-                      </h4>
-                    </div>
-
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[11px] font-bold",
-                        kpi.status === "tercapai"
-                          ? "bg-[var(--s3-ok-soft)] text-[var(--s3-ok)]"
-                          : kpi.status === "kurang"
-                          ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]"
-                          : "bg-[var(--s3-soft)] text-[var(--s3-action-text)]"
-                      )}
-                    >
-                      {kpi.status === "tercapai"
-                        ? "Tercapai"
+                <div key={kpi.indicatorId} title={`Skor indikator: ${kpi.score ?? 0}${kpi.remaining > 0 ? ` · Sisa ${kpi.remaining} ${kpi.unit}` : ""}`}
+                  className="grid grid-cols-[minmax(0,1.4fr)_minmax(80px,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 text-[13px] sm:grid-cols-[minmax(0,1.4fr)_minmax(120px,1fr)_120px_76px]">
+                  <span className="min-w-0">
+                    <strong className="block truncate text-[14px] text-[var(--s3-text)]">{kpi.name}</strong>
+                    <span className="text-[11.5px] text-[var(--s3-muted)]">Bobot {kpi.weight}%</span>
+                  </span>
+                  <Progress value={kpi.progressPct} className="h-2" aria-label={`${kpi.name} ${kpi.progressPct}%`} />
+                  <span className="s3-tnum text-right">
+                    <strong className="text-[15px] text-[var(--s3-text)]">{kpi.realisasi !== null ? new Intl.NumberFormat("id-ID").format(kpi.realisasi) : "—"}</strong>
+                    <span className="text-[var(--s3-muted)]"> / {new Intl.NumberFormat("id-ID").format(kpi.target)} {kpi.unit}</span>
+                  </span>
+                  <span
+                    className={cn(
+                      "justify-self-end rounded-full px-2 py-0.5 text-[11px] font-bold max-sm:col-start-3",
+                      kpi.status === "tercapai"
+                        ? "bg-[var(--s3-ok-soft)] text-[var(--s3-ok)]"
                         : kpi.status === "kurang"
-                        ? "Kurang"
-                        : "Berjalan"}
-                    </span>
-                  </div>
-
-                  {/* Nilai numerik & perbandingan */}
-                  <div className="flex items-baseline justify-between text-[13px]">
-                    <div>
-                      <span className="s3-tnum text-[22px] font-extrabold text-[var(--s3-text)]">
-                        {kpi.realisasi !== null ? new Intl.NumberFormat("id-ID").format(kpi.realisasi) : "—"}
-                      </span>
-                      <span className="text-[var(--s3-muted)] font-semibold text-[13px] ml-1">
-                        / {new Intl.NumberFormat("id-ID").format(kpi.target)} {kpi.unit}
-                      </span>
-                    </div>
-
-                    <span className="s3-tnum text-[13px] font-bold text-[var(--s3-muted)]">
-                      {kpi.progressPct}%
-                    </span>
-                  </div>
-
-                  {/* Horizontal progress bar */}
-                  <Progress value={kpi.progressPct} className="h-2" />
-
-                  {/* Sisa target */}
-                  <div className="flex items-center justify-between text-[11.5px] text-[var(--s3-muted)] pt-1 border-t border-[var(--s3-border)]">
-                    <span>
-                      {kpi.remaining > 0 ? (
-                        <>
-                          Sisa: <strong className="text-[var(--s3-text)]">{new Intl.NumberFormat("id-ID").format(kpi.remaining)} {kpi.unit}</strong> lagi
-                        </>
-                      ) : (
-                        <span className="text-[var(--s3-ok)] font-semibold">✓ Target terpenuhi</span>
-                      )}
-                    </span>
-                    <span>Skor Indikator: {kpi.score !== null ? kpi.score : 0}</span>
-                  </div>
+                        ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]"
+                        : "bg-[var(--s3-soft)] text-[var(--s3-action-text)]"
+                    )}
+                  >
+                    {kpi.status === "tercapai" ? "Tercapai" : kpi.status === "kurang" ? "Kurang" : `${kpi.progressPct}%`}
+                  </span>
                 </div>
               ))}
 
@@ -581,9 +537,6 @@ export function StaffDashboard({
               <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">
                 Status Output & Persetujuan ({pendingOutputs.length})
               </CardTitle>
-              <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                Karya to-do output yang sedang ditinjau atau memerlukan revisi
-              </p>
             </CardHeader>
 
             <div className="divide-y divide-[var(--s3-border)]">
@@ -623,9 +576,6 @@ export function StaffDashboard({
               <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">
                 Tenggat Waktu Mendekat ({upcomingDeadlines.length})
               </CardTitle>
-              <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                Tugas yang memiliki batas penyelesaian terdekat
-              </p>
             </CardHeader>
 
             <div className="divide-y divide-[var(--s3-border)]">
@@ -669,19 +619,16 @@ export function StaffDashboard({
                   <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">
                     Riwayat Kedisiplinan Pelaporan Saya
                   </CardTitle>
-                  <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">
-                    Kepatuhan jam kirim laporan harian ({summary.onTimeReports} tepat dari {summary.expectedReports} hari kerja)
-                  </p>
                 </div>
                 <span className="rounded-full bg-[var(--s3-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--s3-action-text)]">
-                  {summary.discipline}% Disiplin
+                  {summary.discipline}% · {summary.onTimeReports}/{summary.expectedReports} tepat
                 </span>
               </div>
             </CardHeader>
 
             {/* Strip hari kerja visual sederhana */}
             <div className="pt-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1.5">
                 {workdays.map((date) => {
                   const status = days[date] || "nanti";
                   const isCurrent = date === today;
@@ -690,7 +637,7 @@ export function StaffDashboard({
                     <div
                       key={date}
                       className={cn(
-                        "flex flex-col items-center justify-center rounded-xl p-2 min-w-[52px] flex-1 text-center border transition-all",
+                        "flex flex-col items-center justify-center rounded-xl px-1 py-1.5 text-center border transition-all",
                         isCurrent && "ring-2 ring-[var(--s3-brand)]",
                         status === "tepat"
                           ? "bg-[var(--s3-ok-soft)] border-[color-mix(in_srgb,var(--s3-ok)_30%,transparent)] text-[var(--s3-ok)]"
@@ -726,7 +673,7 @@ export function StaffDashboard({
               </div>
 
               {/* Legenda warna */}
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-[11px] text-[var(--s3-muted)] pt-3 border-t border-[var(--s3-border)]">
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px] text-[var(--s3-muted)] pt-2.5 border-t border-[var(--s3-border)]">
                 <span className="flex items-center gap-1.5">
                   <span className="size-2.5 rounded-full bg-[var(--s3-ok)]" /> Tepat Waktu (&lt;16:30)
                 </span>

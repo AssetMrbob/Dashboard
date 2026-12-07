@@ -14,7 +14,7 @@ import { SpvDataProvider } from "./data-context";
 import { CircularProgress } from "./circular-progress";
 import { Sparkline } from "./sparkline";
 import { SmoothAreaChart, DonutChart } from "./charts";
-import { MetricCard, MemberCard, TeamCard, InsightPanel } from "./cards";
+import { MetricCard, MemberCard, TeamCompare, InsightPanel } from "./cards";
 import { ReportCalendar, CalendarLegend } from "./report-calendar";
 import { ReportingTimeline } from "./reporting-timeline";
 import { DisciplineComparison } from "./discipline-comparison";
@@ -92,6 +92,7 @@ function LiveOverview({
           time={data.nowTimeText} isPastDeadline={data.isPastDeadline}
           sent={activeSummary.sent} members={activeSummary.members}
           missing={activeSummary.missingToday} pending={data.pendingTodos.length}
+          onTime={activeSummary.onTimeToday} late={activeSummary.lateToday}
           onOpenReports={() => open({ kind: "reports-today" })}
           onOpenPending={() => open({ kind: "pending" })}
           actions={<>
@@ -137,7 +138,7 @@ function LiveOverview({
         />
 
         {/* 3. Lima Kartu Metrik Utama */}
-        <motion.div {...sectionAnim} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <motion.div {...sectionAnim} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard
             label="To-do hari ini"
             value={activeSummary.todayDone}
@@ -175,26 +176,7 @@ function LiveOverview({
             label="Output selesai"
             value={activeSummary.outputs}
             onOpen={() => open({ kind: "output" })}
-            indicator={
-              <CircularProgress
-                value={activeSummary.approved}
-                total={activeSummary.outputs}
-                size={40}
-                stroke={4}
-                hint={false}
-              />
-            }
-          />
-          <MetricCard
-            label="Menunggu ACC"
-            value={data.pendingTodos.length}
-            onOpen={() => open({ kind: "pending" })}
-            compactOnMobile={true}
-            indicator={
-              data.pendingTodos.length ? (
-                <span className="block size-2.5 rounded-full bg-[var(--s3-warn-fill)]" />
-              ) : undefined
-            }
+            indicator={<span className="s3-tnum rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action-text)]">{activeSummary.approved} di-ACC</span>}
           />
         </motion.div>
 
@@ -215,7 +197,7 @@ function LiveOverview({
                 xKey="day"
                 yKey="done"
                 label="To-do selesai"
-                height={230}
+                height={200}
                 xFormatter={(v) => dayLabel(String(v), { day: "numeric", month: "short" })}
                 tooltipLabel={(v) => dayLabel(String(v))}
                 onPointClick={(row) => open({ kind: "day", date: String(row.day) })}
@@ -224,53 +206,8 @@ function LiveOverview({
           </Card>
         </motion.div>
 
-        {/* 5. Cincin Laporan Hari Ini + Komposisi Output */}
+        {/* 5. Komposisi output + perbandingan tim (kartu Laporan hari ini digabung ke strip atas) */}
         <motion.div {...sectionAnim} className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Laporan hari ini</CardTitle>
-            </CardHeader>
-            <div className="flex flex-wrap items-center gap-6 p-5 pt-4">
-              <CircularProgress
-                value={activeSummary.sent}
-                total={activeSummary.members}
-                label="Laporan terkirim (tepat + terlambat)"
-                center={
-                  <span>
-                    <strong className="s3-tnum block text-[30px] leading-tight">
-                      {activeSummary.sent}/{activeSummary.members}
-                    </strong>
-                    <span className="text-[12px] text-[var(--s3-muted)]">Terkirim</span>
-                  </span>
-                }
-              />
-              <dl className="m-0 flex min-w-[150px] flex-1 flex-col gap-1 text-[14px]">
-                {[
-                  { k: "Tepat waktu", v: activeSummary.onTimeToday, cls: "" },
-                  {
-                    k: "Terlambat",
-                    v: activeSummary.lateToday,
-                    cls: activeSummary.lateToday ? "text-[var(--s3-warn)]" : "",
-                  },
-                  {
-                    k: "Belum lapor",
-                    v: activeSummary.missingToday,
-                    cls: activeSummary.missingToday ? "text-[var(--s3-bad)]" : "",
-                  },
-                ].map((r) => (
-                  <button
-                    key={r.k}
-                    type="button"
-                    onClick={() => open({ kind: "reports-today" })}
-                    className="s3-focus flex min-h-10 cursor-pointer items-center justify-between rounded-[10px] px-2 hover:bg-[var(--s3-nested)]"
-                  >
-                    <dt className="text-[var(--s3-muted)]">{r.k}</dt>
-                    <dd className={cn("s3-tnum m-0 font-bold", r.cls)}>{r.v}</dd>
-                  </button>
-                ))}
-              </dl>
-            </div>
-          </Card>
           <Card>
             <CardHeader>
               <CardTitle>Komposisi output</CardTitle>
@@ -298,22 +235,8 @@ function LiveOverview({
               </button>
             </div>
           </Card>
-        </motion.div>
-
-        {/* 6. Perbandingan Tim */}
-        <motion.div {...sectionAnim} className="grid gap-4 md:grid-cols-2">
-          {data.teamSummaries.map((ts) => (
-            <TeamCard
-              key={ts.team.id}
-              name={ts.team.name}
-              discipline={ts.summary.discipline}
-              sent={ts.summary.sent}
-              members={ts.summary.members}
-              todayDone={ts.summary.todayDone}
-              todayTotal={ts.summary.todayTotal}
-              onOpen={() => open({ kind: "team", id: ts.team.id })}
-            />
-          ))}
+          <TeamCompare teams={data.teamSummaries.map((ts) => ({ id: ts.team.id, name: ts.team.name, discipline: ts.summary.discipline, sent: ts.summary.sent, members: ts.summary.members, todayDone: ts.summary.todayDone, todayTotal: ts.summary.todayTotal }))}
+            onOpen={(id) => open({ kind: "team", id })} />
         </motion.div>
 
         {/* 7. Kartu Anggota */}
@@ -397,7 +320,7 @@ function LiveOverview({
             </CardHeader>
             <ol className="m-0 list-none px-5 pb-3 pt-2">
               {data.activity.length > 0 ? (
-                data.activity.slice(0, 6).map((a, i) => {
+                data.activity.slice(0, 7).map((a, i) => {
                   const m = data.members.find((x) => x.id === a.user_id);
                   const name = m?.nickname ?? "Anggota";
                   return (
