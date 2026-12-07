@@ -10,6 +10,8 @@ import { notificationCategory,notificationV3Href,type NotificationCategory } fro
 import { formatTime,formatLongDate } from "@/lib/date";
 import type { Notification,Role } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
+import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
 import { Popover,PopoverTrigger,PopoverContent } from "@/components/ui/popover";
 const CATEGORIES:NotificationCategory[]=["QC","To-do","Laporan","Request","Konten","Booking","KPI","Lainnya"];
 const columns="id,kind,title,body,link,read_at,created_at";
@@ -20,6 +22,7 @@ const actionLabel:Record<NotificationCategory,string>={QC:"Lihat QC","To-do":"Li
 const CHANGED="mrbob:notifications-changed";
 function useNotifications(limit:number,tab:InboxTab="inbox"){
   const [items,setItems]=useState<InboxItem[]>([]);
+  const [meta,setMeta]=useState<Record<string,{sender:Sender|null;type:string|null}>>({});
   const [archiveAvailable,setArchiveAvailable]=useState(false);
   const [unread,setUnread]=useState<number|null>(null);
   const [loading,setLoading]=useState(true);
@@ -53,7 +56,8 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
         if(legacy.error||legacyCount.error)throw new Error("query");
         rows=tab==="archived"?[]:legacy.data??[];total=legacyCount.count??0;
       }else if(list.error||count.error)throw new Error("query");
-      if(active.current&&request===seq.current){setItems(rows);setUnread(total);setArchiveAvailable(archive);setError("");}
+      const senders=await loadSenders(db,rows);
+      if(active.current&&request===seq.current){setMeta(senders);setItems(rows);setUnread(total);setArchiveAvailable(archive);setError("");}
     }catch{if(active.current&&request===seq.current){setError("Notifikasi belum dapat dimuat. Coba muat ulang.");setUnread(null);setItems([]);}}
     finally{if(active.current&&request===seq.current)setLoading(false);}
   },[limit,tab]);
@@ -107,21 +111,28 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
     }catch{if(active.current)setError("Gagal memperbarui arsip. Coba lagi.");}
     finally{busy.current=false;if(active.current){setSaving(false);if(ok){await refresh();window.dispatchEvent(new Event(CHANGED));}}}
   }
-  return {items,unread,loading,error,saving,refresh,mark,remove,archive,archiveAvailable};
+  return {items,meta,unread,loading,error,saving,refresh,mark,remove,archive,archiveAvailable};
 }
-function NotificationList({items,role,theme,mark,remove,archive,archiveAvailable,onNavigate,saving}:{items:InboxItem[];role:Role;theme:"light"|"dark";mark:(id:string)=>Promise<boolean>;remove:(id:string)=>Promise<void>;archive:(id:string,restore?:boolean)=>Promise<void>;archiveAvailable:boolean;onNavigate?:()=>void;saving:boolean}){
+function NotificationList({items,meta={},role,theme,mark,remove,archive,archiveAvailable,onNavigate,saving}:{items:InboxItem[];meta?:Record<string,{sender:Sender|null;type:string|null}>;role:Role;theme:"light"|"dark";mark:(id:string)=>Promise<boolean>;remove:(id:string)=>Promise<void>;archive:(id:string,restore?:boolean)=>Promise<void>;archiveAvailable:boolean;onNavigate?:()=>void;saving:boolean}){
   const router=useRouter();
   return <ul className="space-y-2 p-3">{items.map(n=>{
     const href=notificationV3Href(n.link,role,theme);
     const category=notificationCategory(n),Icon=categoryIcon[category];
     const unread=!n.read_at&&!n.archived_at;
+    const info=meta[n.id];const sender=info?.sender??null;
+    const message=sender?senderMessage(n,info?.type??null):null;
+    const extra=extraBody(n.body??"",sender);
     return <li key={n.id} className={`rounded-xl border p-3 ${unread?"border-[var(--s3-brand-border)] bg-[var(--s3-soft)]":"border-[var(--s3-border)] bg-[var(--s3-card)]"}`}>
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--s3-nested)] text-[var(--s3-action-text)]"><Icon className="size-4" aria-hidden/></span>
+        {sender?<Avatar name={sender.name} src={sender.avatar} size={40}/>:<span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--s3-nested)] text-[var(--s3-action-text)]"><Icon className="size-4" aria-hidden/></span>}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]"><span className="font-semibold text-[var(--s3-action-text)]">{category}</span>{unread&&<span className="size-1.5 rounded-full bg-[var(--s3-brand)]" aria-label="Belum dibaca"/>}<time dateTime={n.created_at} className="ml-auto text-[var(--s3-muted)]">{formatLongDate(n.created_at)} · {formatTime(n.created_at)}</time></div>
-          <p className="mt-1 break-words text-[13px] font-semibold leading-5">{n.title}</p>
-          {n.body&&<p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-5 text-[var(--s3-muted)]">{n.body}</p>}
+          <div className="flex items-baseline gap-2">
+            <strong className="min-w-0 truncate text-[14px] leading-5">{sender?.name??"Creative Dashboard"}</strong>
+            {unread&&<span className="size-2 shrink-0 self-center rounded-full bg-[var(--s3-brand)]" aria-label="Belum dibaca"/>}
+            <time dateTime={n.created_at} title={formatLongDate(n.created_at)} className={`ml-auto shrink-0 text-[11px] ${unread?"font-semibold text-[var(--s3-action-text)]":"text-[var(--s3-muted)]"}`}>{formatTime(n.created_at)}</time>
+          </div>
+          <p className="mt-0.5 break-words text-[13px] leading-5">{message&&sender?<><span className="font-semibold">{sender.name}</span> {message}</>:n.title}</p>
+          {extra&&<p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-[12px] leading-5 text-[var(--s3-muted)]">{extra}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {href&&<Button type="button" size="sm" variant="secondary" disabled={saving} className="h-8 gap-1 px-2 text-xs" onClick={async()=>{if(!n.read_at&&!(await mark(n.id)))return;onNavigate?.();router.push(href);}}>{actionLabel[category]}<ChevronRight className="size-3.5" aria-hidden/></Button>}
             <div className="ml-auto flex items-center gap-1">
@@ -151,7 +162,7 @@ export function V3NotificationBell({role,theme}:{role:Role;theme:"light"|"dark"}
         </div>
       </div>
       {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
-      <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
+      <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} meta={n.meta} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
       <Link href={"/preview-dashboard/notifications-v3"+(theme==="dark"?"?tema=gelap":"")} onClick={()=>setOpen(false)} className="block border-t border-[var(--s3-border)] p-3 text-center text-xs font-semibold text-[var(--s3-action-text)]">Lihat semua notifikasi</Link>
     </PopoverContent>
   </Popover>;
@@ -172,6 +183,6 @@ export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark
     </div>
     {!n.archiveAvailable&&!n.loading&&<p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">Arsip belum aktif pada database ini.</p>}
     {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
-    {filtered.length?<NotificationList items={filtered} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}
+    {filtered.length?<NotificationList items={filtered} meta={n.meta} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}
   </section>;
 }
