@@ -29,7 +29,7 @@ export function NotionSelect({ label, value, options, onChange, onCreate, create
   const create = () => { if (!onCreate) return; onCreate(q.trim()); setOpen(false); };
   return <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setQ(""); }}>
     <PopoverTrigger asChild>
-      <button type="button" disabled={disabled} aria-label={label} className="flex min-h-8 w-full min-w-0 items-center rounded-[4px] px-1.5 py-1 text-left text-[14px] hover:bg-[var(--s3-nested)] disabled:cursor-default disabled:hover:bg-transparent">
+      <button type="button" disabled={disabled} aria-label={label} className="flex min-h-8 w-full min-w-0 items-center rounded-[4px] px-1.5 py-1 text-left text-[14px] !outline-none hover:bg-[var(--s3-nested)] disabled:cursor-default disabled:hover:bg-transparent">
         {current ? <NTag tone={current.tone}>{current.label}</NTag> : <span className="text-[var(--s3-muted)]">Empty</span>}
       </button>
     </PopoverTrigger>
@@ -83,7 +83,7 @@ export function NotionDate({ label, value, onChange, disabled }: { label: string
   const commitTime = () => { if (tText !== null) { const p = tText.trim() === "" ? "" : parseTime(tText); if (d && p !== null) onChange(`${d}T${p || "00:00"}`); setTText(null); } };
   return <Popover onOpenChange={() => { setDText(null); setTText(null); }}>
     <PopoverTrigger asChild>
-      <button type="button" disabled={disabled} aria-label={label} className="flex min-h-8 w-full min-w-0 items-center rounded-[4px] px-1.5 py-1 text-left text-[14px] hover:bg-[var(--s3-nested)] disabled:cursor-default disabled:hover:bg-transparent">
+      <button type="button" disabled={disabled} aria-label={label} className="flex min-h-8 w-full min-w-0 items-center rounded-[4px] px-1.5 py-1 text-left text-[14px] !outline-none hover:bg-[var(--s3-nested)] disabled:cursor-default disabled:hover:bg-transparent">
         {d ? <span>{longDate(d)}{time ? ` ${time12(time)}` : ""}</span> : <span className="text-[var(--s3-muted)]">Empty</span>}
       </button></PopoverTrigger>
     <PopoverContent align="start" sideOffset={-32} className="w-[300px] !backdrop-blur-none p-2">
