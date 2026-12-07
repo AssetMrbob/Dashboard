@@ -17,7 +17,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Input } from "@/components/ui/input";
 import { PLATFORM_LABEL, SCRIPT_LABEL, type ContentItem } from "@/lib/content";
 import type { Profile } from "@/lib/types";
-import { TEMPLATES } from "@/app/(app)/naskah/naskah-dashboard";
+import { TEMPLATES } from "@/app/preview-dashboard/scripts-v3/naskah-dashboard";
 
 const categories = ["semua", "instagram", "tiktok", "youtube", "iklan", "request"] as const;
 type LocalSeed = { id: string; title: string; platform: string; blocks: unknown[]; template: string };

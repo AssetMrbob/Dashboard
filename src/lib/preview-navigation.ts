@@ -27,6 +27,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
     "/performa-clean?platform=instagram":"social-v3?platform=instagram",
     "/performa-clean?platform=tiktok":"social-v3?platform=tiktok",
     "/preview-dashboard/trend-radar":"trend-radar",
+    "/performa/creative":"creative-v3", "/performa/youtube":"youtube-v3",
   };
   const target=paths[href];if(!target)return null;
   const [path,query]=target.split("?");
@@ -43,4 +44,37 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
   if(ctx.theme==="dark")params.set("tema","gelap");else if(operational)params.set("tema","terang");
   const q=params.toString();
   return "/preview-dashboard/"+path+(q?"?"+q:"");
+}
+
+const KLASIK_LANGSUNG = new Set([
+  "/todo", "/laporan", "/laporan-harian", "/target-kpi", "/scorecard", "/validasi", "/anggota", "/leaderboard",
+  "/panduan", "/pengaturan", "/request", "/qc", "/booking", "/kalender", "/naskah", "/target-mingguan",
+  "/performa/creative", "/performa/youtube",
+]);
+const KLASIK_LAIN = /^\/(performa|performa-clean|scorecard|uji-dashboard|uji-dashboard-preview|uji-login|uji-login-fullscreen)(\/|$)/;
+
+/**
+ * Tampilan klasik sudah dihapus (7 Des 2026). Alamat lama (bookmark, push, link lama)
+ * dialihkan ke halaman V3 yang setara. null = bukan alamat klasik.
+ */
+export function classicToV3(pathname: string, search: URLSearchParams, role: Role): string | null {
+  const theme: "light" | "dark" = search.get("tema") === "gelap" ? "dark" : "light";
+  const ctx: PreviewNavigationContext = { role, pathname, mode: null, fixture: false, theme };
+  const home = () => previewRoleHome(role) + (theme === "dark" ? "&tema=gelap" : "");
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (path === "/") return home();
+  if (KLASIK_LANGSUNG.has(path)) return resolvePreviewNavigation(path, ctx) ?? home();
+  const detail = path.match(/^\/(naskah|target-mingguan)\/([^/]+)$/);
+  if (detail) {
+    const id = encodeURIComponent(decodeURIComponent(detail[2]));
+    return `/preview-dashboard/${detail[1] === "naskah" ? "scripts-v3" : "weekly-target-v3"}/${id}`;
+  }
+  if (/^\/kalender\/[^/]+$/.test(path)) return resolvePreviewNavigation("/kalender", ctx) ?? home();
+  const sosmed = path.match(/^\/performa(?:-clean)?(?:\/(instagram|tiktok))?(?:\/.*)?$/);
+  if (sosmed && !path.startsWith("/performa/creative") && !path.startsWith("/performa/youtube")) {
+    const platform = sosmed[1] ?? (search.get("platform") === "tiktok" ? "tiktok" : "instagram");
+    return resolvePreviewNavigation(`/performa-clean?platform=${platform}`, ctx) ?? home();
+  }
+  if (KLASIK_LAIN.test(path)) return home();
+  return null;
 }

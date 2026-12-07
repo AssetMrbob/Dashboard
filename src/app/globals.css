@@ -350,7 +350,7 @@ dialog.app-dialog::backdrop { background: rgb(0 0 0 / .4); }
   --c-pink: #a3175a;
   --c-abu: #6b788f;
 }
-.dark .performa {
+.dark:not([data-spv3="light"]) .performa, [data-spv3="dark"] .performa {
   --sunken: #151920;
   --border: #323946;
   --border-control: #717b8c;

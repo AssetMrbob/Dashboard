@@ -5,7 +5,7 @@ import {todayWib} from "@/lib/date";
 import {cekError} from "@/lib/query-error";
 import type {Profile,Project} from "@/lib/types";
 import {AppShell} from "@/components/spv3/app-shell";
-import {ProjectPage} from "@/app/(app)/target-mingguan/[id]/project-page";
+import {ProjectPage} from "@/app/preview-dashboard/weekly-target-v3/[id]/project-page";
 import "@/components/spv3/theme.css";
 export const metadata={title:"Project"};
 export default async function Page({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{tema?:string;mode?:string}>}){

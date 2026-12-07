@@ -13,7 +13,7 @@ import {
 import { Dialog } from "@/components/dialog";
 import { formatDate, todayWib } from "@/lib/date";
 import type { Todo } from "@/lib/types";
-import { getArchiveMonthTodosAction } from "@/app/(app)/todo/actions";
+import { getArchiveMonthTodosAction } from "@/lib/todo-actions";
 
 type Props = {
   open: boolean;

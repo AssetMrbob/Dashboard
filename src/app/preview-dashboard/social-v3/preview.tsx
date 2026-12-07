@@ -69,7 +69,7 @@ import {
 import { rentangKonten } from "@/lib/periode-konten";
 import type { PostInfo } from "@/lib/social-posts";
 import { videoRetention } from "@/lib/video-retention";
-import type { InboxItem } from "@/app/(app)/performa-clean/page.tsx";
+import type { InboxItem } from "@/components/performa-clean/types";
 import { BatangBaris, Donat, GrafikWaktu, angka, ringkas, type Seri } from "./charts";
 import {
   CapaianPic,
