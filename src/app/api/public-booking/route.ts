@@ -6,12 +6,13 @@ import { clientIp, createLimiter } from "@/lib/rate-limit";
 import { originDitolak } from "@/lib/origin";
 
 const limiter = createLimiter({ max: 120, windowMs: 15 * 60 * 1000 });
-const code = z.string().regex(/^\d{4}$/);
+/** Kode akses fungsi database dipegang server (bukan pengunjung). Bisa diganti lewat env PUBLIC_BOOKING_CODE. */
+const serverCode = () => process.env.PUBLIC_BOOKING_CODE ?? "0808";
 const unit = z.string().refine((value) => BOOKING_UNITS.some((item) => item.id === value));
 const input = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("list"), code, from: z.iso.date(), to: z.iso.date() }),
+  z.object({ action: z.literal("list"), from: z.iso.date(), to: z.iso.date() }),
   z.object({
-    action: z.literal("create"), code,
+    action: z.literal("create"),
     name: z.string().trim().min(2).max(80),
     location: z.string().trim().min(1).max(120),
     purpose: z.string().trim().min(1).max(75),
@@ -37,19 +38,19 @@ export async function POST(request: NextRequest) {
   });
   if (parsed.data.action === "list") {
     const { data, error } = await db.rpc("list_public_take_bookings", {
-      p_code: parsed.data.code, p_from: parsed.data.from, p_to: parsed.data.to,
+      p_code: serverCode(), p_from: parsed.data.from, p_to: parsed.data.to,
     });
-    if (error) return NextResponse.json({ error: error.code === "42501" ? "Kode akses salah." : "Jadwal belum dapat dimuat." }, { status: error.code === "42501" ? 403 : 500 });
+    if (error) return NextResponse.json({ error: "Jadwal belum dapat dimuat." }, { status: 500 });
     return NextResponse.json({ items: data ?? [] });
   }
   const value = parsed.data;
   const { data, error } = await db.rpc("create_public_take_booking", {
-    p_code: value.code, p_name: value.name, p_location: value.location,
+    p_code: serverCode(), p_name: value.name, p_location: value.location,
     p_purpose: value.purpose, p_start: value.start, p_end: value.end, p_units: value.units,
   });
   if (error) {
     const conflict = error.code === "23P01";
-    return NextResponse.json({ error: error.code === "42501" ? "Kode akses salah." : conflict ? "Alat sudah dibooking pada jam tersebut." : "Booking belum tersimpan. Periksa tanggal, jam, dan alat." }, { status: error.code === "42501" ? 403 : conflict ? 409 : 400 });
+    return NextResponse.json({ error: conflict ? "Alat sudah dibooking pada jam tersebut." : "Booking belum tersimpan. Periksa tanggal, jam, dan alat." }, { status: conflict ? 409 : 400 });
   }
   return NextResponse.json({ ok: true, id: data }, { status: 201 });
 }
