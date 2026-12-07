@@ -70,7 +70,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
   const router = useRouter();
   const known = useRef(new Set<string>());
   const seeded = useRef(false);
-  const since = useRef(Date.now());
+  const since = useRef(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const handle = useCallback(async (rows: Row[]) => {
@@ -94,6 +94,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
 
   useEffect(() => {
     installAudioUnlock();
+    since.current = Date.now();
     let alive = true;
     const db = createClient();
     let channel: ReturnType<typeof db.channel> | null = null;
