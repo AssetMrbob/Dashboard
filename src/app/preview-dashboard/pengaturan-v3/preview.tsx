@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { createClient } from "@/lib/supabase/client";
 import { uploadAvatar } from "@/lib/upload";
+import { AvatarCropper } from "@/components/spv3/avatar-cropper";
 import { pesanError } from "@/lib/errors";
 import { validNewPassword } from "@/lib/account-operational";
 import Link from "next/link";
@@ -93,19 +94,31 @@ export function SettingsPreview({ account,userId,operational=false }: { account:
   const uploadBusy=useRef(false);
   const [uploading,setUploading]=useState(false);
   const [avatarNotice,setAvatarNotice]=useState("");
-  async function onAvatar(e:React.ChangeEvent<HTMLInputElement>){
+  const [pendingFile,setPendingFile]=useState<File|null>(null);
+  const [avatarSrc,setAvatarSrc]=useState(account.avatar);
+  function onAvatar(e:React.ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];e.target.value="";
     if(!operational||!file||uploadBusy.current)return;
-    if(!await askConfirm("Ganti foto profil akun aktual?"))return;
+    if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)){setAvatarNotice("Hanya gambar JPG, PNG, WebP, atau GIF.");return;}
+    setAvatarNotice("");setPendingFile(file);
+  }
+  /** Foto hasil crop diunggah ke storage lalu disimpan di profiles.avatar_url (set_my_avatar). */
+  async function saveCropped(blob:Blob){
+    if(uploadBusy.current)return;
     uploadBusy.current=true;setUploading(true);setAvatarNotice("");
     try{
       const db=createClient();const {data,error}=await db.auth.getUser();
       if(error||data.user?.id!==userId)throw new Error("Sesi akun berubah. Muat ulang halaman.");
-      const url=await uploadAvatar(file,userId);
+      const url=await uploadAvatar(new File([blob],"avatar.webp",{type:"image/webp"}),userId);
       const result=await db.rpc("set_my_avatar",{url});
       if(result.error)throw result.error;
-      setAvatarNotice("Foto profil berhasil diperbarui.");router.refresh();
-    }catch(err){setAvatarNotice("Foto profil belum dapat dikonfirmasi diperbarui. "+pesanError(err,"avatar"));}
+      // Pastikan benar-benar tersimpan di database, bukan hanya tampil di browser.
+      const check=await db.from("profiles").select("avatar_url").eq("id",userId).single();
+      if(check.error||check.data?.avatar_url!==url)throw new Error("Foto belum tersimpan di database.");
+      setAvatarSrc(url);setPendingFile(null);
+      window.dispatchEvent(new Event("mrbob:profile-changed"));
+      setAvatarNotice("Foto profil tersimpan.");router.refresh();
+    }catch(err){setAvatarNotice("Foto profil belum tersimpan. "+pesanError(err,"avatar"));}
     finally{uploadBusy.current=false;setUploading(false);}
   }
   return <div className="mx-auto w-full max-w-[640px] min-w-0 space-y-3 pb-3">
@@ -114,13 +127,13 @@ export function SettingsPreview({ account,userId,operational=false }: { account:
         <section className="s3-surface min-w-0 space-y-3 p-3 sm:p-4">
           <h2 className="text-[16px] font-semibold">Profil pengguna</h2>
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={account.nickname} src={account.avatar} size={56}/>
+            <Avatar name={account.nickname} src={avatarSrc} size={56}/>
             <div className="min-w-0 flex-1 space-y-0.5"><h3 className="break-words text-[15px] font-semibold">{account.name || account.nickname}</h3><p className="break-words text-[12px] text-[var(--s3-muted)]">{account.job || "Anggota Tim"}</p><p className="break-all text-[12px] text-[var(--s3-muted)]">{account.email}</p></div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={onAvatar}/>
             <Button type="button" variant="secondary" size="sm" disabled={!operational||uploading} onClick={()=>fileRef.current?.click()}><Camera className="size-4"/>{uploading?"Mengunggah…":"Ganti foto profil"}</Button>
-            <span className="text-[11px] text-[var(--s3-muted)]">{operational?"JPG, PNG, WebP atau GIF. Maksimal 2 MB setelah diproses.":"Tersedia di pengaturan akun aktif."}</span>{avatarNotice&&<p role="status" className="w-full text-xs">{avatarNotice}</p>}
+            <AvatarCropper file={pendingFile} busy={uploading} onCancel={()=>setPendingFile(null)} onDone={b=>void saveCropped(b)}/>{avatarNotice&&<p role="status" className="w-full text-xs">{avatarNotice}</p>}
           </div>
           <div className="space-y-2 border-t border-[var(--s3-border)] pt-3 text-[13px]">
             { [{label:"Tim",value:account.team},{label:"Role",value:account.role}].map(r=><div key={r.label} className="flex flex-wrap items-baseline justify-between gap-2"><span className="text-[var(--s3-muted)]">{r.label}</span><span className="break-words font-medium">{r.value}</span></div>) }

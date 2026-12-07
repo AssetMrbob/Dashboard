@@ -35,21 +35,23 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   const [storedResults, setStoredResults] = React.useState<StoredSearchResult[]>([]);
   const [searching, setSearching] = React.useState(false);
   const [searchError, setSearchError] = React.useState("");
-  const [resolvedProfile, setResolvedProfile] = React.useState(profile);
-  const displayProfile = profile.name === "Profil" ? resolvedProfile : profile;
+  const [resolvedProfile, setResolvedProfile] = React.useState<{ name: string; avatar: string | null } | null>(null);
+  // Foto & nama selalu dibaca dari database (profiles), dan dimuat ulang setelah foto profil diganti.
+  const displayProfile = resolvedProfile ?? profile;
   const router = useRouter();
   const searchParams = useSearchParams();
   React.useEffect(() => {
-    if (profile.name !== "Profil") return;
     let active = true;
     const db = createClient();
-    void db.auth.getUser().then(async ({ data: { user } }) => {
+    const load = () => void db.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       const { data } = await db.from("profiles").select("nickname,avatar_url").eq("id", user.id).maybeSingle();
       if (active && data) setResolvedProfile({ name: data.nickname, avatar: data.avatar_url });
     });
-    return () => { active = false; };
-  }, [profile.name]);
+    load();
+    window.addEventListener("mrbob:profile-changed", load);
+    return () => { active = false; window.removeEventListener("mrbob:profile-changed", load); };
+  }, []);
   const nav = React.useMemo(() => {
     const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, true);
     return [...mainItems, ...moreItems];
