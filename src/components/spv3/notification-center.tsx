@@ -12,6 +12,8 @@ import type { Notification,Role } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
+import { NotificationWatcher, NotificationSoundSettings, useSoundPrefs } from "./notification-sound";
+import { Settings2, Volume2, VolumeX } from "lucide-react";
 import { Popover,PopoverTrigger,PopoverContent } from "@/components/ui/popover";
 const CATEGORIES:NotificationCategory[]=["QC","To-do","Laporan","Request","Konten","Booking","KPI","Lainnya"];
 const columns="id,kind,title,body,link,read_at,created_at";
@@ -150,22 +152,25 @@ function Empty({loading,error}:{loading:boolean;error:string}){
   return <p className="p-5 text-center text-xs text-[var(--s3-muted)]">{loading?"Memuat notifikasi…":error?"": "Tidak ada notifikasi pada pilihan ini."}</p>;
 }
 export function V3NotificationBell({role,theme}:{role:Role;theme:"light"|"dark"}){
-  const n=useNotifications(20);const [open,setOpen]=useState(false);
-  return <Popover open={open} onOpenChange={v=>{setOpen(v);if(v)void n.refresh();}}>
+  const n=useNotifications(20);const [open,setOpen]=useState(false);const [showSettings,setShowSettings]=useState(false);
+  const [sound]=useSoundPrefs();
+  return <><NotificationWatcher role={role} theme={theme}/><Popover open={open} onOpenChange={v=>{setOpen(v);if(v)void n.refresh();}}>
     <PopoverTrigger asChild><button className="s3-focus relative grid size-10 place-items-center rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)]" aria-label={n.unread===null?"Notifikasi":`Notifikasi, ${n.unread} belum dibaca`}><Bell className="size-5"/>{!!n.unread&&<span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--s3-bad)] px-1 text-center text-[10px] font-bold text-white">{n.unread>99?"99+":n.unread}</span>}</button></PopoverTrigger>
     <PopoverContent align="end" className="w-[min(390px,92vw)] rounded-2xl border-[var(--s3-border)] bg-[var(--s3-card)] p-0 text-[var(--s3-text)] shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--s3-border)] p-3">
         <div className="shrink-0"><h2 className="text-sm font-bold">Notifikasi</h2><p className="text-xs text-[var(--s3-muted)]">{n.unread===null?"—":n.unread} belum dibaca</p></div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          <Button size="sm" variant="ghost" className="px-2" aria-label="Pengaturan suara notifikasi" aria-expanded={showSettings} onClick={()=>setShowSettings(v=>!v)}>{sound.enabled?<Volume2 className="size-4"/>:<VolumeX className="size-4"/>}</Button>
           <Button size="sm" variant="ghost" className="gap-1 px-2 text-xs" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-3.5"/>Tandai semua</Button>
           <Button size="sm" variant="ghost" className="gap-1 px-2 text-xs text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-3.5"/>Hapus semua</Button>
         </div>
       </div>
+      {showSettings&&<div className="border-b border-[var(--s3-border)] bg-[var(--s3-nested)] p-3"><NotificationSoundSettings/></div>}
       {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
       <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} meta={n.meta} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
       <Link href={"/preview-dashboard/notifications-v3"+(theme==="dark"?"?tema=gelap":"")} onClick={()=>setOpen(false)} className="block border-t border-[var(--s3-border)] p-3 text-center text-xs font-semibold text-[var(--s3-action-text)]">Lihat semua notifikasi</Link>
     </PopoverContent>
-  </Popover>;
+  </Popover></>;
 }
 export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark"}){
   const [tab,setTab]=useState<InboxTab>("inbox");
@@ -181,6 +186,7 @@ export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark
       <label className="text-xs font-medium">Kategori <span className="ml-2 inline-block w-40 align-middle"><SelectField value={category} onChange={setCategory} options={[{value:"all",label:"Semua"},...CATEGORIES.map(x=>({value:x,label:x}))]}/></span></label>
       <div className="ml-auto flex flex-wrap items-center gap-2"><Button variant="secondary" size="sm" disabled={n.saving} onClick={()=>void n.refresh()}><RefreshCw className="size-4"/>Muat ulang</Button><Button variant="secondary" size="sm" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button><Button size="sm" variant="ghost" className="text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua</Button></div>
     </div>
+    <details className="group border-b border-[var(--s3-border)]"><summary className="s3-focus flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-xs font-semibold [&::-webkit-details-marker]:hidden"><Settings2 className="size-4"/>Pengaturan suara</summary><div className="max-w-md px-4 pb-4"><NotificationSoundSettings/></div></details>
     {!n.archiveAvailable&&!n.loading&&<p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">Arsip belum aktif pada database ini.</p>}
     {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
     {filtered.length?<NotificationList items={filtered} meta={n.meta} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}

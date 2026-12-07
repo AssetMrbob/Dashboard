@@ -1,0 +1,137 @@
+import { notificationCategory } from "@/lib/notifications-v3";
+
+/** Preferensi suara notifikasi per pengguna. */
+export type ToneId = "lembut" | "tetes" | "denting";
+export type SoundPrefs = { enabled: boolean; volume: number; tone: ToneId; importantOnly: boolean };
+export const DEFAULT_PREFS: SoundPrefs = { enabled: true, volume: 0.6, tone: "lembut", importantOnly: false };
+export const TONES: { id: ToneId; label: string }[] = [
+  { id: "lembut", label: "Lembut" },
+  { id: "tetes", label: "Tetes" },
+  { id: "denting", label: "Denting" },
+];
+
+type Note = { freq: number; at: number; dur: number; type: OscillatorType; gain: number };
+/** Nada pendek (0,5–0,9 dtk), volume rendah, attack/decay halus supaya tidak mengagetkan. */
+export const TONE_NOTES: Record<ToneId, Note[]> = {
+  lembut: [
+    { freq: 659.25, at: 0, dur: 0.32, type: "sine", gain: 0.5 },
+    { freq: 987.77, at: 0.14, dur: 0.46, type: "sine", gain: 0.4 },
+  ],
+  tetes: [{ freq: 880, at: 0, dur: 0.5, type: "sine", gain: 0.55 }],
+  denting: [
+    { freq: 1318.5, at: 0, dur: 0.75, type: "triangle", gain: 0.3 },
+    { freq: 1975.5, at: 0.02, dur: 0.6, type: "sine", gain: 0.12 },
+  ],
+};
+export function toneDuration(tone: ToneId): number {
+  return Math.max(...TONE_NOTES[tone].map((n) => n.at + n.dur));
+}
+
+export function clampVolume(v: unknown): number {
+  const n = typeof v === "number" && Number.isFinite(v) ? v : DEFAULT_PREFS.volume;
+  return Math.min(1, Math.max(0, Math.round(n * 100) / 100));
+}
+
+/** Rapikan data dari penyimpanan (database/perangkat); nilai rusak kembali ke default. */
+export function normalizePrefs(raw: unknown): SoundPrefs {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const tone = TONES.some((t) => t.id === r.tone) ? (r.tone as ToneId) : DEFAULT_PREFS.tone;
+  return {
+    enabled: typeof r.enabled === "boolean" ? r.enabled : DEFAULT_PREFS.enabled,
+    volume: clampVolume(r.volume),
+    tone,
+    importantOnly: typeof r.importantOnly === "boolean" ? r.importantOnly : DEFAULT_PREFS.importantOnly,
+  };
+}
+
+/** Notifikasi penting: QC, ACC to-do, pengingat laporan, request. Booking/konten/KPI/lainnya tidak. */
+export function isImportant(n: { kind: string; link: string | null }): boolean {
+  const c = notificationCategory(n);
+  return c === "QC" || c === "To-do" || c === "Laporan" || c === "Request";
+}
+
+export function shouldPlay(prefs: SoundPrefs, n: { kind: string; link: string | null }): boolean {
+  if (!prefs.enabled || prefs.volume <= 0) return false;
+  return prefs.importantOnly ? isImportant(n) : true;
+}
+
+type Row = { id: string; created_at: string };
+/**
+ * Notifikasi yang benar-benar baru: belum pernah terlihat di sesi ini DAN dibuat setelah
+ * halaman mulai memantau (minus toleransi jam). Notifikasi lama, hasil refresh, atau
+ * reconnect tidak dianggap baru.
+ */
+export function findNew(rows: Row[], known: Set<string>, since: number, skewMs = 120_000): Row[] {
+  return rows.filter((r) => !known.has(r.id) && Date.parse(r.created_at) >= since - skewMs);
+}
+
+/** Penyimpanan klaim lintas tab (localStorage). Disuntikkan agar bisa diuji. */
+export type ClaimStore = { get(key: string): string | null; set(key: string, value: string): void };
+const CLAIM_KEY = "mrbob:notif-sounded";
+const CLAIM_MAX = 200;
+
+/**
+ * Satu notifikasi hanya berbunyi sekali di seluruh tab: tab pertama yang mencatat id-nya
+ * menang. Panggil di dalam kunci (navigator.locks) supaya baca-tulis tidak balapan.
+ */
+export function claimOnce(store: ClaimStore, id: string): boolean {
+  let list: string[] = [];
+  try { const v = JSON.parse(store.get(CLAIM_KEY) ?? "[]"); if (Array.isArray(v)) list = v.filter((x) => typeof x === "string"); } catch { list = []; }
+  if (list.includes(id)) return false;
+  list.push(id);
+  store.set(CLAIM_KEY, JSON.stringify(list.slice(-CLAIM_MAX)));
+  return true;
+}
+
+const PREFS_KEY = (uid: string) => `mrbob:notif-sound:${uid}`;
+export function loadLocalPrefs(store: ClaimStore, uid: string): SoundPrefs | null {
+  try { const v = store.get(PREFS_KEY(uid)); return v ? normalizePrefs(JSON.parse(v)) : null; } catch { return null; }
+}
+export function saveLocalPrefs(store: ClaimStore, uid: string, prefs: SoundPrefs) {
+  try { store.set(PREFS_KEY(uid), JSON.stringify(prefs)); } catch { /* penyimpanan penuh/terblokir */ }
+}
+
+/* ---------------- Audio (browser) ---------------- */
+let ctx: AudioContext | null = null;
+let unlockInstalled = false;
+
+/** Browser memblokir audio sebelum ada interaksi: buka kunci AudioContext pada klik/tombol pertama. */
+export function installAudioUnlock() {
+  if (unlockInstalled || typeof window === "undefined") return;
+  unlockInstalled = true;
+  const unlock = () => {
+    try {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      ctx ??= new AC();
+      if (ctx.state === "suspended") void ctx.resume();
+    } catch { /* abaikan */ }
+  };
+  for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, unlock, { passive: true });
+}
+
+export function audioReady(): boolean {
+  return !!ctx && ctx.state === "running";
+}
+
+/** Putar nada. false = belum diizinkan browser (butuh klik di halaman dulu). */
+export function playTone(tone: ToneId, volume: number): boolean {
+  if (!ctx || ctx.state !== "running" || volume <= 0) return false;
+  const t0 = ctx.currentTime + 0.01;
+  const master = ctx.createGain();
+  master.gain.value = clampVolume(volume) * 0.6;
+  master.connect(ctx.destination);
+  for (const n of TONE_NOTES[tone]) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = n.type;
+    osc.frequency.value = n.freq;
+    g.gain.setValueAtTime(0.0001, t0 + n.at);
+    g.gain.exponentialRampToValueAtTime(n.gain, t0 + n.at + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.at + n.dur);
+    osc.connect(g).connect(master);
+    osc.start(t0 + n.at);
+    osc.stop(t0 + n.at + n.dur + 0.05);
+  }
+  return true;
+}
