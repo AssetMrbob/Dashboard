@@ -209,37 +209,36 @@ export function NotificationSoundSettings() {
 
 /**
  * Ajakan saat website dibuka: minta izin pemberitahuan sistem dan buka kunci suara
- * (browser hanya mengizinkan suara setelah ada klik). Muncul lagi tiap sesi sampai diizinkan.
+ * (browser hanya mengizinkan suara setelah ada klik). Pop-up di tengah, wajib diklik (tanpa "Nanti").
+ * Bila izin ditolak di browser, pop-up tetap hilang setelah klik karena suara sudah aktif.
  */
 export function NotificationPrompt() {
   const [perm, setPerm] = useState<OsPermission>("unsupported");
   const [audioOk, setAudioOk] = useState(true);
-  const [hidden, setHidden] = useState(true);
+  const [clicked, setClicked] = useState(false);
   useEffect(() => {
     installAudioUnlock();
     setPerm(osPermission());
     setAudioOk(audioReady());
-    try { setHidden(sessionStorage.getItem("mrbob:notif-prompt") === "nanti"); } catch { setHidden(false); }
     return onAudioReady(() => setAudioOk(true));
   }, []);
-  const needPerm = perm === "default";
-  const needAudio = !audioOk && prefs.enabled;
-  if (hidden || (!needPerm && !needAudio) || typeof document === "undefined") return null;
+  // Satu klik selalu menutup pop-up (walau izin ditutup/ditolak browser), supaya aplikasi tidak terkunci.
+  const needPerm = perm === "default" && !clicked;
+  const needAudio = !audioOk && prefs.enabled && !clicked;
+  if ((!needPerm && !needAudio) || typeof document === "undefined") return null;
   const enable = async () => {
+    setClicked(true);
     unlockAudioNow();
     if (needPerm) { try { setPerm(await Notification.requestPermission()); } catch { /* abaikan */ } }
     window.setTimeout(() => { if (playTone(prefs.tone, prefs.volume || 0.8)) setAudioOk(true); }, 150);
   };
   return createPortal(
-    <div role="dialog" aria-label="Nyalakan notifikasi" className="fixed bottom-4 right-4 z-[65] flex w-[min(360px,calc(100vw-2rem))] items-start gap-3 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-4 text-[var(--s3-text)] shadow-xl max-md:bottom-24">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><Bell className="size-5" aria-hidden /></span>
-      <div className="min-w-0 flex-1">
-        <strong className="block text-[14px]">{needPerm ? "Nyalakan notifikasi" : "Aktifkan suara notifikasi"}</strong>
-        <p className="mt-0.5 text-[12px] leading-5 text-[var(--s3-muted)]">{needPerm ? "Dapat suara dan pemberitahuan di samping layar saat ada QC, revisi, atau pengingat." : "Browser butuh satu klik sebelum bisa memutar suara."}</p>
-        <div className="mt-3 flex gap-2">
-          <button type="button" onClick={() => void enable()} className="s3-focus inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--s3-action)] px-3 text-[13px] font-semibold text-[var(--s3-on-action)]"><Volume2 className="size-4" aria-hidden />{needPerm ? "Nyalakan" : "Aktifkan suara"}</button>
-          <button type="button" onClick={() => { setHidden(true); try { sessionStorage.setItem("mrbob:notif-prompt", "nanti"); } catch { /* abaikan */ } }} className="s3-focus h-9 rounded-lg px-3 text-[13px] text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]">Nanti</button>
-        </div>
+    <div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="notif-prompt-title" aria-describedby="notif-prompt-desc" className="w-full max-w-[380px] rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-6 text-center text-[var(--s3-text)] shadow-2xl">
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><Bell className="size-7" aria-hidden /></span>
+        <h2 id="notif-prompt-title" className="mt-4 text-[18px] font-bold">{needPerm ? "Nyalakan notifikasi" : "Aktifkan suara notifikasi"}</h2>
+        <p id="notif-prompt-desc" className="mt-1.5 text-[13px] leading-5 text-[var(--s3-muted)]">{needPerm ? "Supaya kamu tidak ketinggalan QC, revisi, dan pengingat laporan." : "Klik sekali supaya notifikasi bisa berbunyi."}</p>
+        <button type="button" autoFocus onClick={() => void enable()} className="s3-focus mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--s3-action)] text-[14px] font-semibold text-[var(--s3-on-action)]"><Volume2 className="size-4" aria-hidden />{needPerm ? "Nyalakan notifikasi" : "Aktifkan suara"}</button>
       </div>
     </div>,
     portalTarget(),
