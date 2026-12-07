@@ -280,3 +280,19 @@ export function ytRingkas(hari: YtHarian[]) {
   const lost = hari.reduce((s, h) => s + h.subsLost, 0);
   return { views, minutes, avgViewPct, gained, lost, netSubs: gained - lost };
 }
+
+/** Nama iklan yang enak dibaca: buang ekstensi video, kode acak unggahan, dan garis bawah. */
+export function namaRapi(nama: string): string {
+  const bersih = nama
+    .replace(/_[A-Za-z0-9]{8}\.(mp4|mov)/gi, " ")
+    .replace(/SnapSave_App_\d+_\d+p\b/gi, "")
+    .replace(/\.(mp4|mov)\b/gi, " ")
+    .replace(/_+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return bersih || nama.trim();
+}
+
+/** Target CTR tim Marketing (persen). */
+export const TARGET_CTR_IKLAN = 1;
+export const lolosCtr = (ctr: number | null) => ctr !== null && ctr > TARGET_CTR_IKLAN;
