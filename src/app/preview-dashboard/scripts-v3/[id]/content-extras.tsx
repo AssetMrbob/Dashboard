@@ -62,11 +62,13 @@ export function ContentExtras({ item, meId, pillars, canDelete, backHref, persis
   }
 
   return <>{children({
-    pillar: <NotionSelect label="Pillar" value={pillar || null} disabled={busy} createTone="purple"
+    pillar: <NotionSelect property="pillar" label="Pillar" value={pillar || null} disabled={busy} createTone="purple"
+      onRename={async (from, to) => { const { error } = await createClient().from("content_items").update({ pillar: to }).eq("pillar", from).neq("id", item.id); if (error) return pesanError(error); if (pillar === from) { setPillar(to); if (!(await save({ pillar: to }))) setPillar(from); } router.refresh(); return null; }}
+      onRemove={async (v) => { const { error } = await createClient().from("content_items").update({ pillar: null }).eq("pillar", v).neq("id", item.id); if (error) return pesanError(error); if (pillar === v) { setPillar(""); if (!(await save({ pillar: null }))) setPillar(v); } router.refresh(); return null; }}
       options={pillarOptions.filter((o) => o.value).map((o) => ({ value: o.value, label: o.label, tone: pillarTone(o.value) }))}
       onChange={async (v) => { const prev = pillar; setPillar(v ?? ""); if (!(await save({ pillar: v }))) setPillar(prev); }}
       onCreate={async (text) => { const prev = pillar; setPillar(text); if (!(await save({ pillar: text }))) setPillar(prev); }} />,
-    format: <NotionSelect label="Format" value={format || null} disabled={busy}
+    format: <NotionSelect property="format" label="Format" value={format || null} disabled={busy}
       options={(Object.keys(FORMAT_LABEL) as Format[]).map((k) => ({ value: k, label: FORMAT_LABEL[k], tone: pillarTone(k) }))}
       onChange={async (v) => { const prev = format; setFormat(v ?? ""); if (!(await save({ format: v as Format | null }))) setFormat(prev); }} />,
     thumbnail: <div className="flex flex-wrap items-center gap-2">

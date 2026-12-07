@@ -1,6 +1,7 @@
 "use client";
 
-import { NotionDate, NotionSelect } from "@/components/spv3/notion-fields";
+import { NotionDate, NotionLinkField, NotionSelect } from "@/components/spv3/notion-fields";
+import { LinkPreviewLayer } from "@/components/spv3/link-preview";
 import { SelectField, MultiPick } from "@/components/spv3/select-field";
 import dynamic from "next/dynamic";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
@@ -69,8 +70,8 @@ function PropRow({ icon: Icon, label, children }: { icon: React.ComponentType<{ 
     <dd className="m-0 min-w-0 break-words text-[var(--s3-text)]">{children}</dd></div>;
 }
 /** Pilihan berbentuk tag berwarna dengan dropdown ala Notion. */
-function ChipSelect({ label, value, options, tone, onChange, disabled }: { label: string; value: string | null; options: Record<string, string>; tone: (v: string | null) => import("@/components/spv3/content-chips").Tone; onChange: (v: string | null) => void; disabled: boolean }) {
-  return <NotionSelect label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
+function ChipSelect({ label, value, options, tone, onChange, disabled, property }: { property: import("@/lib/option-settings").OptionProperty; label: string; value: string | null; options: Record<string, string>; tone: (v: string | null) => import("@/components/spv3/content-chips").Tone; onChange: (v: string | null) => void; disabled: boolean }) {
+  return <NotionSelect property={property} label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
 export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false }: { me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
@@ -84,6 +85,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const metaLock=useRef(false);
   const metaDirty=useRef(false);
   const [metaNotice,setMetaNotice]=useState("");
+  const [metaTick,setMetaTick]=useState(0);
   const versioned=useVersionedSave<EditorSaveRow>({supabase:db,table:isAd?"ad_scripts":"content_items",id:item.id,version:item.updated_at,select:"*",onSaved:row=>{
     if(isAd)setActual(prev=>({...prev,title:row.title,content:row.content,updated_at:row.updated_at}));
     else setActual({...row,platform:row.platform as ContentItem["platform"]});
@@ -313,7 +315,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const persistProperties = (next: LocalProperties) => {
     if (!canEdit) return;
     setProperties(next);
-    if(operational){metaDirty.current=true;setMetaNotice("Properti belum disimpan. Klik Simpan pengaturan konten.");return;}
+    if(operational){metaDirty.current=true;setMetaTick(t=>t+1);return;}
     try { localStorage.setItem(`${base}:properties`, JSON.stringify(next)); setSaveState("Metadata tersimpan di browser ini"); } catch { setSaveState("Properti lokal gagal disimpan"); }
   };
   const saveMetadata=async()=>{
@@ -322,7 +324,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
       metaLock.current=true;setMetaBusy(true);setMetaNotice("");
       try{if(!(await flushActual())){setMetaNotice("Simpan naskah terlebih dahulu.");return;}
         const ok=await save({platform:adPlatform});if(ok)metaDirty.current=false;
-        setMetaNotice(ok?"Platform tersimpan.":"Platform belum tersimpan.");
+        setMetaNotice(ok?"":"Platform belum tersimpan.");
       }catch{setMetaNotice("Platform belum dapat dikonfirmasi tersimpan.");}
       finally{metaLock.current=false;setMetaBusy(false);}return;
     }
@@ -331,7 +333,6 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     const linkError=validateContentLinks(actual.platform,contentStatus,properties.finalVideo.trim(),properties.reference.trim(),properties.assets.trim());
     if(linkError)return setMetaNotice(linkError);
     if(publishAt&&(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(publishAt)||!Number.isFinite(Date.parse(publishAt+":00+07:00"))))return setMetaNotice("Jadwal WIB tidak valid.");
-    if(!await askConfirm("Simpan pengaturan konten? Perubahan ACC atau PIC dapat membuat to-do produksi."))return;
     metaLock.current=true;setMetaBusy(true);setMetaNotice("");
     try{
       if(!(await flushActual())){setMetaNotice("Simpan naskah terlebih dahulu.");return;}
@@ -340,10 +341,18 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
       const payload=Object.fromEntries(Object.entries(desired).filter(([k,v])=>actual[k as keyof ContentItem]!==v)) as Partial<ContentItem>;
       const ok=Object.keys(payload).length===0||await save(payload);
       if(ok)metaDirty.current=false;
-      setMetaNotice(ok?"Pengaturan konten tersimpan.":"Pengaturan belum tersimpan.");
+      setMetaNotice(ok?"":"Pengaturan belum tersimpan.");
     }catch{setMetaNotice("Penyimpanan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");}
     finally{metaLock.current=false;setMetaBusy(false);}
-  };
+  };  // Pengaturan konten tersimpan otomatis (seperti Notion), 700 ms setelah perubahan terakhir.
+  const saveMetaRef=useRef(saveMetadata);
+  saveMetaRef.current=saveMetadata;
+  useEffect(()=>{
+    if(!metaTick||!writable)return;
+    const t=setTimeout(()=>{ if(metaLock.current){setMetaTick(n=>n+1);return;} void saveMetaRef.current(); },700);
+    return()=>clearTimeout(t);
+  },[metaTick,writable]);
+
   const addDiscussion = async () => {
     const text = discussionText.trim();
     if (!canComment||!text) return;
@@ -384,22 +393,14 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   </>:null;
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme} dataFixture={fixture}>
-    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[var(--s3-border)] bg-[var(--s3-card)] px-3 py-2 sm:px-5">
-      <div className="flex min-w-0 flex-wrap items-center gap-3"><Link href={back} onClick={e=>{if(writable){if(metaLock.current){e.preventDefault();}else if(metaDirty.current){e.preventDefault();void askConfirm("Pengaturan naskah belum disimpan. Tinggalkan halaman?").then(ok=>{if(ok)router.push(back);});}}}} className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--s3-action-text)]"><ArrowLeft className="size-4" /> {isAd?"Naskah iklan":"Semua scripts"}</Link>{process.env.NODE_ENV!=="production"&&<PreviewIndicator>{fixture ? "DATA CONTOH · KOMENTAR LOKAL" : writable?"OPERASIONAL":operational?"AKSES BACA SAJA":"PRATINJAU · KOMENTAR LOKAL"}</PreviewIndicator>}</div>
-      <div className="flex flex-wrap gap-2">
-        {writable&&<Button size="sm" disabled={conflict||metaBusy} onClick={()=>void flushActual()}>Simpan naskah</Button>}
-        {process.env.NODE_ENV !== "production" && !fixture && !isAd && <Button size="sm" variant="secondary" asChild><Link href={fixtureHref}>Data Contoh</Link></Button>}
-        {canComment&&<Button size="sm" variant="secondary" onClick={() => setComposerOpen(true)}><MessageSquare className="size-4" /> {liveComments?"Komentar":"Komentar lokal"}</Button>}
-        <Button size="sm" variant="secondary" onClick={copy}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? "Disalin" : "Salin seluruh isi"}</Button>
-      </div>
-    </header>
+    <LinkPreviewLayer />
     <div className={`script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
-      <article ref={documentRef} className={`script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 px-5 py-10 sm:px-8 lg:py-14 ${comments.length || composerOpen ? "2xl:col-start-2" : ""}`}>
+      <article ref={documentRef} data-link-preview className={`script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 px-5 py-10 sm:px-8 lg:py-14 ${comments.length || composerOpen ? "2xl:col-start-2" : ""}`}>
         <div className="mx-auto w-full max-w-[740px]">
         <textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
           className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
-        {operational&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">{writable?isAd?"Judul dan isi tersimpan otomatis.":"Judul dan isi tersimpan otomatis. Simpan pengaturan konten setelah mengubahnya.":"Anda tidak punya akses untuk mengubah naskah ini."}</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
-        {isAd&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaNotice("Platform belum disimpan.");}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={()=>void saveMetadata()}>Simpan platform</Button>}{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
+        {operational&&!writable&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">Anda tidak punya akses untuk mengubah naskah ini.</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
+        {isAd&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
         {!isAd&&!operational&&<dl className="mt-4 space-y-0.5 text-[14px]">
           {metadata.filter(m=>!operational||["status","finalVideo","pic","reference","assets"].includes(m.id)).map(({ id, label, icon: Icon, value }) => <div key={id}>
             <div className="group grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
@@ -428,27 +429,27 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         {!isAd&&canEdit && !operational && (newProperty === null ? <button type="button" onClick={() => setNewProperty("")} className="mt-2 flex items-center gap-2.5 text-[14px] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><Plus className="size-4" /> Add a property</button> : <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); const label = newProperty.trim(); if (!label) return; persistProperties({ ...properties, custom: [...properties.custom, { id: crypto.randomUUID(), label, value: "" }] }); setNewProperty(null); }}><Input aria-label="Nama properti baru" autoFocus value={newProperty} onChange={(event) => setNewProperty(event.target.value)} placeholder="Property name" maxLength={60} className="h-9 min-w-0 flex-1 rounded-lg px-2 font-normal" /><Button type="submit" size="sm" disabled={!newProperty.trim()}>Add</Button><Button type="button" size="sm" variant="ghost" onClick={() => setNewProperty(null)}>Cancel</Button></form>)}
         {!isAd&&operational&&(()=>{
           const meta=(id:string)=>metadata.find(m=>m.id===id)?.value;
-          const mark=()=>{metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");};
+          const mark=()=>{metaDirty.current=true;setMetaTick(t=>t+1);};
           return <ContentExtras item={item} meId={me.id} pillars={pillars} canDelete={canDelete} backHref={back} persist={patch=>save(patch as Partial<EditorSaveRow>)}>{(x)=><div className="mt-5 text-[14px]">
             <div className="grid grid-cols-2 gap-x-6">
-              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Naskah</p><div className="mt-1 min-h-8"><NotionSelect label="Status Naskah" value={properties.status} disabled={!canEdit} onChange={v=>{if(v)persistProperties({...properties,status:v});}} options={properties.statusOptions.map(o=>({value:o.id,label:o.label,tone:o.color}))}/></div></div>
-              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Konten</p><div className="mt-1 min-h-8"><ChipSelect label="Status Konten" value={contentStatus} options={CONTENT_LABEL} tone={contentTone} disabled={!canEdit} onChange={v=>{setContentStatus(v as ContentStatus|null);mark();}}/></div></div>
+              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Naskah</p><div className="mt-1 min-h-8"><NotionSelect property="script_status" label="Status Naskah" value={properties.status} disabled={!canEdit} onChange={v=>{if(v)persistProperties({...properties,status:v});}} options={properties.statusOptions.map(o=>({value:o.id,label:o.label,tone:o.color}))}/></div></div>
+              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Konten</p><div className="mt-1 min-h-8"><ChipSelect property="content_status" label="Status Konten" value={contentStatus} options={CONTENT_LABEL} tone={contentTone} disabled={!canEdit} onChange={v=>{setContentStatus(v as ContentStatus|null);mark();}}/></div></div>
             </div>
             <h2 className="mb-1 mt-8 text-[14px] font-semibold text-[var(--s3-muted)]">Properties</h2>
             <dl className="space-y-0.5">
               <PropRow icon={List} label="Platform"><Tag tone="green">{PLATFORM_LABEL[item.platform]}</Tag></PropRow>
               <PropRow icon={CircleDot} label="Pillar">{x.pillar}</PropRow>
-                            <PropRow icon={Paperclip} label="Asset">{meta("assets")}</PropRow>
-              <PropRow icon={Link2} label="Referensi">{meta("reference")}</PropRow>
+                            <PropRow icon={Paperclip} label="Asset"><NotionLinkField label="Asset" value={properties.assets} disabled={!canEdit} onChange={v=>persistProperties({...properties,assets:v})}/></PropRow>
+              <PropRow icon={Link2} label="Referensi"><NotionLinkField label="Referensi" value={properties.reference} disabled={!canEdit} onChange={v=>persistProperties({...properties,reference:v})}/></PropRow>
               <PropRow icon={ImageIcon} label="Thumbnail">{x.thumbnail}</PropRow>
-              <PropRow icon={CircleDot} label="Status Thumbnail"><ChipSelect label="Status Thumbnail" value={thumbnail} options={THUMB_LABEL} tone={thumbTone} disabled={!canEdit} onChange={v=>{setThumbnail(v as ThumbnailStatus|null);mark();}}/></PropRow>
+              <PropRow icon={CircleDot} label="Status Thumbnail"><ChipSelect property="thumbnail_status" label="Status Thumbnail" value={thumbnail} options={THUMB_LABEL} tone={thumbTone} disabled={!canEdit} onChange={v=>{setThumbnail(v as ThumbnailStatus|null);mark();}}/></PropRow>
               <PropRow icon={Users} label="PIC"><NotionSelect label="PIC" value={properties.picId} disabled={!canEdit} onChange={v=>persistProperties({...properties,picId:v})} options={picOptions.map(e=>({value:e.id,label:e.nickname,tone:"gray" as const}))}/></PropRow>
-              <PropRow icon={Loader} label="Status"><ChipSelect label="Status" value={production} options={PRODUCTION_LABEL} tone={productionTone} disabled={!canEdit} onChange={v=>{setProduction(v as ProductionStatus|null);mark();}}/></PropRow>
+              <PropRow icon={Loader} label="Status"><ChipSelect property="production_status" label="Status" value={production} options={PRODUCTION_LABEL} tone={productionTone} disabled={!canEdit} onChange={v=>{setProduction(v as ProductionStatus|null);mark();}}/></PropRow>
               <PropRow icon={CalendarDays} label="Publish Date"><NotionDate label="Publish Date" value={publishAt} disabled={!canEdit} onChange={v=>{setPublishAt(v);mark();}}/></PropRow>
               <PropRow icon={CircleDot} label="Format">{x.format}</PropRow>
-              <PropRow icon={Link2} label="Link postingan">{meta("finalVideo")}</PropRow>
+              <PropRow icon={Link2} label="Link postingan"><NotionLinkField label="Link postingan" value={properties.finalVideo} disabled={!canEdit} onChange={v=>persistProperties({...properties,finalVideo:v})}/></PropRow>
             </dl>
-            <div className="mt-4 flex flex-wrap items-center gap-3">{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={saveMetadata}>{metaBusy?"Menyimpan…":"Simpan pengaturan konten"}</Button>}{x.remove}</div>
+            <div className="mt-4 flex flex-wrap items-center gap-3">{x.remove}</div>
             {metaNotice&&<p role="status" className="mt-2 text-xs">{metaNotice}</p>}{x.msg}
           </div>}</ContentExtras>;
         })()}

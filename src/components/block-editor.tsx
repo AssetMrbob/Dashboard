@@ -1,14 +1,34 @@
 "use client";
 import "@blocknote/mantine/style.css";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { MessageSquare } from "lucide-react";
 import { filterSuggestionItems, type PartialBlock } from "@blocknote/core";
-import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems, FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems } from "@blocknote/react";
+import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems, FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems, type FormattingToolbarProps } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { id } from "@/lib/blocknote-id";
 import { uploadKonten } from "@/lib/upload";
 import { resolveStorageUrl } from "@/lib/storage-url";
+
+const URL_RE = /(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
+type Inline = { type?: string; text?: string; styles?: Record<string, unknown>; href?: string; content?: unknown };
+function linkifyInline(items: unknown): unknown {
+  if (!Array.isArray(items)) return items;
+  return (items as Inline[]).flatMap((it) => {
+    if (it?.type !== "text" || typeof it.text !== "string" || !URL_RE.test(it.text)) { URL_RE.lastIndex = 0; return [it]; }
+    URL_RE.lastIndex = 0;
+    return it.text.split(URL_RE).map((p, i) => i % 2
+      ? { type: "link", href: p, content: [{ type: "text", text: p, styles: it.styles ?? {} }] }
+      : { type: "text", text: p, styles: it.styles ?? {} }).filter((x) => x.type === "link" || (x as Inline).text !== "");
+  });
+}
+function linkifyBlocks(blocks: unknown[]): unknown[] {
+  return blocks.map((b) => {
+    if (!b || typeof b !== "object") return b;
+    const block = b as { content?: unknown; children?: unknown[] };
+    return { ...block, content: linkifyInline(block.content), ...(Array.isArray(block.children) ? { children: linkifyBlocks(block.children) } : {}) };
+  });
+}
 
 /**
  * Editor blok ala Notion (ketik "/"). Isi disimpan sebagai JSON blok.
@@ -37,9 +57,11 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-spv3"] });
     return () => observer.disconnect();
   }, [useSpvTheme]);
+  // URL yang tertulis sebagai teks biasa (mis. hasil impor Notion) dijadikan link agar bisa diklik & dipratinjau. Teksnya tidak berubah.
+  const linked = useMemo(() => initial?.length ? linkifyBlocks(initial) : initial, [initial]);
   const editor = useCreateBlockNote({
     dictionary: id,
-    initialContent: initial?.length ? (initial as PartialBlock[]) : undefined,
+    initialContent: linked?.length ? (linked as PartialBlock[]) : undefined,
     // Simpan referensi stabil storage://konten/...; ubah ke signed URL saat ditampilkan.
     uploadFile: (file: File) => allowUpload ? uploadKonten(file, userId) : Promise.reject(new Error("Unggah tidak tersedia di pratinjau.")),
     resolveFileUrl: (url: string) => resolveStorageUrl(url).catch(() => ""),
@@ -89,8 +111,20 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
     return anchor;
   };
 
+  // Toolbar harus stabil: kalau dibuat ulang tiap render, tombol Comment diganti di antara mousedown dan mouseup sehingga klik hilang.
+  const captureRef = useRef(captureSelection); captureRef.current = captureSelection;
+  const commentRef = useRef(onComment); commentRef.current = onComment;
+  const commentToolbar = useCallback((props: FormattingToolbarProps) => <FormattingToolbar {...props}>
+    {getFormattingToolbarItems(props.blockTypeSelectItems)}
+    <button type="button" className="script-comment-toolbar-button" title="Komentari teks terpilih" aria-label="Comment"
+      onMouseDown={(event) => { event.preventDefault(); commentRef.current?.(captureRef.current()); }}
+      onClick={(event) => { if (event.detail === 0) commentRef.current?.(captureRef.current()); }}>
+      <MessageSquare size={15} strokeWidth={2} /> Comment
+    </button>
+  </FormattingToolbar>, []);
+
   return (
-    <div onMouseUp={captureSelection} onKeyUp={captureSelection}>
+    <div onMouseUp={(e) => { if (!(e.target as HTMLElement).closest?.(".bn-formatting-toolbar, .script-comment-toolbar-button")) captureSelection(); }} onKeyUp={captureSelection}>
     <BlockNoteView
       editor={editor}
       editable={editable}
@@ -108,13 +142,7 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
           })), query)
         }
       />
-      {onComment && <FormattingToolbarController formattingToolbar={(props) => <FormattingToolbar {...props}>
-        {getFormattingToolbarItems(props.blockTypeSelectItems)}
-        <button type="button" className="script-comment-toolbar-button" title="Komentari teks terpilih" aria-label="Comment"
-          onMouseDown={(event) => event.preventDefault()} onClick={() => onComment(captureSelection())}>
-          <MessageSquare size={15} strokeWidth={2} /> Comment
-        </button>
-      </FormattingToolbar>} />}
+      {onComment && <FormattingToolbarController formattingToolbar={commentToolbar} />}
     </BlockNoteView>
     </div>
   );

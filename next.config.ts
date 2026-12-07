@@ -20,13 +20,14 @@ function contentSecurityPolicy() {
     "script-src": ["'self'", "'unsafe-inline'", ...(isDev ? ["'unsafe-eval'"] : [])],
     // BlockNote/Mantine memakai style inline.
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:", sb.http],
+    // https: untuk gambar pratinjau link (thumbnail situs, Pinterest) di naskah.
+    "img-src": ["'self'", "data:", "blob:", "https:", sb.http],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", sb.http, sb.ws, ...(isDev ? ["ws:"] : [])],
     // Video QC: stream Drive lewat /api/qc/stream-video (self) atau link file video langsung (.mp4/.webm/.mov) dari host https mana pun.
     "media-src": ["'self'", "blob:", "https:"],
     // Pratinjau QC yang disematkan: Google Drive (/file/d/ID/preview) dan YouTube (driveEmbedUrl mengubah link YouTube ke /embed/ID).
-    "frame-src": ["https://drive.google.com", "https://www.youtube.com"],
+    "frame-src": ["https://drive.google.com", "https://docs.google.com", "https://www.youtube.com", "https://www.instagram.com", "https://www.tiktok.com"],
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
