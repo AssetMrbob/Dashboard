@@ -355,6 +355,25 @@ describe("PHASE 08: ROLE-BASED DASHBOARD (LEADER & STAFF)", () => {
     });
   });
 
+  describe("4c. Performa Sosmed dan Absen", () => {
+    const hrefs = (role: Parameters<typeof getRoleNavItems>[0], team?: string) => {
+      const { mainItems, moreItems } = getRoleNavItems(role, team, true);
+      return [...mainItems, ...moreItems].map((i) => i.href);
+    };
+    it("Semua anggota Sosmed melihat Performa Instagram & TikTok; Marketing tidak", () => {
+      expect(hrefs("member", "sosmed")).toEqual(expect.arrayContaining(["/performa-clean?platform=instagram", "/performa-clean?platform=tiktok"]));
+      expect(hrefs("leader", "sosmed")).toEqual(expect.arrayContaining(["/performa-clean?platform=instagram"]));
+      expect(hrefs("member", "marketing")).not.toContain("/performa-clean?platform=instagram");
+    });
+    it("Menu Absen hanya untuk Leader, tepat setelah Laporan Tim", () => {
+      const lead = hrefs("leader", "sosmed");
+      expect(lead.indexOf("/absen")).toBe(lead.indexOf("/laporan") + 1);
+      expect(hrefs("leader", "marketing")).toContain("/absen");
+      expect(hrefs("member", "sosmed")).not.toContain("/absen");
+      expect(hrefs("super_admin")).not.toContain("/absen");
+    });
+  });
+
   describe("5. Keamanan Read-Only & Pencegahan Mutasi", () => {
     it("Loader fixture dan live murni read-only tanpa eksekusi carry_over_todos", () => {
       // loadLeaderFixture dan loadStaffFixture murni komputasi sinkron/idempoten

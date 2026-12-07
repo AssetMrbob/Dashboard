@@ -89,6 +89,13 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
       mainItems.push({ href: "/kalender", label: "Kalender Konten", icon: CalendarDays });
     }
     mainItems.push({ href: "/qc", label: "Quality Control", icon: ShieldCheck });
+    // Semua anggota Sosmed melihat performa akun, bukan hanya Leader.
+    if (teamSlug === "sosmed") {
+      if (splitSocial) {
+        mainItems.push({ href: "/performa-clean?platform=instagram", label: "Performa Instagram", icon: InstagramMark });
+        mainItems.push({ href: "/performa-clean?platform=tiktok", label: "Performa TikTok", icon: TikTokMark });
+      } else mainItems.push({ href: "/performa-clean", label: "Performa Sosmed", icon: ChartNoAxesCombined });
+    }
   }
 
   const moreItems: NavItemDef[] = [

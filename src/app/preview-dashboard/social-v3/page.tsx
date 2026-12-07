@@ -42,7 +42,8 @@ export default async function SocialPreviewPage({
 }) {
   const { supabase, profile, teams, team } = await getMe();
   const sp = await searchParams;
-  if (profile.role !== "super_admin" && (profile.role !== "leader" || team?.slug !== "sosmed")) redirect(previewRoleHome(profile.role));
+  // Semua anggota tim Sosmed (bukan hanya Leader) boleh melihat performa; data sosmed terbaca semua akun (RLS *_read).
+  if (profile.role !== "super_admin" && team?.slug !== "sosmed") redirect(previewRoleHome(profile.role));
 
   const deepView=sp.view==="deep"&&profile.role==="super_admin";
   const overviewMetric=sp.metric==="followers"||sp.metric==="engagement"||sp.metric==="konten"?sp.metric:"reach";
