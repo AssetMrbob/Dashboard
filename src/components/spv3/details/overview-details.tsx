@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Circle, X } from "lucide-react";
+import { Check, ChevronDown, Circle, X } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { OUTPUT_SEGMENTS, outputSlices } from "../output-slices";
 import { pendingWaitHours } from "../insights";
 import { SmoothAreaChart, SimpleBarChart, DonutChart } from "../charts";
 import { CircularProgress } from "../circular-progress";
+import { Meter } from "../meter";
 import { OptionSelect, MemberPicker } from "../filters";
 import { EmptyState } from "../states";
 import { Section, StatGrid, Pill, TwoCol, Stack, FixtureNote } from "../kit";
@@ -110,39 +111,79 @@ export function PeriodTodoDetail() {
   const statsList = spv?.stats ?? STATS;
   const todayStr = spv?.today ?? TODAY;
   const rawTodos = spv?.rawTodos ?? TODOS;
-
-  const data = t.map((d) => ({ day: d.day, done: d.done, open: d.total - d.done }));
-  const per = statsList.map((s) => ({ name: s.profile.nickname.replace("Anggota ", ""), done: s.periodDone, open: s.periodTotal - s.periodDone, id: s.profile.id }));
   const all = rawTodos.filter((x) => x.date <= todayStr);
   const totalDays = t.length || 1;
+  const lastActive = [...t].reverse().find((d) => d.done > 0 || d.total > 0)?.day ?? t.at(-1)?.day ?? null;
+  const [picked, setPicked] = React.useState<string | null>(lastActive);
+  const [showTable, setShowTable] = React.useState(false);
+  const day = t.find((d) => d.day === picked) ?? null;
+  const open_ = summary.periodTotal - summary.periodDone;
+  const per = statsList
+    .map((s) => ({ name: s.profile.nickname.replace("Anggota ", ""), done: s.periodDone, total: s.periodTotal, id: s.profile.id }))
+    .sort((a, b) => b.done - a.done || b.total - a.total);
+  const aktif = per.filter((p) => p.total > 0);
+  const kosong = per.filter((p) => p.total === 0);
   return (
     <Stack>
       <StatGrid items={[
-        { label: "To-do selesai", value: summary.periodDone, sub: `dari ${summary.periodTotal} dibuat` },
-        { label: "Rata-rata per hari", value: (summary.periodDone / totalDays).toLocaleString("id-ID", { maximumFractionDigits: 1 }) },
-        { label: "Hari kerja berjalan", value: `${totalDays}`, sub: "hari kerja" },
-        { label: "Belum selesai", value: summary.periodTotal - summary.periodDone },
+        { label: "To-do selesai", value: `${summary.periodDone} dari ${summary.periodTotal}`, sub: `${(summary.periodDone / totalDays).toLocaleString("id-ID", { maximumFractionDigits: 1 })} per hari kerja · ${totalDays} hari kerja` },
+        { label: "Belum selesai", value: open_, sub: open_ === 0 ? "Semua beres" : "masih berjalan", tone: open_ > 0 ? "warn" : undefined },
       ]} />
-      <Section title="To-do per hari">
-        <SimpleBarChart ariaLabel="To-do selesai dan belum selesai per hari" data={data} xKey="day" stacked height={260}
-          bars={[{ key: "done", label: "Selesai", color: "var(--s3-brand)" }, { key: "open", label: "Belum selesai", color: "var(--s3-brand-3)" }]}
-          xFormatter={(v) => dayLabel(String(v), { day: "numeric" })} tooltipLabel={(v) => dayLabel(String(v))} />
+      <Section title="Aktivitas per hari kerja">
+        <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(t.length || 1, 10)}, minmax(0, 1fr))` }}>
+          {t.map((d) => {
+            const on = d.done > 0;
+            const sel = d.day === picked;
+            return (
+              <button key={d.day} type="button" aria-pressed={sel} aria-label={`${dayLabel(d.day)}: ${d.done} selesai dari ${d.total}`} onClick={() => setPicked(d.day)}
+                className={`s3-focus flex h-11 flex-col items-center justify-center rounded-lg text-[12px] font-bold transition-colors ${on ? "bg-[var(--s3-brand)] text-[var(--s3-on-action)]" : "bg-[var(--s3-nested)] text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"} ${sel ? "ring-2 ring-[var(--s3-text)] ring-offset-2 ring-offset-[var(--s3-card)]" : ""}`}>
+                <span className="s3-tnum">{dayLabel(d.day, { day: "numeric" })}</span>
+                {on ? <span className="s3-tnum text-[10px] font-semibold">{d.done}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+        <div className="s3-nested mt-2 flex flex-wrap items-center gap-2 px-3 py-2 text-[13px]">
+          {day ? <>
+            <strong>{dayLabel(day.day)}</strong>
+            <Pill tone="neutral">{day.done} selesai</Pill>
+            <Pill tone="neutral">{day.total} dibuat</Pill>
+            <Pill tone="neutral">Laporan {day.reports}/{day.expected}</Pill>
+          </> : <span className="text-[var(--s3-muted)]">Pilih hari untuk rincian.</span>}
+          <Button variant="link" size="sm" className="ml-auto" aria-expanded={showTable} onClick={() => setShowTable((v) => !v)}>{showTable ? "Tutup tabel" : `Tabel ${t.length} hari`}</Button>
+        </div>
+        {showTable ? (
+          <div className="mt-2 max-h-64 overflow-y-auto">
+            <Table>
+              <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Selesai</TableHead><TableHead>Dibuat</TableHead><TableHead>Laporan</TableHead></TableRow></TableHeader>
+              <TableBody>{[...t].reverse().map((d) => (
+                <TableRow key={d.day} className={d.total === 0 ? "text-[var(--s3-muted)]" : undefined}><TableCell>{dayLabel(d.day)}</TableCell><TableCell className="s3-tnum font-semibold">{d.done}</TableCell><TableCell className="s3-tnum">{d.total}</TableCell><TableCell className="s3-tnum">{d.reports}/{d.expected}</TableCell></TableRow>
+              ))}</TableBody>
+            </Table>
+          </div>
+        ) : null}
       </Section>
-      <TwoCol>
-        <Section title="Per anggota">
-          <SimpleBarChart ariaLabel="To-do selesai per anggota" data={per} xKey="name" horizontal height={300} stacked
-            bars={[{ key: "done", label: "Selesai", color: "var(--s3-brand)" }, { key: "open", label: "Belum selesai", color: "var(--s3-brand-3)" }]}
-            xFormatter={(v) => `Anggota ${v}`} tooltipLabel={(v) => `Anggota ${v}`} onBarClick={(row) => open({ kind: "member", id: String(row.id) })} />
-        </Section>
-        <Section title="Rincian harian">
-          <Table>
-            <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Selesai</TableHead><TableHead>Dibuat</TableHead><TableHead>Laporan</TableHead></TableRow></TableHeader>
-            <TableBody>{[...t].reverse().map((d) => (
-              <TableRow key={d.day}><TableCell>{dayLabel(d.day)}</TableCell><TableCell className="s3-tnum font-semibold">{d.done}</TableCell><TableCell className="s3-tnum">{d.total}</TableCell><TableCell className="s3-tnum">{d.reports}/{d.expected}</TableCell></TableRow>
-            ))}</TableBody>
-          </Table>
-        </Section>
-      </TwoCol>
+      <Section title="Per anggota">
+        <div className="flex flex-col gap-1">
+          {aktif.map((p) => (
+            <button key={p.id} type="button" onClick={() => open({ kind: "member", id: p.id })} className="s3-focus grid min-h-10 grid-cols-[96px_minmax(0,1fr)_76px] items-center gap-3 rounded-lg px-2 text-left text-[13px] hover:bg-[var(--s3-soft)]">
+              <span className="truncate font-semibold">{p.name}</span>
+              <Meter value={p.done} total={p.total} label={`To-do ${p.name}`} />
+              <span className="s3-tnum text-right text-[var(--s3-muted)]">{p.done} dari {p.total}</span>
+            </button>
+          ))}
+          {kosong.length ? (
+            <details className="group px-2 pt-1 text-[13px]">
+              <summary className="s3-focus flex min-h-10 cursor-pointer list-none items-center gap-2 text-[var(--s3-muted)] [&::-webkit-details-marker]:hidden">
+                <ChevronDown className="size-4 -rotate-90 transition-transform group-open:rotate-0" aria-hidden />
+                {kosong.length} anggota belum ada to-do
+              </summary>
+              <div className="flex flex-wrap gap-1.5 pb-1">{kosong.map((p) => <Pill key={p.id} tone="neutral">{p.name}</Pill>)}</div>
+            </details>
+          ) : null}
+          {!aktif.length && !kosong.length ? <p className="text-[13px] text-[var(--s3-muted)]">Belum ada anggota.</p> : null}
+        </div>
+      </Section>
       <Section title="Daftar to-do periode">
         <Tabs defaultValue="done">
           <TabsList><TabsTrigger value="done">Selesai ({all.filter((x) => x.done).length})</TabsTrigger><TabsTrigger value="open">Belum selesai ({all.filter((x) => !x.done).length})</TabsTrigger></TabsList>

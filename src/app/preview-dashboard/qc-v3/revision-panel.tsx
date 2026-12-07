@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { naskahFromUrl } from "@/lib/naskah-qc";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
 import clsx from "clsx";
@@ -72,7 +73,9 @@ export function QcRevisionPanelPreview({
   const [jenis, setJenis] = useState<"minor" | "major" | "">("");
   const [kategori, setKategori] = useState<string[]>([]);
   const [keterangan, setKeterangan] = useState("");
-  const [url, setUrl] = useState("");
+  // Naskah: link tetap halaman naskah yang sama, jadi tidak perlu ditempel ulang.
+  const naskahUrl = [...item.rounds].reverse().map((r) => r.file_url).find((u) => !!naskahFromUrl(u)) ?? "";
+  const [url, setUrl] = useState(naskahUrl);
   const [note, setNote] = useState("");
   const [showHistory, setShowHistory] = useState(false);
 
@@ -352,6 +355,7 @@ export function QcRevisionPanelPreview({
             <p className="font-bold text-[var(--s3-text)]">
               {item.status === "ditolak" ? "Kirim Ulang Setelah Ditolak" : "Kirim Hasil Revisi"} (Putaran {nextNo})
             </p>
+            {naskahUrl ? <p className="text-[11px] text-[var(--s3-muted)]">Perbaiki langsung di halaman naskah, lalu kirim ulang.</p> : <>
             <p className="text-[11px] text-[var(--s3-muted)]">
               Setelah tim selesai memperbaiki sesuai catatan di atas, tempelkan link Google Drive / video baru di bawah ini.
             </p>
@@ -369,6 +373,7 @@ export function QcRevisionPanelPreview({
                 }}
               />
             </div>
+            </>}
             <div>
               <label className="block mb-1.5 text-[12px] font-medium" htmlFor="qc-note">Catatan Tambahan (Opsional)</label>
               <textarea

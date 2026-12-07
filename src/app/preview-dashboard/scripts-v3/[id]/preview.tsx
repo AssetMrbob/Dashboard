@@ -7,6 +7,8 @@ import dynamic from "next/dynamic";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import Link from "next/link";
 import { ContentExtras } from "./content-extras";
+import { NaskahQcBar } from "./qc-bar";
+import type { NaskahQcInfo } from "@/lib/naskah-qc";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, CalendarDays, Check, CircleDot, Copy, ImageIcon, Link2, List, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, Loader, Pencil, Trash2, X } from "lucide-react";
@@ -74,7 +76,7 @@ function ChipSelect({ label, value, options, tone, onChange, disabled, property 
   return <NotionSelect property={property} label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
-export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false }: { me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
+export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase }: { qc?: NaskahQcInfo; qcBase?: string; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
   const router=useRouter();
   const isAd=!!ad;
   const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role)&&canEditOperationalScript(me,item);
@@ -401,6 +403,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         <div className="mx-auto w-full max-w-[740px]">
         <textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
           className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
+        {qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} />}
         {operational&&!writable&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">Anda tidak punya akses untuk mengubah naskah ini.</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
         {isAd&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
         {!isAd&&!operational&&<dl className="mt-4 space-y-0.5 text-[14px]">

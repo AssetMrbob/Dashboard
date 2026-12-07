@@ -18,7 +18,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
   const paths:Record<string,string>={
     "/":root, "/todo":fixture?"todo-v3-fixture":"todo-v3",
     "/laporan":ctx.role==="member"?"reporting-v3":"laporan-v3",
-    "/laporan-harian":"reporting-v3",
+    "/laporan-harian":"reporting-v3", "/absen":"absen-v3",
     "/target-kpi":ctx.role==="member"?"kpi-v3":"kpi-management-v3?tab=target",
     "/scorecard":"kpi-v3", "/validasi":"kpi-management-v3",
     "/anggota":"anggota-v3", "/leaderboard":"leaderboard-v3", "/panduan":"panduan-v3",

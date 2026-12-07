@@ -9,7 +9,7 @@ import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Dashboard SPV Live",
+  title: { absolute: "Creative Dashboard" },
   robots: { index: false, follow: false },
 };
 

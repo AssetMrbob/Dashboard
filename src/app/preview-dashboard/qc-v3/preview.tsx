@@ -44,6 +44,8 @@ import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import Link from "next/link";
 import { QcRevisionPanelPreview } from "./revision-panel";
 import { DriveAnnotator } from "@/components/qc/drive-annotator";
+import { NaskahSearch } from "./naskah-search";
+import { naskahFromUrl, naskahPath, type NaskahOption } from "@/lib/naskah-qc";
 const submitQc = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — pengajuan tidak dikirim." });
 
 export interface LeaderOption {
@@ -64,7 +66,7 @@ export function QcDashboardPreview({
   me,
   items,
   leaders,
-  loadError, teamSlug, theme, fixture = false, operational = false,
+  loadError, teamSlug, theme, fixture = false, operational = false, naskahOptions = [], initialNaskah, initialItem,
 }: {
   me: Profile;
   items: QcItem[];
@@ -74,6 +76,9 @@ export function QcDashboardPreview({
   theme: "light" | "dark";
   fixture?: boolean;
   operational?: boolean;
+  naskahOptions?: NaskahOption[];
+  initialNaskah?: string;
+  initialItem?: string;
 }) {
   const router=useRouter();
   const writable=canOperateQc(operational,fixture,loadError);
@@ -131,6 +136,26 @@ export function QcDashboardPreview({
   const [leader, setLeader] = useState("");
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
+  const [naskah, setNaskah] = useState<NaskahOption | null>(null);
+  const pilihNaskah = (n: NaskahOption | null) => {
+    setNaskah(n);
+    setUrl(n ? window.location.origin + naskahPath(n.kind, n.id) : "");
+    if (n && !title.trim()) setTitle(n.title);
+  };
+  // Dibuka dari halaman naskah yang sedang di-QC: langsung tampilkan kartu QC-nya.
+  useEffect(() => {
+    if (initialItem && items.some((i) => i.id === initialItem)) { setActiveId(initialItem); setViewRound(null); }
+  }, [initialItem, items]);
+  // Dibuka dari tombol "Ajukan QC" di halaman naskah: form langsung terisi naskah itu.
+  useEffect(() => {
+    const n = initialNaskah ? naskahOptions.find((o) => o.id === initialNaskah) : undefined;
+    if (!n) return;
+    setType("naskah");
+    setNaskah(n);
+    setUrl(window.location.origin + naskahPath(n.kind, n.id));
+    setTitle(n.title);
+    setOpen(true);
+  }, [initialNaskah, naskahOptions]);
 
   const pilihanLeader = leaders.filter((l) => l.id !== me.id);
   // Reviewer bawaan: leader tim pengaju (mis. Staff Marketing → Leader Marketing), bukan leader pertama di daftar.
@@ -175,6 +200,7 @@ export function QcDashboardPreview({
     e.preventDefault();
     if(submitBusy.current)return;
     if(!title.trim())return setFormError("Judul wajib diisi.");
+    if(type==="naskah"&&!naskah)return setFormError("Pilih naskah dari kotak cari.");
     if(!/^https?:\/\/\S+$/i.test(url.trim()))return setFormError("Link karya harus diawali http:// atau https://.");
     if(writable&&!await askConfirm("Kirim pengajuan QC aktual? Reviewer akan menerima notifikasi."))return;
     setFormError("");
@@ -187,6 +213,7 @@ export function QcDashboardPreview({
       setOpen(false);
       setTitle("");
       setUrl("");
+      setNaskah(null);
       setNote("");
       info(r.message);if(writable)router.refresh();
       }catch{setFormError("Pengajuan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");}
@@ -232,7 +259,16 @@ export function QcDashboardPreview({
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative md:overflow-y-auto lg:flex-row lg:overflow-hidden">
             {/* Center Canvas */}
             <div className="flex-1 min-h-0 flex flex-col relative overflow-hidden bg-[#0b0d11] md:h-[48dvh] md:min-h-[320px] md:flex-none lg:h-auto lg:min-h-0 lg:flex-1">
-              {shown && (
+              {shown && naskahFromUrl(shown.file_url) ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-white">
+                  <FileText className="size-8 text-[var(--s3-brand)]" aria-hidden />
+                  <p className="max-w-sm text-[14px] font-semibold">{active.title}</p>
+                  <p className="max-w-sm text-[12px] text-white/70">Review dan beri komentar langsung di halaman naskah. Revisi naskah dihitung otomatis.</p>
+                  <Link href={naskahPath(naskahFromUrl(shown.file_url)!.kind, naskahFromUrl(shown.file_url)!.id) + (writable ? "?mode=operasional" + (theme === "dark" ? "&tema=gelap" : "") : theme === "dark" ? "?tema=gelap" : "")} className="s3-focus inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 text-[13px] font-semibold text-[var(--s3-on-action)]">
+                    Buka naskah &amp; komentar
+                  </Link>
+                </div>
+              ) : shown && (
                 <DriveAnnotator
                   key={shown.id}
                   embedUrl={driveEmbedUrl(shown.file_url)}
@@ -602,7 +638,7 @@ export function QcDashboardPreview({
                   key={t.id}
                   type="button"
                   aria-pressed={type === t.id}
-                  onClick={() => setType(t.id)}
+                  onClick={() => { setType(t.id); if (t.id !== "naskah" && naskah) pilihNaskah(null); }}
                   className={clsx("p-2.5 rounded-2xl border flex flex-col items-center gap-1 cursor-pointer", type === t.id ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-bold" : "border-[var(--s3-border)] text-[var(--s3-muted)]")}
                 >
                   <t.icon className="size-4" />
@@ -622,8 +658,13 @@ export function QcDashboardPreview({
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-link">Link karya (Google Drive / Figma / Canva) *</label>
-            <Input id="qc-link" type="text" inputMode="url" className="w-full" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+            {type === "naskah" ? <>
+              <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-naskah">Naskah *</label>
+              <NaskahSearch options={naskahOptions} value={naskah} onChange={pilihNaskah} />
+            </> : <>
+              <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-link">Link karya (Google Drive / Figma / Canva) *</label>
+              <Input id="qc-link" type="text" inputMode="url" className="w-full" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+            </>}
           </div>
           <div>
             <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-catatan">Catatan (opsional)</label>

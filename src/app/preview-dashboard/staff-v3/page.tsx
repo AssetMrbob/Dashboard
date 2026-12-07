@@ -12,7 +12,7 @@ import { AlertCircle, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Dashboard Staff",
+  title: { absolute: "Creative Dashboard" },
   robots: { index: false, follow: false },
 };
 
