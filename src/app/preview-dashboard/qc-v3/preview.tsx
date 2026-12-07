@@ -143,13 +143,26 @@ export function QcDashboardPreview({
     if (n && !title.trim()) setTitle(n.title);
   };
   // Dibuka dari halaman naskah yang sedang di-QC: langsung tampilkan kartu QC-nya.
+  // Sekali saja per kunjungan: data yang dimuat ulang setelah simpan tidak boleh membuka ulang kartu/form.
+  const deepLinkUsed = useRef(false);
+  const lepasDeepLink = () => {
+    deepLinkUsed.current = true;
+    const u = new URL(window.location.href);
+    u.searchParams.delete("naskah");
+    u.searchParams.delete("item");
+    window.history.replaceState(window.history.state, "", u.pathname + (u.search || ""));
+  };
   useEffect(() => {
-    if (initialItem && items.some((i) => i.id === initialItem)) { setActiveId(initialItem); setViewRound(null); }
+    if (deepLinkUsed.current || !initialItem || !items.some((i) => i.id === initialItem)) return;
+    lepasDeepLink();
+    setActiveId(initialItem);
+    setViewRound(null);
   }, [initialItem, items]);
   // Dibuka dari tombol "Ajukan QC" di halaman naskah: form langsung terisi naskah itu.
   useEffect(() => {
     const n = initialNaskah ? naskahOptions.find((o) => o.id === initialNaskah) : undefined;
-    if (!n) return;
+    if (deepLinkUsed.current || !n) return;
+    lepasDeepLink();
     setType("naskah");
     setNaskah(n);
     setUrl(window.location.origin + naskahPath(n.kind, n.id));
