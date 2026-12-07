@@ -85,6 +85,8 @@ import { createClient } from "@/lib/supabase/client";
 import { InsightList as SharedInsightList, type InsightEntry } from "@/components/spv3/insight-list";
 import { runDeepInsight } from "./deep-insight-action";
 import { DeepInsightPage } from "@/components/spv3/deep-insight-page";
+/** Angka ringkasan satu periode, dipakai untuk perbandingan dengan periode sebelumnya. */
+export interface PeriodTotals { views: number; followers: number | null; er: number | null; konten: number; reach: number; likes: number; comments: number; shares: number; saves: number; interaksi: number }
 import { DaftarKonten, KOLOM_IG, KOLOM_TIKTOK, ContentThumb, ContentSourceLink, type BarisKonten } from "./content-list";
 
 const fmt = (n: number, d = 0) =>
@@ -214,6 +216,7 @@ export function PerformaPreview({
   inbox,
   today,
   theme,
+  previous = null,
 }: {
   me: Profile;
   deepInsightEnabled: boolean;
@@ -237,6 +240,8 @@ export function PerformaPreview({
   inbox: InboxItem[];
   today: string;
   theme: "light" | "dark";
+  /** Total periode sebelumnya untuk panah naik/turun. null = belum tersedia. */
+  previous?: PeriodTotals | null;
 }) {
   const [focusedContent, setFocusedContent] = useState<string | null>(null);
 
@@ -244,7 +249,7 @@ export function PerformaPreview({
   const [isPending, startTransition] = useTransition();
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
-  const [selectedOverviewMetric, setSelectedOverviewMetric] = useState<"reach" | "followers" | "engagement" | "konten">(initialOverviewMetric);
+  const [selectedOverviewMetric, setSelectedOverviewMetric] = useState<"reach" | "followers" | "engagement" | "konten" | "interaksi">(initialOverviewMetric);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>(
     currentPeriod?.id ?? periods[0]?.id ?? ""
   );
@@ -706,7 +711,7 @@ export function PerformaPreview({
   const overviewNarrative=selectedOverviewMetric==="followers"?(ig?followerNarrative:likeNarrative):selectedOverviewMetric==="engagement"?engagementNarrative:selectedOverviewMetric==="konten"?contentNarrative:formatNarrative;
 
   if(deepView&&me.role==="super_admin"){
-    const section=activeTab==="follower"?{items:ig?followerInsights:likesInsights,label:ig?"Followers & Akun":"Likes & Akun"}:activeTab==="tim"?{items:postingInsights,label:"Tim & Jam Tayang"}:activeTab==="audiens"?{items:audienceInsights,label:"Audiens & Hashtag"}:activeTab==="inbox"?{items:interactionInsights,label:"Interaksi & Inbox"}:{items:overviewInsights,label:({reach:"Views & Reach",followers:ig?"Followers":"Likes",engagement:"Engagement",konten:"Konten"} as const)[selectedOverviewMetric]};
+    const section=activeTab==="follower"?{items:ig?followerInsights:likesInsights,label:ig?"Followers & Akun":"Likes & Akun"}:activeTab==="tim"?{items:postingInsights,label:"Tim & Jam Tayang"}:activeTab==="audiens"?{items:audienceInsights,label:"Audiens & Hashtag"}:activeTab==="inbox"?{items:interactionInsights,label:"Interaksi & Inbox"}:{items:overviewInsights,label:({reach:"Views & Reach",followers:ig?"Followers":"Likes",engagement:"Engagement",konten:"Konten",interaksi:"Interaksi"} as const)[selectedOverviewMetric]};
     return <AppShell role={me.role} teamSlug={team?.slug} activeHref={ig?"/performa-clean?platform=instagram":"/performa-clean?platform=tiktok"} initialTheme={theme}><div className="performa-v3 min-w-0 w-full"><DeepInsightPage items={section.items} period={periodLabel} scope={(ig?"Instagram":"TikTok")+" · "+section.label} onBack={()=>navigateInsight(false)} request={deepInsightEnabled?runDeepInsight:undefined} renderPost={renderInsightPost}/></div></AppShell>;
   }
 
@@ -716,16 +721,15 @@ export function PerformaPreview({
       {/* =========================================================================
           1. HEADER & CONTROLS
           ========================================================================= */}
-      <PageHeader title={ig ? "Performa Instagram" : "Performa TikTok"} indicator={<PreviewIndicator>{canEditMetrics ? "OPERASIONAL" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <PageHeader title={ig ? "Performa Instagram" : "Performa TikTok"} indicator={<PreviewIndicator>{canEditMetrics ? "OPERASIONAL" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} action={<div className="flex flex-wrap items-center justify-end gap-2">
         <Select value={selectedPeriodId || undefined} onValueChange={switchPeriod}>
-          <SelectTrigger aria-label="Pilih periode" className="w-full sm:w-[230px]"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
+          <SelectTrigger aria-label="Pilih periode" className="w-full sm:w-[200px]"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
           <SelectContent>{periods.map(p=><SelectItem key={p.id} value={p.id}>{formatDate(p.start_date)} – {formatDate(p.end_date, {day:"numeric",month:"short"})}</SelectItem>)}</SelectContent>
         </Select>
         {canEditMetrics && <Button variant="secondary" size="sm" onClick={() => setManageOpen(true)}>Kelola metrik</Button>}
         {kpiMsg && <span role="status" className="text-xs text-[var(--s3-muted)]">{kpiMsg}</span>}
         {canEditMetrics && <MetricsManager open={manageOpen} onOpenChange={setManageOpen} platform={platform as "instagram" | "tiktok"} meId={me.id} items={platformItems} metricsMap={metricsMap} onSaved={() => startTransition(() => router.refresh())} />}
-      </div>
+      </div>} />
 
 
 
@@ -767,22 +771,41 @@ export function PerformaPreview({
           ========================================================================= */}
       {activeTab === "overview" && (
         <div className="space-y-3">
-          <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(145px,0.9fr)_minmax(0,3.4fr)]">
-            <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-1 lg:grid-rows-4">
-              {[
-                {id:"reach" as const,label:"Views KPI",value:fmt(totalViews),Icon:Eye},
-                {id:"followers" as const,label:ig?"Followers":"Likes KPI",value:ig?plus(r.totalBersih??(followerPeriode.length?netGrowth:null)):dipakai.length?fmt(totalLikes):"—",Icon:ig?Users:Heart},
-                {id:"engagement" as const,label:"Engagement",value:fmt(avgER,2)+"%",Icon:Flame},
-                {id:"konten" as const,label:"Konten",value:fmt(dipakai.length),Icon:Film},
-              ].map(m=><button key={m.id} type="button" aria-pressed={selectedOverviewMetric===m.id} onClick={()=>setSelectedOverviewMetric(m.id)} className={clsx("s3-surface s3-focus flex min-w-0 flex-col justify-center gap-1.5 px-3 py-2 text-left transition-colors hover:!bg-[var(--s3-soft)]",selectedOverviewMetric===m.id&&"!border-[var(--s3-brand)] !bg-[var(--s3-soft)]")}>
-                <span className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--s3-muted)]"><m.Icon className="size-3.5 shrink-0"/>{m.label}</span>
-                <strong className={clsx("s3-tnum text-[clamp(19px,2.2vw,28px)] font-semibold leading-none tracking-tight",selectedOverviewMetric===m.id&&"text-[var(--s3-action-text)]")}>{m.value}</strong>
-                {m.id==="reach"&&<span className="text-[10px] leading-snug text-muted">{ig?`Grafis ${avgViews(grafisKpi)} · Reels ${avgViews(reelsKpi)}`:`Rata-rata ${avgViews(dipakai)} / video`}</span>}
-              </button>)}
+          <div className="grid min-w-0 items-stretch gap-3">
+            <div className="social-overview-metrics grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" title={previous?"Perubahan dibanding periode sebelumnya":undefined}>
+              {(() => {
+                const followerNow=ig?(r.totalBersih??(followerPeriode.length?netGrowth:null)):(dipakai.length?totalLikes:null);
+                const cells:{key:string;chart:"reach"|"followers"|"engagement"|"konten"|"interaksi"|null;label:string;value:string;now:number|null;prev:number|null|undefined;pp?:boolean;Icon:typeof Eye;sub?:string}[]=[
+                  {key:"views",chart:"reach",label:"Views KPI",value:fmt(totalViews),now:totalViews,prev:previous?.views,Icon:Eye,sub:ig?`Grafis ${avgViews(grafisKpi)} · Reels ${avgViews(reelsKpi)}`:`Rata-rata ${avgViews(dipakai)} / video`},
+                  ig?{key:"reach",chart:"reach",label:"Reach",value:reportVal(reportReach),now:measuredRows.length?reportReach:null,prev:previous?.reach,Icon:Globe}
+                    :{key:"comments",chart:"interaksi",label:"Komentar",value:reportVal(reportComments),now:measuredRows.length?reportComments:null,prev:previous?.comments,Icon:MessageCircle},
+                  {key:"followers",chart:"followers",label:ig?"Followers":"Likes KPI",value:ig?plus(followerNow):followerNow===null?"—":fmt(followerNow),now:followerNow,prev:previous?.followers,Icon:ig?Users:Heart},
+                  {key:"er",chart:"engagement",label:"Engagement",value:fmt(avgER,2)+"%",now:avgER,prev:previous?.er,pp:true,Icon:Flame},
+                  {key:"konten",chart:"konten",label:"Konten",value:fmt(dipakai.length),now:dipakai.length,prev:previous?.konten,Icon:Film},
+                  {key:"interaksi",chart:"interaksi",label:"Interaksi",value:reportVal(reportInteractions),now:measuredRows.length?reportInteractions:null,prev:previous?.interaksi,Icon:UserCheck,sub:measuredRows.length?`${ig?"Like":"Likes"} ${fmt(reportLikes)} · Komen ${fmt(reportComments)}`:undefined},
+                ];
+                return cells.map(c=>{
+                  const diff=c.now!==null&&c.prev!==null&&c.prev!==undefined?c.now-c.prev:null;
+                  const pct=diff!==null&&!c.pp&&c.prev?diff/Math.abs(c.prev)*100:null;
+                  const tone=diff===null||diff===0?"text-[var(--s3-muted)]":diff>0?"text-[var(--s3-ok)]":"text-[var(--s3-bad)]";
+                  const Arrow=diff!==null&&diff<0?TrendingDown:TrendingUp;
+                  const active=c.key!=="reach"&&!!c.chart&&selectedOverviewMetric===c.chart;
+                  return <button key={c.key} type="button" aria-pressed={active} onClick={()=>c.chart&&setSelectedOverviewMetric(c.chart)}
+                    className={clsx("s3-surface s3-focus flex min-w-0 cursor-pointer flex-col gap-1 px-4 py-3 text-left transition-colors hover:!bg-[var(--s3-soft)]",active&&"!border-[var(--s3-brand)] !bg-[var(--s3-soft)]")}>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--s3-text)]">{c.label}</span>
+                      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><c.Icon className="size-4"/></span>
+                    </span>
+                    <strong className={clsx("s3-tnum block text-[26px] font-bold leading-none tracking-tight",active&&"text-[var(--s3-action-text)]")}>{c.value}</strong>
+                    {diff!==null?<span className={clsx("s3-tnum flex flex-wrap items-center gap-x-1 text-[12.5px] font-semibold",tone)}>{diff>0?"+":diff<0?"−":""}{c.pp?fmt(Math.abs(diff),2)+" pp":fmt(Math.abs(diff))}{diff!==0&&<Arrow className="size-3.5" aria-hidden/>}{pct!==null&&<span>({diff>0?"+":diff<0?"−":""}{fmt(Math.abs(pct),0)}%)</span>}</span>
+                      :<span className="truncate text-[12px] text-[var(--s3-muted)]">{c.sub??"vs periode lalu belum ada"}</span>}
+                  </button>;
+                });
+              })()}
             </div>
             <Card className="min-w-0 space-y-1.5 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(hari.some(h=>h.views!==null)?(ig?"Views & Reach akun":"Views akun"):"Views konten KPI menurut tanggal terbit"):selectedOverviewMetric==="followers"?(ig?"Followers":"Likes video KPI menurut tanggal terbit"):selectedOverviewMetric==="engagement"?"Engagement Rate":"Konten Terbit"}</h3>
+                <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(hari.some(h=>h.views!==null)?(ig?"Views & Reach akun":"Views akun"):"Views konten KPI menurut tanggal terbit"):selectedOverviewMetric==="followers"?(ig?"Followers":"Likes video KPI menurut tanggal terbit"):selectedOverviewMetric==="engagement"?"Engagement Rate":selectedOverviewMetric==="interaksi"?"Interaksi konten":"Konten Terbit"}</h3>
                 <Button variant="ghost" size="sm" onClick={()=>switchTab(selectedOverviewMetric==="followers"?"follower":"konten")}>Buka detail <ArrowRight className="size-3.5"/></Button>
               </div>
               {selectedOverviewMetric==="reach"&&(hari.some(h=>h.views!==null)?<GrafikWaktu label="Tren views dan reach harian akun" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[{nama:"Views",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"views")},...(ig?[{nama:"Reach",warna:"var(--s3-social-purple)",jenis:"garis" as const,nilai:kol(hari,"reach")}]:[])]}/>:<GrafikWaktu label="Views konten KPI menurut tanggal publikasi, bukan views akun harian" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Views konten KPI",warna:"var(--s3-brand)",jenis:"garis",nilai:hariKonten.map(h=>{const ks=dipakai.filter(k=>tanggalWib(k.publishAt)===h.date);return ks.length?ks.reduce((n,k)=>n+k.views,0):null;})}]}/> )}
@@ -793,24 +816,14 @@ export function PerformaPreview({
               ]}/>}
               {selectedOverviewMetric==="followers"&&!ig&&<GrafikWaktu label="Likes tersimpan dari video KPI menurut tanggal publikasi" x={likeDates.map(tgl)} judulTitik={likeDates.map(hariTgl)} tinggi={240} tampilTabel={false} seri={[{nama:"Likes",warna:"var(--s3-brand)",jenis:"garis",nilai:likesSeries}]}/>}
               {selectedOverviewMetric==="engagement"&&<GrafikWaktu label="Rata-rata ER konten menurut tanggal terbit" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} target={{nilai:TARGET_ER,label:`Target ER ${TARGET_ER}%`}} seri={[{nama:"ER",warna:"var(--s3-brand)",jenis:"garis",nilai:hariKonten.map(h=>rataRata(dipakai.filter(k=>tanggalWib(k.publishAt)===h.date).map(k=>k.er))),format:n=>fmt(n,2)+"%"}]}/>}
+              {selectedOverviewMetric==="interaksi"&&<GrafikWaktu label="Likes, komentar, share dan save konten menurut tanggal terbit" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={([["Likes","likes","var(--s3-brand)"],["Komentar","comments","var(--s3-output-3)"],["Share","shares","var(--s3-social-purple)"],...(ig?[["Save","saves","var(--s3-warn-fill)"]]:[])] as [string,"likes"|"comments"|"shares"|"saves",string][]).map(([nama,key,warna])=>({nama,warna,jenis:"garis" as const,nilai:hariKonten.map(h=>{const ks=dipakai.filter(k=>tanggalWib(k.publishAt)===h.date);return ks.length?ks.reduce((n,k)=>n+k[key],0):null;})}))}/>}
               {selectedOverviewMetric==="konten"&&<GrafikWaktu label="Jumlah konten terbit per hari" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Konten terbit",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hariKonten,"posts")}]}/>}
             </Card>
           </div>
           <InsightList deepInsightPreview={me.role==="super_admin"} onDeepInsight={()=>navigateInsight(true)} key={selectedOverviewMetric} items={overviewInsights} period={periodLabel} narrative={overviewNarrative}/>
-          <Card className="min-w-0 p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
-            <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[var(--s3-border)] pt-2 text-[11px] text-muted"><span>Rata-rata views KPI</span>{ig?<><span>Grafis + Carousel <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(grafisKpi)}</strong> · {grafisKpi.length} konten</span><span>Reels <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(reelsKpi)}</strong> · {reelsKpi.length} konten</span></>:<span>Video <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(dipakai)}</strong> · {dipakai.length} konten</span>}</div>
-            <div className="border-t border-[var(--s3-border)] pt-2">
-              <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[12px] font-semibold">Video retention</span><span className="text-[10px] text-muted">Rata-rata per video terukur · termasuk di luar KPI</span></div>
-              <div className={clsx("mt-1 grid grid-cols-2 gap-y-2",ig?"sm:grid-cols-3":"sm:grid-cols-4")}>{retentionMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i>0&&"sm:border-l sm:border-[var(--s3-border)]")}><span className="block text-[11px] text-muted">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong><span className="block text-[10px] text-muted">{m.coverage}/{retentionRows.length} video</span></div>)}</div>
-              <p className="mt-1 text-[10px] text-muted">Retention Rate memerlukan durasi video; Completion Rate memerlukan data penonton sampai akhir. — berarti belum tersedia di sinkronisasi.</p>
-            </div>
-            <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p>
-          </Card>
           <div className="grid min-w-0 gap-3 lg:grid-cols-2">
             <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Content efficiency</h3>{rankedFormats.map((f,i)=><div key={f.format} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{f.nama} · {f.jumlah} konten</span><strong className="s3-tnum">{fmt(f.rataViews)} / konten</strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${formatWin?.rataViews?f.rataViews/formatWin.rataViews*100:0}%`,background:i===0?"var(--s3-brand)":"var(--s3-social-purple)"}}/></div></div>)}{!rankedFormats.length&&<p className="text-xs text-muted">Belum ada data.</p>}</Card>
-            <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Target performance</h3>{ig&&<p className="text-[11px] text-[var(--s3-muted)]" title={followerBaseline?`${followerBaseline.start} – ${followerBaseline.end} · net ${fmt(followerBaseline.net)}`:undefined}>{targetFollower>0?(followerBaseline?"Target otomatis · +10% YoY":"Target manual dari KPI Leader Sosmed"):"Target followers belum ditetapkan"}</p>}{[{label:ig?"Followers":"Likes",actual:fmt(capaianKpi)+" / "+(targetKpi>0?fmt(targetKpi):"—"),pct:rawTargetPct},{label:"Engagement",actual:fmt(avgER,2)+"% / "+TARGET_ER+"%",pct:avgER/TARGET_ER*100}].map(t=><div key={t.label} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{t.label}</span><strong className="s3-tnum">{t.actual} · <span style={{color:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}>{t.pct===null?"—":fmt(t.pct,1)+"%"}</span></strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${Math.min(100,Math.max(0,t.pct??0))}%`,background:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}/></div></div>)}</Card>
+            <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold" title={ig?(targetFollower>0?(followerBaseline?"Target otomatis · +10% YoY":"Target manual dari KPI Leader Sosmed"):"Target followers belum ditetapkan"):undefined}>Target performance</h3>{[{label:ig?"Followers":"Likes",actual:fmt(capaianKpi)+" / "+(targetKpi>0?fmt(targetKpi):"—"),pct:rawTargetPct},{label:"Engagement",actual:fmt(avgER,2)+"% / "+TARGET_ER+"%",pct:avgER/TARGET_ER*100}].map(t=><div key={t.label} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{t.label}</span><strong className="s3-tnum">{t.actual} · <span style={{color:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}>{t.pct===null?"—":fmt(t.pct,1)+"%"}</span></strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${Math.min(100,Math.max(0,t.pct??0))}%`,background:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}/></div></div>)}</Card>
           </div>
           <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(210px,1fr)_minmax(0,2fr)]">
             <Card className="min-w-0 space-y-2 p-3">
@@ -847,12 +860,11 @@ export function PerformaPreview({
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
             <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[var(--s3-border)] pt-2 text-[11px] text-muted"><span>Rata-rata views KPI</span>{ig?<><span>Grafis + Carousel <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(grafisKpi)}</strong> · {grafisKpi.length} konten</span><span>Reels <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(reelsKpi)}</strong> · {reelsKpi.length} konten</span></>:<span>Video <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(dipakai)}</strong> · {dipakai.length} konten</span>}</div>
-            <div className="border-t border-[var(--s3-border)] pt-2">
-              <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-[12px] font-semibold">Video retention</span><span className="text-[10px] text-muted">Rata-rata per video terukur · termasuk di luar KPI</span></div>
+            {retentionMetrics.some(m=>m.coverage>0)?<div className="border-t border-[var(--s3-border)] pt-2">
+              <span className="text-[12px] font-semibold" title="Rata-rata per video terukur, termasuk di luar KPI. Retention Rate memerlukan durasi video; Completion Rate memerlukan data penonton sampai akhir.">Video retention</span>
               <div className={clsx("mt-1 grid grid-cols-2 gap-y-2",ig?"sm:grid-cols-3":"sm:grid-cols-4")}>{retentionMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i>0&&"sm:border-l sm:border-[var(--s3-border)]")}><span className="block text-[11px] text-muted">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong><span className="block text-[10px] text-muted">{m.coverage}/{retentionRows.length} video</span></div>)}</div>
-              <p className="mt-1 text-[10px] text-muted">Retention Rate memerlukan durasi video; Completion Rate memerlukan data penonton sampai akhir. — berarti belum tersedia di sinkronisasi.</p>
-            </div>
-            <p className="text-[10px] text-[var(--s3-muted)]">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p>
+            </div>:<p className="border-t border-[var(--s3-border)] pt-2 text-[12px] text-muted"><span className="font-semibold text-[var(--s3-text)]">Video retention</span> · belum tersedia dari sinkronisasi (0/{retentionRows.length} video)</p>}
+            <details className="text-[11px] text-[var(--s3-muted)]"><summary className="s3-focus cursor-pointer select-none font-semibold text-[var(--s3-action-text)]">Cara hitung</summary><p className="mt-1">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p></details>
           </Card>
 
 

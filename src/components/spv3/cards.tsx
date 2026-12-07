@@ -110,7 +110,7 @@ export function InsightPanel({ items, onOpen }: { items: Insight[]; onOpen: (id:
         <Zap className="size-[18px] text-[var(--s3-action-text)]" aria-hidden />
         <CardTitle>Insight</CardTitle>
       </CardHeader>
-      <div className="flex flex-col gap-2 p-5 pt-3">
+      <div className="flex flex-1 flex-col justify-center gap-2 p-5 pt-3">
         {items.slice(0, 3).map((i) => (
           <button key={i.id} type="button" onClick={() => onOpen(i.id)}
             className="s3-focus flex min-h-[58px] cursor-pointer items-center gap-3 rounded-[16px] bg-[var(--s3-nested)] px-3.5 py-2.5 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)]">
@@ -122,6 +122,34 @@ export function InsightPanel({ items, onOpen }: { items: Insight[]; onOpen: (id:
             <ChevronRight className="size-4 shrink-0" aria-hidden />
           </button>
         ))}
+      </div>
+    </Card>
+  );
+}
+
+/** Perbandingan dua tim dalam satu kartu (menggantikan dua TeamCard terpisah). */
+export function TeamCompare({ teams, onOpen }: { teams: { id: string; name: string; discipline: number; sent: number; members: number; todayDone: number; todayTotal: number }[]; onOpen: (id: string) => void }) {
+  return (
+    <Card className="flex min-w-0 flex-col">
+      <CardHeader><CardTitle>Perbandingan tim</CardTitle></CardHeader>
+      <div className="flex flex-1 flex-col justify-center gap-2 p-5 pt-3">
+        {teams.map((t) => {
+          const todo = t.todayTotal ? Math.round((t.todayDone / t.todayTotal) * 100) : 0;
+          return (
+            <button key={t.id} type="button" onClick={() => onOpen(t.id)}
+              aria-label={`Tim ${t.name}: disiplin ${t.discipline}%, lapor hari ini ${t.sent} dari ${t.members}, to-do hari ini ${t.todayDone} dari ${t.todayTotal}. Buka detail`}
+              className="s3-focus flex cursor-pointer flex-col gap-2 rounded-[16px] bg-[var(--s3-nested)] px-3.5 py-3 text-left transition-colors duration-150 hover:bg-[var(--s3-soft)]">
+              <span className="flex items-baseline justify-between gap-2">
+                <strong className="text-[15px]">{t.name}</strong>
+                <span className="s3-tnum text-[12px] text-[var(--s3-muted)]">Lapor hari ini <strong className="text-[var(--s3-text)]">{t.sent}/{t.members}</strong></span>
+              </span>
+              <span className="s3-tnum grid grid-cols-[96px_1fr_44px] items-center gap-x-3 gap-y-1.5 text-[12px]">
+                <span className="text-[var(--s3-muted)]">Disiplin</span><Progress value={t.discipline} className="h-2" aria-hidden /><strong className="text-right text-[14px]">{t.discipline}%</strong>
+                <span className="text-[var(--s3-muted)]">To-do hari ini</span><Progress value={todo} className="h-2" aria-hidden /><strong className="text-right text-[14px]">{t.todayDone}/{t.todayTotal}</strong>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </Card>
   );

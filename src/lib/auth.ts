@@ -11,7 +11,9 @@ export const getMe = cache(async () => {
   if (!user) redirect("/login");
   const { data: profile } = await supabase
     .from("profiles").select("*").eq("id", user.id).single<Profile>();
-  if (!profile || !profile.active) {
+  // Akun pemohon (tanpa profil internal) diarahkan ke halaman tracking miliknya.
+  if (!profile) redirect("/tracking-request");
+  if (!profile.active) {
     await supabase.auth.signOut();
     redirect("/login?nonaktif=1");
   }

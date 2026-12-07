@@ -114,6 +114,7 @@ function LeaderDashboardInner({
           time={data.nowTime} isPastDeadline={data.isPastDeadline}
           sent={summary.sent} members={summary.members}
           missing={summary.missingToday} pending={pending.length}
+          onTime={summary.onTimeToday} late={summary.lateToday}
           onOpenReports={() => detail.open({ kind: "reports-today" })}
           onOpenPending={() => detail.open({ kind: "pending" })}
         />
@@ -122,7 +123,7 @@ function LeaderDashboardInner({
         <motion.section
           {...sectionAnim}
           aria-label="Metrik Utama Tim"
-          className="grid grid-cols-2 gap-3 lg:grid-cols-5"
+          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
         >
           <MetricCard
             label="To-do hari ini"
@@ -161,26 +162,7 @@ function LeaderDashboardInner({
             label="Output selesai"
             value={summary.outputs}
             onOpen={() => detail.open({ kind: "output" })}
-            indicator={
-              <CircularProgress
-                value={summary.approved}
-                total={summary.outputs}
-                size={40}
-                stroke={4}
-                hint={false}
-              />
-            }
-          />
-          <MetricCard
-            label="Menunggu ACC"
-            value={pending.length}
-            onOpen={() => detail.open({ kind: "pending" })}
-            compactOnMobile={true}
-            indicator={
-              pending.length > 0 ? (
-                <span className="block size-2.5 rounded-full bg-[var(--s3-warn-fill)]" />
-              ) : undefined
-            }
+            indicator={<span className="s3-tnum rounded-lg bg-[var(--s3-soft)] px-2.5 py-1 text-[12px] font-bold text-[var(--s3-action-text)]">{summary.approved} di-ACC</span>}
           />
         </motion.section>
 
@@ -203,7 +185,7 @@ function LeaderDashboardInner({
                 xKey="day"
                 yKey="done"
                 label="To-do selesai"
-                height={230}
+                height={200}
                 xFormatter={(v) => dayLabel(String(v), { day: "numeric", month: "short" })}
                 tooltipLabel={(v) => dayLabel(String(v))}
                 onPointClick={(row) => detail.open({ kind: "day", date: String(row.day) })}
@@ -212,31 +194,8 @@ function LeaderDashboardInner({
           </Card>
         </motion.section>
 
-        {/* 5. Laporan dan komposisi output */}
+        {/* 5. Komposisi output + aktivitas (kartu Laporan hari ini digabung ke strip atas) */}
         <motion.section {...sectionAnim} className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle>Laporan hari ini</CardTitle></CardHeader>
-            <div className="flex flex-wrap items-center gap-6 p-5 pt-4">
-              <CircularProgress
-                value={summary.sent} total={summary.members}
-                label="Laporan terkirim (tepat + terlambat)"
-                center={<span><strong className="s3-tnum block text-[30px] leading-tight">{summary.sent}/{summary.members}</strong><span className="text-[12px] text-[var(--s3-muted)]">Terkirim</span></span>}
-              />
-              <dl className="m-0 flex min-w-[150px] flex-1 flex-col gap-1 text-[14px]">
-                {[
-                  { k: "Tepat waktu", v: summary.onTimeToday, cls: "" },
-                  { k: "Terlambat", v: summary.lateToday, cls: summary.lateToday ? "text-[var(--s3-warn)]" : "" },
-                  { k: "Belum lapor", v: summary.missingToday, cls: summary.missingToday ? "text-[var(--s3-bad)]" : "" },
-                ].map((row) => (
-                  <button key={row.k} type="button" onClick={() => detail.open({ kind: "reports-today" })}
-                    className="s3-focus flex min-h-10 cursor-pointer items-center justify-between rounded-[10px] px-2 hover:bg-[var(--s3-nested)]">
-                    <dt className="text-[var(--s3-muted)]">{row.k}</dt>
-                    <dd className={cn("s3-tnum m-0 font-bold", row.cls)}>{row.v}</dd>
-                  </button>
-                ))}
-              </dl>
-            </div>
-          </Card>
           <Card>
             <CardHeader><CardTitle>Komposisi output</CardTitle></CardHeader>
             <div className="p-5 pt-4">
@@ -255,6 +214,27 @@ function LeaderDashboardInner({
                 onSelect={(key) => detail.open({ kind: "output", focus: key })}
               />
             </div>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Aktivitas terbaru</CardTitle>
+              <Button variant="link" size="sm" onClick={() => detail.open({ kind: "activity" })}>Semua</Button>
+            </CardHeader>
+            <ol className="m-0 list-none px-5 pb-3 pt-2">
+              {activity.length > 0 ? activity.slice(0, 4).map((act, idx) => {
+                const member = members.find((m) => m.id === act.user_id);
+                return (
+                  <li key={idx} className="flex gap-3 border-b border-[var(--s3-border)] py-2.5 last:border-0">
+                    <Avatar name={member?.nickname ?? "Anggota"} size={32} />
+                    <span className="min-w-0 flex-1 text-[13px] leading-snug">
+                      <strong>{member?.nickname ?? "Anggota"}</strong> · {act.title}
+                      {act.meta ? <span className="text-[var(--s3-muted)]"> · {act.meta}</span> : null}
+                      <span className="block text-[12px] text-[var(--s3-muted)]">{hhmm(act.at)} WIB</span>
+                    </span>
+                  </li>
+                );
+              }) : <li className="py-4 text-center text-[13px] text-[var(--s3-muted)]">Belum ada aktivitas tercatat.</li>}
+            </ol>
           </Card>
         </motion.section>
 
@@ -278,7 +258,7 @@ function LeaderDashboardInner({
               />
             </CardHeader>
 
-            <div className="grid grid-cols-1 gap-3 p-5 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3 p-5 pt-4">
               {filteredMembers.map((m) => (
                 <MemberCard
                   key={m.id}
@@ -315,30 +295,6 @@ function LeaderDashboardInner({
           </Card>
         </motion.section>
 
-        {/* 8. Aktivitas khusus tim Leader */}
-        <motion.section {...sectionAnim}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Aktivitas terbaru</CardTitle>
-              <Button variant="link" size="sm" onClick={() => detail.open({ kind: "activity" })}>Semua</Button>
-            </CardHeader>
-            <ol className="m-0 list-none px-5 pb-3 pt-2">
-              {activity.length > 0 ? activity.slice(0, 6).map((act, idx) => {
-                const member = members.find((m) => m.id === act.user_id);
-                return (
-                  <li key={idx} className="flex gap-3 border-b border-[var(--s3-border)] py-2.5 last:border-0">
-                    <Avatar name={member?.nickname ?? "Anggota"} size={32} />
-                    <span className="min-w-0 flex-1 text-[13px] leading-snug">
-                      <strong>{member?.nickname ?? "Anggota"}</strong> · {act.title}
-                      {act.meta ? <span className="text-[var(--s3-muted)]"> · {act.meta}</span> : null}
-                      <span className="block text-[12px] text-[var(--s3-muted)]">{hhmm(act.at)} WIB</span>
-                    </span>
-                  </li>
-                );
-              }) : <li className="py-4 text-center text-[13px] text-[var(--s3-muted)]">Belum ada aktivitas tercatat.</li>}
-            </ol>
-          </Card>
-        </motion.section>
       </motion.div>
 
       {/* Host Modal Detail Analitis */}
