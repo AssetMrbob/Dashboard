@@ -33,13 +33,13 @@ export function NotionSelect({ label, value, options, onChange, onCreate, create
         {current ? <NTag tone={current.tone}>{current.label}</NTag> : <span className="text-[var(--s3-muted)]">Empty</span>}
       </button>
     </PopoverTrigger>
-    <PopoverContent align="start" sideOffset={-32} className="w-[min(360px,calc(100vw-32px))] !backdrop-blur-none p-0">
+    <PopoverContent align="start" sideOffset={-32} className="w-[min(400px,calc(100vw-32px))] !backdrop-blur-none p-0">
       <div className="flex min-h-11 flex-wrap items-center gap-1.5 border-b border-[var(--s3-border)] px-3 py-2">
         {current && <span className="inline-flex items-center gap-1 rounded-[4px] py-[1px] pl-2 pr-1 text-[14px] leading-[22px]" style={{ background: `color-mix(in srgb, ${TONES[current.tone]} 42%, var(--s3-card))` }}>{current.label}
           <button type="button" aria-label={`Hapus ${label}`} onClick={() => pick(null)} className="grid size-4 place-items-center rounded-sm text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><X className="size-3.5" /></button></span>}
         <input autoFocus aria-label={`Cari ${label}`} value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (shown[0]) pick(shown[0].value); else if (canCreate) create(); } }}
-          className="min-w-[60px] flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--s3-muted)]" />
+          className="min-w-[60px] flex-1 rounded-none bg-transparent text-[14px] !outline-none placeholder:text-[var(--s3-muted)]" />
       </div>
       <div className="max-h-[360px] overflow-y-auto p-1.5">
         <p className="px-2 pb-1 pt-1.5 text-[12px] text-[var(--s3-muted)]">{onCreate ? "Select an option or create one" : "Select an option"}</p>
@@ -89,9 +89,9 @@ export function NotionDate({ label, value, onChange, disabled }: { label: string
     <PopoverContent align="start" sideOffset={-32} className="w-[300px] !backdrop-blur-none p-2">
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <input aria-label={`${label} (tanggal)`} value={dText ?? (d ? shortDate(d) : "")} placeholder="Add date" onChange={(e) => setDText(e.target.value)} onBlur={commitDate} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), commitDate())}
-          className="h-8 min-w-0 rounded-[4px] border border-[var(--s3-border)] bg-transparent px-2 text-[14px] outline-none focus:border-[var(--s3-action)]" />
+          className="h-8 min-w-0 rounded-[4px] border border-[var(--s3-border)] bg-transparent px-2 text-[14px] !outline-none focus:border-[var(--s3-action)]" />
         <input aria-label={`${label} (jam)`} disabled={!d} value={tText ?? (time ? time12(time) : "")} placeholder="Time" onChange={(e) => setTText(e.target.value)} onBlur={commitTime} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), commitTime())}
-          className="h-8 w-[92px] rounded-[4px] border border-[var(--s3-border)] bg-transparent px-2 text-[14px] outline-none focus:border-[var(--s3-action)] disabled:opacity-50" />
+          className="h-8 w-[92px] rounded-[4px] border border-[var(--s3-border)] bg-transparent px-2 text-[14px] !outline-none focus:border-[var(--s3-action)] disabled:opacity-50" />
       </div>
       <Calendar mode="single" locale={enUS} selected={selected} defaultMonth={selected} onSelect={(day) => { if (day) { setDText(null); onChange(`${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T${time || "09:00"}`); } }} />
       <button type="button" onClick={() => onChange("")} className="mt-1 flex w-full items-center gap-2 rounded-[4px] border-t border-[var(--s3-border)] px-2 pb-1 pt-2 text-left text-[14px] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><CalendarDays className="size-4" aria-hidden />Clear</button>
