@@ -3,16 +3,80 @@ import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import { normalizePostUrl, type AdsRow, type AdsSnapshot } from "@/lib/ads-creative";
 import { CreativeDashboard } from "./creative-dashboard";
+import { PlatformTabs, parsePlatform } from "./platform-tabs";
+import { AdsApiView } from "./ads-api-view";
+import { muatIklanApi } from "@/lib/integrasi/sumber";
+import { pisahMarketing, rentangHari, ringkasIklan, type AdLabel } from "@/lib/integrasi/ads-api";
+import { SumberBelumSiap, WaktuAmbil, PilihHari } from "@/components/integrasi/status-sumber";
+import { todayWib } from "@/lib/date";
 
 export const metadata = { title: "Performa Creative Marketing" };
 
 type SnapshotMeta = Omit<AdsSnapshot, "rows">;
 
-export default async function CreativePage({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
+export default async function CreativePage({ searchParams }: { searchParams: Promise<{ s?: string; platform?: string; hari?: string }> }) {
   const { supabase, profile, team } = await getMe();
   if (profile.role !== "super_admin" && team?.slug !== "marketing") {
     return <p role="alert" className="card p-6 text-sm">Performa Creative hanya tersedia untuk tim Marketing.</p>;
   }
+  const sp = await searchParams;
+  const platform = parsePlatform(sp.platform);
+  const canEdit = profile.role === "super_admin" || profile.role === "leader";
+
+  // ---- Google Ads / TikTok Ads: dibaca langsung dari API (read only, cache 1 jam) ----
+  if (platform !== "meta") {
+    const rentang = rentangHari(Number(sp.hari), todayWib());
+    const [hasil, labelsRes, mktRes, members] = await Promise.all([
+      muatIklanApi(platform, rentang.start, rentang.end),
+      supabase.from("ads_api_labels").select("platform,ad_id,produk,creator_id,editor_id,catatan").eq("platform", platform).limit(5000).returns<AdLabel[]>(),
+      supabase.from("teams").select("id").eq("slug", "marketing").maybeSingle<{ id: string }>(),
+      visibleMembers(supabase, false),
+    ]);
+    const labelsReady = !(labelsRes.error?.code === "42P01" || labelsRes.error?.code === "PGRST205");
+    if (labelsReady) cekError(labelsRes.error, "label iklan");
+    const labels = labelsReady ? labelsRes.data ?? [] : [];
+    const mktId = mktRes.data?.id;
+    const anggota = members.filter((m) => m.team_id === mktId).map((m) => ({ id: m.id, nickname: m.nickname }));
+    const nama = platform === "google" ? "Google Ads" : "TikTok Ads";
+    const href = (h: number) => `/performa/creative?platform=${platform}&hari=${h}`;
+    return (
+      <div className="performa space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-main">Creative Iklan</h1>
+            <p className="mt-1 text-xs sm:text-sm text-muted">
+              {nama} · {rentang.start} s.d. {rentang.end}
+              {platform === "google" ? " · akun Ryant & Khabib (produk HOLIDAY)" : " · akun TikTok Ads Mr Bob"}
+            </p>
+          </div>
+          <PilihHari hari={rentang.hari} href={href} />
+        </div>
+        <PlatformTabs active={platform} />
+        {hasil.ok ? (
+          <>
+            <WaktuAmbil diambil={hasil.diambil} catatan="angka hari kemarin bisa masih berubah" />
+            {(() => {
+              const { tampil, tersembunyi } = pisahMarketing(ringkasIklan(hasil.data, labels));
+              return (
+                <AdsApiView
+                  platform={platform}
+                  rows={tampil}
+                  tersembunyi={canEdit ? tersembunyi : []}
+                  labels={labels}
+                  members={anggota}
+                  canEdit={canEdit}
+                  labelsReady={labelsReady}
+                />
+              );
+            })()}
+          </>
+        ) : (
+          <SumberBelumSiap sumber={nama} alasan={hasil.alasan} kurang={hasil.kurang} />
+        )}
+      </div>
+    );
+  }
+
   const [members, { data: history, error: historyError }] = await Promise.all([
     visibleMembers(supabase, false),
     supabase.from("ads_creative_snapshots")
@@ -24,7 +88,6 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
     return <p role="alert" className="card p-6 text-sm">Database Creative belum disiapkan. Jalankan migrasi 0020 sebelum mengimpor CSV.</p>;
   }
   cekError(historyError, "riwayat Creative");
-  const sp = await searchParams;
   const wanted = Number(sp.s);
   const selected = Number.isSafeInteger(wanted) && (history ?? []).some((item) => item.id === wanted) ? wanted : history?.[0]?.id;
 
@@ -96,15 +159,18 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
   }
 
   return (
+    <div className="space-y-4">
+    <PlatformTabs active="meta" />
     <CreativeDashboard
       snapshot={snapshot}
       history={history ?? []}
       members={members}
-      canImport={profile.role === "super_admin" || profile.role === "leader"}
+      canImport={canEdit}
       prevPeriodStart={prevPeriodStart}
       olderLinks={olderLinks}
       thumbnails={thumbnails}
       publishedDates={publishedDates}
     />
+    </div>
   );
 }

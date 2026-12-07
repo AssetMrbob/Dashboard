@@ -342,6 +342,19 @@ describe("PHASE 08: ROLE-BASED DASHBOARD (LEADER & STAFF)", () => {
     });
   });
 
+  describe("4b. Menu Performa Marketing", () => {
+    it("Tim Marketing dan Super Admin melihat Creative Iklan + YouTube; tim Sosmed tidak", () => {
+      const hrefs = (role: Parameters<typeof getRoleNavItems>[0], team?: string) => {
+        const { mainItems, moreItems } = getRoleNavItems(role, team);
+        return [...mainItems, ...moreItems].map((i) => i.href);
+      };
+      expect(hrefs("member", "marketing")).toEqual(expect.arrayContaining(["/performa/creative", "/performa/youtube"]));
+      expect(hrefs("super_admin")).toEqual(expect.arrayContaining(["/performa/creative", "/performa/youtube"]));
+      expect(hrefs("leader", "sosmed")).not.toContain("/performa/youtube");
+      expect(hrefs("member", "sosmed")).not.toContain("/performa/creative");
+    });
+  });
+
   describe("5. Keamanan Read-Only & Pencegahan Mutasi", () => {
     it("Loader fixture dan live murni read-only tanpa eksekusi carry_over_todos", () => {
       // loadLeaderFixture dan loadStaffFixture murni komputasi sinkron/idempoten

@@ -76,6 +76,7 @@ export function buildNav(p: Profile, team: Team | null): NavGroup[] {
   if (isAdmin || team?.slug === "marketing") {
     groups.push({ label: "Performa Marketing", items: [
       { href: "/performa/creative", label: "Creative Iklan", icon: "dashboard" },
+      { href: "/performa/youtube", label: "YouTube", icon: "dashboard" },
     ] });
   }
 

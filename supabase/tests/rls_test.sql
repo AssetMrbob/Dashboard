@@ -1211,6 +1211,47 @@ select test.check('0018: user website tidak bisa memanggil ingest_metricool',
 reset role;
 select test.logout();
 
+-- ================= Label iklan API (ads_api_labels) =================
+select test.login('Ilham');
+set role authenticated;
+select test.check('ads_api_labels: leader Marketing bisa memberi label',
+  not test.fails($$insert into public.ads_api_labels(platform, ad_id, produk, creator_id) values ('google', '111', 'holiday', test.uid('Reni'))$$));
+select test.check('ads_api_labels: produk dirapikan ke huruf besar & pengubah tercatat',
+  (select produk = 'HOLIDAY' and updated_by = test.uid('Ilham') from public.ads_api_labels where platform = 'google' and ad_id = '111'));
+select test.check('ads_api_labels: produk di luar daftar ditolak',
+  test.fails($$insert into public.ads_api_labels(platform, ad_id, produk) values ('tiktok', '222', 'GRATIS')$$));
+select test.check('ads_api_labels: ad_id harus angka',
+  test.fails($$insert into public.ads_api_labels(platform, ad_id) values ('tiktok', 'abc')$$));
+reset role;
+select test.logout();
+
+select test.login('Reni');
+set role authenticated;
+select test.check('ads_api_labels: anggota Marketing bisa membaca label',
+  (select count(*) = 1 from public.ads_api_labels));
+select test.check('ads_api_labels: anggota Marketing tidak bisa menambah label',
+  test.fails($$insert into public.ads_api_labels(platform, ad_id) values ('tiktok', '333')$$));
+with u as (update public.ads_api_labels set produk = 'REGULER' returning 1)
+select test.check('ads_api_labels: anggota Marketing tidak bisa mengubah label', (select count(*) = 0 from u));
+with d as (delete from public.ads_api_labels returning 1)
+select test.check('ads_api_labels: anggota Marketing tidak bisa menghapus label', (select count(*) = 0 from d));
+reset role;
+select test.logout();
+
+select test.login('Mario');
+set role authenticated;
+select test.check('ads_api_labels: tim Sosmed tidak bisa membaca label Marketing',
+  (select count(*) = 0 from public.ads_api_labels));
+reset role;
+select test.logout();
+
+select test.login('Dewi');
+set role authenticated;
+select test.check('ads_api_labels: leader Sosmed tidak bisa memberi label Marketing',
+  test.fails($$insert into public.ads_api_labels(platform, ad_id) values ('google', '444')$$));
+reset role;
+select test.logout();
+
 -- ================= Hasil =================
 \o
 select case when ok then 'LULUS' else 'GAGAL' end as hasil, name as uji from test.results order by n;
