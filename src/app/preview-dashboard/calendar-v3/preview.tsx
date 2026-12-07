@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canOperateContent } from "@/lib/content-operational";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Table2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, MessageSquare, Table2 } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { Pill, Section } from "@/components/spv3/kit";
@@ -17,14 +17,32 @@ import type { Role } from "@/lib/types";
 import { useConfirm } from "@/components/spv3/confirm-dialog";
 
 const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
-const DAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+const DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]; // minggu mulai Minggu, sama seperti Notion
+const TONES = { green: "#22a06b", blue: "#3b82f6", purple: "#8b5cf6", brown: "#b08760", pink: "#e5557a", amber: "#d99a2b", gray: "#8b929c" } as const;
+type Tone = keyof typeof TONES;
+const PILLAR_TONES: Tone[] = ["pink", "green", "blue", "amber", "purple"];
+const pillarTone = (v: string): Tone => PILLAR_TONES[[...v].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PILLAR_TONES.length];
+/** Chip properti ala Notion: tag persegi (dot=false) atau status berbentuk pil dengan titik (dot=true). */
+function Tag({ tone, dot = false, children }: { tone: Tone; dot?: boolean; children: React.ReactNode }) {
+  const c = TONES[tone];
+  return <span className={`inline-flex max-w-full items-center gap-1.5 px-1.5 py-0.5 text-[11px] font-medium leading-tight ${dot ? "rounded-full pr-2" : "rounded-md"}`} style={{ background: `color-mix(in srgb, ${c} 22%, transparent)`, color: `color-mix(in srgb, ${c} 72%, var(--s3-text))` }}>
+    {dot && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: c }} />}<span className="min-w-0 break-words">{children}</span></span>;
+}
+function statusChip(c: ContentItem): { tone: Tone; label: string } {
+  if (c.content_status === "takedown") return { tone: "pink", label: "Takedown" };
+  if (c.content_status === "published") return { tone: "green", label: "Published" };
+  if (c.content_status === "scheduled") return { tone: "blue", label: "Scheduled" };
+  if (c.content_status === "konten_acc") return { tone: "blue", label: "Konten ACC" };
+  if (c.production_status) return { tone: ({ drive: "blue", editing: "purple", take: "brown", revisi: "amber", retake: "amber" } as const)[c.production_status], label: PRODUCTION_LABEL[c.production_status] };
+  return { tone: "brown", label: "Naskah" };
+}
 const localDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 const localTime = (iso: string) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
 type Filter = "semua" | "draft" | "produksi" | "scheduled" | "published";
 
-export function CalendarPreview({ role, teamSlug, theme, platform, month, today, gridStart, gridEnd, items, unscheduled, people, fixture = false, operational = false }: {
+export function CalendarPreview({ role, teamSlug, theme, platform, month, today, gridStart, gridEnd, items: itemsProp, unscheduled, people, commentCounts = {}, fixture = false, operational = false }: {
   role: Role; teamSlug?: string; theme: "light" | "dark"; platform: Platform; month: string; today: string;
-  gridStart: string; gridEnd: string; items: ContentItem[]; unscheduled: ContentItem[]; people: Person[]; fixture?: boolean; operational?:boolean;
+  gridStart: string; gridEnd: string; items: ContentItem[]; commentCounts?: Record<string, number>; unscheduled: ContentItem[]; people: Person[]; fixture?: boolean; operational?:boolean;
 }) {
   const router = useRouter();
   const writable=canOperateContent(operational,fixture,teamSlug,role);
@@ -44,6 +62,29 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
       router.push(`/preview-dashboard/scripts-v3/${result.data.id}?${suffix}`);
     }catch(err){setNotice("Pembuatan belum dapat dikonfirmasi. "+pesanError(err)+" Muat ulang sebelum mencoba lagi.");}
     finally{busy.current=false;setCreating(false);}
+  }
+  // Drag kartu ke tanggal lain = pindah jadwal (jam tayang tetap). Perubahan langsung terlihat, dibatalkan kalau gagal disimpan.
+  const [moved, setMoved] = useState<Record<string, string>>({});
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overDay, setOverDay] = useState<string | null>(null);
+  useEffect(() => { setMoved({}); }, [itemsProp]);
+  const items = useMemo(() => itemsProp.map((c) => moved[c.id] ? { ...c, publish_at: moved[c.id] } : c), [itemsProp, moved]);
+  async function moveTo(id: string, day: string) {
+    const c = items.find((x) => x.id === id);
+    if (!writable || !c?.publish_at || localDate(c.publish_at) === day || busy.current) return;
+    const hhmm = new Date(c.publish_at).toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false });
+    const next = new Date(`${day}T${hhmm}:00+07:00`).toISOString();
+    const before = c.publish_at;
+    busy.current = true; setNotice(""); setMoved((m) => ({ ...m, [id]: next }));
+    try {
+      const result = await createClient().from("content_items").update({ publish_at: next }).eq("id", id).select("id").single();
+      if (result.error || !result.data) throw result.error ?? new Error("Perubahan tidak dikonfirmasi.");
+      setNotice(`Jadwal “${c.title}” dipindah ke ${formatDate(day, { weekday: "long", day: "numeric", month: "short" })}.`);
+      router.refresh();
+    } catch (err) {
+      setMoved((m) => ({ ...m, [id]: before }));
+      setNotice("Jadwal belum bisa dipindah. " + pesanError(err));
+    } finally { busy.current = false; }
   }
   const [view, setView] = useState<"kalender" | "tabel">("kalender");
   const [filter, setFilter] = useState<Filter>("semua");
@@ -69,9 +110,18 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
     { key: "published", label: "Published", value: all.filter((c) => category(c) === "published").length },
   ];
   const link = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${suffix?"?"+suffix:""}`;
-  const item = (c: ContentItem) => <Link key={c.id} href={link(c)} className="s3-focus block rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 py-1.5 text-[12px] hover:border-[var(--s3-brand-border)]" title={c.title}>
-    <span className="block truncate font-semibold">{c.title}</span><span className="flex items-center gap-1 text-[11px] text-[var(--s3-muted)]">{c.publish_at && localTime(c.publish_at)} <Pill tone={c.content_status === "published" ? "ok" : c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill></span>
-  </Link>;
+  const item = (c: ContentItem) => { const st = statusChip(c); const comments = commentCounts[c.id] ?? 0;
+    return <Link key={c.id} href={link(c)} draggable={writable} onDragStart={(e) => { if (!writable) return; setDragId(c.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); }} onDragEnd={() => { setDragId(null); setOverDay(null); }}
+      className={`s3-focus block min-w-0 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-nested)] p-2 text-[13px] hover:border-[var(--s3-brand-border)] ${writable ? "cursor-grab active:cursor-grabbing" : ""} ${dragId === c.id ? "opacity-40" : ""}`}>
+      <span className="flex items-start justify-between gap-1.5"><span className="min-w-0 break-words font-semibold leading-snug">{c.title}</span>{comments > 0 && <span className="inline-flex shrink-0 items-center gap-0.5 pt-0.5 text-[11px] text-[var(--s3-muted)]" aria-label={`${comments} diskusi`}><MessageSquare className="size-3" aria-hidden />{comments}</span>}</span>
+      <span className="mt-1.5 flex flex-col items-start gap-1">
+        {c.script_status === "naskah_acc" && <Tag tone="green">Naskah ACC</Tag>}{c.script_status === "revisi" && <Tag tone="amber">Naskah Revisi</Tag>}
+        <Tag tone={st.tone} dot>{st.label}</Tag>
+        {c.pillar && <Tag tone={pillarTone(c.pillar)}>{c.pillar}</Tag>}
+        {c.thumbnail_status === "ready" && <Tag tone="green">THUMBNAIL READY</Tag>}{c.thumbnail_status === "editing" && <Tag tone="amber">THUMBNAIL EDITING</Tag>}
+        {c.format && <Tag tone="purple">{FORMAT_LABEL[c.format]}</Tag>}
+      </span>
+    </Link>; };
   return <AppShell role={role} teamSlug={teamSlug} activeHref="/kalender" initialTheme={theme} dataFixture={fixture}>
     <PageHeader title="Content Calendar" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : writable?"OPERASIONAL":"PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
     {notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
@@ -82,11 +132,14 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">{counts.map((x) => <button key={x.key} type="button" aria-pressed={filter === x.key} onClick={() => setFilter(filter === x.key ? "semua" : x.key)} className={`s3-focus s3-surface min-h-24 p-4 text-left ${filter === x.key ? "ring-2 ring-[var(--s3-brand)]" : ""}`}><span className="block text-[12px] text-[var(--s3-muted)]">{x.label}</span><strong className="s3-tnum text-[26px]">{x.value}</strong></button>)}</div>
     <section className="s3-surface p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" onClick={() => shift(-1)} aria-label="Bulan sebelumnya"><ChevronLeft className="size-4" /></Button>
-        <strong className="min-w-36 text-center text-[14px] capitalize">{monthLabel}</strong>
-        <Button size="sm" variant="secondary" onClick={() => shift(1)} aria-label="Bulan berikutnya"><ChevronRight className="size-4" /></Button>
-        <Button size="sm" variant="ghost" onClick={() => nav(today.slice(0, 7))}>Bulan ini</Button>
-        <div className="ml-auto flex gap-1"><Button size="sm" variant={view === "kalender" ? "primary" : "secondary"} onClick={() => setView("kalender")}><CalendarDays className="size-4" /> Kalender</Button><Button size="sm" variant={view === "tabel" ? "primary" : "secondary"} onClick={() => setView("tabel")}><Table2 className="size-4" /> Tabel</Button></div>
+        <strong className="text-[18px] font-bold capitalize">{monthLabel}</strong>
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          <Button size="sm" variant="ghost" onClick={() => shift(-1)} aria-label="Bulan sebelumnya"><ChevronLeft className="size-4" /></Button>
+          <Button size="sm" variant="secondary" onClick={() => nav(today.slice(0, 7))}>Hari ini</Button>
+          <Button size="sm" variant="ghost" onClick={() => shift(1)} aria-label="Bulan berikutnya"><ChevronRight className="size-4" /></Button>
+          <span className="mx-1 h-5 w-px bg-[var(--s3-line)]" aria-hidden />
+          <Button size="sm" variant={view === "kalender" ? "primary" : "secondary"} onClick={() => setView("kalender")}><CalendarDays className="size-4" /> Kalender</Button><Button size="sm" variant={view === "tabel" ? "primary" : "secondary"} onClick={() => setView("tabel")}><Table2 className="size-4" /> Tabel</Button>
+        </div>
       </div>
       {view === "kalender" ? <>
         <div className="space-y-3 md:hidden">
@@ -94,7 +147,12 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
           {days.filter((d) => d.startsWith(month) && filteredScheduled.some((c) => c.publish_at && localDate(c.publish_at) === d)).map((d) => <div key={d} className="s3-nested p-3"><strong className="text-[13px]">{formatDate(d, { weekday: "long", day: "numeric", month: "short" })}</strong><div className="mt-2 space-y-1">{filteredScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).map(item)}</div></div>)}
           {filteredScheduled.length === 0 && <p className="text-[12px] text-[var(--s3-muted)]">Belum ada konten terjadwal untuk filter ini.</p>}
         </div>
-        <div className="hidden overflow-x-auto md:block"><div role="grid" aria-label="Kalender bulan" className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-[var(--s3-line)] bg-[var(--s3-line)]">{DAYS.map((d, i) => <div key={d} role="columnheader" className={`bg-[var(--s3-nested)] p-2 text-center text-[12px] font-semibold ${i >= 5 ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"}`}>{d}</div>)}{days.map((d, i) => { const inMonth = d.startsWith(month); const isToday = d === today; const weekend = i % 7 >= 5; return <div key={d} role="gridcell" aria-current={isToday ? "date" : undefined} className={`flex min-h-32 flex-col gap-1 p-1.5 ${isToday ? "bg-[var(--s3-soft)] ring-2 ring-inset ring-[var(--s3-action)]" : !inMonth ? "bg-[var(--s3-nested)]" : weekend ? "bg-[color-mix(in_srgb,var(--s3-action)_6%,var(--s3-card))]" : "bg-[var(--s3-card)]"}`}><span className={`inline-grid size-6 place-items-center self-start text-[12px] ${isToday ? "rounded-full bg-[var(--s3-action)] font-bold text-[var(--s3-on-action)]" : inMonth ? "font-semibold" : "text-[var(--s3-muted)] opacity-60"}`}>{Number(d.slice(8))}</span><div className={`flex flex-col gap-1 ${inMonth ? "" : "opacity-60"}`}>{gridScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).map(item)}</div></div>; })}</div></div>
+        <div className="hidden overflow-x-auto md:block"><div role="grid" aria-label="Kalender bulan" className="grid min-w-[760px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-[var(--s3-line)] bg-[var(--s3-line)]">{DAYS.map((d) => <div key={d} role="columnheader" className="bg-[var(--s3-nested)] p-2 text-center text-[12px] font-semibold text-[var(--s3-muted)]">{d}</div>)}{days.map((d) => { const inMonth = d.startsWith(month); const isToday = d === today; const over = overDay === d && dragId !== null; const dayNum = Number(d.slice(8)); return <div key={d} role="gridcell" aria-current={isToday ? "date" : undefined}
+  onDragOver={(e) => { if (writable && dragId) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overDay !== d) setOverDay(d); } }}
+  onDrop={(e) => { e.preventDefault(); const id = dragId ?? e.dataTransfer.getData("text/plain"); setDragId(null); setOverDay(null); if (id) void moveTo(id, d); }}
+  className={`flex min-h-36 min-w-0 flex-col gap-1.5 p-1.5 ${over ? "bg-[var(--s3-soft)] ring-2 ring-inset ring-[var(--s3-action)]" : isToday ? "bg-[var(--s3-soft)]" : inMonth ? "bg-[var(--s3-card)]" : "bg-[var(--s3-nested)]"}`}>
+  <span className={`inline-grid h-6 min-w-6 place-items-center self-end px-1 text-[12px] ${isToday ? "rounded-full bg-[var(--s3-action)] font-bold text-[var(--s3-on-action)]" : inMonth ? "font-semibold" : "text-[var(--s3-muted)] opacity-60"}`}>{dayNum === 1 ? `1 ${new Intl.DateTimeFormat("id-ID", { month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`))}` : dayNum}</span>
+  <div className={`flex min-w-0 flex-col gap-1.5 ${inMonth ? "" : "opacity-60"}`}>{gridScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).map(item)}</div></div>; })}</div></div>
       </> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-[12px]"><thead className="border-b border-[var(--s3-border)] text-[var(--s3-muted)]"><tr><th className="p-2"><button onClick={() => setSort("title")}>Judul ↕</button></th><th className="p-2"><button onClick={() => setSort("date")}>Publish ↕</button></th><th className="p-2">Format</th><th className="p-2">PIC</th><th className="p-2">Pillar</th><th className="p-2">Naskah</th><th className="p-2">Produksi</th><th className="p-2">Thumbnail</th><th className="p-2">Konten</th><th className="p-2">Link</th></tr></thead><tbody>{[...filtered].sort((a,b) => sort === "title" ? a.title.localeCompare(b.title) : (a.publish_at ?? "9").localeCompare(b.publish_at ?? "9")).map((c) => <tr key={c.id} className="border-b border-[var(--s3-border)]"><td className="p-2 font-semibold"><Link href={link(c)}>{c.title}</Link></td><td className="p-2">{c.publish_at ? `${localDate(c.publish_at)} ${localTime(c.publish_at)}` : "Belum"}</td><td className="p-2">{c.format ? FORMAT_LABEL[c.format] : "—"}</td><td className="p-2">{who(c.pic_id)}</td><td className="p-2">{c.pillar ?? "—"}</td><td className="p-2">{SCRIPT_LABEL[c.script_status]}</td><td className="p-2">{c.production_status ? PRODUCTION_LABEL[c.production_status] : "—"}</td><td className="p-2">{c.thumbnail_status ? THUMB_LABEL[c.thumbnail_status] : "—"}</td><td className="p-2">{c.content_status ? CONTENT_LABEL[c.content_status] : "—"}</td><td className="p-2">{c.post_url && isHttpUrl(c.post_url) ? <a href={c.post_url} target="_blank" rel="noreferrer" className="text-[var(--s3-action-text)]">Buka</a> : "—"}</td></tr>)}</tbody></table>{!filtered.length && <p className="p-6 text-center text-[13px] text-[var(--s3-muted)]">Belum ada konten untuk filter ini.</p>}</div>}
     </section>
     <Section title={`Belum dijadwalkan · ${filteredUnscheduled.length}`}><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filteredUnscheduled.map((c) => <Link key={c.id} href={link(c)} className="s3-surface p-4 hover:border-[var(--s3-brand-border)]"><strong className="block text-[13px]">{c.title}</strong><div className="mt-2 flex gap-2"><Pill tone={c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill>{c.format && <Pill>{FORMAT_LABEL[c.format]}</Pill>}</div></Link>)}{!filteredUnscheduled.length && <p className="text-[13px] text-[var(--s3-muted)]">Tidak ada konten belum dijadwalkan untuk filter ini.</p>}</div></Section>

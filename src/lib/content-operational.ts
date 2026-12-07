@@ -5,8 +5,10 @@ import { cekLinkPostingan, isHttpUrl, looksLikeLink } from "@/lib/content";
 export function canOperateContent(operational:boolean, fixture:boolean, teamSlug:string|undefined, role:Profile["role"]){
   return operational&&!fixture&&(role==="super_admin"||teamSlug==="sosmed");
 }
-export function canEditOperationalScript(me:Pick<Profile,"id"|"role"|"team_id">, item:Pick<ContentItem,"id"|"created_by"|"pic_id"|"team_id">){
-  return !item.id.startsWith("local:")&&!item.id.startsWith("fixture-")&&(me.role==="super_admin"||(me.role==="leader"&&me.team_id===item.team_id)||item.created_by===me.id||item.pic_id===me.id);
+/** Semua anggota Sosmed (dan Super Admin) boleh mengedit konten tim, sama seperti RLS `content_update` (is_sosmed_member()).
+ * Pemanggil wajib menggabungkannya dengan canOperateContent (cek tim Sosmed / Super Admin). */
+export function canEditOperationalScript(_me:Pick<Profile,"id"|"role"|"team_id">, item:Pick<ContentItem,"id"|"created_by"|"pic_id"|"team_id">){
+  return !item.id.startsWith("local:")&&!item.id.startsWith("fixture-");
 }
 export function validContentPlatform(value:string):value is Platform {
   return ["instagram","tiktok","ig_story","youtube"].includes(value);

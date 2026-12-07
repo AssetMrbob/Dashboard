@@ -34,7 +34,7 @@ describe("staff preview action destinations", () => {
     });
     expect(insights.find((item) => item.id === "staff-report-late")).toMatchObject({
       actionHref: "/laporan",
-      actionLabel: "Lihat Pratinjau Laporan",
+      actionLabel: "Buka Laporan Harian",
     });
   });
 

@@ -14,8 +14,8 @@ describe("content operational guards",()=>{
     expect(canEditOperationalScript(me,item)).toBe(true);
     expect(canEditOperationalScript(me,{...item,id:"local:test"})).toBe(false);
     expect(canEditOperationalScript(me,{...item,id:"fixture-test"})).toBe(false);
-    expect(canEditOperationalScript(me,{...item,created_by:"other"})).toBe(false);
-    expect(canEditOperationalScript({...me,role:"leader"},{...item,created_by:"other",team_id:"x"})).toBe(false);
+    expect(canEditOperationalScript(me,{...item,created_by:"other"})).toBe(true); // semua anggota Sosmed boleh edit, sesuai RLS
+    expect(canEditOperationalScript({...me,role:"leader"},{...item,created_by:"other",team_id:"x"})).toBe(true);
   });
   it("rejects unsupported ad platform and accepts actual platforms",()=>{
     expect(validContentPlatform("iklan")).toBe(false);

@@ -23,9 +23,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const fixture = sp.mode === "fixture";
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.m ?? "") ? sp.m! : fixture ? "2026-12" : today.slice(0, 7);
   const first = new Date(`${month}-01T00:00:00Z`);
-  const start = new Date(first); start.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));
+  const start = new Date(first); start.setUTCDate(1 - first.getUTCDay()); // minggu mulai hari Minggu, sama seperti Notion
   const last = new Date(first); last.setUTCMonth(last.getUTCMonth() + 1); last.setUTCDate(0);
-  const end = new Date(last); end.setUTCDate(last.getUTCDate() + 6 - ((last.getUTCDay() + 6) % 7));
+  const end = new Date(last); end.setUTCDate(last.getUTCDate() + (6 - last.getUTCDay()));
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   if (fixture) return <CalendarPreview role={profile.role} teamSlug={team?.slug} theme={sp.tema === "gelap" ? "dark" : "light"}
     platform={platform} month={month} today={"2026-12-01"} gridStart={iso(start)} gridEnd={iso(end)} fixture
@@ -42,7 +42,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   cekError(scheduled.error, "konten");
   cekError(unscheduled.error, "konten belum dijadwalkan");
   cekError(people.error, "daftar PIC");
-  return <CalendarPreview operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} role={profile.role} teamSlug={team?.slug} theme={sp.tema === "gelap" ? "dark" : "light"}
+  const scheduledIds = (scheduled.data ?? []).map((c) => c.id);
+  const commentRows = scheduledIds.length ? await supabase.from("script_comments").select("content_id").in("content_id", scheduledIds).is("parent_id", null) : { data: [] };
+  const commentCounts: Record<string, number> = {};
+  for (const r of (commentRows.data ?? []) as { content_id: string }[]) commentCounts[r.content_id] = (commentCounts[r.content_id] ?? 0) + 1;
+  return <CalendarPreview commentCounts={commentCounts} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} role={profile.role} teamSlug={team?.slug} theme={sp.tema === "gelap" ? "dark" : "light"}
     platform={platform} month={month} today={today} gridStart={iso(start)} gridEnd={iso(end)}
     items={scheduled.data ?? []} unscheduled={unscheduled.data ?? []} people={(people.data ?? []) as Person[]} />;
 }

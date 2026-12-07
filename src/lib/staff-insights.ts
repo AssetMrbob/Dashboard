@@ -39,7 +39,7 @@ export function generateStaffInsights(params: {
         severity: "bad",
         tag: "Disiplin Laporan",
         actionHref: "/laporan",
-        actionLabel: "Lihat Pratinjau Laporan",
+        actionLabel: "Buka Laporan Harian",
       });
     } else {
       items.push({
@@ -50,7 +50,7 @@ export function generateStaffInsights(params: {
         metric: `${summary.todayDone}/${summary.todayTotal} Selesai`,
         tag: "Jadwal Kerja",
         actionHref: "/laporan",
-        actionLabel: "Lihat Pratinjau Laporan",
+        actionLabel: "Buka Laporan Harian",
       });
     }
   }

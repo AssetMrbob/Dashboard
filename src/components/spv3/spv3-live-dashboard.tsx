@@ -120,7 +120,7 @@ function LiveOverview({
                     Lapor Tim
                   </span>
                 </TooltipTrigger>
-                <TooltipContent>Mode pratinjau read-only · Laporan diisi melalui menu Laporan resmi</TooltipContent>
+                <TooltipContent>Laporan diisi melalui menu Laporan Harian</TooltipContent>
               </Tooltip>
             ) : (
               <Button

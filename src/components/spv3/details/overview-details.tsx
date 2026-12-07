@@ -316,7 +316,7 @@ export function PendingDetail() {
         action={
           <span className="text-[12px] text-[var(--s3-muted)]">
             {spv?.isLive
-              ? "Mode pratinjau read-only · Tindakan persetujuan dilakukan di modul To-do resmi"
+              ? "Persetujuan dilakukan di halaman To-do"
               : "Tombol tampil untuk Leader dan SPV · contoh, tidak tersimpan"}
           </span>
         }

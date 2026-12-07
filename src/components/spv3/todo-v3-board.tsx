@@ -283,7 +283,7 @@ function ApprovalPanel({
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  Mode pratinjau read-only · Persetujuan dilakukan di halaman /todo resmi
+                  Persetujuan dilakukan di halaman To-do
                 </TooltipContent>
               </Tooltip>
             ) : (
@@ -597,11 +597,11 @@ export function TodoV3Board({
       {!writable && (
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action-text)]">
           <Lock className="size-4 shrink-0" />
-          <span className="font-semibold">Mode Pratinjau Read-Only</span>
+          <span className="font-semibold">Hanya lihat</span>
           <span className="text-[var(--s3-muted)] font-normal ml-1">
             {fixturePreview
               ? "— Data contoh terisolasi. Aksi tulis dinonaktifkan."
-              : "— Data langsung dari sistem operasional. Aksi tulis dinonaktifkan."}
+              : "— Data langsung dari sistem. Ubah lewat menu To-do."}
           </span>
         </div>
       )}
