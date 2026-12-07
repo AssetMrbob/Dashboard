@@ -7,8 +7,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { notificationV3Href } from "@/lib/notifications-v3";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
 import {
-  DEFAULT_PREFS, TONES, audioReady, claimOnce, findNew, installAudioUnlock, loadLocalPrefs, normalizePrefs,
-  playTone, saveLocalPrefs, shouldPlay, type ClaimStore, type SoundPrefs, type ToneId,
+  DEFAULT_PREFS, TONES, audioReady, claimOnce, findNew, hasPushSubscription, installAudioUnlock, loadLocalPrefs, normalizePrefs,
+  onAudioReady, osPermission, playTone, saveLocalPrefs, shouldPlay, showOsNotification, unlockAudioNow,
+  type ClaimStore, type OsPermission, type SoundPrefs, type ToneId,
 } from "@/lib/notification-sound";
 import type { Role } from "@/lib/types";
 
@@ -90,7 +91,16 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
     const p = prefs;
     const audible = fresh.find((r) => shouldPlay(p, r));
     if (audible && (await claim(audible.id))) playTone(p.tone, p.volume);
-  }, []);
+    // Pemberitahuan di samping layar (sistem operasi), sekali saja di seluruh tab.
+    if (osPermission() === "granted" && !(await hasPushSubscription())) {
+      for (const r of items) {
+        if (!(await claim("os:" + r.id))) continue;
+        const text = r.message ? r.message.charAt(0).toUpperCase() + r.message.slice(1) : r.title;
+        const extra = extraBody(r.body ?? "", r.sender);
+        await showOsNotification({ id: r.id, title: r.sender?.name ?? "Creative Dashboard", body: extra ? `${text}\n${extra}` : text, icon: r.sender?.avatar, url: notificationV3Href(r.link, role, theme) });
+      }
+    }
+  }, [role, theme]);
 
   useEffect(() => {
     installAudioUnlock();
@@ -187,6 +197,44 @@ export function NotificationSoundSettings() {
         </label>
         <button type="button" onClick={() => preview()} disabled={!p.enabled} className="s3-focus inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--s3-border)] px-3 font-semibold hover:bg-[var(--s3-nested)]"><Play className="size-3.5" aria-hidden />Coba suara</button>
         {hint ? <p role="status" className="text-[12px] text-[var(--s3-warn)]">{hint}</p> : !audioReady() ? <p className="text-[12px] text-[var(--s3-muted)]">Suara aktif setelah kamu klik di halaman.</p> : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Ajakan saat website dibuka: minta izin pemberitahuan sistem dan buka kunci suara
+ * (browser hanya mengizinkan suara setelah ada klik). Muncul lagi tiap sesi sampai diizinkan.
+ */
+export function NotificationPrompt() {
+  const [perm, setPerm] = useState<OsPermission>("unsupported");
+  const [audioOk, setAudioOk] = useState(true);
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    installAudioUnlock();
+    setPerm(osPermission());
+    setAudioOk(audioReady());
+    try { setHidden(sessionStorage.getItem("mrbob:notif-prompt") === "nanti"); } catch { setHidden(false); }
+    return onAudioReady(() => setAudioOk(true));
+  }, []);
+  const needPerm = perm === "default";
+  const needAudio = !audioOk && prefs.enabled;
+  if (hidden || (!needPerm && !needAudio)) return null;
+  const enable = async () => {
+    unlockAudioNow();
+    if (needPerm) { try { setPerm(await Notification.requestPermission()); } catch { /* abaikan */ } }
+    window.setTimeout(() => { if (playTone(prefs.tone, prefs.volume || 0.8)) setAudioOk(true); }, 150);
+  };
+  return (
+    <div role="dialog" aria-label="Nyalakan notifikasi" className="fixed bottom-4 right-4 z-[65] flex w-[min(360px,calc(100vw-2rem))] items-start gap-3 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-4 text-[var(--s3-text)] shadow-xl max-md:bottom-24">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><Bell className="size-5" aria-hidden /></span>
+      <div className="min-w-0 flex-1">
+        <strong className="block text-[14px]">{needPerm ? "Nyalakan notifikasi" : "Aktifkan suara notifikasi"}</strong>
+        <p className="mt-0.5 text-[12px] leading-5 text-[var(--s3-muted)]">{needPerm ? "Dapat suara dan pemberitahuan di samping layar saat ada QC, revisi, atau pengingat." : "Browser butuh satu klik sebelum bisa memutar suara."}</p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={() => void enable()} className="s3-focus inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--s3-action)] px-3 text-[13px] font-semibold text-[var(--s3-on-action)]"><Volume2 className="size-4" aria-hidden />{needPerm ? "Nyalakan" : "Aktifkan suara"}</button>
+          <button type="button" onClick={() => { setHidden(true); try { sessionStorage.setItem("mrbob:notif-prompt", "nanti"); } catch { /* abaikan */ } }} className="s3-focus h-9 rounded-lg px-3 text-[13px] text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]">Nanti</button>
+        </div>
       </div>
     </div>
   );

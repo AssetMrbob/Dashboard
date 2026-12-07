@@ -3,7 +3,7 @@ import { notificationCategory } from "@/lib/notifications-v3";
 /** Preferensi suara notifikasi per pengguna. */
 export type ToneId = "lembut" | "tetes" | "denting";
 export type SoundPrefs = { enabled: boolean; volume: number; tone: ToneId; importantOnly: boolean };
-export const DEFAULT_PREFS: SoundPrefs = { enabled: true, volume: 0.6, tone: "lembut", importantOnly: false };
+export const DEFAULT_PREFS: SoundPrefs = { enabled: true, volume: 0.8, tone: "lembut", importantOnly: false };
 export const TONES: { id: ToneId; label: string }[] = [
   { id: "lembut", label: "Lembut" },
   { id: "tetes", label: "Tetes" },
@@ -14,13 +14,13 @@ type Note = { freq: number; at: number; dur: number; type: OscillatorType; gain:
 /** Nada pendek (0,5–0,9 dtk), volume rendah, attack/decay halus supaya tidak mengagetkan. */
 export const TONE_NOTES: Record<ToneId, Note[]> = {
   lembut: [
-    { freq: 659.25, at: 0, dur: 0.32, type: "sine", gain: 0.5 },
-    { freq: 987.77, at: 0.14, dur: 0.46, type: "sine", gain: 0.4 },
+    { freq: 659.25, at: 0, dur: 0.32, type: "triangle", gain: 0.9 },
+    { freq: 987.77, at: 0.14, dur: 0.46, type: "triangle", gain: 0.8 },
   ],
-  tetes: [{ freq: 880, at: 0, dur: 0.5, type: "sine", gain: 0.55 }],
+  tetes: [{ freq: 880, at: 0, dur: 0.5, type: "triangle", gain: 0.95 }],
   denting: [
-    { freq: 1318.5, at: 0, dur: 0.75, type: "triangle", gain: 0.3 },
-    { freq: 1975.5, at: 0.02, dur: 0.6, type: "sine", gain: 0.12 },
+    { freq: 1318.5, at: 0, dur: 0.75, type: "triangle", gain: 0.85 },
+    { freq: 1975.5, at: 0.02, dur: 0.6, type: "sine", gain: 0.35 },
   ],
 };
 export function toneDuration(tone: ToneId): number {
@@ -99,14 +99,7 @@ let unlockInstalled = false;
 export function installAudioUnlock() {
   if (unlockInstalled || typeof window === "undefined") return;
   unlockInstalled = true;
-  const unlock = () => {
-    try {
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return;
-      ctx ??= new AC();
-      if (ctx.state === "suspended") void ctx.resume();
-    } catch { /* abaikan */ }
-  };
+  const unlock = () => unlockAudioNow();
   for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, unlock, { passive: true });
 }
 
@@ -118,9 +111,12 @@ export function audioReady(): boolean {
 export function playTone(tone: ToneId, volume: number): boolean {
   if (!ctx || ctx.state !== "running" || volume <= 0) return false;
   const t0 = ctx.currentTime + 0.01;
+  // Cukup keras tapi tidak pecah: gain penuh + kompresor sebagai pembatas.
   const master = ctx.createGain();
-  master.gain.value = clampVolume(volume) * 0.6;
-  master.connect(ctx.destination);
+  master.gain.value = clampVolume(volume) * 1.6;
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6; limiter.knee.value = 6; limiter.ratio.value = 12; limiter.attack.value = 0.002; limiter.release.value = 0.15;
+  master.connect(limiter).connect(ctx.destination);
   for (const n of TONE_NOTES[tone]) {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -134,4 +130,46 @@ export function playTone(tone: ToneId, volume: number): boolean {
     osc.stop(t0 + n.at + n.dur + 0.05);
   }
   return true;
+}
+
+/* ---------------- Notifikasi sistem (samping layar) ---------------- */
+export type OsPermission = "granted" | "denied" | "default" | "unsupported";
+export function osPermission(): OsPermission {
+  if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
+  return Notification.permission;
+}
+
+/** Tampilkan pemberitahuan sistem (macOS/Windows/Android). Lewat service worker bila ada. */
+export async function showOsNotification(o: { id: string; title: string; body: string; icon?: string | null; url?: string | null }) {
+  if (osPermission() !== "granted") return false;
+  const options: NotificationOptions = { body: o.body, icon: o.icon || "/icon.png", badge: "/icon.png", tag: o.id, data: { url: o.url ?? "/" } };
+  try {
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    if (reg) { await reg.showNotification(o.title, options); return true; }
+  } catch { /* lanjut ke Notification biasa */ }
+  try {
+    const n = new Notification(o.title, options);
+    n.onclick = () => { window.focus(); if (o.url) window.location.href = o.url; n.close(); };
+    return true;
+  } catch { return false; }
+}
+
+/** Perangkat sudah berlangganan web push dari server: jangan tampilkan dobel dari tab. */
+export async function hasPushSubscription(): Promise<boolean> {
+  try {
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    return !!(reg && (await reg.pushManager.getSubscription()));
+  } catch { return false; }
+}
+
+const audioListeners = new Set<() => void>();
+export function onAudioReady(cb: () => void) { audioListeners.add(cb); return () => { audioListeners.delete(cb); }; }
+export function unlockAudioNow() {
+  try {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    ctx ??= new AC();
+    const done = () => audioListeners.forEach((l) => l());
+    if (ctx.state === "suspended") void ctx.resume().then(done); else done();
+  } catch { /* abaikan */ }
 }
