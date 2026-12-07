@@ -13,7 +13,7 @@ export { getRoleNavItems, type NavItemDef };
 const order = [
   "/", "/todo", "/laporan", "/laporan-harian",
   "/target-kpi", "/target-mingguan", "/request",
-  "/kalender", "/booking", "/naskah", "/qc",
+  "/kalender", "/naskah", "/qc", "/booking",
   "/performa-clean", "/performa-clean?platform=instagram",
   "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar",
   "/anggota", "/validasi", "/scorecard", "/leaderboard",
