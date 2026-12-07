@@ -133,6 +133,8 @@ export function QcDashboardPreview({
   const [note, setNote] = useState("");
 
   const pilihanLeader = leaders.filter((l) => l.id !== me.id);
+  // Reviewer bawaan: leader tim pengaju (mis. Staff Marketing → Leader Marketing), bukan leader pertama di daftar.
+  const defaultLeaderId = (pilihanLeader.find((l) => l.role === "leader" && !!teamSlug && l.team_name?.toLowerCase() === teamSlug) ?? pilihanLeader[0])?.id;
   const active = items.find((i) => i.id === activeId) ?? null;
   const aktifRounds = active?.rounds ?? [];
   const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
@@ -179,7 +181,7 @@ export function QcDashboardPreview({
     submitBusy.current=true;
     start(async () => {
       try {
-      const input={ title, type, format, leader: leader || pilihanLeader[0]?.id, url, note };
+      const input={ title, type, format, leader: leader || defaultLeaderId, url, note };
       const r = writable ? await mutateQcPreview({action:"submit",input}) : await submitQc(input);
       if (!r.ok) return setFormError(r.message);
       setOpen(false);
@@ -616,7 +618,7 @@ export function QcDashboardPreview({
             </div>
             <div>
               <label className="mb-1.5 block text-[13px] font-medium">Kirim kepada *</label>
-              <Select value={leader || pilihanLeader[0]?.id || ""} onValueChange={setLeader}><SelectTrigger aria-label="Kirim kepada" className="w-full"><SelectValue placeholder="Pilih reviewer" /></SelectTrigger><SelectContent>{pilihanLeader.map((l) => <SelectItem key={l.id} value={l.id}>{l.nickname} — {l.job_title}</SelectItem>)}</SelectContent></Select>
+              <Select value={leader || defaultLeaderId || ""} onValueChange={setLeader}><SelectTrigger aria-label="Kirim kepada" className="w-full"><SelectValue placeholder="Pilih reviewer" /></SelectTrigger><SelectContent>{pilihanLeader.map((l) => <SelectItem key={l.id} value={l.id}>{l.nickname} — {l.job_title}</SelectItem>)}</SelectContent></Select>
             </div>
           </div>
           <div>
