@@ -677,7 +677,7 @@ export function TodoV3Board({
         {/* Desktop Notion-style table (≥ md) */}
         <div className="hidden md:block s3-surface overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[780px] border-collapse">
+            <table className="w-full text-sm min-w-[780px] border-collapse [&_tbody_td+td_input]:border-transparent [&_tbody_td+td_input]:bg-transparent [&_tbody_td+td_input]:shadow-none [&_tbody_td+td_button]:border-transparent [&_tbody_td+td_button]:bg-transparent [&_tbody_td+td_button]:shadow-none">
               <thead>
                 <tr className="bg-[var(--s3-nested)] text-[12px] text-[var(--s3-muted)] [&>th]:border-b [&>th]:border-[var(--s3-border)] [&>th+th]:border-l">
                   <SortTh quiet className="w-10 px-2 py-2 text-left font-medium" label={<><span className="sr-only">Selesai</span><Check className="size-4" strokeWidth={2.5} aria-hidden /></>} k="selesai" sort={tabel.sort} onSort={tabel.toggle} />
