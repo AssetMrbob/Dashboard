@@ -5,12 +5,19 @@ import { CalendarDays, GripVertical, MoreHorizontal, X } from "lucide-react";
 import { enUS } from "react-day-picker/locale";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { TONES, type Tone } from "@/components/spv3/content-chips";
+import { type Tone } from "@/components/spv3/content-chips";
+
+/** Palet tag Notion: [gelap, terang]. */
+const NOTION: Record<Tone, [string, string]> = {
+  gray: ["#5a5a5a", "#e3e2e0"], brown: ["#603b2c", "#eee0da"], orange: ["#854c1d", "#fadec9"], amber: ["#89632a", "#fdecc8"], yellow: ["#89632a", "#fdecc8"],
+  green: ["#2b593f", "#dbeddb"], blue: ["#28456c", "#d3e5ef"], purple: ["#492f64", "#e8deee"], pink: ["#69314c", "#f5e0e9"], red: ["#6e3630", "#ffe2dd"],
+};
+const tagStyle = (tone: Tone) => ({ "--d": NOTION[tone][0], "--l": NOTION[tone][1] }) as React.CSSProperties;
+const TAG_BG = "bg-[var(--d)] text-[#f0efed] [[data-spv3=light]_&]:bg-[var(--l)] [[data-spv3=light]_&]:text-[#37352f]";
 
 /** Tag berwarna ala Notion (persegi kecil, teks 14px). */
 export function NTag({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  return <span className="inline-flex max-w-full items-center rounded-[4px] px-2 py-[1px] text-[14px] leading-[22px] text-[var(--s3-text)]"
-    style={{ background: `color-mix(in srgb, ${TONES[tone]} 42%, var(--s3-card))` }}><span className="min-w-0 truncate">{children}</span></span>;
+  return <span className={`inline-flex max-w-full items-center rounded-[4px] px-2 py-[1px] text-[14px] leading-[22px] ${TAG_BG}`} style={tagStyle(tone)}><span className="min-w-0 truncate">{children}</span></span>;
 }
 
 export type NOption = { value: string; label: string; tone: Tone };
@@ -29,13 +36,13 @@ export function NotionSelect({ label, value, options, onChange, onCreate, create
   const create = () => { if (!onCreate) return; onCreate(q.trim()); setOpen(false); };
   return <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setQ(""); }}>
     <PopoverTrigger asChild>
-      <button type="button" disabled={disabled} aria-label={label} className="flex min-h-8 w-full min-w-0 items-center rounded-[4px] px-1.5 py-1 text-left text-[14px] !outline-none hover:bg-[var(--s3-nested)] disabled:cursor-default disabled:hover:bg-transparent">
+      <button type="button" disabled={disabled} aria-label={label} className="flex min-h-8 w-full min-w-0 items-center rounded-[4px] px-1.5 py-1 text-left text-[14px] !outline-none hover:bg-[color-mix(in_srgb,var(--s3-text)_6%,transparent)] disabled:cursor-default disabled:hover:bg-transparent">
         {current ? <NTag tone={current.tone}>{current.label}</NTag> : <span className="text-[var(--s3-muted)]">Empty</span>}
       </button>
     </PopoverTrigger>
     <PopoverContent align="start" sideOffset={-32} className="w-[min(400px,calc(100vw-32px))] !backdrop-blur-none p-0">
       <div className="flex min-h-11 flex-wrap items-center gap-1.5 border-b border-[var(--s3-border)] px-3 py-2">
-        {current && <span className="inline-flex items-center gap-1 rounded-[4px] py-[1px] pl-2 pr-1 text-[14px] leading-[22px]" style={{ background: `color-mix(in srgb, ${TONES[current.tone]} 42%, var(--s3-card))` }}>{current.label}
+        {current && <span className={`inline-flex items-center gap-1 rounded-[4px] py-[1px] pl-2 pr-1 text-[14px] leading-[22px] ${TAG_BG}`} style={tagStyle(current.tone)}>{current.label}
           <button type="button" aria-label={`Hapus ${label}`} onClick={() => pick(null)} className="grid size-4 place-items-center rounded-sm text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><X className="size-3.5" /></button></span>}
         <input autoFocus aria-label={`Cari ${label}`} value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (shown[0]) pick(shown[0].value); else if (canCreate) create(); } }}
@@ -83,7 +90,7 @@ export function NotionDate({ label, value, onChange, disabled }: { label: string
   const commitTime = () => { if (tText !== null) { const p = tText.trim() === "" ? "" : parseTime(tText); if (d && p !== null) onChange(`${d}T${p || "00:00"}`); setTText(null); } };
   return <Popover onOpenChange={() => { setDText(null); setTText(null); }}>
     <PopoverTrigger asChild>
-      <button type="button" disabled={disabled} aria-label={label} className="flex min-h-8 w-full min-w-0 items-center rounded-[4px] px-1.5 py-1 text-left text-[14px] !outline-none hover:bg-[var(--s3-nested)] disabled:cursor-default disabled:hover:bg-transparent">
+      <button type="button" disabled={disabled} aria-label={label} className="flex min-h-8 w-full min-w-0 items-center rounded-[4px] px-1.5 py-1 text-left text-[14px] !outline-none hover:bg-[color-mix(in_srgb,var(--s3-text)_6%,transparent)] disabled:cursor-default disabled:hover:bg-transparent">
         {d ? <span>{longDate(d)}{time ? ` ${time12(time)}` : ""}</span> : <span className="text-[var(--s3-muted)]">Empty</span>}
       </button></PopoverTrigger>
     <PopoverContent align="start" sideOffset={-32} className="w-[300px] !backdrop-blur-none p-2">

@@ -5,7 +5,8 @@ import { PRODUCTION_LABEL, type ContentItem } from "@/lib/content";
 export const TONES = { green: "#22a06b", blue: "#3b82f6", purple: "#8b5cf6", brown: "#b08760", pink: "#e5557a", amber: "#d99a2b", gray: "#8b929c", orange: "#d9730d", yellow: "#d4a017", red: "#e5484d" } as const;
 export type Tone = keyof typeof TONES;
 const PILLAR_TONES: Tone[] = ["pink", "green", "blue", "amber", "purple"];
-export const pillarTone = (v: string): Tone => PILLAR_TONES[[...v].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PILLAR_TONES.length];
+const KNOWN: Record<string, Tone> = { "tamber": "blue", "ielts skit": "brown", "grafis battle campus": "yellow", "game": "orange", "smarter in 60s": "red", "grafis": "purple", "smarter simple": "pink", "member in action": "green", "event video": "gray", "materi tab": "brown", "vocab": "gray", "roleplay": "blue", "bedah soal": "yellow", "tips": "pink", "cek caption": "gray", "movie clip": "orange", "grafis carousel": "purple", "trend": "orange", "2 bahasa": "brown", "promo reels": "purple" };
+export const pillarTone = (v: string): Tone => KNOWN[v.trim().toLowerCase()] ?? PILLAR_TONES[[...v].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PILLAR_TONES.length];
 
 export const toneStyle = (tone: Tone) => ({ background: `color-mix(in srgb, ${TONES[tone]} 22%, transparent)`, color: `color-mix(in srgb, ${TONES[tone]} 72%, var(--s3-text))` });
 
