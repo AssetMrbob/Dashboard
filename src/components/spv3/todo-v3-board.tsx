@@ -469,16 +469,6 @@ export function TodoV3Board({
     setNotice("");
     return true;
   }
-  async function carryOver() {
-    if (!isOwn || date !== today || !beginWrite(canEdit)) return;
-    try {
-      const { error } = await createClient().rpc("carry_over_todos", { p_user: me.id });
-      if (error) { setNotice("Sinkronisasi gagal. " + pesanError(error)); return; }
-      router.refresh();
-      setNotice("Sinkronisasi tugas sebelumnya berhasil.");
-    } catch (err) { setNotice("Sinkronisasi gagal. " + pesanError(err)); }
-    finally { busyRef.current = false; }
-  }
   async function add(title: string, focusAfter: React.RefObject<HTMLInputElement | null>) {
     const t = title.trim();
     if (!t || !beginWrite(canEdit)) return;
@@ -553,7 +543,6 @@ export function TodoV3Board({
         </div>
       )}
 
-      {writable && isOwn && date === today && <div className="flex justify-end"><button type="button" className="s3-focus rounded-lg border border-[var(--s3-border)] px-3 py-2 text-[12px] font-semibold hover:bg-[var(--s3-nested)]" onClick={carryOver}>Sinkron tugas sebelumnya</button></div>}
       {/* ── Notice toast ────────────────────────────────────────────────── */}
       <AnimatePresence>
         {notice && (
