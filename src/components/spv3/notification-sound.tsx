@@ -15,6 +15,8 @@ import {
 import type { Role } from "@/lib/types";
 
 const CHANGED = "mrbob:notifications-changed";
+/** Pembungkus AppShell (membawa variabel tema) tanpa backdrop-filter; cadangan: body. */
+const portalTarget = () => (document.querySelector("[data-spv3]") as HTMLElement | null) ?? document.body;
 const local: ClaimStore = {
   get: (k) => { try { return window.localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { window.localStorage.setItem(k, v); } catch { /* abaikan */ } },
@@ -160,7 +162,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
         );
       })}
     </div>,
-    document.body,
+    portalTarget(),
   );
 }
 
@@ -240,6 +242,6 @@ export function NotificationPrompt() {
         </div>
       </div>
     </div>,
-    document.body,
+    portalTarget(),
   );
 }
