@@ -15,27 +15,10 @@ import { addDays, formatDate } from "@/lib/date";
 import { TEMPLATES, CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, stage, type ContentItem, type Person, type Platform } from "@/lib/content";
 import type { Role } from "@/lib/types";
 import { useConfirm } from "@/components/spv3/confirm-dialog";
+import { Tag, pillarTone, statusChip } from "@/components/spv3/content-chips";
 
 const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
 const DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]; // minggu mulai Minggu, sama seperti Notion
-const TONES = { green: "#22a06b", blue: "#3b82f6", purple: "#8b5cf6", brown: "#b08760", pink: "#e5557a", amber: "#d99a2b", gray: "#8b929c" } as const;
-type Tone = keyof typeof TONES;
-const PILLAR_TONES: Tone[] = ["pink", "green", "blue", "amber", "purple"];
-const pillarTone = (v: string): Tone => PILLAR_TONES[[...v].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PILLAR_TONES.length];
-/** Chip properti ala Notion: tag persegi (dot=false) atau status berbentuk pil dengan titik (dot=true). */
-function Tag({ tone, dot = false, children }: { tone: Tone; dot?: boolean; children: React.ReactNode }) {
-  const c = TONES[tone];
-  return <span className={`inline-flex max-w-full items-center gap-1.5 px-1.5 py-0.5 text-[11px] font-medium leading-tight ${dot ? "rounded-full pr-2" : "rounded-md"}`} style={{ background: `color-mix(in srgb, ${c} 22%, transparent)`, color: `color-mix(in srgb, ${c} 72%, var(--s3-text))` }}>
-    {dot && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: c }} />}<span className="min-w-0 break-words">{children}</span></span>;
-}
-function statusChip(c: ContentItem): { tone: Tone; label: string } {
-  if (c.content_status === "takedown") return { tone: "pink", label: "Takedown" };
-  if (c.content_status === "published") return { tone: "green", label: "Published" };
-  if (c.content_status === "scheduled") return { tone: "blue", label: "Scheduled" };
-  if (c.content_status === "konten_acc") return { tone: "blue", label: "Konten ACC" };
-  if (c.production_status) return { tone: ({ drive: "blue", editing: "purple", take: "brown", revisi: "amber", retake: "amber" } as const)[c.production_status], label: PRODUCTION_LABEL[c.production_status] };
-  return { tone: "brown", label: "Naskah" };
-}
 const localDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 const localTime = (iso: string) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
 type Filter = "semua" | "draft" | "produksi" | "scheduled" | "published";
@@ -150,9 +133,9 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
         <div className="hidden overflow-x-auto md:block"><div role="grid" aria-label="Kalender bulan" className="grid min-w-[760px] grid-cols-7 gap-px overflow-hidden rounded-xl border border-[var(--s3-line)] bg-[var(--s3-line)]">{DAYS.map((d) => <div key={d} role="columnheader" className="bg-[var(--s3-nested)] p-2 text-center text-[12px] font-semibold text-[var(--s3-muted)]">{d}</div>)}{days.map((d) => { const inMonth = d.startsWith(month); const isToday = d === today; const over = overDay === d && dragId !== null; const dayNum = Number(d.slice(8)); return <div key={d} role="gridcell" aria-current={isToday ? "date" : undefined}
   onDragOver={(e) => { if (writable && dragId) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overDay !== d) setOverDay(d); } }}
   onDrop={(e) => { e.preventDefault(); const id = dragId ?? e.dataTransfer.getData("text/plain"); setDragId(null); setOverDay(null); if (id) void moveTo(id, d); }}
-  className={`flex min-h-36 min-w-0 flex-col gap-1.5 p-1.5 ${over ? "bg-[var(--s3-soft)] ring-2 ring-inset ring-[var(--s3-action)]" : isToday ? "bg-[var(--s3-soft)]" : inMonth ? "bg-[var(--s3-card)]" : "bg-[var(--s3-nested)]"}`}>
+  className={`flex min-h-36 min-w-0 flex-col gap-1.5 p-1.5 ${over ? "bg-[var(--s3-soft)] ring-2 ring-inset ring-[var(--s3-action)]" : "bg-[var(--s3-card)]"}`}>
   <span className={`inline-grid h-6 min-w-6 place-items-center self-end px-1 text-[12px] ${isToday ? "rounded-full bg-[var(--s3-action)] font-bold text-[var(--s3-on-action)]" : inMonth ? "font-semibold" : "text-[var(--s3-muted)] opacity-60"}`}>{dayNum === 1 ? `1 ${new Intl.DateTimeFormat("id-ID", { month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`))}` : dayNum}</span>
-  <div className={`flex min-w-0 flex-col gap-1.5 ${inMonth ? "" : "opacity-60"}`}>{gridScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).map(item)}</div></div>; })}</div></div>
+  <div className="flex min-w-0 flex-col gap-1.5">{gridScheduled.filter((c) => c.publish_at && localDate(c.publish_at) === d).map(item)}</div></div>; })}</div></div>
       </> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-[12px]"><thead className="border-b border-[var(--s3-border)] text-[var(--s3-muted)]"><tr><th className="p-2"><button onClick={() => setSort("title")}>Judul ↕</button></th><th className="p-2"><button onClick={() => setSort("date")}>Publish ↕</button></th><th className="p-2">Format</th><th className="p-2">PIC</th><th className="p-2">Pillar</th><th className="p-2">Naskah</th><th className="p-2">Produksi</th><th className="p-2">Thumbnail</th><th className="p-2">Konten</th><th className="p-2">Link</th></tr></thead><tbody>{[...filtered].sort((a,b) => sort === "title" ? a.title.localeCompare(b.title) : (a.publish_at ?? "9").localeCompare(b.publish_at ?? "9")).map((c) => <tr key={c.id} className="border-b border-[var(--s3-border)]"><td className="p-2 font-semibold"><Link href={link(c)}>{c.title}</Link></td><td className="p-2">{c.publish_at ? `${localDate(c.publish_at)} ${localTime(c.publish_at)}` : "Belum"}</td><td className="p-2">{c.format ? FORMAT_LABEL[c.format] : "—"}</td><td className="p-2">{who(c.pic_id)}</td><td className="p-2">{c.pillar ?? "—"}</td><td className="p-2">{SCRIPT_LABEL[c.script_status]}</td><td className="p-2">{c.production_status ? PRODUCTION_LABEL[c.production_status] : "—"}</td><td className="p-2">{c.thumbnail_status ? THUMB_LABEL[c.thumbnail_status] : "—"}</td><td className="p-2">{c.content_status ? CONTENT_LABEL[c.content_status] : "—"}</td><td className="p-2">{c.post_url && isHttpUrl(c.post_url) ? <a href={c.post_url} target="_blank" rel="noreferrer" className="text-[var(--s3-action-text)]">Buka</a> : "—"}</td></tr>)}</tbody></table>{!filtered.length && <p className="p-6 text-center text-[13px] text-[var(--s3-muted)]">Belum ada konten untuk filter ini.</p>}</div>}
     </section>
     <Section title={`Belum dijadwalkan · ${filteredUnscheduled.length}`}><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filteredUnscheduled.map((c) => <Link key={c.id} href={link(c)} className="s3-surface p-4 hover:border-[var(--s3-brand-border)]"><strong className="block text-[13px]">{c.title}</strong><div className="mt-2 flex gap-2"><Pill tone={c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill>{c.format && <Pill>{FORMAT_LABEL[c.format]}</Pill>}</div></Link>)}{!filteredUnscheduled.length && <p className="text-[13px] text-[var(--s3-muted)]">Tidak ada konten belum dijadwalkan untuk filter ini.</p>}</div></Section>

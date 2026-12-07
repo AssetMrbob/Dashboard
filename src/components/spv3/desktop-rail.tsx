@@ -23,7 +23,7 @@ const order = [
 const groups = [
   { id: "daily", label: "Kerja Harian", hrefs: ["/todo", "/laporan", "/laporan-harian"] },
   { id: "target", label: "Target", hrefs: ["/target-kpi", "/target-mingguan", "/request"] },
-  { id: "content", label: "Konten & QC", hrefs: ["/kalender", "/booking", "/naskah", "/qc"] },
+  { id: "content", label: "Konten & QC", hrefs: ["/kalender", "/naskah", "/qc", "/booking"] },
   { id: "performance", label: "Performa", hrefs: ["/performa-clean", "/performa-clean?platform=instagram", "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar"] },
   { id: "team", label: "Tim & KPI", hrefs: ["/anggota", "/validasi", "/scorecard", "/leaderboard"] },
   { id: "other", label: "Lainnya", hrefs: ["/panduan", "/pengaturan"] },

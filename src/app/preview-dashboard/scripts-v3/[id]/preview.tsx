@@ -8,7 +8,8 @@ import Link from "next/link";
 import { ContentExtras } from "./content-extras";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Check, CircleDot, Copy, Link2, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, Loader, Pencil, Trash2, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, CircleDot, Copy, ImageIcon, Link2, List, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, Loader, Pencil, Trash2, X } from "lucide-react";
+import { Tag, scriptTone, contentTone, thumbTone, productionTone, toneStyle } from "@/components/spv3/content-chips";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PreviewIndicator } from "@/components/spv3/page-header";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Avatar } from "@/components/ui/avatar";
 import { blocksToText } from "@/lib/block-text";
-import { isHttpUrl, PRODUCTION_LABEL, THUMB_LABEL, CONTENT_LABEL, type ContentItem, type Person, type ScriptStatus, type ProductionStatus, type ThumbnailStatus, type ContentStatus } from "@/lib/content";
+import { isHttpUrl, PLATFORM_LABEL, PRODUCTION_LABEL, THUMB_LABEL, CONTENT_LABEL, type ContentItem, type Person, type ScriptStatus, type ProductionStatus, type ThumbnailStatus, type ContentStatus } from "@/lib/content";
 import { createClient } from "@/lib/supabase/client";
 import { useVersionedSave, useLeaveGuard } from "@/lib/use-autosave";
 import { canOperateContent, canEditOperationalScript, validateContentLinks } from "@/lib/content-operational";
@@ -34,7 +35,7 @@ type Anchor = { blockId: string; quote: string; start?: number };
 type StatusOption = { id: string; label: string; color: StatusColor };
 const statusColors = { gray: "#8A9099", brown: "#A97850", orange: "#D97706", yellow: "#D4A017", green: "#15945F", blue: "#0A94BC", purple: "#8B5CF6", pink: "#DB67A0", red: "#DC4446" } as const;
 type StatusColor = keyof typeof statusColors;
-const defaultStatusOptions: StatusOption[] = [{ id: "draft", label: "Draft", color: "gray" }, { id: "revisi", label: "Revisi", color: "orange" }, { id: "naskah_acc", label: "ACC Naskah", color: "green" }];
+const defaultStatusOptions: StatusOption[] = [{ id: "draft", label: "Draft", color: "gray" }, { id: "revisi", label: "Revisi", color: "orange" }, { id: "naskah_acc", label: "Naskah ACC", color: "green" }];
 type LocalProperties = { status: string; statusOptions: StatusOption[]; labels: Record<string, string>; picId: string | null; reference: string; assets: string; finalVideo: string; target: string; angle: string; script: string; custom: { id: string; label: string; value: string }[] };
 const initialProperties = (item: ContentItem): LocalProperties => ({ status: item.script_status, statusOptions: defaultStatusOptions, labels: {}, picId: item.pic_id, reference: item.reference ?? "", assets: item.assets ?? "", finalVideo: "", target: "", angle: "", script: "", custom: [] });
 
@@ -59,6 +60,21 @@ function rangeForQuote(block: HTMLElement, quote: string, start?: number): Range
   const range = document.createRange();
   range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset);
   return range;
+}
+
+/** Baris properti ala Notion: ikon + nama di kiri, nilai di kanan. */
+function PropRow({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }>; label: string; children: React.ReactNode }) {
+  return <div className="grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
+    <dt className="flex min-w-0 items-center gap-2.5 text-[var(--s3-muted)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />{label}</dt>
+    <dd className="m-0 min-w-0 break-words text-[var(--s3-text)]">{children}</dd></div>;
+}
+/** Pilihan berbentuk chip berwarna (seperti select Notion). */
+function ChipSelect({ label, value, options, tone, onChange, disabled }: { label: string; value: string | null; options: Record<string, string>; tone: (v: string | null) => import("@/components/spv3/content-chips").Tone; onChange: (v: string | null) => void; disabled: boolean }) {
+  const current = value && options[value] ? options[value] : null;
+  return <Select value={value ?? "__empty"} disabled={disabled} onValueChange={(v) => onChange(v === "__empty" ? null : v)}>
+    <SelectTrigger aria-label={label} className="h-7 w-auto min-w-0 gap-1.5 rounded-md border-0 px-2 text-[13px] font-medium shadow-none" style={current ? toneStyle(tone(value)) : undefined}>
+      <SelectValue>{current ?? <span className="font-normal text-[var(--s3-muted)]">Empty</span>}</SelectValue></SelectTrigger>
+    <SelectContent><SelectItem value="__empty">Kosong</SelectItem>{Object.entries(options).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent></Select>;
 }
 
 export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false }: { me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
@@ -388,7 +404,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 bg-transparent p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
         {operational&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">{writable?isAd?"Judul dan isi tersimpan otomatis.":"Judul dan isi tersimpan otomatis. Simpan pengaturan konten setelah mengubahnya.":"Anda tidak punya akses untuk mengubah naskah ini."}</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
         {isAd&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaNotice("Platform belum disimpan.");}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={()=>void saveMetadata()}>Simpan platform</Button>}{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
-        {!isAd&&<dl className="mt-4 space-y-0.5 text-[14px]">
+        {!isAd&&!operational&&<dl className="mt-4 space-y-0.5 text-[14px]">
           {metadata.filter(m=>!operational||["status","finalVideo","pic","reference","assets"].includes(m.id)).map(({ id, label, icon: Icon, value }) => <div key={id}>
             <div className="group grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
               <dt className="min-w-0 text-[var(--s3-muted)]">{canEdit && !operational ? <button type="button" aria-label={`Edit property ${properties.labels[id] ?? label}`} title="Edit property" aria-expanded={editingProperty === id} onClick={() => { setEditingProperty(editingProperty === id ? null : id); setNewStatus(""); }} className="flex w-full min-w-0 items-center gap-2 rounded px-1 py-1.5 text-left hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden /><span className="min-w-0 flex-1 truncate">{properties.labels[id] ?? label}</span><Pencil className="size-3 shrink-0 opacity-70" aria-hidden /></button> : <span className="flex items-center gap-2.5"><Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />{properties.labels[id] ?? label}</span>}</dt>
@@ -414,7 +430,32 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           </div>)}
         </dl>}
         {!isAd&&canEdit && !operational && (newProperty === null ? <button type="button" onClick={() => setNewProperty("")} className="mt-2 flex items-center gap-2.5 text-[14px] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><Plus className="size-4" /> Add a property</button> : <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); const label = newProperty.trim(); if (!label) return; persistProperties({ ...properties, custom: [...properties.custom, { id: crypto.randomUUID(), label, value: "" }] }); setNewProperty(null); }}><Input aria-label="Nama properti baru" autoFocus value={newProperty} onChange={(event) => setNewProperty(event.target.value)} placeholder="Property name" maxLength={60} className="h-9 min-w-0 flex-1 rounded-lg px-2 font-normal" /><Button type="submit" size="sm" disabled={!newProperty.trim()}>Add</Button><Button type="button" size="sm" variant="ghost" onClick={() => setNewProperty(null)}>Cancel</Button></form>)}
-        {!isAd&&operational&&<section className="s3-nested mt-4 space-y-3 p-3 text-[13px]"><label className="block">Jadwal publish (WIB)<DateTimeField ariaLabel="Jadwal publish" value={publishAt} disabled={!canEdit} onChange={v=>{setPublishAt(v);metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");}}/></label><div className="grid gap-2 sm:grid-cols-3">{[{label:"Produksi",value:production,options:PRODUCTION_LABEL,set:(v:string)=>setProduction(v==="__empty"?null:v as ProductionStatus)},{label:"Thumbnail",value:thumbnail,options:THUMB_LABEL,set:(v:string)=>setThumbnail(v==="__empty"?null:v as ThumbnailStatus)},{label:"Konten",value:contentStatus,options:CONTENT_LABEL,set:(v:string)=>setContentStatus(v==="__empty"?null:v as ContentStatus)}].map(x=><label key={x.label}>{x.label}<Select value={x.value??"__empty"} disabled={!canEdit} onValueChange={v=>{x.set(v);metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");}}><SelectTrigger aria-label={x.label} className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="__empty">Kosong</SelectItem>{Object.entries(x.options).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select></label>)}</div>{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={saveMetadata}>{metaBusy?"Menyimpan…":"Simpan pengaturan konten"}</Button>}{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}{writable&&operational&&<ContentExtras item={item} meId={me.id} pillars={pillars} canDelete={canDelete} backHref={back} persist={patch=>save(patch as Partial<EditorSaveRow>)}/>}</section>}
+        {!isAd&&operational&&(()=>{
+          const meta=(id:string)=>metadata.find(m=>m.id===id)?.value;
+          const mark=()=>{metaDirty.current=true;setMetaNotice("Pengaturan belum disimpan.");};
+          return <ContentExtras item={item} meId={me.id} pillars={pillars} canDelete={canDelete} backHref={back} persist={patch=>save(patch as Partial<EditorSaveRow>)}>{(x)=><div className="mt-5 text-[14px]">
+            <div className="grid grid-cols-2 gap-x-6">
+              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Naskah</p><div className="mt-1.5 min-h-8">{meta("status")}</div></div>
+              <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Konten</p><div className="mt-1.5 min-h-8"><ChipSelect label="Status Konten" value={contentStatus} options={CONTENT_LABEL} tone={contentTone} disabled={!canEdit} onChange={v=>{setContentStatus(v as ContentStatus|null);mark();}}/></div></div>
+            </div>
+            <h2 className="mb-1 mt-8 text-[14px] font-semibold text-[var(--s3-muted)]">Properties</h2>
+            <dl className="space-y-0.5">
+              <PropRow icon={List} label="Platform"><Tag tone="green">{PLATFORM_LABEL[item.platform]}</Tag></PropRow>
+              <PropRow icon={CircleDot} label="Pillar">{x.pillar}</PropRow>
+              <PropRow icon={CircleDot} label="Format">{x.format}</PropRow>
+              <PropRow icon={Paperclip} label="Asset">{meta("assets")}</PropRow>
+              <PropRow icon={Link2} label="Referensi">{meta("reference")}</PropRow>
+              <PropRow icon={ImageIcon} label="Thumbnail">{x.thumbnail}</PropRow>
+              <PropRow icon={CircleDot} label="Status Thumbnail"><ChipSelect label="Status Thumbnail" value={thumbnail} options={THUMB_LABEL} tone={thumbTone} disabled={!canEdit} onChange={v=>{setThumbnail(v as ThumbnailStatus|null);mark();}}/></PropRow>
+              <PropRow icon={Users} label="PIC">{meta("pic")}</PropRow>
+              <PropRow icon={Loader} label="Status"><ChipSelect label="Status" value={production} options={PRODUCTION_LABEL} tone={productionTone} disabled={!canEdit} onChange={v=>{setProduction(v as ProductionStatus|null);mark();}}/></PropRow>
+              <PropRow icon={CalendarDays} label="Publish Date"><DateTimeField ariaLabel="Jadwal publish" value={publishAt} disabled={!canEdit} onChange={v=>{setPublishAt(v);mark();}}/></PropRow>
+              <PropRow icon={Link2} label="Link postingan">{meta("finalVideo")}</PropRow>
+            </dl>
+            <div className="mt-4 flex flex-wrap items-center gap-3">{writable&&<Button size="sm" disabled={metaBusy||conflict} onClick={saveMetadata}>{metaBusy?"Menyimpan…":"Simpan pengaturan konten"}</Button>}{x.remove}</div>
+            {metaNotice&&<p role="status" className="mt-2 text-xs">{metaNotice}</p>}{x.msg}
+          </div>}</ContentExtras>;
+        })()}
         <section className="mt-8 border-b border-[var(--s3-border)] pb-4">
           <h2 className="mb-1 text-[14px] font-medium text-[var(--s3-muted)]">{liveComments?"Diskusi":"Diskusi lokal"}</h2>
           {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Hanya di browser ini.</p>}
