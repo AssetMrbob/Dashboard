@@ -131,7 +131,7 @@ export function MyRequestList({ email, requests, initialRequestId, onSignOut }: 
           <p className={`truncate text-[13px] ${muted}`}>{email}</p>
         </div>
         {onSignOut && <Button size="sm" variant="ghost" onClick={onSignOut}><LogOut className="size-4" />Keluar</Button>}
-        <Button asChild size="pill"><Link href="/form-request"><Plus className="size-4" />Request baru</Link></Button>
+        <Button asChild size="pill"><Link href="/form-request?isi=1"><Plus className="size-4" />Request baru</Link></Button>
       </header>
 
       <section aria-label="Request berjalan" className={`${solid} flex flex-col p-1.5`}>
