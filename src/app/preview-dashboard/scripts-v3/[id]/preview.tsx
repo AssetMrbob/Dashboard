@@ -195,6 +195,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     if(!writable||conflict)return Promise.resolve(false);
     if(timer.current)clearTimeout(timer.current);timer.current=null;
     if(flushInFlight.current)return flushInFlight.current;
+    // Tidak ada perubahan naskah: jangan buat "penyimpanan berjalan" kosong. Dulu ini membuat dialog "Leave site?" muncul tiap pindah halaman.
+    if(!pendingDraft.current)return Promise.resolve(true);
     // A metadata save may already be in flight. Never acknowledge a different write as this draft.
     if(busy())return Promise.resolve(false);
     const drain=async()=>{
