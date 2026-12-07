@@ -79,7 +79,13 @@ export async function loadSenders(db: SupabaseClient, rows: Row[]): Promise<Reco
       pick[r.id] = { actor: actorById[r.id] ?? qcActorId(r, qc, spvId), type: qc?.type ?? null };
     }
     const ids = [...new Set(Object.values(pick).map((p) => p.actor).filter((x): x is string => !!x))];
-    const profs = ids.length ? await db.from("profiles").select("id,nickname,avatar_url").in("id", ids) : { data: [] };
+    // Staff hanya boleh membaca profil sendiri (RLS), jadi nama pengirim diambil lewat
+    // notification_senders (hanya orang yang pernah mengirim notifikasi ke akun ini).
+    let profs: { data: unknown[] | null } = { data: [] };
+    if (ids.length) {
+      const viaRpc = await db.rpc("notification_senders", { p_ids: ids });
+      profs = !viaRpc.error ? viaRpc : await db.from("profiles").select("id,nickname,avatar_url").in("id", ids);
+    }
     const byId: Record<string, Sender> = {};
     for (const p of (profs.data ?? []) as { id: string; nickname: string; avatar_url: string | null }[]) byId[p.id] = { id: p.id, name: p.nickname.replace(/^Anggota\s+/, ""), avatar: p.avatar_url };
     for (const r of rows) out[r.id] = { sender: pick[r.id].actor ? byId[pick[r.id].actor!] ?? null : null, type: pick[r.id].type };
