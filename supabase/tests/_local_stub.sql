@@ -100,3 +100,12 @@ alter default privileges in schema public grant all on tables to anon, authentic
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+
+-- Stub Supabase Vault + auth.sessions.not_after (dipakai migrasi v4_web_push), agar uji RLS lokal bisa jalan.
+create schema if not exists vault;
+create table if not exists vault.secrets(id uuid primary key default gen_random_uuid(), name text unique, secret text, description text, created_at timestamptz default now(), updated_at timestamptz default now(), not_after timestamptz);
+create or replace view vault.decrypted_secrets as select s.*, s.secret as decrypted_secret from vault.secrets s;
+create or replace function vault.create_secret(new_secret text, new_name text default null, new_description text default '') returns uuid language sql as $$ insert into vault.secrets(name, secret, description) values (new_name, new_secret, new_description) returning id $$;
+create or replace function vault.update_secret(secret_id uuid, new_secret text default null, new_name text default null, new_description text default null) returns void language sql as $$ update vault.secrets set secret = coalesce(new_secret, secret) where id = secret_id $$;
+create table if not exists auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid);
+alter table auth.sessions add column if not exists not_after timestamptz;

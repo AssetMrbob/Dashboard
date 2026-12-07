@@ -7,6 +7,8 @@ import {
   CalendarClock,
   ShieldCheck,
   ChartNoAxesCombined,
+  Megaphone,
+  MonitorPlay,
   Radar,
   Users,
   BadgeCheck,
@@ -92,6 +94,12 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
     { href: "/request", label: "Request Marketing", icon: ClipboardList },
     { href: "/naskah", label: "Buat Naskah", icon: FileText },
   ];
+
+  // Performa Marketing: Creative Iklan (Meta CSV + Google/TikTok Ads API) dan YouTube.
+  if (role === "super_admin" || teamSlug === "marketing") {
+    mainItems.push({ href: "/performa/creative", label: "Creative Iklan", icon: Megaphone });
+    mainItems.push({ href: "/performa/youtube", label: "YouTube", icon: MonitorPlay });
+  }
 
   if (splitSocial) moreItems.unshift({href:"/booking",label:"Jadwal Take & Booking",icon:CalendarClock});
   if (splitSocial && isLeader) moreItems.unshift({href:"/laporan-harian",label:"Laporan Harian Saya",icon:Send});

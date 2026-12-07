@@ -356,7 +356,8 @@ select test.check('advisor: helper yang dipakai policy tetap bisa dipanggil auth
   and has_function_privilege('authenticated', 'public.storage_konten_can_read(text)', 'execute'));
 select test.check('anon: tidak punya hak EXECUTE fungsi public mana pun',
   not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-              where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')));
+              -- track_marketing_request sengaja dibuka untuk link lacak publik (migrasi b008).
+              where n.nspname = 'public' and p.proname <> 'track_marketing_request' and has_function_privilege('anon', p.oid, 'execute')));
 
 -- Data storage uji (dibuat sebagai sistem).
 insert into storage.objects (bucket_id, name) values
@@ -1208,6 +1209,47 @@ with d as (delete from public.social_audience returning 1)
 select test.check('0018: user website tidak bisa menghapus social_audience', (select count(*) = 0 from d));
 select test.check('0018: user website tidak bisa memanggil ingest_metricool',
   test.fails($$select public.ingest_metricool('{}'::jsonb)$$));
+reset role;
+select test.logout();
+
+-- ================= Label iklan API (ads_api_labels) =================
+select test.login('Ilham');
+set role authenticated;
+select test.check('ads_api_labels: leader Marketing bisa memberi label',
+  not test.fails($$insert into public.ads_api_labels(platform, ad_id, produk, creator_id) values ('google', '111', 'holiday', test.uid('Reni'))$$));
+select test.check('ads_api_labels: produk dirapikan ke huruf besar & pengubah tercatat',
+  (select produk = 'HOLIDAY' and updated_by = test.uid('Ilham') from public.ads_api_labels where platform = 'google' and ad_id = '111'));
+select test.check('ads_api_labels: produk di luar daftar ditolak',
+  test.fails($$insert into public.ads_api_labels(platform, ad_id, produk) values ('tiktok', '222', 'GRATIS')$$));
+select test.check('ads_api_labels: ad_id harus angka',
+  test.fails($$insert into public.ads_api_labels(platform, ad_id) values ('tiktok', 'abc')$$));
+reset role;
+select test.logout();
+
+select test.login('Reni');
+set role authenticated;
+select test.check('ads_api_labels: anggota Marketing bisa membaca label',
+  (select count(*) = 1 from public.ads_api_labels));
+select test.check('ads_api_labels: anggota Marketing tidak bisa menambah label',
+  test.fails($$insert into public.ads_api_labels(platform, ad_id) values ('tiktok', '333')$$));
+with u as (update public.ads_api_labels set produk = 'REGULER' returning 1)
+select test.check('ads_api_labels: anggota Marketing tidak bisa mengubah label', (select count(*) = 0 from u));
+with d as (delete from public.ads_api_labels returning 1)
+select test.check('ads_api_labels: anggota Marketing tidak bisa menghapus label', (select count(*) = 0 from d));
+reset role;
+select test.logout();
+
+select test.login('Mario');
+set role authenticated;
+select test.check('ads_api_labels: tim Sosmed tidak bisa membaca label Marketing',
+  (select count(*) = 0 from public.ads_api_labels));
+reset role;
+select test.logout();
+
+select test.login('Dewi');
+set role authenticated;
+select test.check('ads_api_labels: leader Sosmed tidak bisa memberi label Marketing',
+  test.fails($$insert into public.ads_api_labels(platform, ad_id) values ('google', '444')$$));
 reset role;
 select test.logout();
 
