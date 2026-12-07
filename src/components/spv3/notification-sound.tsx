@@ -212,22 +212,29 @@ export function NotificationSoundSettings() {
  * (browser hanya mengizinkan suara setelah ada klik). Pop-up di tengah, wajib diklik (tanpa "Nanti").
  * Bila izin ditolak di browser, pop-up tetap hilang setelah klik karena suara sudah aktif.
  */
+const DAY_KEY = "mrbob:notif-prompt-day";
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+
 export function NotificationPrompt() {
   const [perm, setPerm] = useState<OsPermission>("unsupported");
   const [audioOk, setAudioOk] = useState(true);
   const [clicked, setClicked] = useState(false);
+  const [shownToday, setShownToday] = useState(true);
   useEffect(() => {
     installAudioUnlock();
     setPerm(osPermission());
     setAudioOk(audioReady());
+    try { setShownToday(localStorage.getItem(DAY_KEY) === today()); } catch { setShownToday(false); }
     return onAudioReady(() => setAudioOk(true));
   }, []);
   // Satu klik selalu menutup pop-up (walau izin ditutup/ditolak browser), supaya aplikasi tidak terkunci.
   const needPerm = perm === "default" && !clicked;
-  const needAudio = !audioOk && prefs.enabled && !clicked;
+  // Suara: cukup sekali sehari. Hari yang sama, klik apa saja di halaman sudah membuka suara.
+  const needAudio = !audioOk && prefs.enabled && !clicked && !shownToday;
   if ((!needPerm && !needAudio) || typeof document === "undefined") return null;
   const enable = async () => {
     setClicked(true);
+    try { localStorage.setItem(DAY_KEY, today()); } catch { /* abaikan */ }
     unlockAudioNow();
     if (needPerm) { try { setPerm(await Notification.requestPermission()); } catch { /* abaikan */ } }
     window.setTimeout(() => { if (playTone(prefs.tone, prefs.volume || 0.8)) setAudioOk(true); }, 150);
