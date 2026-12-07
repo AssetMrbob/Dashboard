@@ -64,6 +64,52 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
   canDrag.current = canCreate;
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
   const name = (id: string) => people.find((p) => p.id === id)?.nickname ?? "—";
+  const linesOf = (b: TakeBooking): { Icon: typeof MapPin; text: string; strong?: boolean }[] => [
+    { Icon: MapPin, text: b.location, strong: true },
+    { Icon: Users, text: b.person_ids.length ? b.person_ids.map(name).join(", ") : b.purpose },
+    ...CATS.map((cat) => ({ Icon: CAT_ICON[cat], text: b.resource_units.filter((u) => BOOKING_UNITS.some((x) => x.id === u && x.category === cat)).map(unitName).join(", ") })).filter((l) => l.text),
+  ];
+  /** Susunan kalender: booking sejam yang sama dibagi ke samping (lajur), tinggi baris melebar otomatis sampai semua teks muat. */
+  const layout = useMemo(() => {
+    const clamp = (b: TakeBooking) => ({ s: Math.max(minutesOf(b.starts_at), START_MIN), e: Math.min(minutesOf(b.ends_at), END_MIN) });
+    const placed = new Map<string, { lane: number; lanes: number }>();
+    const need: { s: number; e: number; px: number }[] = [];
+    for (const d of days) {
+      const list = items.filter((b) => localDate(b.starts_at) === d && b.status !== "cancelled").map((b) => ({ b, ...clamp(b) })).filter((x) => x.e > x.s).sort((a, c) => a.s - c.s || a.e - c.e);
+      let cluster: typeof list = [], clusterEnd = -1;
+      const flush = () => {
+        const laneEnds: number[] = [];
+        const assigned = cluster.map((x) => { let l = laneEnds.findIndex((end) => end <= x.s); if (l < 0) { l = laneEnds.length; laneEnds.push(0); } laneEnds[l] = x.e; return { x, l }; });
+        for (const { x, l } of assigned) placed.set(x.b.id, { lane: l, lanes: laneEnds.length });
+        cluster = [];
+      };
+      for (const x of list) { if (cluster.length && x.s >= clusterEnd) flush(); cluster.push(x); clusterEnd = Math.max(clusterEnd, x.e); }
+      if (cluster.length) flush();
+    }
+    for (const d of days) for (const b of items) {
+      if (localDate(b.starts_at) !== d || b.status === "cancelled") continue;
+      const { s, e } = clamp(b); const pl = placed.get(b.id);
+      if (e <= s || !pl) continue;
+            const body = linesOf(b).reduce((sum, l) => sum + Math.ceil(l.text.length / (l.strong ? 10 : 12)) * 16 + 3, 0);
+      need.push({ s, e, px: 12 + 16 + 3 + body + 10 });
+    }
+    const h = SLOTS.map(() => ROW_H);
+    const yOf = (m: number) => { const i = Math.min(SLOTS.length - 1, Math.max(0, Math.floor((m - START_MIN) / STEP))); const top = h.slice(0, i).reduce((a, v) => a + v, 0); return m >= END_MIN ? h.reduce((a, v) => a + v, 0) : top + ((m - START_MIN - i * STEP) / STEP) * h[i]; };
+    for (let pass = 0; pass < 6; pass++) {
+      let grew = false;
+      for (const n of need) {
+        const gap = n.px - (yOf(n.e) - yOf(n.s));
+        if (gap > 0.5) {
+          const a = Math.floor((n.s - START_MIN) / STEP), z = Math.ceil((n.e - START_MIN) / STEP) - 1;
+          const cnt = z - a + 1; for (let i = a; i <= z; i++) h[i] += gap / cnt; grew = true;
+        }
+      }
+      if (!grew) break;
+    }
+    const dayLanes = days.map((d) => Math.max(1, ...items.filter((b) => localDate(b.starts_at) === d).map((b) => placed.get(b.id)?.lanes ?? 1)));
+    return { h, yOf, placed, dayLanes };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, days, people]);
 
   useEffect(() => {
     const up = () => {
@@ -132,7 +178,7 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
       </div>
 
       <div className="overflow-x-auto rounded-[16px] border border-[var(--s3-border)] bg-[var(--s3-card)]">
-        <div className="grid min-w-[920px] select-none pb-3" style={{ gridTemplateColumns: "64px repeat(7, minmax(0, 1fr))" }}>
+        <div className="grid select-none pb-3" style={{ minWidth: Math.max(920, 64 + layout.dayLanes.reduce((a, n) => a + n * 128, 0)), gridTemplateColumns: `64px ${layout.dayLanes.map((n) => `minmax(${n * 128}px, ${n}fr)`).join(" ")}` }}>
           <div className="sticky top-0 z-[2] border-b border-[var(--s3-border)] bg-[var(--s3-card)]" />
           {days.map((d, i) => (
             <div key={d} className={`border-b border-l border-[var(--s3-border)] px-2 py-2 text-center ${d === today ? "bg-[var(--s3-soft)]" : ""}`}>
@@ -142,8 +188,8 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
           ))}
 
           <div className="relative">
-            {SLOTS.map((m) => (
-              <div key={m} style={{ height: ROW_H }} className={`s3-tnum pr-2 text-right text-[11px] ${m % 60 === 0 ? "font-semibold text-[var(--s3-text)]" : "text-[var(--s3-muted)]"}`}>
+            {SLOTS.map((m, si) => (
+              <div key={m} style={{ height: layout.h[si] }} className={`s3-tnum pr-2 text-right text-[11px] ${m % 60 === 0 ? "font-semibold text-[var(--s3-text)]" : "text-[var(--s3-muted)]"}`}>
                 <span className="relative -top-[7px]">{m === START_MIN ? "" : hhmm(m)}</span>
               </div>
             ))}
@@ -155,10 +201,10 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
             const dayItems = items.filter((b) => localDate(b.starts_at) === d && b.status !== "cancelled");
             return (
               <div key={d} className={`relative border-l border-[var(--s3-border)] ${d === today ? "bg-[color-mix(in_srgb,var(--s3-soft)_45%,transparent)]" : ""}`}>
-                {SLOTS.map((m) => {
+                {SLOTS.map((m, si) => {
                   const sel = drag && drag.date === d && m >= Math.min(drag.from, drag.to) && m <= Math.max(drag.from, drag.to);
                   return (
-                    <button key={m} type="button" aria-label={`Booking ${d} jam ${hhmm(m)}`} style={{ height: ROW_H }}
+                    <button key={m} type="button" aria-label={`Booking ${d} jam ${hhmm(m)}`} style={{ height: layout.h[si] }}
                       onPointerDown={(e) => { if (!canDrag.current) return; e.preventDefault(); dragging.current = true; setDrag({ date: d, from: m, to: m }); }}
                       onPointerEnter={() => { if (dragging.current) setDrag((x) => (x && x.date === d ? { ...x, to: m } : x)); }}
                       className={`block w-full cursor-pointer border-b ${m % 60 === 30 ? "border-[var(--s3-border)]" : "border-dashed border-[color-mix(in_srgb,var(--s3-border)_70%,transparent)]"} ${sel ? "bg-[var(--s3-soft)] ring-1 ring-inset ring-[var(--s3-action)]" : "hover:bg-[var(--s3-nested)]"}`} />
@@ -167,17 +213,14 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
                 {dayItems.map((b) => {
                   const s = Math.max(minutesOf(b.starts_at), START_MIN), e = Math.min(minutesOf(b.ends_at), END_MIN);
                   if (e <= START_MIN || s >= END_MIN) return null;
-                  const top = ((s - START_MIN) / STEP) * ROW_H, h = ((e - s) / STEP) * ROW_H;
-                  const lines: { Icon: typeof MapPin; text: string; strong?: boolean }[] = [
-                    { Icon: MapPin, text: b.location, strong: true },
-                    { Icon: Users, text: b.person_ids.length ? b.person_ids.map(name).join(", ") : b.purpose.split(" · ")[0] },
-                    ...CATS.map((cat) => ({ Icon: CAT_ICON[cat], text: b.resource_units.filter((u) => BOOKING_UNITS.some((x) => x.id === u && x.category === cat)).map(unitName).join(", ") })).filter((l) => l.text),
-                  ];
+                  const top = layout.yOf(s), h = layout.yOf(e) - top;
+                  const pl = layout.placed.get(b.id) ?? { lane: 0, lanes: 1 };
+                  const lines = linesOf(b);
                   return (
-                    <button key={b.id} type="button" onClick={() => openEdit(b)} style={{ top: top + 1, height: h - 2 }}
+                    <button key={b.id} type="button" onClick={() => openEdit(b)} style={{ top: top + 1, height: h - 2, backgroundColor: "var(--s3-card)", backgroundImage: b.status === "done" ? "linear-gradient(var(--s3-nested),var(--s3-nested))" : "linear-gradient(var(--s3-soft),var(--s3-soft))", left: `calc(${(pl.lane / pl.lanes) * 100}% + 4px)`, width: `calc(${100 / pl.lanes}% - 8px)` }}
                       aria-label={`${localTime(b.starts_at)}–${localTime(b.ends_at)} ${b.location}, ${b.person_ids.map(name).join(", ")}. Buka booking`}
                       title={lines.map((l) => l.text).join(" · ")}
-                      className={`s3-focus absolute inset-x-1 z-[1] flex cursor-pointer flex-col gap-[3px] overflow-hidden rounded-[8px] border-l-[3px] px-2 py-1.5 text-left text-[11.5px] leading-tight shadow-sm ${b.status === "done" ? "border-[var(--s3-ok)] bg-[var(--s3-nested)]" : "border-[var(--s3-action)] bg-[var(--s3-soft)]"}`}>
+                      className={`s3-focus absolute z-[1] flex cursor-pointer flex-col gap-[3px] overflow-hidden rounded-[8px] border-l-[3px] px-2 py-1.5 text-left text-[11.5px] leading-tight shadow-sm ${b.status === "done" ? "border-[var(--s3-ok)]" : "border-[var(--s3-action)]"}`}>
                       <span className="s3-tnum font-semibold text-[var(--s3-action-text)]">{localTime(b.starts_at).replace(":", ".")}–{localTime(b.ends_at).replace(":", ".")}</span>
                       {lines.map((l, i) => (
                         <span key={i} className={`flex items-start gap-1.5 ${l.strong ? "text-[12.5px] font-bold text-[var(--s3-text)]" : "text-[var(--s3-text)]"}`}>
