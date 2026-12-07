@@ -16,10 +16,12 @@ export default async function RaporPage({ searchParams }: { searchParams: Promis
 
   // RLS menentukan siapa yang boleh dibaca; bila tidak boleh, profil tidak ditemukan.
   const { data: user } = await supabase.from("profiles").select("*").eq("id", uid).maybeSingle<Profile>();
-  const { data: period, error } = sp.p
-    ? await supabase.from("periods").select("*").eq("id", sp.p).maybeSingle<Period>()
-    : await supabase.from("periods").select("*").order("start_date", { ascending: false }).limit(1).maybeSingle<Period>();
+  // Tanpa ?p=, pakai periode berjalan (bukan periode "akan datang" yang tanggalnya paling baru).
+  const { data: periods, error } = sp.p
+    ? await supabase.from("periods").select("*").eq("id", sp.p).returns<Period[]>()
+    : await supabase.from("periods").select("*").order("start_date", { ascending: false }).limit(3).returns<Period[]>();
   cekError(error, "periode");
+  const period = periods?.find((p) => p.status === "berjalan") ?? periods?.find((p) => p.status !== "akan_datang") ?? periods?.[0];
   if (!user || !period) notFound();
 
   const { data: inds, error: e2 } = await supabase.from("kpi_indicators").select("*")
