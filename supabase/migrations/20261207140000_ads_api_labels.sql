@@ -48,6 +48,7 @@ begin
   if new.catatan is not null then new.catatan := nullif(trim(new.catatan), ''); end if;
   return new;
 end $$;
+revoke all on function public.ads_api_labels_stamp() from public, anon, authenticated;
 drop trigger if exists ads_api_labels_stamp on public.ads_api_labels;
 create trigger ads_api_labels_stamp before insert or update on public.ads_api_labels
   for each row execute function public.ads_api_labels_stamp();
