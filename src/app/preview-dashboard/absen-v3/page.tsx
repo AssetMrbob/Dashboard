@@ -56,6 +56,7 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
       me={profile}
       teamSlug={team?.slug}
       teamName={tim?.name ?? "Tim"}
+      teamPicker={profile.role === "super_admin" ? teams.filter((t) => ["sosmed", "marketing"].includes(t.slug)).map((t) => ({ slug: t.slug, name: t.name, active: t.id === tim?.id })) : []}
       today={today}
       members={members}
       todos={todosRes.data ?? []}

@@ -365,12 +365,12 @@ describe("PHASE 08: ROLE-BASED DASHBOARD (LEADER & STAFF)", () => {
       expect(hrefs("leader", "sosmed")).toEqual(expect.arrayContaining(["/performa-clean?platform=instagram"]));
       expect(hrefs("member", "marketing")).not.toContain("/performa-clean?platform=instagram");
     });
-    it("Menu Absen hanya untuk Leader, tepat setelah Laporan Tim", () => {
+    it("Menu Absen untuk Leader dan SPV, tepat setelah Laporan Tim", () => {
       const lead = hrefs("leader", "sosmed");
       expect(lead.indexOf("/absen")).toBe(lead.indexOf("/laporan") + 1);
       expect(hrefs("leader", "marketing")).toContain("/absen");
       expect(hrefs("member", "sosmed")).not.toContain("/absen");
-      expect(hrefs("super_admin")).not.toContain("/absen");
+      expect(hrefs("super_admin")).toContain("/absen");
     });
   });
 

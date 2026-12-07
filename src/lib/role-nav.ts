@@ -60,7 +60,7 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
       label: isMember ? "Laporan Harian" : "Laporan Tim",
       icon: Send,
     },
-    ...(isLeader ? [{ href: "/absen", label: "Absen", icon: ClipboardCheck }] : []),
+    ...(isLeader || role === "super_admin" ? [{ href: "/absen", label: "Absen", icon: ClipboardCheck }] : []),
     {
       href: "/target-kpi",
       label: "Target KPI",

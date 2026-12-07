@@ -4,6 +4,7 @@ import * as React from "react";
 import { Check, ChevronDown, Circle, Copy, Send } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader } from "@/components/spv3/page-header";
+import Link from "next/link";
 import { Pill, Section } from "@/components/spv3/kit";
 import { Meter } from "@/components/spv3/meter";
 import { InstagramMark, TikTokMark } from "@/components/spv3/social-icons";
@@ -28,9 +29,9 @@ const statusTodo = (t: Todo) => (t.done ? "Selesai" : t.progress > 0 ? `Berjalan
 
 /** Absen Leader: satu kolom menurun, proporsional seperti tampilan HP. */
 export function AbsenView({
-  me, teamSlug, teamName, today, members, todos, reports, projects, sosmed, loadError, theme,
+  me, teamSlug, teamName, teamPicker = [], today, members, todos, reports, projects, sosmed, loadError, theme,
 }: {
-  me: Profile; teamSlug?: string; teamName: string; today: string; members: Profile[]; todos: Todo[];
+  me: Profile; teamSlug?: string; teamName: string; teamPicker?: { slug: string; name: string; active: boolean }[]; today: string; members: Profile[]; todos: Todo[];
   reports: DailyReport[]; projects: Project[]; sosmed: SosmedGrowth[]; loadError: boolean; theme: "light" | "dark";
 }) {
   const [catatan, setCatatan] = React.useState("");
@@ -77,6 +78,14 @@ export function AbsenView({
     <AppShell role={me.role} teamSlug={teamSlug} activeHref="/absen" initialTheme={theme}>
       <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4 pb-8">
         <PageHeader title="Absen" date={`${formatLongDate(today)} · ${teamName}`} />
+        {teamPicker.length > 1 ? (
+          <nav aria-label="Pilih tim" className="flex gap-1 rounded-xl bg-[var(--s3-nested)] p-1">
+            {teamPicker.map((t) => (
+              <Link key={t.slug} href={`/preview-dashboard/absen-v3?tim=${t.slug}`} aria-current={t.active ? "page" : undefined}
+                className={`s3-focus flex h-9 flex-1 items-center justify-center rounded-lg text-[13px] font-semibold ${t.active ? "bg-[var(--s3-card)] text-[var(--s3-text)] shadow-sm" : "text-[var(--s3-muted)] hover:text-[var(--s3-text)]"}`}>{t.name}</Link>
+            ))}
+          </nav>
+        ) : null}
         {loadError ? <p role="alert" className="s3-nested px-3 py-2 text-[13px] text-[var(--s3-bad)]">Sebagian data belum dapat dimuat. Muat ulang halaman.</p> : null}
 
         <div className="s3-surface grid grid-cols-2 divide-x divide-[var(--s3-border)]">
