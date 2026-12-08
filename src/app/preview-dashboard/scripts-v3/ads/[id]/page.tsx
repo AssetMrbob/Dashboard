@@ -24,5 +24,5 @@ export default async function Page({params,searchParams}:{params:Promise<{id:str
  const qc=await loadNaskahQc(supabase,id);
  const qcItem=await loadNaskahQcItem(supabase,qc.itemId,id);
  const qcBase="/preview-dashboard/qc-v3"+(operational?"?mode=operasional"+(sp.tema==="gelap"?"&tema=gelap":""):sp.tema==="gelap"?"?tema=gelap":"");
- return <ScriptDocumentPreview key={`${id}-${operational}`} me={profile} teamSlug={team?.slug} item={item} theme={sp.tema==="gelap"?"dark":"light"} operational={operational} people={people} eligiblePeople={people} ad={{platform:ad.platform}} requestDoc={ad.request_id?{requestId:ad.request_id}:undefined} qc={qc} qcBase={qcBase} qcPanel={qcItem?<NaskahQcPanel me={profile} item={qcItem.item} targetLeaderRole={qcItem.targetLeaderRole} operational={operational}/>:undefined}/>;
+ return <ScriptDocumentPreview key={`${id}-${operational}`} me={profile} teamSlug={team?.slug} item={item} theme={sp.tema==="gelap"?"dark":"light"} operational={operational} people={people} eligiblePeople={people} ad={{platform:ad.platform,picId:ad.pic_id??null}} requestDoc={ad.request_id?{requestId:ad.request_id}:undefined} qc={qc} qcBase={qcBase} qcPanel={qcItem?<NaskahQcPanel me={profile} item={qcItem.item} targetLeaderRole={qcItem.targetLeaderRole} operational={operational}/>:undefined}/>;
 }

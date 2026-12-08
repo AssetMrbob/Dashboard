@@ -31,6 +31,7 @@ const BlockEditor = dynamic(() => import("@/components/block-editor"), { ssr: fa
 type Reply = { id: string; author: string; authorId: string; text: string; at: string };
 type Discussion = Reply & { replies?: Reply[]; resolved?: boolean };
 const AD_PLATFORMS = ["instagram", "tiktok", "youtube", "other"] as const;
+const AD_PLATFORM_LABEL: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", other: "Lainnya" };
 type AdPlatform = typeof AD_PLATFORMS[number];
 type EditorSaveRow = Omit<ContentItem, "platform"> & { platform: ContentItem["platform"] | AdPlatform };
 type Comment = { id: string; blockId: string; quote: string; start?: number; author: string; authorId: string; text: string; at: string; resolved: boolean; replies: Reply[] };
@@ -77,11 +78,12 @@ function ChipSelect({ label, value, options, tone, onChange, disabled, property 
   return <NotionSelect property={property} label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
-export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc }: { requestDoc?: { requestId: string }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
+export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc }: { requestDoc?: { requestId: string; info?: ReactNode }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform;picId?:string|null} }) {
   const router=useRouter();
   const isAd=!!ad;
   const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role)&&canEditOperationalScript(me,item);
   const [adPlatform,setAdPlatform]=useState<AdPlatform>(ad?.platform??"instagram");
+  const [adPic,setAdPic]=useState<string|null>(ad?.picId??null);
   const [actual,setActual]=useState(item);
   const db=useMemo(()=>createClient(),[]);
   const [metaBusy,setMetaBusy]=useState(false);
@@ -315,7 +317,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   };
   const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${blocksToText(blocks)}`); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
   // Dokumen request kembali ke detail request, bukan daftar naskah iklan.
-  const back = requestDoc ? `/preview-dashboard/request-v3?r=${encodeURIComponent(requestDoc.requestId)}${theme==="dark"?"&tema=gelap":""}` : `/preview-dashboard/scripts-v3${isAd?"/ads":""}${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : operational?`?mode=operasional${theme==="dark"?"&tema=gelap":""}`:theme === "dark" ? "?tema=gelap" : ""}`;
+  const back = requestDoc ? `/preview-dashboard/request-v3${theme==="dark"?"?tema=gelap":""}` : `/preview-dashboard/scripts-v3${isAd?"/ads":""}${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : operational?`?mode=operasional${theme==="dark"?"&tema=gelap":""}`:theme === "dark" ? "?tema=gelap" : ""}`;
   const pic = people.find((entry) => entry.id === properties.picId);
   const picOptions = operational?eligiblePeople:people.some((entry) => entry.id === me.id) ? people : [...people, me];
   const persistProperties = (next: LocalProperties) => {
@@ -409,7 +411,18 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
         {qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} hideAction={!!qcPanel&&qc.status!=="acc"} />}
         {operational&&!writable&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">Anda tidak punya akses untuk mengubah naskah ini.</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
-        {isAd&&!requestDoc&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
+        {/* Naskah iklan: properti di atas isi naskah (platform, PIC, pembuat, terakhir diubah). */}
+        {isAd&&!requestDoc&&<div className="mt-5 text-[14px]">
+          <h2 className="mb-1 text-[14px] font-semibold text-[var(--s3-muted)]">Properties</h2>
+          <dl className="space-y-0.5">
+            <PropRow icon={List} label="Platform"><Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}><SelectTrigger className="h-8 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{AD_PLATFORM_LABEL[v]}</SelectItem>)}</SelectContent></Select></PropRow>
+            <PropRow icon={Users} label="PIC"><NotionSelect label="PIC" value={adPic} disabled={!canEdit} onChange={v=>{setAdPic(v);void save({pic_id:v} as unknown as Partial<EditorSaveRow>);}} options={people.map(e=>({value:e.id,label:e.nickname,tone:"gray" as const}))}/></PropRow>
+            <PropRow icon={Pencil} label="Dibuat oleh">{people.find(p=>p.id===item.created_by)?.nickname??"—"}</PropRow>
+            <PropRow icon={CalendarDays} label="Terakhir diubah">{date(actual.updated_at)}</PropRow>
+          </dl>
+          {metaNotice&&<p role="status" className="mt-2 text-xs">{metaNotice}</p>}
+        </div>}
+        {requestDoc?.info}
         {!isAd&&!operational&&<dl className="mt-4 space-y-0.5 text-[14px]">
           {metadata.filter(m=>!operational||["status","finalVideo","pic","reference","assets"].includes(m.id)).map(({ id, label, icon: Icon, value }) => <div key={id}>
             <div className="group grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">

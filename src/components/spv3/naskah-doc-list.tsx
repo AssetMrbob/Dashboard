@@ -47,7 +47,7 @@ export function NaskahDocList({ docs, today, onOpen, toolbar = true }: { docs: N
       </div></>}
 
       <div className="min-w-0 overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-[14px]">
+        <table className="w-full min-w-[640px] table-fixed border-collapse text-[14px]">
           <thead>
             <tr className="text-left">
               <th className="py-2 pl-3 font-medium"><span className="sr-only">Nama</span></th>
@@ -67,10 +67,10 @@ export function NaskahDocList({ docs, today, onOpen, toolbar = true }: { docs: N
               <tr><th colSpan={4} className="pb-2 pl-3 pt-5 text-left text-[14px] font-medium">{g}</th></tr>
               {list.map((d) => (
                 <tr key={d.id} onClick={() => onOpen?.(d.id)} className="group cursor-pointer border-b border-[var(--s3-border)] hover:bg-[var(--s3-nested)]">
-                  <td className="py-2.5 pl-3">
+                  <td className="min-w-0 overflow-hidden py-2.5 pl-3">
                     <span className="flex min-w-0 items-center gap-4">
                       <PlatformIcon platform={d.platform} />
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onOpen?.(d.id); }} className="s3-focus min-w-0 truncate text-left font-medium hover:underline">{d.title || "Naskah tanpa judul"}</button>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); onOpen?.(d.id); }} title={d.title || undefined} className="s3-focus block min-w-0 flex-1 truncate text-left font-medium hover:underline">{d.title || "Naskah tanpa judul"}</button>
                       {d.inCalendar && <CalendarDays className="size-4 shrink-0 text-[var(--s3-muted)]" aria-label="Ada di kalender konten" />}
                     </span>
                   </td>
