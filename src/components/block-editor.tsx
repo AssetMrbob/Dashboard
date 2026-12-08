@@ -3,8 +3,9 @@ import "@blocknote/mantine/style.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { MessageSquare } from "lucide-react";
-import { filterSuggestionItems, type PartialBlock } from "@blocknote/core";
-import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems, FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems, type FormattingToolbarProps } from "@blocknote/react";
+import { BlockNoteSchema, combineByGroup, defaultInlineContentSpecs, filterSuggestionItems, type PartialBlock } from "@blocknote/core";
+import { getMultiColumnSlashMenuItems, locales as multiColumnLocales, multiColumnDropCursor, withMultiColumn } from "@blocknote/xl-multi-column";
+import { createReactInlineContentSpec, useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems, FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems, type FormattingToolbarProps } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { id } from "@/lib/blocknote-id";
 import { uploadKonten } from "@/lib/upload";
@@ -30,6 +31,20 @@ function linkifyBlocks(blocks: unknown[]): unknown[] {
     return { ...block, content: linkifyInline(block.content), ...(Array.isArray(block.children) ? { children: linkifyBlocks(block.children) } : {}) };
   });
 }
+
+/** Gambar di dalam teks/sel tabel (blok gambar biasa tidak bisa masuk tabel). url = storage://konten/... atau https. */
+function InlineImage({ url, name }: { url: string; name: string }) {
+  const [src, setSrc] = useState(url.startsWith("storage://") ? "" : url);
+  useEffect(() => { let alive = true; if (url.startsWith("storage://")) resolveStorageUrl(url).then((u) => { if (alive) setSrc(u); }, () => {}); return () => { alive = false; }; }, [url]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img src={src} alt={name || "Gambar"} className="block-editor-inline-image" draggable={false} /> : <span className="block-editor-inline-image is-loading" aria-label="Memuat gambar" />;
+}
+const inlineImageSpec = createReactInlineContentSpec(
+  { type: "inlineImage", propSchema: { url: { default: "" }, name: { default: "" } }, content: "none" } as const,
+  { render: ({ inlineContent }) => <InlineImage url={inlineContent.props.url} name={inlineContent.props.name} /> },
+);
+/** Skema: blok bawaan + kolom (geser blok ke kiri/kanan blok lain → 2/3 kolom hanya di baris itu) + gambar inline. */
+const schema = withMultiColumn(BlockNoteSchema.create({ inlineContentSpecs: { ...defaultInlineContentSpecs, inlineImage: inlineImageSpec } }));
 
 /**
  * Editor blok ala Notion (ketik "/"). Isi disimpan sebagai JSON blok.
@@ -70,7 +85,12 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
     catch (err) { setUploadMsg(pesanError(err, "upload")); throw err; }
   }, [userId]);
   const editor = useCreateBlockNote({
-    dictionary: id,
+    schema,
+    dropCursor: multiColumnDropCursor,
+    dictionary: { ...id, multi_column: { slash_menu: {
+      two_columns: { ...multiColumnLocales.en.slash_menu.two_columns, title: "2 kolom", subtext: "Dua kolom berdampingan di baris ini", group: "Dasar" },
+      three_columns: { ...multiColumnLocales.en.slash_menu.three_columns, title: "3 kolom", subtext: "Tiga kolom berdampingan di baris ini", group: "Dasar" },
+    } } } as typeof id,
     initialContent: linked?.length ? (linked as PartialBlock[]) : undefined,
     // Simpan referensi stabil storage://konten/...; ubah ke signed URL saat ditampilkan.
     uploadFile: upload,
@@ -80,6 +100,16 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
     pasteHandler: ({ event, editor: ed, defaultPasteHandler }) => {
       const files = Array.from(event.clipboardData?.items ?? []).filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter((f): f is File => !!f);
       if (!files.length) return defaultPasteHandler();
+      // Kursor di dalam tabel: sisipkan gambar inline di sel itu.
+      if (ed.getTextCursorPosition().block.type === "table") {
+        void (async () => {
+          for (const file of files) {
+            const url = await upload(file).catch(() => undefined);
+            if (url) ed.insertInlineContent([{ type: "inlineImage", props: { url, name: file.name || "gambar" } }, " "]);
+          }
+        })();
+        return true;
+      }
       void (async () => {
         let anchor = ed.getTextCursorPosition().block;
         for (const file of files) {
@@ -112,6 +142,8 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
     "Tabel": ["table", "tabel"],
     "Gambar": ["image", "gambar"],
     "Kode": ["code", "kode"],
+    "2 kolom": ["kolom", "columns", "split", "bagi"],
+    "3 kolom": ["kolom", "columns", "split", "bagi"],
   };
 
   const captureSelection = () => {
@@ -166,7 +198,7 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
       <SuggestionMenuController
         triggerCharacter="/"
         getItems={async (query) =>
-          filterSuggestionItems(getDefaultReactSlashMenuItems(editor).filter((i) => !hidden.has(i.title)).map((i) => ({
+          filterSuggestionItems(combineByGroup(getDefaultReactSlashMenuItems(editor), getMultiColumnSlashMenuItems(editor)).filter((i) => !hidden.has(i.title)).map((i) => ({
             ...i, aliases: [...(i.aliases ?? []), ...(commandAliases[i.title] ?? [])],
           })), query)
         }

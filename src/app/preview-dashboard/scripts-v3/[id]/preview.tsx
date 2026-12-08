@@ -461,7 +461,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
             {metaNotice&&<p role="status" className="mt-2 text-xs">{metaNotice}</p>}{x.msg}
           </div>}</ContentExtras>;
         })()}
-        <section className="mt-8 border-b border-[var(--s3-line)] pb-6">
+        <section className="mt-8 border-b-2 border-[var(--s3-line)] pb-6">
           <h2 className="mb-1 text-[14px] font-medium text-[var(--s3-muted)]">{liveComments?"Diskusi":"Diskusi lokal"}</h2>
           {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Hanya di browser ini.</p>}
           {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} src={people.find((p) => p.id === entry.authorId)?.avatar_url ?? (entry.authorId === me.id ? me.avatar_url : null)} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><p className="whitespace-pre-wrap break-words">{entry.text}</p>{entry.replies?.map(r=><div key={r.id} className="mt-2 border-l-2 border-[var(--s3-brand)] pl-2"><strong>{r.author}</strong><p className="whitespace-pre-wrap">{r.text}</p></div>)}{liveComments&&threadActions(entry)}</div></div>)}

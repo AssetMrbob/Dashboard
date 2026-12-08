@@ -269,7 +269,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />Hapus project</Button></div>}
 
         {/* Tugas mingguan */}
-        <section className="mt-8 space-y-2 border-b border-[var(--s3-line)] pb-6" aria-label="Tugas mingguan"><h2 className={`mb-1 text-[14px] font-medium ${muted}`}>Tugas mingguan</h2>
+        <section className="mt-8 space-y-2 border-b-2 border-[var(--s3-line)] pb-6" aria-label="Tugas mingguan"><h2 className={`mb-1 text-[14px] font-medium ${muted}`}>Tugas mingguan</h2>
           {top.length === 0 && <p className={`text-[13px] ${muted}`}>Belum ada tugas.</p>}
           {top.map((t) => <div key={t.id} className="space-y-2">{renderTask(p, t)}{ts.filter((s) => s.parent_id === t.id).map((s) => renderTask(p, s, true))}
             {(manage || p.user_id === me.id) && writable && <SubtaskAdd disabled={saving} onAdd={(title) => addTask(p, t, title, t.pic_id ?? "", "")} />}</div>)}
