@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronDown, Circle, Copy, Send } from "lucide-react";
+import { Check, Circle, Copy, Pencil, Send } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader } from "@/components/spv3/page-header";
 import Link from "next/link";
@@ -10,30 +11,41 @@ import { Meter } from "@/components/spv3/meter";
 import { InstagramMark, TikTokMark } from "@/components/spv3/social-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { formatLongDate } from "@/lib/date";
+import { Input } from "@/components/ui/input";
+import { createClient } from "@/lib/supabase/client";
+import { pesanError } from "@/lib/errors";
+import { selisihSebelumnya, type CatatanAkun, type RingkasAkun } from "@/lib/absen-sosmed";
+import { formatDate, formatLongDate } from "@/lib/date";
 import { hasProblem } from "@/lib/insight";
 import type { DailyReport, Profile, Project, Todo } from "@/lib/types";
 
-export type SosmedGrowth = {
+export type SosmedCard = RingkasAkun & {
   platform: "instagram" | "tiktok";
-  followers: number | null;
-  growth: number | null;
-  asOf: string | null;
-  source: "api" | "manual" | null;
-  likes7: number;
+  metric: "followers" | "likes";
+  target: number | null;
 };
 
 const angka = (n: number) => n.toLocaleString("id-ID");
 const tanda = (n: number) => (n > 0 ? "+" : "") + angka(n);
+const progressLabel = (t: Todo) => (t.done ? "100% · Selesai" : t.progress > 0 ? `Berjalan ${t.progress}%` : "0% · Belum mulai");
 const statusTodo = (t: Todo) => (t.done ? "Selesai" : t.progress > 0 ? `Berjalan ${t.progress}%` : "Belum mulai");
 
 /** Absen Leader: satu kolom menurun, proporsional seperti tampilan HP. */
 export function AbsenView({
-  me, teamSlug, teamName, teamPicker = [], today, members, todos, reports, projects, sosmed, loadError, theme,
+  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, dates, periodStart, members, todos, reports, projects, sosmed, sosmedRows, loadError, theme,
 }: {
-  me: Profile; teamSlug?: string; teamName: string; teamPicker?: { slug: string; name: string; active: boolean }[]; today: string; members: Profile[]; todos: Todo[];
-  reports: DailyReport[]; projects: Project[]; sosmed: SosmedGrowth[]; loadError: boolean; theme: "light" | "dark";
+  me: Profile; teamSlug?: string; timSlug: string; teamName: string; teamPicker?: { slug: string; name: string; active: boolean }[]; today: string; date: string; dates: string[]; periodStart: string;
+  members: Profile[]; todos: Todo[]; reports: DailyReport[]; projects: Project[]; sosmed: SosmedCard[]; sosmedRows: CatatanAkun[]; loadError: boolean; theme: "light" | "dark";
 }) {
+  const href = (q: { tim?: string; tanggal?: string }) => {
+    const p = new URLSearchParams();
+    if (teamPicker.length > 1 && (q.tim ?? timSlug)) p.set("tim", q.tim ?? timSlug);
+    const t = q.tanggal ?? date;
+    if (t !== today) p.set("tanggal", t);
+    if (theme === "dark") p.set("tema", "gelap");
+    const qs = p.toString();
+    return `/preview-dashboard/absen-v3${qs ? `?${qs}` : ""}`;
+  };
   const [catatan, setCatatan] = React.useState("");
   const [copied, setCopied] = React.useState(false);
   const nama = React.useMemo(() => Object.fromEntries(members.map((m) => [m.id, m.nickname.replace("Anggota ", "")])), [members]);
@@ -47,7 +59,7 @@ export function AbsenView({
   const temuanLeader = catatan.trim();
 
   const teks = React.useMemo(() => {
-    const baris: string[] = [`*ABSEN ${teamName.toUpperCase()}*`, formatLongDate(today), "", `*To-do tim:* ${totalDone} dari ${todos.length} selesai`];
+    const baris: string[] = [`*ABSEN ${teamName.toUpperCase()}*`, formatLongDate(date), "", `*To-do tim:* ${totalDone} dari ${todos.length} selesai`];
     for (const p of perOrang) {
       baris.push(`- ${nama[p.m.id]} (${p.done}/${p.list.length})`);
       for (const t of p.list) baris.push(`   ${t.done ? "✓" : "•"} ${t.title}${t.done ? "" : ` (${statusTodo(t).toLowerCase()})`}`);
@@ -63,12 +75,12 @@ export function AbsenView({
     if (sosmed.length) {
       baris.push("", "*Sosmed:*");
       for (const s of sosmed) {
-        const label = s.platform === "instagram" ? "Instagram" : "TikTok";
-        baris.push(`- ${label}: followers ${s.followers != null ? angka(s.followers) : "-"}${s.growth != null ? ` (${tanda(s.growth)})` : ""} · likes 7 hari ${angka(s.likes7)}`);
+        const label = s.platform === "instagram" ? "Instagram followers" : "TikTok likes";
+        baris.push(`- ${label}: ${tanda(s.periode)} periode ini${s.target ? ` dari target ${angka(s.target)}` : ""}${s.hariIni != null ? ` · hari ini ${tanda(s.hariIni)}` : ""}${s.total != null ? ` · total ${angka(s.total)}` : ""}`);
       }
     }
     return baris.join("\n");
-  }, [teamName, today, totalDone, todos.length, perOrang, nama, projects, temuan, temuanLeader, sosmed]);
+  }, [teamName, date, totalDone, todos.length, perOrang, nama, projects, temuan, temuanLeader, sosmed]);
 
   const salin = async () => {
     try { await navigator.clipboard.writeText(teks); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); }
@@ -77,20 +89,32 @@ export function AbsenView({
   return (
     <AppShell role={me.role} teamSlug={teamSlug} activeHref="/absen" initialTheme={theme}>
       <div className="flex w-full min-w-0 flex-col gap-4 pb-8">
-        <PageHeader title="Absen" date={`${formatLongDate(today)} · ${teamName}`} />
+        <PageHeader title="Absen" date={`${formatLongDate(date)} · ${teamName}`} />
         {teamPicker.length > 1 ? (
           <nav aria-label="Pilih tim" className="flex w-full max-w-[360px] gap-1 rounded-xl bg-[var(--s3-nested)] p-1">
             {teamPicker.map((t) => (
-              <Link key={t.slug} href={`/preview-dashboard/absen-v3?tim=${t.slug}`} aria-current={t.active ? "page" : undefined}
+              <Link key={t.slug} href={href({ tim: t.slug })} aria-current={t.active ? "page" : undefined}
                 className={`s3-focus flex h-9 flex-1 items-center justify-center rounded-lg text-[13px] font-semibold ${t.active ? "bg-[var(--s3-card)] text-[var(--s3-text)] shadow-sm" : "text-[var(--s3-muted)] hover:text-[var(--s3-text)]"}`}>{t.name}</Link>
             ))}
           </nav>
         ) : null}
+        <nav aria-label="Pilih tanggal report" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {dates.map((d) => {
+            const on = d === date;
+            return (
+              <Link key={d} href={href({ tanggal: d })} aria-current={on ? "date" : undefined}
+                className={`s3-focus flex min-w-[64px] shrink-0 flex-col items-center rounded-xl border px-3 py-1.5 ${on ? "border-[var(--s3-action)] bg-[var(--s3-soft)] text-[var(--s3-text)]" : "border-[var(--s3-border)] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"}`}>
+                <span className="text-[11px] font-semibold">{d === today ? "Hari ini" : formatDate(d, { weekday: "short" })}</span>
+                <span className="s3-tnum text-[14px] font-bold">{formatDate(d)}</span>
+              </Link>
+            );
+          })}
+        </nav>
         {loadError ? <p role="alert" className="s3-nested px-3 py-2 text-[13px] text-[var(--s3-bad)]">Sebagian data belum dapat dimuat. Muat ulang halaman.</p> : null}
 
         <div className="s3-surface grid grid-cols-2 divide-x divide-[var(--s3-border)]">
           <div className="px-4 py-3">
-            <div className="text-[12px] font-semibold text-[var(--s3-muted)]">To-do tim hari ini</div>
+            <div className="text-[12px] font-semibold text-[var(--s3-muted)]">To-do tim{date === today ? " hari ini" : ""}</div>
             <div className="s3-tnum mt-1 text-[22px] font-bold">{totalDone} <span className="text-[13px] font-semibold text-[var(--s3-muted)]">dari {todos.length} selesai</span></div>
           </div>
           <div className="px-4 py-3">
@@ -100,32 +124,47 @@ export function AbsenView({
         </div>
 
         <Section title="To-do tim">
-          <div className="s3-surface divide-y divide-[var(--s3-border)] overflow-hidden">
+          <div className="flex flex-col gap-3">
             {perOrang.length ? perOrang.map(({ m, list, done }) => (
-              <details key={m.id} className="group">
-                <summary className="s3-focus flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
-                  <Avatar name={m.nickname} src={m.avatar_url} size={32} />
+              <section key={m.id} aria-label={`To-do ${nama[m.id]}`} className="s3-surface overflow-hidden">
+                <header className="flex items-center gap-3 px-4 py-3">
+                  <Avatar name={m.nickname} src={m.avatar_url} size={36} />
                   <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-[14px]">{nama[m.id]}</strong>
-                    <span className="block truncate text-[12px] text-[var(--s3-muted)]">{m.job_title}</span>
+                    <strong className="block truncate text-[15px]">{nama[m.id]}</strong>
+                    <span className="block truncate text-[13px] text-[var(--s3-muted)]">{m.job_title}</span>
                   </span>
-                  <span className="w-24 shrink-0">
-                    <span className="s3-tnum block text-right text-[12px] font-semibold">{done} dari {list.length}</span>
+                  <span className="w-28 shrink-0">
+                    <span className="s3-tnum block text-right text-[13px] font-semibold">{done} dari {list.length}</span>
                     {list.length ? <Meter value={done} total={list.length} label={`To-do ${nama[m.id]}`} /> : null}
                   </span>
-                  <ChevronDown className="size-4 shrink-0 text-[var(--s3-muted)] transition-transform group-open:rotate-180" aria-hidden />
-                </summary>
-                <ul className="flex flex-col gap-1 px-4 pb-3">
-                  {list.length ? list.map((t) => (
-                    <li key={t.id} className="flex items-start gap-2 text-[13px]">
-                      {t.done ? <Check className="mt-0.5 size-4 shrink-0 text-[var(--s3-action-text)]" aria-hidden /> : <Circle className="mt-0.5 size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden />}
-                      <span className={`min-w-0 flex-1 ${t.done ? "text-[var(--s3-muted)]" : ""}`}>{t.title}</span>
-                      <span className={`shrink-0 text-[12px] font-semibold ${t.done ? "text-[var(--s3-ok)]" : t.progress > 0 ? "text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}`}>{statusTodo(t)}</span>
-                    </li>
-                  )) : <li className="text-[13px] text-[var(--s3-muted)]">Belum ada to-do hari ini.</li>}
-                </ul>
-              </details>
-            )) : <p className="px-4 py-3 text-[13px] text-[var(--s3-muted)]">Belum ada anggota.</p>}
+                </header>
+                {list.length ? (
+                  <table className="w-full table-fixed border-t border-[var(--s3-border)] text-left text-[14px]">
+                    <thead className="bg-[var(--s3-nested)] text-[13px] text-[var(--s3-muted)]">
+                      <tr>
+                        <th scope="col" className="px-4 py-2.5 font-semibold">Aktivitas</th>
+                        <th scope="col" className="hidden w-[28%] border-l border-[var(--s3-border)] px-4 py-2.5 font-semibold sm:table-cell">Kategori</th>
+                        <th scope="col" className="w-[34%] border-l border-[var(--s3-border)] px-4 py-2.5 font-semibold sm:w-[22%]">Progress</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--s3-border)]">
+                      {list.map((t) => (
+                        <tr key={t.id}>
+                          <td className="px-4 py-3 align-top">
+                            <span className="flex items-start gap-2">
+                              {t.done ? <Check className="mt-0.5 size-4 shrink-0 text-[var(--s3-ok)]" aria-hidden /> : <Circle className="mt-0.5 size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden />}
+                              <span className="min-w-0 break-words">{t.title}<span className="mt-0.5 block text-[12px] text-[var(--s3-muted)] sm:hidden">{t.category || t.output_type || ""}</span></span>
+                            </span>
+                          </td>
+                          <td className="hidden border-l border-[var(--s3-border)] px-4 py-3 align-top text-[var(--s3-muted)] sm:table-cell">{t.category || t.output_type || "–"}</td>
+                          <td className={`border-l border-[var(--s3-border)] px-4 py-3 align-top font-semibold ${t.done ? "text-[var(--s3-ok)]" : t.progress > 0 ? "text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}`}>{progressLabel(t)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : <p className="m-0 border-t border-[var(--s3-border)] px-4 py-3 text-[14px] text-[var(--s3-muted)]">Belum ada to-do{date === today ? " hari ini" : ""}.</p>}
+              </section>
+            )) : <p className="s3-surface m-0 px-4 py-3 text-[14px] text-[var(--s3-muted)]">Belum ada anggota.</p>}
           </div>
         </Section>
 
@@ -155,24 +194,8 @@ export function AbsenView({
 
         {sosmed.length ? (
           <Section title="Pertumbuhan sosmed">
-            <div className="s3-surface divide-y divide-[var(--s3-border)]">
-              {sosmed.map((s) => (
-                <div key={s.platform} className="flex items-center gap-3 px-4 py-3 text-[13px]">
-                  {s.platform === "instagram" ? <InstagramMark className="size-5 shrink-0" /> : <TikTokMark className="size-5 shrink-0" />}
-                  <span className="min-w-0 flex-1">
-                    <strong className="block text-[14px]">{s.platform === "instagram" ? "Instagram" : "TikTok"}</strong>
-                    <span className="block text-[12px] text-[var(--s3-muted)]">{s.asOf ? `Data ${formatLongDate(s.asOf)} · ${s.source === "api" ? "otomatis" : "manual"}` : "Belum ada data followers"}</span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-[12px] text-[var(--s3-muted)]">Followers</span>
-                    <strong className="s3-tnum block">{s.followers != null ? angka(s.followers) : "–"}{s.growth != null ? <span className={`ml-1 text-[12px] ${s.growth >= 0 ? "text-[var(--s3-ok)]" : "text-[var(--s3-bad)]"}`}>{tanda(s.growth)}</span> : null}</strong>
-                  </span>
-                  <span className="w-20 shrink-0 text-right">
-                    <span className="block text-[12px] text-[var(--s3-muted)]">Likes 7 hari</span>
-                    <strong className="s3-tnum block">{angka(s.likes7)}</strong>
-                  </span>
-                </div>
-              ))}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {sosmed.map((s) => <SosmedTile key={s.platform} s={s} date={date} today={today} periodStart={periodStart} rows={sosmedRows} />)}
             </div>
           </Section>
         ) : null}
@@ -186,5 +209,86 @@ export function AbsenView({
         {reports.length < members.length ? <Pill tone="warn">{members.length - reports.length} anggota belum kirim laporan harian</Pill> : null}
       </div>
     </AppShell>
+  );
+}
+
+/** Kartu IG / TikTok: pertumbuhan periode dibanding target, plus isi total manual. */
+function SosmedTile({ s, date, today, periodStart, rows }: { s: SosmedCard; date: string; today: string; periodStart: string; rows: CatatanAkun[] }) {
+  const router = useRouter();
+  const [edit, setEdit] = React.useState(false);
+  const [val, setVal] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState("");
+  const ig = s.platform === "instagram";
+  const satuan = ig ? "followers" : "likes";
+  const pct = s.target ? Math.round((Math.max(s.periode, 0) / s.target) * 100) : null;
+  const sumber = s.sumber === "api" ? "otomatis" : s.sumber === "video" ? "dari likes video" : s.sumber === "manual" ? "manual" : null;
+
+  async function simpan() {
+    const total = Number(val.replace(/[.,\s]/g, ""));
+    if (!/^\d[\d.,\s]*$/.test(val.trim()) || !Number.isFinite(total) || total <= 0) return setMsg(`Isi total ${satuan} dengan angka.`);
+    setBusy(true); setMsg("");
+    const db = createClient();
+    const pada = rows.find((r) => r.platform === s.platform && r.recorded_date === date);
+    let error;
+    if (ig) {
+      const net = selisihSebelumnya(rows, "instagram", date, total, "followers_count");
+      ({ error } = await db.from("follower_metrics").upsert(
+        { platform: "instagram", recorded_date: date, followers_count: total, net_growth: net, sumber: "manual", catatan: "Dicatat manual di Absen" },
+        { onConflict: "platform,recorded_date" }));
+    } else if (pada) {
+      ({ error } = await db.from("follower_metrics").update({ likes_count: total }).eq("platform", "tiktok").eq("recorded_date", date));
+    } else {
+      const lastFollowers = rows.filter((r) => r.platform === "tiktok" && r.recorded_date < date).sort((a, b) => (a.recorded_date < b.recorded_date ? 1 : -1))[0]?.followers_count ?? 0;
+      ({ error } = await db.from("follower_metrics").insert(
+        { platform: "tiktok", recorded_date: date, followers_count: lastFollowers, net_growth: 0, likes_count: total, sumber: "manual", catatan: "Likes dicatat manual di Absen" }));
+    }
+    setBusy(false);
+    if (error) return setMsg(`Gagal menyimpan. ${pesanError(error)}`);
+    setEdit(false); setVal(""); router.refresh();
+  }
+
+  return (
+    <div className="s3-surface flex flex-col gap-3 px-4 py-4">
+      <div className="flex items-center gap-3">
+        {ig ? <InstagramMark className="size-6 shrink-0" /> : <TikTokMark className="size-6 shrink-0" />}
+        <span className="min-w-0 flex-1">
+          <strong className="block text-[15px]">{ig ? "Instagram" : "TikTok"}</strong>
+          <span className="block text-[13px] text-[var(--s3-muted)]">{ig ? "Pertumbuhan followers" : "Penambahan likes"} periode ini</span>
+        </span>
+        {pct != null ? <Pill tone={pct >= 100 ? "ok" : "brand"}>{pct}%</Pill> : null}
+      </div>
+      <div className="s3-tnum flex items-baseline gap-1.5">
+        <span className={`text-[28px] font-bold leading-none ${s.periode < 0 ? "text-[var(--s3-bad)]" : ""}`}>{tanda(s.periode)}</span>
+        <span className="text-[14px] font-semibold text-[var(--s3-muted)]">{s.target ? `dari target ${angka(s.target)}` : "target belum diatur"}</span>
+      </div>
+      {s.target ? <Meter value={Math.max(s.periode, 0)} total={s.target} label={`${ig ? "Followers Instagram" : "Likes TikTok"} periode ini`} /> : null}
+      <dl className="grid grid-cols-2 gap-2 text-[13px]">
+        <div className="rounded-xl bg-[var(--s3-nested)] px-3 py-2">
+          <dt className="text-[var(--s3-muted)]">{date === today ? "Hari ini" : formatDate(date)}</dt>
+          <dd className={`s3-tnum m-0 text-[16px] font-bold ${s.hariIni == null ? "text-[var(--s3-muted)]" : s.hariIni >= 0 ? "text-[var(--s3-ok)]" : "text-[var(--s3-bad)]"}`}>{s.hariIni == null ? "–" : tanda(s.hariIni)}</dd>
+        </div>
+        <div className="rounded-xl bg-[var(--s3-nested)] px-3 py-2">
+          <dt className="text-[var(--s3-muted)]">Total {satuan}</dt>
+          <dd className="s3-tnum m-0 text-[16px] font-bold">{s.total != null ? angka(s.total) : "–"}</dd>
+        </div>
+      </dl>
+      <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--s3-muted)]">
+        <span>{s.asOf ? `Data ${formatDate(s.asOf)}${sumber ? ` · ${sumber}` : ""}` : sumber ? `Sejak ${formatDate(periodStart)} · ${sumber}` : `Belum ada data ${satuan}`}</span>
+        {!edit ? <Button size="sm" variant="ghost" onClick={() => { setEdit(true); setMsg(""); }}><Pencil className="size-3.5" />Isi manual</Button> : null}
+      </div>
+      {edit ? (
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void simpan(); }}>
+          <label className="text-[12px] font-semibold text-[var(--s3-muted)]" htmlFor={`total-${s.platform}`}>Total {satuan} sekarang ({formatDate(date)})</label>
+          <div className="flex gap-2">
+            <Input id={`total-${s.platform}`} inputMode="numeric" autoFocus value={val} onChange={(e) => setVal(e.target.value)} placeholder={ig ? "Contoh: 165200" : "Contoh: 4500000"} />
+            <Button size="sm" className="h-11" disabled={busy} type="submit">{busy ? "Menyimpan…" : "Simpan"}</Button>
+            <Button size="sm" variant="secondary" className="h-11" type="button" onClick={() => setEdit(false)}>Batal</Button>
+          </div>
+          <p className="m-0 text-[12px] text-[var(--s3-muted)]">Pertumbuhan dihitung dari total ini dikurangi catatan terakhir sebelumnya.</p>
+        </form>
+      ) : null}
+      {msg ? <p role="alert" className="m-0 text-[12px] text-[var(--s3-bad)]">{msg}</p> : null}
+    </div>
   );
 }
