@@ -4,8 +4,11 @@ create or replace function public.guard_delete_request_project() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if old.request_id is not null then
-    if auth.uid() is null or not public.is_super_admin() then
-      raise exception 'Hanya SPV dapat menghapus project request';
+    if auth.uid() is null or not public.can_manage_marketing_requests() then
+      raise exception 'Hanya SPV atau Leader Marketing dapat menghapus project request';
+    end if;
+    if not public.is_super_admin() and old.team_id is distinct from public.my_team_id() then
+      raise exception 'Leader Marketing hanya dapat menghapus project request timnya';
     end if;
     if old.status::text <> 'selesai' or not exists (
       select 1 from public.marketing_requests r

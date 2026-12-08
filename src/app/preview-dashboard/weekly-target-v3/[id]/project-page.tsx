@@ -38,8 +38,8 @@ const STATUS_STYLE: Record<ProjectStatus, string> = {
   selesai: "bg-hijau-soft text-hijau",
 };
 
-export function ProjectPage({ me, owner, initial, today, canApprove, isNew, backHref="/target-mingguan", requestHref, v3=false, readOnly=false }: {
-  me: Profile; owner: Profile | null; initial: Project; today: string; canApprove: boolean; isNew: boolean; backHref?:string; requestHref?:string; v3?:boolean; readOnly?:boolean;
+export function ProjectPage({ me, owner, initial, today, canApprove, isNew, backHref="/target-mingguan", requestHref, v3=false, readOnly=false, teamSlug }: {
+  me: Profile; owner: Profile | null; initial: Project; today: string; canApprove: boolean; isNew: boolean; backHref?:string; requestHref?:string; v3?:boolean; readOnly?:boolean; teamSlug?:string;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
@@ -93,7 +93,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
     contentTimer.current = setTimeout(flushContent, 900);
   }
 
-  const canDelete = canEdit && (!p.request_id || (me.role === "super_admin" && p.status === "selesai"));
+  const canDelete = canEdit && (!p.request_id || (p.status === "selesai" && (me.role === "super_admin" || (me.role === "leader" && teamSlug === "marketing" && !!me.team_id && p.team_id === me.team_id))));
   async function remove() {
     if (!canDelete || deleting) return;
     if (!confirm(p.request_id ? "Hapus permanen project beserta tugas, anggota, dan dokumennya? Request Marketing asal dan riwayat tracking tetap tersimpan." : "Hapus project ini beserta isinya?")) return;

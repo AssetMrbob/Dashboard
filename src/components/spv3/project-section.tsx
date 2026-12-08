@@ -66,8 +66,8 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const lintas = (pid: string) => new Set(rosterOf(pid).map((r) => r.team_id).filter(Boolean)).size > 1;
   const canManage = (p: Project) => me.role === "super_admin" || (me.role === "leader" && (p.team_id === me.team_id || rosterOf(p.id).some((r) => r.user_id === me.id && r.member_role === "pengelola")));
   const canArchive = (p: Project) => !p.request_id && (canManage(p) || p.user_id === me.id);
-  // Request selesai hanya dapat dihapus SPV; request asal tetap tersimpan. Guard database wajib diterapkan.
-  const canDelete = (p: Project) => p.request_id ? me.role === "super_admin" && p.status === "selesai" : (me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
+  // Request selesai hanya dapat dihapus SPV atau Leader Marketing; request asal tetap tersimpan.
+  const canDelete = (p: Project) => p.request_id ? p.status === "selesai" && (me.role === "super_admin" || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id && teams.some((t) => t.id === me.team_id && t.slug === "marketing"))) : (me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
   const canEditDoc = (p: Project) => me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id);
   const owners = members.filter((m) => m.active && (me.role === "super_admin" || m.id === me.id || (me.role === "leader" && m.team_id === me.team_id)));
   const writable = operational;
