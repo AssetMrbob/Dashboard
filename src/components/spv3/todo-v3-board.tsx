@@ -36,11 +36,16 @@ import {
   Calendar,
   Trash2,
   Maximize2,
-  ChevronDown,
   Info,
   Lock,
+  Search,
+  X,
+  SquareCheck,
+  FileText,
+  Tag,
 } from "lucide-react";
 import { mergeCategories, saveCategory } from "@/lib/todo-categories";
+import { parseJam, jamLabel } from "@/lib/todo-jam";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
@@ -108,11 +113,12 @@ const deadlineTone = (t: Todo, today: string) => {
     : "";
 };
 
-/** Invisible-until-hover ghost cell — Notion-style inline editor */
-const ghostCell =
-  "w-full h-9 px-2 bg-transparent rounded-md border border-transparent outline-none text-sm " +
-  "hover:bg-[var(--s3-nested)] focus:bg-[var(--s3-card)] focus:border-[var(--s3-action)]/50 " +
-  "disabled:hover:bg-transparent transition-colors";
+/** Sel tabel ala Notion: polos, garis biru saat sel aktif. */
+const cellTd =
+  "p-0 align-middle focus-within:shadow-[inset_0_0_0_2px_var(--s3-action)] focus-within:bg-[var(--s3-card)]";
+const cellInput =
+  "w-full h-9 px-2 bg-transparent outline-none text-sm disabled:cursor-default";
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Metric cards
@@ -260,94 +266,146 @@ function ApprovalPanel({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Date navigation
+// Bar atas ala Notion: tab tampilan kiri, ikon + tombol Baru kanan
 // ─────────────────────────────────────────────────────────────────────────────
 
-function DateNav({
-  date,
-  today,
-  tab,
-  onGo,
-  archiveOpen,
-  onArchiveOpen,
-}: {
-  date: string;
-  today: string;
-  tab: "today" | "tomorrow" | "other";
-  onGo: (d: string) => void;
-  archiveOpen: boolean;
-  onArchiveOpen: (v: boolean) => void;
-}) {
+function IconBtn({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "size-8 grid place-items-center rounded-md transition-colors cursor-pointer hover:bg-[var(--s3-nested)]",
+        active ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)] hover:text-[var(--s3-text)]"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ViewTabs({ date, tab, onGo }: { date: string; tab: "today" | "tomorrow" | "other"; onGo: (d: string) => void }) {
   const tabCls = (on: boolean) =>
     cn(
-      "inline-flex items-center gap-2 h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer",
+      "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap",
       on
-        ? "bg-[var(--s3-card)] text-[var(--s3-action-text)] shadow-sm font-black"
-        : "text-[var(--s3-muted)] hover:text-[var(--s3-text)] hover:bg-[color-mix(in_srgb,var(--s3-text)_5%,transparent)]"
+        ? "bg-[var(--s3-card)] text-[var(--s3-text)] shadow-sm ring-1 ring-[var(--s3-border)]"
+        : "text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)]"
     );
-
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {/* Tab switcher */}
-      <div className="inline-flex p-1 rounded-xl bg-[var(--s3-nested)] border border-[var(--s3-border)] items-center gap-1">
-        <button
-          onClick={() => onGo(todayWib())}
-          className={tabCls(tab === "today")}
-          aria-pressed={tab === "today"}
-        >
-          <BadgeCheck
-            className={cn(
-              "size-4",
-              tab === "today" ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"
-            )}
-          />
-          Hari Ini
-        </button>
-        <button
-          onClick={() => onGo(addDays(todayWib(), 1))}
-          className={tabCls(tab === "tomorrow")}
-          aria-pressed={tab === "tomorrow"}
-        >
-          <ArrowRightCircle
-            className={cn(
-              "size-4",
-              tab === "tomorrow" ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)]"
-            )}
-          />
-          Besok
-        </button>
-        <DateField value={date} onChange={(v) => v && onGo(v)} clearable={false} ariaLabel="Pilih tanggal" placeholder={tab === "other" ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "Tanggal Lain"} className="w-44" />
-      </div>
-
-      {/* Archive button */}
-      <button
-        type="button"
-        onClick={() => onArchiveOpen(true)}
-        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-bold border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)] text-[var(--s3-muted)] hover:text-[var(--s3-text)] transition-colors cursor-pointer"
-        title="Buka Arsip Kalender To-Do"
-      >
-        <Calendar className="size-4 text-[var(--s3-action-text)]" />
-        Arsip Kalender
+    <div className="flex items-center gap-1 min-w-0">
+      <button onClick={() => onGo(todayWib())} className={tabCls(tab === "today")} aria-pressed={tab === "today"}>
+        <BadgeCheck className="size-4" aria-hidden />
+        Hari Ini
       </button>
-
-      {/* Prev / next */}
-      <div className="flex items-center rounded-lg bg-[var(--s3-nested)] border border-[var(--s3-border)] p-0.5 ml-auto">
-        <button
-          onClick={() => onGo(addDays(date, -1))}
-          aria-label="Hari sebelumnya"
-          className="size-8 grid place-items-center rounded-md hover:bg-[var(--s3-card)] text-[var(--s3-muted)] hover:text-[var(--s3-text)] transition-colors cursor-pointer"
-        >
-          <ChevronLeft className="size-4" />
-        </button>
-        <button
-          onClick={() => onGo(addDays(date, 1))}
-          aria-label="Hari berikutnya"
-          className="size-8 grid place-items-center rounded-md hover:bg-[var(--s3-card)] text-[var(--s3-muted)] hover:text-[var(--s3-text)] transition-colors cursor-pointer"
-        >
-          <ChevronRight className="size-4" />
-        </button>
+      <button onClick={() => onGo(addDays(todayWib(), 1))} className={tabCls(tab === "tomorrow")} aria-pressed={tab === "tomorrow"}>
+        <ArrowRightCircle className="size-4" aria-hidden />
+        Besok
+      </button>
+      <div
+        className={cn(
+          "rounded-full [&_button]:!border-transparent [&_button]:!shadow-none [&_button]:!rounded-full [&_button]:!h-8 [&_button]:!text-sm [&_button]:!font-semibold",
+          tab === "other"
+            ? "[&_button]:!bg-[var(--s3-card)] [&_button]:!text-[var(--s3-text)] [&_button]:!shadow-sm"
+            : "[&_button]:!bg-transparent [&_button]:!text-[var(--s3-muted)] [&_button:hover]:!bg-[var(--s3-nested)]"
+        )}
+      >
+        <DateField
+          value={date}
+          onChange={(v) => v && onGo(v)}
+          clearable={false}
+          ariaLabel="Pilih tanggal"
+          placeholder={tab === "other" ? formatDate(date, { weekday: "short", day: "numeric", month: "short" }) : "Tanggal lain"}
+          className="w-40"
+        />
       </div>
     </div>
+  );
+}
+
+function SelectionBar({
+  count,
+  allDone,
+  categories,
+  onAddCategory,
+  onDone,
+  onCategory,
+  onDelete,
+  onClear,
+}: {
+  count: number;
+  allDone: boolean;
+  categories: string[];
+  onAddCategory: (name: string) => Promise<void>;
+  onDone: () => void;
+  onCategory: (v: string | null) => void;
+  onDelete: () => void;
+  onClear: () => void;
+}) {
+  const item =
+    "inline-flex items-center gap-1.5 whitespace-nowrap h-8 px-2.5 text-sm font-semibold text-[var(--s3-text)] hover:bg-[var(--s3-nested)] transition-colors cursor-pointer";
+  return (
+    <div
+      role="toolbar"
+      aria-label="Aksi baris terpilih"
+      className="inline-flex items-center rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] shadow-sm overflow-visible divide-x divide-[var(--s3-border)]"
+    >
+      <span className="h-8 px-3 inline-flex items-center whitespace-nowrap text-sm font-semibold text-[var(--s3-action-text)] s3-tnum">{count} dipilih</span>
+      <button type="button" className={item} onClick={onDone}>
+        <SquareCheck className="size-4" aria-hidden />
+        {allDone ? "Belum selesai" : "Selesai"}
+      </button>
+      <CustomDropdown
+        value={null}
+        onChange={onCategory}
+        options={categories.map((c) => ({ value: c, label: c }))}
+        allowCustom
+        customLabelPrefix="Tambah kategori"
+        onRegisterCustom={onAddCategory}
+        clearLabel="Tanpa kategori"
+        size="sm"
+        renderTrigger={() => (
+          <button type="button" className={item}>
+            <Tag className="size-4" aria-hidden />
+            Kategori
+          </button>
+        )}
+      />
+      <button type="button" className={cn(item, "text-[var(--s3-bad)] hover:bg-[color-mix(in_srgb,var(--s3-bad)_10%,transparent)]")} onClick={onDelete} aria-label="Hapus yang dipilih" title="Hapus">
+        <Trash2 className="size-4" aria-hidden />
+      </button>
+      <button type="button" className={cn(item, "text-[var(--s3-muted)]")} onClick={onClear} aria-label="Batal pilih" title="Batal pilih (Esc)">
+        <X className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** Kotak pilih baris di kolom kiri (muncul saat baris di-hover). */
+function SelectBox({ checked, visible, onChange, label }: { checked: boolean; visible: boolean; onChange: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+      className={cn(
+        "size-8 grid place-items-center cursor-pointer transition-opacity",
+        checked || visible ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+      )}
+    >
+      <span
+        className={cn(
+          "size-4 rounded-[4px] border grid place-items-center",
+          checked ? "bg-[var(--s3-action)] border-[var(--s3-action)] text-[var(--s3-on-action)]" : "border-[var(--s3-muted)]/60"
+        )}
+      >
+        {checked && <Check className="size-3" strokeWidth={3.5} aria-hidden />}
+      </span>
+    </button>
   );
 }
 
@@ -382,6 +440,10 @@ export function TodoV3Board({
   const [isPending, startTransition] = useTransition();
   const [regOutputs, setRegOutputs] = useState<OutputType[]>(outputTypes);
   const [regCats, setRegCats] = useState<string[]>(categories);
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(() => new Set());
+  const [q, setQ] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const newRef = useRef<HTMLInputElement>(null);
   const newMobileRef = useRef<HTMLInputElement>(null);
@@ -407,6 +469,13 @@ export function TodoV3Board({
   useEffect(() => { setRegCats(categories); }, [categories]);
 
   useEffect(() => {
+    if (!sel.size) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSel(new Set());
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sel.size]);
+
+  useEffect(() => {
     if (!focusApproval || !approvalRef.current) return;
     approvalRef.current.scrollIntoView({ block: "start" });
     approvalRef.current.focus({ preventScroll: true });
@@ -427,7 +496,19 @@ export function TodoV3Board({
     progress: (t) => t.progress,
     deadline: (t) => t.deadline,
   });
-  const sorted = tabel.sorted;
+  const kata = q.trim().toLowerCase();
+  const sorted = kata
+    ? tabel.sorted.filter((t) => `${t.title} ${t.category ?? ""} ${t.output_type ?? ""}`.toLowerCase().includes(kata))
+    : tabel.sorted;
+  const selected = todos.filter((t) => sel.has(t.id));
+  const allSelected = sorted.length > 0 && sorted.every((t) => sel.has(t.id));
+  const toggleSel = (id: string) =>
+    setSel((xs) => {
+      const n = new Set(xs);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   const tab =
     date === today ? "today" : date === addDays(today, 1) ? "tomorrow" : "other";
 
@@ -470,16 +551,58 @@ export function TodoV3Board({
     setNotice("");
     return true;
   }
-  async function add(title: string, focusAfter: React.RefObject<HTMLInputElement | null>) {
+  async function add(title: string, focusAfter?: React.RefObject<HTMLInputElement | null>) {
     const t = title.trim();
-    if (!t || !beginWrite(canEdit)) return;
+    if (!t || !beginWrite(canEdit)) return false;
     setAdding(true);
     try {
       const { data, error } = await createClient().from("todos").insert({ user_id: target.id, title: t, date }).select().single<Todo>();
-      if (error || !data) { setNotice("Gagal menambah to-do. " + pesanError(error)); return; }
-      setTodos(xs => [...xs, data]); setDraft(""); focusAfter.current?.focus();
-    } catch (err) { setNotice("Gagal menambah to-do. " + pesanError(err)); }
+      if (error || !data) { setNotice("Gagal menambah to-do. " + pesanError(error)); return false; }
+      setTodos(xs => [...xs, data]); setDraft(""); focusAfter?.current?.focus();
+      return true;
+    } catch (err) { setNotice("Gagal menambah to-do. " + pesanError(err)); return false; }
     finally { busyRef.current = false; setAdding(false); }
+  }
+  /** Baris baru ala Notion: klik "Baru" → baris kosong, kursor di kolom Tugas. */
+  function startDraft() {
+    if (!canEdit) { setNotice(writable ? "Kamu tidak bisa menambah to-do anggota ini." : "Aksi tulis tidak tersedia."); return; }
+    setSel(new Set());
+    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 768px)").matches) { newMobileRef.current?.focus(); return; }
+    setDraftOpen(true);
+    requestAnimationFrame(() => newRef.current?.focus());
+  }
+  async function commitDraft(again: boolean) {
+    if (adding) return;
+    if (!draft.trim()) { setDraftOpen(false); return; }
+    const ok = await add(draft);
+    if (!ok) return;
+    if (again) requestAnimationFrame(() => newRef.current?.focus());
+    else setDraftOpen(false);
+  }
+  async function bulkPatch(changes: Partial<Todo>) {
+    const ids = selected.map((t) => t.id);
+    if (!ids.length || !beginWrite(canEdit)) return;
+    try {
+      const { data, error } = await createClient().from("todos").update(changes).in("id", ids).eq("user_id", target.id).eq("date", date).select();
+      if (error || !data) { setNotice("Perubahan belum tersimpan. " + pesanError(error)); return; }
+      const rows = data as Todo[];
+      setTodos(xs => xs.map(t => rows.find(r => r.id === t.id) ?? t));
+      setPending(xs => { const rest = xs.filter(x => !ids.includes(x.id)); return me.role !== "member" && target.id !== me.id ? [...rest, ...rows.filter(r => r.done && r.approval === "menunggu")] : rest; });
+      if (rows.length < ids.length) setNotice(`${ids.length - rows.length} to-do tidak ikut berubah.`);
+    } catch (err) { setNotice("Perubahan belum tersimpan. " + pesanError(err)); }
+    finally { busyRef.current = false; }
+  }
+  async function bulkRemove() {
+    const ids = selected.map((t) => t.id);
+    if (!ids.length || !canEdit || !await askConfirm(`Hapus ${ids.length} to-do?`)) return;
+    if (!beginWrite(canEdit)) return;
+    try {
+      const { data, error } = await createClient().from("todos").delete().in("id", ids).eq("user_id", target.id).eq("date", date).select("id");
+      if (error || !data?.length) { setNotice("To-do tidak terhapus. " + pesanError(error)); return; }
+      const gone = new Set((data as { id: string }[]).map(r => r.id));
+      setTodos(xs => xs.filter(t => !gone.has(t.id))); setPending(xs => xs.filter(t => !gone.has(t.id))); setSel(new Set());
+    } catch (err) { setNotice("Gagal menghapus. " + pesanError(err)); }
+    finally { busyRef.current = false; }
   }
   async function patch(id: string, changes: Partial<Todo>) {
     if (!todosRef.current.some(t => t.id === id && t.user_id === target.id) || !beginWrite(canEdit)) return;
@@ -538,6 +661,10 @@ export function TodoV3Board({
     outputTypes: regOutputs,
     categories: regCats,
     onAddCategory: addCategory,
+    onNotice: setNotice,
+    selected: sel.has(t.id),
+    anySelected: sel.size > 0,
+    onSelect: () => toggleSel(t.id),
   });
 
   return (
@@ -602,16 +729,57 @@ export function TodoV3Board({
         </div>
       )}
 
-      {/* ── Date navigation + Tambah To-do ──────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <DateNav
-          date={date}
-          today={today}
-          tab={tab}
-          onGo={goDate}
-          archiveOpen={archiveOpen}
-          onArchiveOpen={(open) => fixturePreview ? setNotice("Arsip tidak tersedia untuk data contoh.") : setArchiveOpen(open)}
-        />
+      {/* ── Bar atas ala Notion ─────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-2 min-h-10">
+        {sel.size > 0 ? (
+          <SelectionBar
+            count={sel.size}
+            allDone={selected.every((t) => t.done)}
+            categories={regCats}
+            onAddCategory={addCategory}
+            onDone={() => void bulkPatch({ done: !selected.every((t) => t.done) })}
+            onCategory={(v) => void bulkPatch({ category: v })}
+            onDelete={() => void bulkRemove()}
+            onClear={() => setSel(new Set())}
+          />
+        ) : (
+          <ViewTabs date={date} tab={tab} onGo={goDate} />
+        )}
+        <div className="flex items-center gap-0.5 ml-auto">
+          {searchOpen && (
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") { setQ(""); setSearchOpen(false); } }}
+              placeholder="Cari tugas…"
+              aria-label="Cari tugas"
+              className="h-8 w-40 md:w-52 px-2 mr-1 rounded-md bg-transparent border-b border-[var(--s3-border)] text-sm outline-none focus:border-[var(--s3-action)]"
+            />
+          )}
+          <IconBtn label="Cari" active={searchOpen || !!q} onClick={() => { if (searchOpen) setQ(""); setSearchOpen(!searchOpen); }}>
+            <Search className="size-4" />
+          </IconBtn>
+          <IconBtn label="Arsip kalender" onClick={() => fixturePreview ? setNotice("Arsip tidak tersedia untuk data contoh.") : setArchiveOpen(true)}>
+            <Calendar className="size-4" />
+          </IconBtn>
+          <IconBtn label="Hari sebelumnya" onClick={() => goDate(addDays(date, -1))}>
+            <ChevronLeft className="size-4" />
+          </IconBtn>
+          <IconBtn label="Hari berikutnya" onClick={() => goDate(addDays(date, 1))}>
+            <ChevronRight className="size-4" />
+          </IconBtn>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={startDraft}
+              className="ml-1.5 inline-flex items-center gap-1 h-8 pl-2.5 pr-3 rounded-lg bg-[var(--s3-action)] hover:bg-[var(--s3-action-hover)] text-[var(--s3-on-action)] text-sm font-bold transition-colors cursor-pointer"
+            >
+              <Plus className="size-4" strokeWidth={2.5} aria-hidden />
+              Baru
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── Approval panel ──────────────────────────────────────────────── */}
@@ -675,55 +843,107 @@ export function TodoV3Board({
           )}
         </div>
 
-        {/* Desktop Notion-style table (≥ md) */}
-        <div className="hidden md:block s3-surface overflow-hidden">
+        {/* Desktop: tabel ala Notion (≥ md) */}
+        <div className="hidden md:block">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[780px] border-collapse [&_tbody_td+td_input]:border-transparent [&_tbody_td+td_input]:bg-transparent [&_tbody_td+td_input]:shadow-none [&_tbody_td+td_button]:border-transparent [&_tbody_td+td_button]:bg-transparent [&_tbody_td+td_button]:shadow-none">
+            <table className="s3-notion-table w-full text-sm min-w-[820px] border-collapse">
               <thead>
-                <tr className="bg-[var(--s3-nested)] text-[12px] text-[var(--s3-muted)] [&>th]:border-b [&>th]:border-[var(--s3-border)] [&>th+th]:border-l">
-                  <SortTh quiet className="w-10 px-2 py-2 text-left font-medium" label={<><span className="sr-only">Selesai</span><Check className="size-4" strokeWidth={2.5} aria-hidden /></>} k="selesai" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className=" px-2 py-2 text-left font-medium" label={"Tugas"} k="tugas" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-28 px-2 py-2 text-left font-medium" label={"Jam"} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={"Kategori"} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={"Jenis Output"} k="output" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-32 px-2 py-2 text-left font-medium" label={"Progress"} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-36 px-2 py-2 text-left font-medium" label={"Deadline"} k="deadline" sort={tabel.sort} onSort={tabel.toggle} />
-                  <th className="w-16"><span className="sr-only">Aksi</span></th>
+                <tr className="group text-[13px] text-[var(--s3-muted)] [&>th:not(:first-child)]:border-b [&>th]:border-[var(--s3-border)] [&>th+th+th]:border-l">
+                  <th className="w-8 p-0">
+                    {canEdit && sorted.length > 0 && (
+                      <SelectBox
+                        checked={allSelected}
+                        visible={sel.size > 0}
+                        label="Pilih semua"
+                        onChange={() => setSel(allSelected ? new Set() : new Set(sorted.map((t) => t.id)))}
+                      />
+                    )}
+                  </th>
+                  <SortTh quiet className="w-10 px-2 py-2 text-left font-medium" label={<><span className="sr-only">Selesai</span><SquareCheck className="size-4" aria-hidden /></>} k="selesai" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="px-2 py-2 text-left font-medium" label={<><FileText className="size-4" aria-hidden />Tugas</>} k="tugas" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-24 px-2 py-2 text-left font-medium" label={<><Clock className="size-4" aria-hidden />Jam</>} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={<><Tag className="size-4" aria-hidden />Kategori</>} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={<><Layers className="size-4" aria-hidden />Jenis Output</>} k="output" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-32 px-2 py-2 text-left font-medium" label={<><Gauge className="size-4" aria-hidden />Progress</>} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-36 px-2 py-2 text-left font-medium" label={<><CalendarDays className="size-4" aria-hidden />Deadline</>} k="deadline" sort={tabel.sort} onSort={tabel.toggle} />
                 </tr>
               </thead>
-              <tbody className="[&>tr>td+td]:border-l [&>tr>td]:border-[var(--s3-border)]">
+              <tbody className="[&>tr>td:not(:first-child)]:border-b [&>tr>td+td+td]:border-l [&>tr>td]:border-[var(--s3-border)]">
                 {sorted.map((t) => (
                   <DesktopRow key={t.id} {...rowProps(t)} />
                 ))}
 
-                {/* Baris tambah di bawah kolom, seperti spreadsheet */}
-                {canEdit && (
-                  <tr className="border-b border-[var(--s3-border)]">
-                    <td className="pl-3 text-[var(--s3-muted)]"><Plus className="size-4" aria-hidden /></td>
-                    <td colSpan={7} className="py-1">
-                      <form onSubmit={(e) => { e.preventDefault(); void add(draft, newRef); }}>
-                        <input
-                          ref={newRef}
-                          value={draft}
-                          onChange={(e) => setDraft(e.target.value)}
-                          aria-label="To-do baru"
-                          aria-busy={adding}
-                          placeholder="Tambah tugas…"
-                          className={cn(ghostCell, "placeholder:text-[var(--s3-muted)]", adding && "opacity-60")}
-                        />
-                      </form>
+                {/* Baris baru (draft): kursor langsung di Tugas, Enter simpan + baris berikutnya, Esc batal */}
+                {draftOpen && canEdit && (
+                  <tr>
+                    <td />
+                    <td className="pl-1 py-0.5">
+                      <span className="size-8 grid place-items-center" aria-hidden>
+                        <span className="size-[18px] rounded-[5px] border border-[var(--s3-muted)] opacity-50" />
+                      </span>
+                    </td>
+                    <td className={cellTd}>
+                      <input
+                        ref={newRef}
+                        autoFocus
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") { e.preventDefault(); void commitDraft(true); }
+                          if (e.key === "Escape") { setDraft(""); setDraftOpen(false); }
+                        }}
+                        onBlur={() => void commitDraft(false)}
+                        aria-label="Tugas baru"
+                        aria-busy={adding}
+                        placeholder="Ketik tugas, Enter untuk simpan"
+                        className={cn(cellInput, "font-semibold placeholder:font-normal placeholder:text-[var(--s3-muted)]/70", adding && "opacity-60")}
+                      />
+                    </td>
+                    <td /><td /><td /><td /><td />
+                  </tr>
+                )}
+
+                {/* + Tugas baru, seperti "+ New page" */}
+                {canEdit && !draftOpen && sorted.length > 0 && (
+                  <tr className="[&>td]:!border-b-0">
+                    <td />
+                    <td colSpan={7} className="!border-l-0 p-0">
+                      <button
+                        type="button"
+                        onClick={startDraft}
+                        className="w-full h-9 px-2 flex items-center gap-2 text-sm text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)] rounded-md transition-colors cursor-pointer"
+                      >
+                        <Plus className="size-4" aria-hidden />
+                        Tugas baru
+                      </button>
                     </td>
                   </tr>
                 )}
 
-                {sorted.length === 0 && !canEdit && (
-                  <tr><td colSpan={8} className="py-8 text-center text-sm text-[var(--s3-muted)]">Tidak ada to-do di tanggal ini.</td></tr>
+                {sorted.length === 0 && !draftOpen && (
+                  <tr className="[&>td]:!border-b-0">
+                    <td />
+                    <td colSpan={7} className="!border-l-0 py-6 text-center">
+                      {canEdit && !kata ? (
+                        <button
+                          type="button"
+                          onClick={startDraft}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--s3-border)] text-sm text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)] transition-colors cursor-pointer"
+                        >
+                          <Plus className="size-4" aria-hidden />
+                          Tugas baru
+                        </button>
+                      ) : (
+                        <span className="text-sm text-[var(--s3-muted)]">{kata ? "Tidak ada tugas yang cocok." : "Tidak ada to-do di tanggal ini."}</span>
+                      )}
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
           </div>
 
-          <div className="px-4 py-2 text-xs text-[var(--s3-muted)] s3-tnum">{doneCount} dari {todos.length} selesai</div>
+          {todos.length > 0 && <div className="px-2 pt-2 text-xs text-[var(--s3-muted)] s3-tnum">{doneCount} dari {todos.length} selesai</div>}
         </div>
       </div>
 
@@ -755,7 +975,38 @@ type RowProps = {
   outputTypes: OutputType[];
   categories: string[];
   onAddCategory: (name: string) => Promise<void>;
+  onNotice: (msg: string) => void;
+  selected: boolean;
+  anySelected: boolean;
+  onSelect: () => void;
 };
+
+/** Sel Jam: diketik langsung seperti "10.00", "10", "1030". */
+function JamCell({ t, canEdit, onPatch, onNotice }: Pick<RowProps, "t" | "canEdit" | "onPatch" | "onNotice">) {
+  const shown = jamLabel(t.start_time);
+  const [v, setV] = useSynced(shown);
+  const commit = () => {
+    const p = parseJam(v);
+    if (p === undefined) { setV(shown); onNotice("Format jam belum dikenali. Contoh: 10.00 atau 1330."); return; }
+    if (p !== (t.start_time?.slice(0, 5) ?? null)) onPatch({ start_time: p });
+    setV(jamLabel(p));
+  };
+  return (
+    <input
+      disabled={!canEdit}
+      value={v}
+      inputMode="decimal"
+      aria-label={`Jam: ${t.title}`}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") { setV(shown); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
+      }}
+      className={cn(cellInput, "s3-tnum")}
+    />
+  );
+}
 
 /** Synced local state — stays in sync with incoming prop changes */
 function useSynced<T>(value: T) {
@@ -783,6 +1034,10 @@ function DesktopRow({
   outputTypes,
   categories,
   onAddCategory,
+  onNotice,
+  selected,
+  anySelected,
+  onSelect,
 }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
   const [progress, setProgress] = useSynced(t.progress);
@@ -793,18 +1048,26 @@ function DesktopRow({
     <Fragment>
       <tr
         className={cn(
-          "group border-b border-[var(--s3-border)] hover:bg-[var(--s3-nested)]/40 transition-colors",
-          open && "bg-[var(--s3-nested)]/40"
+          "group transition-colors [&>td:not(:first-child)]:transition-colors",
+          selected
+            ? "[&>td:not(:first-child)]:bg-[color-mix(in_srgb,var(--s3-action)_12%,transparent)]"
+            : "hover:[&>td:not(:first-child)]:bg-[var(--s3-nested)]/50",
+          open && !selected && "[&>td:not(:first-child)]:bg-[var(--s3-nested)]/50"
         )}
       >
+        {/* Pilih baris */}
+        <td className="p-0 w-8">
+          {canEdit && <SelectBox checked={selected} visible={anySelected} onChange={onSelect} label={`Pilih: ${t.title}`} />}
+        </td>
+
         {/* ✓ Done */}
         <td className="pl-1 py-0.5">
           <DoneBox t={t} canEdit={canEdit} onPatch={onPatch} />
         </td>
 
         {/* Tugas */}
-        <td className="px-0.5">
-          <div className="flex items-center gap-1.5">
+        <td className={cellTd}>
+          <div className="flex items-center gap-1.5 pr-1">
             <input
               disabled={!canEdit}
               value={title}
@@ -819,24 +1082,38 @@ function DesktopRow({
                 e.key === "Enter" && (e.target as HTMLInputElement).blur()
               }
               className={cn(
-                ghostCell,
-                "font-medium min-w-0",
+                cellInput,
+                "font-semibold min-w-0",
                 t.done && "text-[var(--s3-muted)] line-through decoration-[var(--s3-muted)]/50"
               )}
             />
             <span className="flex items-center gap-1 shrink-0">
               <StatusChips t={t} />
             </span>
+            <button
+              type="button"
+              onClick={onToggleOpen}
+              aria-expanded={open}
+              aria-controls={detailId}
+              aria-label={`Buka detail: ${t.title}`}
+              className={cn(
+                "shrink-0 inline-flex items-center gap-1 h-6 px-1.5 rounded-md border border-[var(--s3-border)] bg-[var(--s3-card)] text-[11px] font-bold tracking-wide text-[var(--s3-muted)] hover:text-[var(--s3-text)] shadow-sm transition-opacity cursor-pointer",
+                open ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+              )}
+            >
+              <Maximize2 className="size-3" aria-hidden />
+              BUKA
+            </button>
           </div>
         </td>
 
         {/* Jam */}
-        <td className="px-0.5">
-          <TimeField disabled={!canEdit} value={t.start_time?.slice(0, 5) ?? ""} ariaLabel={`Jam: ${t.title}`} onChange={(v) => onPatch({ start_time: v || null })} />
+        <td className={cellTd}>
+          <JamCell t={t} canEdit={canEdit} onPatch={onPatch} onNotice={onNotice} />
         </td>
 
         {/* Kategori */}
-        <td className="px-0.5">
+        <td className={cellTd}>
           <CustomDropdown
             value={t.category ?? null}
             onChange={(v) => onPatch({ category: v })}
@@ -844,7 +1121,7 @@ function DesktopRow({
             allowCustom
             customLabelPrefix="Tambah kategori"
             onRegisterCustom={onAddCategory}
-            placeholder="Pilih"
+            placeholder="Cari atau buat kategori"
             disabled={!canEdit}
             clearLabel="Tanpa kategori"
             size="sm"
@@ -853,30 +1130,25 @@ function DesktopRow({
                 type="button"
                 disabled={!canEdit}
                 aria-label={`Kategori: ${t.category ?? "kosong"}`}
-                className="h-9 px-2 w-full text-left rounded-md hover:bg-[var(--s3-nested)] cursor-pointer disabled:cursor-default flex items-center justify-between gap-1 group/cat transition-colors"
+                className="h-9 px-2 w-full text-left outline-none cursor-pointer disabled:cursor-default flex items-center"
               >
-                {t.category ? (
+                {t.category && (
                   <span
                     className={cn(
-                      "inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold max-w-[120px] truncate",
+                      "inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold max-w-[140px] truncate",
                       tagColor(t.category)
                     )}
                   >
                     {t.category}
                   </span>
-                ) : (
-                  <span className="text-[var(--s3-muted)]/40 text-xs group-hover/cat:text-[var(--s3-muted)]">
-                    Pilih
-                  </span>
                 )}
-                <ChevronDown className="size-3 text-[var(--s3-muted)]/30 group-hover/cat:text-[var(--s3-muted)] shrink-0" />
               </button>
             )}
           />
         </td>
 
         {/* Jenis Output */}
-        <td className="px-0.5">
+        <td className={cellTd}>
           <CustomDropdown
             value={t.output_type}
             onChange={(v) => onPatch({ output_type: v })}
@@ -895,25 +1167,20 @@ function DesktopRow({
                 type="button"
                 disabled={!canEdit}
                 aria-label={`Jenis output: ${t.output_type ?? "kosong"}`}
-                className="h-9 px-2 w-full text-left rounded-md hover:bg-[var(--s3-nested)] cursor-pointer disabled:cursor-default flex items-center justify-between gap-1 group/out transition-colors"
+                className="h-9 px-2 w-full text-left outline-none cursor-pointer disabled:cursor-default flex items-center"
               >
-                {t.output_type ? (
-                  <span className="font-semibold text-[var(--s3-text)] text-xs truncate max-w-[130px]">
+                {t.output_type && (
+                  <span className="font-medium text-[var(--s3-text)] text-sm truncate max-w-[140px]">
                     {t.output_type}
                   </span>
-                ) : (
-                  <span className="text-[var(--s3-muted)]/40 text-xs group-hover/out:text-[var(--s3-muted)]">
-                    Pilih
-                  </span>
                 )}
-                <ChevronDown className="size-3 text-[var(--s3-muted)]/30 group-hover/out:text-[var(--s3-muted)] shrink-0" />
               </button>
             )}
           />
         </td>
 
         {/* Progress */}
-        <td className="px-2">
+        <td className={cn(cellTd, "px-2")}>
           <div className="group/p relative flex items-center gap-2 h-9">
             <div className="flex-1 h-1.5 rounded-full bg-[var(--s3-nested)] overflow-hidden">
               <div
@@ -946,44 +1213,17 @@ function DesktopRow({
         </td>
 
         {/* Deadline */}
-        <td className="px-0.5">
+        <td className={cellTd}>
           <DateField disabled={!canEdit} value={t.deadline ?? ""} ariaLabel={`Deadline: ${t.title}`} onChange={(v) => onPatch({ deadline: v || null })} className={cn("min-w-[140px]", deadlineTone(t, today))} />
-        </td>
-
-        {/* Aksi */}
-        <td className="pr-1 text-right whitespace-nowrap">
-          <div className="flex items-center justify-end gap-1">
-            <button
-              type="button"
-              onClick={onToggleOpen}
-              aria-expanded={open}
-              aria-controls={detailId}
-              className="size-8 grid place-items-center rounded-lg opacity-40 group-hover:opacity-100 focus:opacity-100 hover:bg-[var(--s3-nested)] text-[var(--s3-muted)] hover:text-[var(--s3-text)] transition-all cursor-pointer"
-              aria-label={`Detail: ${t.title}`}
-              title="Buka detail"
-            >
-              <Maximize2 className="size-3.5" />
-            </button>
-            {canEdit && (
-              <button
-                type="button"
-                onClick={onRemove}
-                className="size-8 grid place-items-center rounded-lg opacity-40 group-hover:opacity-100 focus:opacity-100 hover:bg-[color-mix(in_srgb,var(--s3-bad)_10%,transparent)] text-[var(--s3-muted)] hover:text-[var(--s3-bad)] transition-all cursor-pointer"
-                aria-label={`Hapus ${t.title}`}
-                title="Hapus to-do"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            )}
-          </div>
         </td>
       </tr>
 
-      {/* Expanded detail panel */}
+      {/* Detail (tombol BUKA) */}
       {open && (
-        <tr id={detailId} className="border-b border-[var(--s3-border)] bg-[var(--s3-nested)]/30">
+        <tr id={detailId}>
           <td />
-          <td colSpan={7} className="px-2 pb-4 pt-1">
+          <td />
+          <td colSpan={6} className="!border-l-0 px-2 pb-4 pt-2 bg-[var(--s3-nested)]/40">
             <div className="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
               <textarea
                 className="w-full px-3 py-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-brand)] resize-none"

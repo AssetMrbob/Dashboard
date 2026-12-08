@@ -16,7 +16,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
   const operational=!fixture&&ctx.mode==="operasional";
   const root=ctx.role==="member"?"staff-v3":ctx.role==="leader"?"leader-v3":fixture?"spv-v3":"spv-live";
   const paths:Record<string,string>={
-    "/":root, "/todo":fixture?"todo-v3-fixture":"todo-v3",
+    "/":root, "/todo":fixture?"todo-v3-fixture":"todo-v3", "/project":"project-v3",
     "/laporan":ctx.role==="member"?"reporting-v3":"laporan-v3",
     "/laporan-harian":"reporting-v3", "/absen":"absen-v3",
     "/target-kpi":ctx.role==="member"?"kpi-v3":"kpi-management-v3?tab=target",
@@ -47,7 +47,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
 }
 
 const KLASIK_LANGSUNG = new Set([
-  "/todo", "/laporan", "/laporan-harian", "/target-kpi", "/scorecard", "/validasi", "/anggota", "/leaderboard",
+  "/todo", "/project", "/laporan", "/laporan-harian", "/target-kpi", "/scorecard", "/validasi", "/anggota", "/leaderboard",
   "/panduan", "/pengaturan", "/request", "/qc", "/booking", "/kalender", "/naskah", "/target-mingguan",
   "/performa/creative", "/performa/youtube",
 ]);

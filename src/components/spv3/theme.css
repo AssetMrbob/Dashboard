@@ -685,3 +685,13 @@ html[data-spv3], html[data-spv3] body {
 [data-spv3] .s3-klasik .bg-kobalt .text-white { color: var(--s3-on-action); }
 [data-spv3] .s3-klasik .text-kobalt { color: var(--s3-action-text); }
 [data-spv3] .s3-klasik .input { border-radius: var(--s3-radius-sm); }
+
+/* To-do ala Notion (8 Des 2026): sel tabel polos, tanpa kotak input; sel aktif diberi garis biru dari <td>. */
+.s3-notion-table tbody :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .s3-control, [role="combobox"]),
+.s3-notion-table tbody :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .s3-control, [role="combobox"]):is(:hover, :focus, :focus-visible, :disabled, :read-only) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.s3-notion-table tbody tr:not(:hover) button[aria-label^="Hapus Deadline"] { opacity: 0; }

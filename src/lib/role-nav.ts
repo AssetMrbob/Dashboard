@@ -19,6 +19,7 @@ import {
   FileText,
   BookOpen,
   Settings,
+  FolderKanban,
   type LucideIcon,
 } from "lucide-react";
 import { InstagramMark, TikTokMark } from "@/components/spv3/social-icons";
@@ -54,6 +55,12 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
       label: "To-do",
       icon: ListTodo,
       previewHref: "/preview-dashboard/todo-v3",
+    },
+    {
+      href: "/project",
+      label: "Project",
+      icon: FolderKanban,
+      previewHref: "/preview-dashboard/project-v3",
     },
     {
       href: "/laporan",
