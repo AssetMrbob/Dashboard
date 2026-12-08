@@ -170,7 +170,7 @@ export function AppShell({
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
             {showTopBar ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} profile={headerProfile ?? { name: "Profil", avatar: null }} searchItems={dashboardSearchItems} /> :
-              showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="size-10 md:hidden" /><div className="flex items-center gap-2"><AppDownload/><V3NotificationBell role={role} theme={theme}/></div></div>}
+              showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="w-24 md:hidden" /><div className="flex items-center gap-2"><AppDownload/><V3NotificationBell role={role} theme={theme}/></div></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
         </div>
