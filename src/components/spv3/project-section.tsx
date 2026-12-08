@@ -226,7 +226,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         : sisa === 0 ? <span className="font-semibold text-[var(--s3-warn)]">Deadline hari ini</span>
         : <span className={sisa <= 2 ? "font-semibold text-[var(--s3-warn)]" : ""}>{sisa} hari lagi</span>;
       return <div className="mx-auto w-full max-w-[740px]">
-        <ProjectTitle key={`${p.id}-${p.title}`} value={p.title} disabled={!(editProps||requestDetail?.canEditMetadata) || saving} onSave={(title) => p.request_id ? void patchRequestMetadata(p,{title}) : void patchProject(p, { title }, "Nama project tersimpan.")} />
+        <ProjectTitle key={p.request_id?`${p.id}-${p.title}`:p.id} value={p.title} disabled={!(editProps||requestDetail?.canEditMetadata) || saving} onSave={(title) => p.request_id ? void patchRequestMetadata(p,{title}) : void patchProject(p, { title }, "Nama project tersimpan.")} />
         {requestDetail?.qc}
 
         {/* Dua status utama di atas, sama dengan Status Naskah / Status Konten */}
