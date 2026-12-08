@@ -102,3 +102,16 @@ describe("pesan error QC", () => {
     expect(pesanError({ code: "23505", message: 'duplicate key value violates unique constraint "qc_rounds_open_idx"' })).toMatch(/Muat ulang/);
   });
 });
+
+describe("kategoriQc (form QC Creative Marketing)", () => {
+  it("naskah Sosmed dan Marketing berbeda; desain & video sama untuk kedua tim", async () => {
+    const { kategoriQc } = await import("@/lib/qc");
+    expect(kategoriQc("naskah", "sosmed")).toEqual(["Hook", "Judul", "Isi", "CTA", "Angle", "Foto", "Durasi"]);
+    expect(kategoriQc("naskah", "marketing")).toContain("Subheadline");
+    expect(kategoriQc("naskah", "marketing")).toContain("Typo");
+    expect(kategoriQc("naskah", null)).toEqual(kategoriQc("naskah", "sosmed"));
+    expect(kategoriQc("desain", "marketing")).toEqual(kategoriQc("desain", "sosmed"));
+    expect(kategoriQc("video", "marketing")).toEqual(kategoriQc("video", "sosmed"));
+    expect(kategoriQc("video", "sosmed")).toContain("Sound");
+  });
+});

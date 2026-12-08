@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 const previewOnly = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — keputusan tidak dikirim." });
 import {
   QC_JENIS_CONFIG,
-  QC_KATEGORI,
+  kategoriQc,
   QC_LAYER_LABEL,
   QC_STATUS_CONFIG,
   type QcAnnotation,
@@ -276,7 +276,7 @@ export function QcRevisionPanelPreview({
             <div className="space-y-1.5">
               <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-semibold">Kategori Koreksi</span>
               <div className="flex flex-wrap gap-1">
-                {QC_KATEGORI[item.type].map((k) => {
+                {kategoriQc(item.type, item.team?.slug).map((k) => {
                   const on = kategori.includes(k);
                   return (
                     <button

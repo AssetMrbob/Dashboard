@@ -68,7 +68,7 @@ export async function loadNaskahOptions(supabase: SupabaseClient): Promise<Naska
 export async function loadNaskahQcItem(supabase: SupabaseClient, itemId: string | null, naskahId: string): Promise<{ item: QcItem; targetLeaderRole: string | null } | null> {
   if (!itemId || !UUID.test(itemId)) return null;
   const [res, leaders] = await Promise.all([
-    supabase.from("qc_items").select("*, rounds:qc_rounds(*)").eq("id", itemId).maybeSingle(),
+    supabase.from("qc_items").select("*, rounds:qc_rounds(*), team:teams(slug)").eq("id", itemId).maybeSingle(),
     supabase.rpc("qc_leader_options"),
   ]);
   if (res.error || !res.data) return null;

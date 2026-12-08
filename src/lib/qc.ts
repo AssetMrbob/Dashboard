@@ -58,6 +58,8 @@ export interface QcItem {
   created_at: string;
   updated_at: string;
   rounds: QcRound[];
+  /** Tim karya (dari relasi teams), untuk memilih kategori revisi. */
+  team?: { slug: string } | null;
 }
 
 /** Label lapis penilaian. */
@@ -77,13 +79,25 @@ export const QC_JENIS_CONFIG: Record<QcJenis, { label: string; badgeCls: string 
 };
 
 /**
- * Kategori revisi yang bisa dicentang leader. Sementara umum per jenis karya;
- * sesuaikan dengan sheet penilaian per role bila Owner mengirim daftar finalnya.
+ * Kategori revisi per jenis karya dan tim, mengikuti form QC Creative Marketing (keputusan Owner 8 Des 2026).
+ * Desain dan video sama untuk Sosmed & Marketing; naskah berbeda per tim.
  */
+const KATEGORI_DESAIN = ["Layout", "Font", "Warna", "Typo", "Ornament", "Foto", "Grading foto"];
+const KATEGORI_VIDEO = ["Hook", "Text animation", "Animation & Design", "Font", "Warna", "Typo", "Color grading", "Sound", "Footage", "Durasi"];
+const KATEGORI_NASKAH_SOSMED = ["Hook", "Judul", "Isi", "CTA", "Angle", "Foto", "Durasi"];
+const KATEGORI_NASKAH_MARKETING = ["Hook / Headline", "Subheadline", "Judul", "Isi", "Flow", "Benefit", "Value", "Angle", "CTA", "Foto", "Typo", "Durasi"];
+
+export function kategoriQc(type: QcType, teamSlug?: string | null): string[] {
+  if (type === "desain") return KATEGORI_DESAIN;
+  if (type === "video") return KATEGORI_VIDEO;
+  return teamSlug === "marketing" ? KATEGORI_NASKAH_MARKETING : KATEGORI_NASKAH_SOSMED;
+}
+
+/** Semua kategori yang dikenal (validasi server). */
 export const QC_KATEGORI: Record<QcType, string[]> = {
-  desain: ["Brand & guideline", "Layout & komposisi", "Teks / typo", "Warna & kontras", "Aset / kualitas gambar", "CTA & informasi", "Brief tidak sesuai"],
-  video: ["Hook awal", "Audio & backsound", "Visual & transisi", "Teks / subtitle", "Durasi & pacing", "CTA & informasi", "Brief tidak sesuai"],
-  naskah: ["Hook", "Alur & struktur", "Tone of voice", "Typo & tata bahasa", "Fakta & informasi", "CTA", "Brief tidak sesuai"],
+  desain: KATEGORI_DESAIN,
+  video: KATEGORI_VIDEO,
+  naskah: [...new Set([...KATEGORI_NASKAH_SOSMED, ...KATEGORI_NASKAH_MARKETING])],
 };
 
 export type QcTally = { noRevisi: number; minor: number; major: number };

@@ -16,7 +16,7 @@ export default async function QcPreviewPage({searchParams}: {searchParams: Promi
   const theme = sp.tema === "gelap" ? "dark" : "light";
   if (sp.mode === "fixture") return <QcDashboardPreview me={profile} teamSlug={team?.slug} items={fixtureItems} leaders={fixtureLeaders} loadError={false} theme={theme} fixture />;
   const [itemsRes, leadersRes, naskahOptions] = await Promise.all([
-    supabase.from("qc_items").select("*, rounds:qc_rounds(*)").order("created_at", {ascending:false}).limit(300),
+    supabase.from("qc_items").select("*, rounds:qc_rounds(*), team:teams(slug)").order("created_at", {ascending:false}).limit(300),
     supabase.rpc("qc_leader_options"),
     loadNaskahOptions(supabase),
   ]);

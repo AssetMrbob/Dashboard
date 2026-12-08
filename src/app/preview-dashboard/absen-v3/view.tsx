@@ -4,6 +4,7 @@ import * as React from "react";
 import { Check, Circle, Copy, Pencil, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/spv3/app-shell";
+import { DateField } from "@/components/spv3/date-field";
 import { PageHeader } from "@/components/spv3/page-header";
 import Link from "next/link";
 import { Pill, Section } from "@/components/spv3/kit";
@@ -32,11 +33,12 @@ const statusTodo = (t: Todo) => (t.done ? "Selesai" : t.progress > 0 ? `Berjalan
 
 /** Absen Leader: satu kolom menurun, proporsional seperti tampilan HP. */
 export function AbsenView({
-  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, dates, periodStart, members, todos, reports, projects, sosmed, sosmedRows, loadError, theme,
+  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, periodStart, members, todos, reports, projects, sosmed, sosmedRows, loadError, theme,
 }: {
   me: Profile; teamSlug?: string; timSlug: string; teamName: string; teamPicker?: { slug: string; name: string; active: boolean }[]; today: string; date: string; dates: string[]; periodStart: string;
   members: Profile[]; todos: Todo[]; reports: DailyReport[]; projects: Project[]; sosmed: SosmedCard[]; sosmedRows: CatatanAkun[]; loadError: boolean; theme: "light" | "dark";
 }) {
+  const router = useRouter();
   const href = (q: { tim?: string; tanggal?: string }) => {
     const p = new URLSearchParams();
     if (teamPicker.length > 1 && (q.tim ?? timSlug)) p.set("tim", q.tim ?? timSlug);
@@ -98,18 +100,16 @@ export function AbsenView({
             ))}
           </nav>
         ) : null}
-        <nav aria-label="Pilih tanggal report" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-          {dates.map((d) => {
-            const on = d === date;
-            return (
-              <Link key={d} href={href({ tanggal: d })} aria-current={on ? "date" : undefined}
-                className={`s3-focus flex min-w-[64px] shrink-0 flex-col items-center rounded-xl border px-3 py-1.5 ${on ? "border-[var(--s3-action)] bg-[var(--s3-soft)] text-[var(--s3-text)]" : "border-[var(--s3-border)] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"}`}>
-                <span className="text-[11px] font-semibold">{d === today ? "Hari ini" : formatDate(d, { weekday: "short" })}</span>
-                <span className="s3-tnum text-[14px] font-bold">{formatDate(d)}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex min-w-[220px] flex-col gap-1">
+            <span className="text-[12px] font-semibold text-[var(--s3-muted)]">Tanggal report</span>
+            <DateField value={date} ariaLabel="Tanggal report" clearable={false} max={today}
+              onChange={(v) => { if (v && v !== date) router.push(href({ tanggal: v })); }} />
+          </label>
+          {date !== today ? (
+            <Link href={href({ tanggal: today })} className="s3-focus inline-flex h-9 items-center rounded-xl border border-[var(--s3-border)] px-3 text-[13px] font-semibold text-[var(--s3-muted)] hover:text-[var(--s3-text)]">Hari ini</Link>
+          ) : null}
+        </div>
         {loadError ? <p role="alert" className="s3-nested px-3 py-2 text-[13px] text-[var(--s3-bad)]">Sebagian data belum dapat dimuat. Muat ulang halaman.</p> : null}
 
         <div className="s3-surface grid grid-cols-2 divide-x divide-[var(--s3-border)]">
