@@ -53,10 +53,7 @@ function ReportCard({ report, member, onDetail }: { report: DailyReport; member:
             {unfinished.length ? <ul className="space-y-1.5">{unfinished.map((todo, index) => <li key={index} className="s3-nested flex gap-2 p-2.5"><Circle className="mt-0.5 size-4 shrink-0 text-[var(--s3-muted)]" /><span className="min-w-0 flex-1">{todo.title}</span><strong className="s3-tnum">{todo.progress}%</strong></li>)}</ul> : <p className="text-[var(--s3-muted)]">Semua tugas selesai.</p>}
           </Section>
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="s3-nested p-3"><strong>Kendala</strong><p className="mt-1 whitespace-pre-wrap text-[var(--s3-muted)]">{report.problems || "Tidak ada kendala."}</p></div>
-          <div className="s3-nested p-3"><strong>Catatan & rencana besok</strong><p className="mt-1 whitespace-pre-wrap text-[var(--s3-muted)]">{report.notes || "Belum ada catatan."}</p></div>
-        </div>
+        <div className="s3-nested p-3"><strong>Kendala</strong><p className="mt-1 whitespace-pre-wrap text-[var(--s3-muted)]">{report.problems || "Tidak ada kendala."}</p></div>
         <Button variant="link" size="sm" className="self-start" onClick={onDetail}>Buka detail laporan</Button>
       </div>
     </details>
@@ -68,7 +65,7 @@ function ReadOnlyForm({ me, report, todos, showDesignRef }: { me: Profile; repor
   return <details className="s3-surface group p-4"><summary className="s3-focus flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden"><span><strong className="block text-[15px]">Form Laporan Harian Saya</strong><span className="text-[12px] text-[var(--s3-muted)]">Lihat dan kirim laporan harian</span></span><ChevronDown className="size-4 transition-transform group-open:rotate-180" /></summary>
     <div className="mt-4 space-y-4 border-t border-[var(--s3-border)] pt-4">
       <Section title={`Snapshot To-do Hari Ini (${done}/${todos.length})`}><ul className="space-y-2">{todos.map((todo) => <li key={todo.id} className="s3-nested flex items-start gap-2 p-2.5 text-[13px]">{todo.done ? <Check className="mt-0.5 size-4 text-[var(--s3-action-text)]" /> : <Circle className="mt-0.5 size-4 text-[var(--s3-muted)]" />}<span className="flex-1">{todo.title}</span>{!todo.done && todo.progress > 0 && <span>{todo.progress}%</span>}</li>)}</ul></Section>
-      <div className="grid gap-4 lg:grid-cols-2">{[["Catatan & Rencana Besok", report?.notes ?? ""], ["Problem & Kendala (Jika Ada)", report?.problems ?? ""]].map(([label, value]) => <label key={label} className="text-[13px] font-semibold">{label}<textarea readOnly value={value} rows={3} className="s3-focus mt-2 w-full resize-none rounded-xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-3 font-normal" /></label>)}</div>
+      <label className="block text-[13px] font-semibold">Problem & Kendala (Jika Ada)<textarea readOnly value={report?.problems ?? ""} rows={3} className="s3-focus mt-2 w-full resize-none rounded-xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-3 font-normal" /></label>
       {showDesignRef && <label className="s3-nested flex items-center gap-2 p-3 text-[13px]"><Input type="checkbox" disabled checked={Boolean(report?.extras?.referensi_desain)} className="size-4" />Referensi desain hari ini sudah dikirim ke Leader</label>}
       <div className="flex flex-wrap gap-2"><Button asChild variant="secondary"><a href="/preview-dashboard/reporting-v3"><Send className="size-4" />Buka laporan harian saya</a></Button></div>
       <p className="text-[12px] text-[var(--s3-muted)]">{me.nickname}: form ini tidak menyimpan data. Gunakan halaman laporan harian untuk melihat riwayat pribadi.</p>

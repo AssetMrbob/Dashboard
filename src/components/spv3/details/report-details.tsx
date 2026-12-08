@@ -98,14 +98,9 @@ export function ReportDetail({ userId, date }: { userId: string; date: string })
           )}
         </Section>
       </TwoCol>
-      <TwoCol>
-        <Section title="Catatan & rencana besok">
-          <p className="s3-nested m-0 px-4 py-3 text-[14px] leading-relaxed">{r.notes || "-"}</p>
-        </Section>
-        <Section title="Problem & kendala">
-          <p className="s3-nested m-0 px-4 py-3 text-[14px] leading-relaxed">{r.problems || "Tidak ada kendala."}</p>
-        </Section>
-      </TwoCol>
+      <Section title="Problem & kendala">
+        <p className="s3-nested m-0 px-4 py-3 text-[14px] leading-relaxed">{r.problems || "Tidak ada kendala."}</p>
+      </Section>
       <p className="m-0 text-[12px] text-[var(--s3-muted)]">
         Isi di atas adalah salinan to-do saat laporan dikirim (todo_summary), bukan data to-do terbaru.
       </p>

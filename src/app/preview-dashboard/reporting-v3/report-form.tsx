@@ -22,7 +22,9 @@ export function buildWhatsAppText(name: string, date: string, items: Summary, no
   const done = items.filter((t) => t.done).length;
   lines.push(`Selesai ${done}/${items.length}`);
   if (extras.referensi_desain !== undefined) lines.push("", `Referensi desain ke leader: ${extras.referensi_desain ? "Sudah" : "Belum"}`);
-  lines.push("", "*Catatan*", notes.trim() || "-", "", "*Problem*", problems.trim() || "-");
+  // "Catatan & rencana besok" dihapus dari skema laporan (keputusan Owner 8 Des 2026); parameter notes dibiarkan untuk kompatibilitas.
+  void notes;
+  lines.push("", "*Problem*", problems.trim() || "-");
   return lines.join("\n");
 }
 
@@ -44,7 +46,6 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
   const router = useRouter();
   const [report, setReport] = useState(todayReport);
   const [editing, setEditing] = useState(!todayReport);
-  const [notes, setNotes] = useState(todayReport?.notes ?? "");
   const [problems, setProblems] = useState(todayReport?.problems ?? "");
   const [designRef, setDesignRef] = useState(Boolean(todayReport?.extras?.referensi_desain));
   const [saving, setSaving] = useState(false);
@@ -71,7 +72,7 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
     // Buka tab lebih dulu (sinkron dengan klik) agar tidak diblokir browser HP.
     const win = window.open("", "_blank");
     // Tanggal, jam kirim, status tepat waktu, dan snapshot to-do diisi server.
-    const payload = { notes, problems, extras };
+    const payload = { notes: "", problems, extras };
     const res = report
       ? await supabase.from("daily_reports").update(payload).eq("id", report.id).select().single<DailyReport>()
       : await supabase.from("daily_reports").insert({ user_id: me.id, ...payload }).select().single<DailyReport>();
@@ -83,7 +84,6 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
         setSaving(false);
         if (existing) {
           setReport(existing);
-          setNotes(existing.notes);
           setProblems(existing.problems);
           setDesignRef(Boolean(existing.extras?.referensi_desain));
           setEditing(false);
@@ -218,17 +218,6 @@ export function ReportForm({ me, today, todos, todayReport, history, showDesignR
 
           {/* Form Isian Catatan & Problem */}
           <section className="card p-5 sm:p-6 shadow-xs space-y-4">
-            <div>
-              <label className="label" htmlFor="notes">Catatan & Rencana Besok</label>
-              <textarea
-                id="notes"
-                className="textarea text-xs sm:text-sm"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Rincian hasil pekerjaan hari ini, capaian penting, atau rencana lanjutan besok…"
-              />
-            </div>
             <div>
               <label className="label" htmlFor="problems">Problem & Kendala (Jika Ada)</label>
               <textarea

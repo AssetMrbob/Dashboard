@@ -155,7 +155,6 @@ function MemberDetail({member:m,isAdmin,periodLabel,periodId,workday,pastDeadlin
         <RouteRow href={"/preview-dashboard/qc-v3"+(operational?"?mode=operasional":"")} label="Buka modul Output & QC" icon={ShieldCheck}/>
         {report&&<div className="s3-nested space-y-2 p-3 text-[13px]"><h3 className="font-semibold">Laporan hari ini</h3><span className="text-[12px] text-[var(--s3-muted)]">{formatTime(report.submitted_at)} WIB</span>
           {report.todo_summary?.length? <ul className="space-y-1">{report.todo_summary.map((t,i)=><li key={i} className="flex items-baseline gap-2"><span className="shrink-0 text-[var(--s3-muted)]">{t.done?"✓":"○"}</span><span className="min-w-0 break-words">{t.title}</span></li>)}</ul>:null}
-          {report.notes&&<div><h4 className="font-medium">Catatan</h4><p className="whitespace-pre-wrap break-words text-[var(--s3-muted)]">{report.notes}</p></div>}
           {report.problems&&<div><h4 className="font-medium">Kendala</h4><p className="whitespace-pre-wrap break-words text-[var(--s3-muted)]">{report.problems}</p></div>}
         </div>}
       </TabsContent>
