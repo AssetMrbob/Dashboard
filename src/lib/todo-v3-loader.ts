@@ -11,7 +11,7 @@ import { todayWib } from "@/lib/date";
 import { visibleMembers } from "@/lib/members";
 import { isLeaderOrAdmin } from "@/lib/auth";
 import { cekError } from "@/lib/query-error";
-import { DEFAULT_CATEGORIES } from "@/lib/todo-categories";
+import { DEFAULT_CATEGORIES, loadSavedCategories, mergeCategories } from "@/lib/todo-categories";
 
 export type TodoV3Data = {
   me: Profile;
@@ -134,7 +134,8 @@ export async function loadTodoV3(
 
   // Merge categories with defaults
   const userCats = cats.map((c) => c.category as string).filter(Boolean);
-  const categories = [...new Set([...DEFAULT_CATEGORIES, ...userCats])];
+  const saved = await loadSavedCategories(supabase, resolvedUserId);
+  const categories = mergeCategories(DEFAULT_CATEGORIES, saved, userCats);
 
   return {
     me: profile,

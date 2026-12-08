@@ -10,13 +10,14 @@ import { formatLongDate, formatTime, todayWib } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { buildWhatsAppText } from "@/app/preview-dashboard/reporting-v3/report-form";
-import { DEFAULT_CATEGORIES } from "@/lib/todo-categories";
+import { DEFAULT_CATEGORIES, mergeCategories, saveCategory } from "@/lib/todo-categories";
+import { CustomDropdown } from "@/components/custom-dropdown";
 import type { DailyReport, Profile, Todo } from "@/lib/types";
 
 type Props = {
   me: Profile; teamSlug?: string; today: string; tomorrow: string; todayTodos: Todo[];
   tomorrowTodos: Todo[]; overdueTodos: Todo[]; report: DailyReport | null;
-  history?: DailyReport[]; picOptions: Profile[]; initialTheme: "light" | "dark"; fixture?: boolean; operational?: boolean;
+  history?: DailyReport[]; picOptions: Profile[]; categories?: string[]; initialTheme: "light" | "dark"; fixture?: boolean; operational?: boolean;
 };
 
 const STEPS = ["To-do hari ini", "Kendala", "Kirim"] as const;
@@ -35,9 +36,10 @@ export function parseProblems(text: string) {
 }
 
 /** Laporan harian 3 langkah: to-do (bisa diedit) → kendala → ringkasan satu baris & kirim. */
-export function ReportingPreview({ me, teamSlug, today, todayTodos, report, initialTheme, fixture = false, operational = false }: Props) {
+export function ReportingPreview({ me, teamSlug, today, todayTodos, report, categories = DEFAULT_CATEGORIES, initialTheme, fixture = false, operational = false }: Props) {
   const writable = operational && !fixture && me.fills_daily && me.role !== "super_admin";
   const [todos, setTodos] = React.useState(todayTodos);
+  const [cats, setCats] = React.useState(categories);
   const [saved, setSaved] = React.useState(report);
   const [editing, setEditing] = React.useState(!report);
   const [step, setStep] = React.useState(0);
@@ -62,6 +64,13 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, init
     const { data, error } = await createClient().from("todos").update(changes).eq("id", id).eq("user_id", me.id).eq("date", today).select().single<Todo>();
     if (error || !data) { setNotice({ ok: false, text: "Perubahan to-do belum tersimpan. " + pesanError(error) }); setTodos(todayTodos); return; }
     setTodos((xs) => xs.map((t) => (t.id === id ? data : t)));
+  }
+
+  async function addCategory(name: string) {
+    setCats((xs) => mergeCategories(xs, [name]));
+    if (!writable) return;
+    const err = await saveCategory(createClient(), name);
+    if (err) setNotice({ ok: false, text: "Kategori belum tersimpan untuk lain kali. " + err });
   }
 
   async function submit() {
@@ -123,7 +132,7 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, init
                           <tr key={t.id} className="border-t border-[var(--s3-border)]">
                             <td className="py-2"><input type="checkbox" className="s3-choice size-5" aria-label={`Selesai: ${t.title}`} checked={t.done} disabled={!writable} onChange={(e) => void patch(t.id, { done: e.target.checked, progress: e.target.checked ? 100 : t.progress === 100 ? 0 : t.progress })} /></td>
                             <td className={`py-2 pr-3 ${t.done ? "text-[var(--s3-muted)] line-through" : ""}`}>{t.title}</td>
-                            <td className="py-2 pr-3"><select className={field} aria-label={`Kategori: ${t.title}`} value={t.category ?? ""} disabled={!writable} onChange={(e) => void patch(t.id, { category: e.target.value || null })}><option value="">—</option>{[...new Set([...DEFAULT_CATEGORIES, ...(t.category ? [t.category] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}</select></td>
+                            <td className="py-2 pr-3"><CustomDropdown value={t.category ?? null} onChange={(v) => void patch(t.id, { category: v })} options={mergeCategories(cats, [t.category]).map((c) => ({ value: c, label: c }))} allowCustom customLabelPrefix="+ Tambah kategori" onRegisterCustom={addCategory} placeholder="Pilih / ketik" clearLabel="Tanpa kategori" disabled={!writable} size="sm" ariaLabel={`Kategori: ${t.title}`} /></td>
                             <td className="py-2">
                               <div className="flex items-center gap-2">
                                 <input type="range" min={0} max={100} step={10} value={t.progress} disabled={!writable} aria-label={`Progress: ${t.title}`} className="w-20 accent-[var(--s3-brand)]"

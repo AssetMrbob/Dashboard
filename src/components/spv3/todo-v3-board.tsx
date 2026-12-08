@@ -40,6 +40,7 @@ import {
   Info,
   Lock,
 } from "lucide-react";
+import { mergeCategories, saveCategory } from "@/lib/todo-categories";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
@@ -515,6 +516,16 @@ export function TodoV3Board({
   const nameOf = (id: string) =>
     members.find((m) => m.id === id)?.nickname ?? id.slice(0, 8);
 
+  // Kategori baru: langsung tampil di pilihan, lalu disimpan ke database milik user ini.
+  async function addCategory(name: string) {
+    const n = name.trim();
+    if (!n) return;
+    setRegCats((xs) => mergeCategories(xs, [n]));
+    if (!writable) return;
+    const err = await saveCategory(createClient(), n);
+    if (err) setNotice("Kategori dipakai, tapi belum tersimpan untuk lain kali. " + err);
+  }
+
   // ── Shared row props factory ──────────────────────────────────────────────
   const rowProps = (t: Todo): RowProps => ({
     t,
@@ -526,6 +537,7 @@ export function TodoV3Board({
     onRemove: () => remove(t.id),
     outputTypes: regOutputs,
     categories: regCats,
+    onAddCategory: addCategory,
   });
 
   return (
@@ -742,6 +754,7 @@ type RowProps = {
   onRemove: () => void;
   outputTypes: OutputType[];
   categories: string[];
+  onAddCategory: (name: string) => Promise<void>;
 };
 
 /** Synced local state — stays in sync with incoming prop changes */
@@ -769,6 +782,7 @@ function DesktopRow({
   onRemove,
   outputTypes,
   categories,
+  onAddCategory,
 }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
   const [progress, setProgress] = useSynced(t.progress);
@@ -827,6 +841,9 @@ function DesktopRow({
             value={t.category ?? null}
             onChange={(v) => onPatch({ category: v })}
             options={categories.map((c) => ({ value: c, label: c }))}
+            allowCustom
+            customLabelPrefix="+ Tambah kategori"
+            onRegisterCustom={onAddCategory}
             placeholder="Pilih"
             disabled={!canEdit}
             clearLabel="Tanpa kategori"
@@ -1032,6 +1049,7 @@ function MobileCard({
   onRemove,
   outputTypes,
   categories,
+  onAddCategory,
 }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
   const [progress, setProgress] = useSynced(t.progress);
@@ -1130,6 +1148,9 @@ function MobileCard({
                   value={t.category ?? null}
                   onChange={(v) => onPatch({ category: v })}
                   options={categories.map((c) => ({ value: c, label: c }))}
+                  allowCustom
+                  customLabelPrefix="+ Tambah kategori"
+                  onRegisterCustom={onAddCategory}
                   placeholder="Pilih kategori"
                   disabled={!canEdit}
                   clearLabel="Tanpa kategori"
