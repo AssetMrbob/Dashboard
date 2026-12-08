@@ -164,6 +164,7 @@ function LiveOverview({
           <MetricCard
             label="Disiplin laporan"
             value={activeSummary.discipline}
+            empty={!filteredStats.some((s) => s.expected > 0)}
             suffix="%"
             onOpen={() => open({ kind: "discipline" })}
             indicator={

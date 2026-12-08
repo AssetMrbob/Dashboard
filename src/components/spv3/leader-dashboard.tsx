@@ -150,6 +150,7 @@ function LeaderDashboardInner({
           <MetricCard
             label="Disiplin laporan"
             value={summary.discipline}
+            empty={!members.some((m) => m.expected > 0)}
             suffix="%"
             onOpen={() => detail.open({ kind: "discipline" })}
             indicator={
