@@ -185,7 +185,31 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   </FormattingToolbar>, []);
 
   return (
-    <div onMouseUp={(e) => { if (!(e.target as HTMLElement).closest?.(".bn-formatting-toolbar, .script-comment-toolbar-button")) captureSelection(); }} onKeyUp={captureSelection}>
+    <div onDropCapture={(e) => {
+      // File gambar dijatuhkan ke sel tabel: bawaan BlockNote selalu membuat blok gambar di luar tabel,
+      // jadi tangani sendiri: pindahkan kursor ke titik jatuh lalu sisipkan gambar inline di sel itu.
+      if (!editable) return;
+      const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith("image/"));
+      if (!files.length || !(e.target as HTMLElement).closest?.("td, th")) return;
+      e.preventDefault(); e.stopPropagation();
+      const view = editor.prosemirrorView;
+      // Posisi = akhir teks di sel itu (Selection.near dari posisi sel bisa melompat keluar tabel).
+      const para = (e.target as HTMLElement).closest("td, th")?.querySelector("p");
+      if (!para) return;
+      let pos = view.posAtDOM(para, para.childNodes.length);
+      void (async () => {
+        for (const file of files) {
+          const url = await upload(file).catch(() => undefined);
+          if (!url) continue;
+          // Sisipkan langsung di titik jatuh (bukan di kursor: editor bisa belum fokus dan kursor ada di tempat lain).
+          const st = view.state;
+          const at2 = Math.min(pos, st.doc.content.size);
+          const node = st.schema.nodes.inlineImage.create({ url, name: file.name || "gambar" });
+          view.dispatch(st.tr.insert(at2, node));
+          pos = at2 + node.nodeSize;
+        }
+      })();
+    }} onMouseUp={(e) => { if (!(e.target as HTMLElement).closest?.(".bn-formatting-toolbar, .script-comment-toolbar-button")) captureSelection(); }} onKeyUp={captureSelection}>
     <BlockNoteView
       editor={editor}
       editable={editable}
