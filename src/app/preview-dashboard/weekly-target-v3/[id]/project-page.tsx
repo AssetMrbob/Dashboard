@@ -113,7 +113,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
   return (
     <div className="max-w-3xl mx-auto">
       <div className="flex items-center justify-between gap-3 mb-8">
-        <Link href={backHref} className="btn-ghost -ml-2 px-2"><ChevronLeft className="size-4" />Target Mingguan</Link>
+        <Link href={backHref} className="btn-ghost -ml-2 px-2"><ChevronLeft className="size-4" />Project</Link>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted inline-flex items-center gap-1.5" role="status" aria-live="polite">
             {saving === "saving" && <><Loader2 className="size-3.5 animate-spin" aria-hidden />Menyimpan</>}

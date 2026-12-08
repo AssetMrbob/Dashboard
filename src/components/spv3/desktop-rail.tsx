@@ -12,22 +12,22 @@ export { getRoleNavItems, type NavItemDef };
 // Preserve the existing navigation order and role filtering inside each group.
 const order = [
   "/", "/todo", "/project", "/laporan", "/absen", "/laporan-harian",
-  "/target-kpi", "/target-mingguan", "/request",
+  "/target-kpi", "/scorecard", "/request",
   "/kalender", "/naskah", "/qc", "/booking",
   "/performa-clean", "/performa-clean?platform=instagram",
   "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar",
-  "/anggota", "/validasi", "/scorecard", "/leaderboard",
+  "/anggota", "/validasi", "/leaderboard",
   "/performa/creative", "/performa/youtube",
   "/panduan", "/pengaturan",
 ];
 
 const groups = [
   { id: "daily", label: "Kerja Harian", hrefs: ["/todo", "/project", "/laporan", "/absen", "/laporan-harian"] },
-  { id: "target", label: "Target", hrefs: ["/target-kpi", "/target-mingguan", "/request"] },
+  { id: "target", label: "Target", hrefs: ["/target-kpi", "/scorecard", "/request"] },
   { id: "content", label: "Konten & QC", hrefs: ["/kalender", "/naskah", "/qc", "/booking"] },
   { id: "performance", label: "Performa", hrefs: ["/performa-clean", "/performa-clean?platform=instagram", "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar"] },
   { id: "marketing", label: "Performa Marketing", hrefs: ["/performa/creative", "/performa/youtube"] },
-  { id: "team", label: "Tim & KPI", hrefs: ["/anggota", "/validasi", "/scorecard", "/leaderboard"] },
+  { id: "team", label: "Tim & KPI", hrefs: ["/anggota", "/validasi", "/leaderboard"] },
   { id: "other", label: "Lainnya", hrefs: ["/panduan", "/pengaturan"] },
 ] as const;
 

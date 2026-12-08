@@ -13,7 +13,6 @@ import {
   Users,
   BadgeCheck,
   Trophy,
-  Flag,
   ClipboardList,
   ClipboardCheck,
   FileText,
@@ -106,8 +105,7 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
   }
 
   const moreItems: NavItemDef[] = [
-    { href: "/target-mingguan", label: "Target Mingguan", icon: Flag },
-    { href: "/request", label: "Request Marketing", icon: ClipboardList },
+    { href: "/request", label: "Request", icon: ClipboardList },
     { href: "/naskah", label: "Buat Naskah", icon: FileText },
   ];
 
