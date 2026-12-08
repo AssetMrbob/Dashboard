@@ -81,7 +81,8 @@ export function useVersionedSave<Row extends { updated_at: string }>(opts: {
  */
 export function useLeaveGuard(isDirty: () => boolean, flush: () => void) {
   const ref = useRef({ isDirty, flush });
-  ref.current = { isDirty, flush };
+  // Selalu pakai fungsi terbaru tanpa menulis ref saat render (aturan react-hooks/refs).
+  useEffect(() => { ref.current = { isDirty, flush }; });
   const skip = useRef(false);
   useEffect(() => {
     const onBefore = (e: BeforeUnloadEvent) => {
