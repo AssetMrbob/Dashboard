@@ -109,3 +109,10 @@ create or replace function vault.create_secret(new_secret text, new_name text de
 create or replace function vault.update_secret(secret_id uuid, new_secret text default null, new_name text default null, new_description text default null) returns void language sql as $$ update vault.secrets set secret = coalesce(new_secret, secret) where id = secret_id $$;
 create table if not exists auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid);
 alter table auth.sessions add column if not exists not_after timestamptz;
+
+-- Stub publikasi Supabase Realtime (dipakai migrasi notification_sound).
+do $$ begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+end $$;

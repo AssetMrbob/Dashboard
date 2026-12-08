@@ -55,6 +55,8 @@ psql_local -f "$ROOT/supabase/tests/_local_stub.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
+  # Migrasi recovery 8 Des bergantung pada v3_final; dipasang setelahnya (lihat bawah).
+  [[ "$(basename "$f")" > "20261208115959" ]] && continue
   echo "migrasi: $(basename "$f")"
   psql_local -f "$f"
 done
@@ -101,3 +103,12 @@ psql_local -f "$ROOT/supabase/migrations/20261203075801_v3_final_collaboration.s
 psql_local -f "$ROOT/supabase/tests/v3_collaboration_test.sql"
 psql_local -f "$ROOT/supabase/tests/v3_shared_editor_test.sql"
 echo "PASS: V3 collaboration and shared editor RLS."
+
+# Recovery 8 Des: migrasi baru dipasang berurutan setelah v3_final, lalu diuji.
+for f in "$ROOT"/supabase/migrations/*.sql; do
+  [[ "$(basename "$f")" > "20261208115959" ]] || continue
+  echo "migrasi: $(basename "$f")"
+  psql_local -f "$f"
+done
+psql_local -f "$ROOT/supabase/tests/recovery_8des_test.sql"
+echo "PASS: recovery 8 Des (notifikasi project, tracking email, hapus/pulihkan booking, bagikan naskah)."

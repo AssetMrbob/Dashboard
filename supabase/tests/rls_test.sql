@@ -356,8 +356,11 @@ select test.check('advisor: helper yang dipakai policy tetap bisa dipanggil auth
   and has_function_privilege('authenticated', 'public.storage_konten_can_read(text)', 'execute'));
 select test.check('anon: tidak punya hak EXECUTE fungsi public mana pun',
   not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-              -- track_marketing_request sengaja dibuka untuk link lacak publik (migrasi b008).
-              where n.nspname = 'public' and p.proname <> 'track_marketing_request' and has_function_privilege('anon', p.oid, 'execute')));
+              -- Sengaja dibuka untuk halaman publik: link lacak (b008), booking publik (public_booking_code_access),
+              -- serta recovery 8 Des: tracking email, hapus booking publik, tautan naskah bersama.
+              where n.nspname = 'public' and p.proname not in ('track_marketing_request', 'list_public_take_bookings', 'create_public_take_booking',
+                'delete_public_take_booking', 'requests_for_email', 'get_shared_script', 'save_shared_script')
+                and has_function_privilege('anon', p.oid, 'execute')));
 
 -- Data storage uji (dibuat sebagai sistem).
 insert into storage.objects (bucket_id, name) values
