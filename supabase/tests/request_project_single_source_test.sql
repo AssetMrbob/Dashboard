@@ -18,8 +18,10 @@ select test.check('request-single: child title cannot diverge',test.fails(format
 select test.check('request-single: child document cannot diverge',test.fails(format('update public.projects set content=''[{"type":"paragraph"}]'' where id=%L',:'proj')));
 select test.check('request-single: direct child delete blocked',test.fails(format('delete from public.projects where id=%L',:'proj')));
 select test.check('request-single: active parent delete blocked',test.fails(format('select public.delete_marketing_request(%L)',:'req')));
-select public.project_add_member(:'proj',test.uid('Amar'),'anggota');
-insert into public.project_tasks(project_id,title,pic_id) values(:'proj','QA linked task',test.uid('Amar'));
+-- Baseline account tests intentionally deactivate Amar; retain the rejection and use an active teammate.
+select test.check('request-single: inactive member cannot be added',test.fails(format('select public.project_add_member(%L,%L,''anggota'')',:'proj',test.uid('Amar'))));
+select public.project_add_member(:'proj',test.uid('Ilham'),'anggota');
+insert into public.project_tasks(project_id,title,pic_id) values(:'proj','QA linked task',test.uid('Ilham'));
 insert into public.ad_script_comments(script_id,body) values(:'doc','QA linked comment');
 update public.marketing_requests set status='selesai' where id=:'req';
 select test.check('request-single: status stays synchronized',(select status::text='selesai' from public.projects where id=:'proj'));
