@@ -30,7 +30,10 @@ export async function POST(request: NextRequest) {
     .eq("external_source", "sheet_2026");
   if (readError) return NextResponse.json({ error: "Gagal memeriksa request yang sudah diimpor." }, { status: 500 });
   const known = new Map((existing ?? []).map((r) => [r.external_id, r]));
-  const fresh = items.filter((r) => !known.has(r.external_id));
+  const deleted = await supabase.rpc("deleted_legacy_request_ids");
+  if(deleted.error)return NextResponse.json({error:"Daftar request yang dihapus belum dapat diperiksa."},{status:500});
+  const tombstones=new Set((deleted.data??[]) as string[]);
+  const fresh = items.filter((r) => !known.has(r.external_id)&&!tombstones.has(r.external_id));
   if (fresh.length) {
     const { error } = await supabase.from("marketing_requests").insert(fresh);
     if (error) {

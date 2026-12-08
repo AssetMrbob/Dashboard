@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid, List, ListChecks, Maximize2, Plus, SlidersHorizontal, Trash2, TrendingUp, UserRound, Users, X } from "lucide-react";
 import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import type { Tone } from "@/components/spv3/content-chips";
@@ -29,14 +30,18 @@ const muted = "text-[var(--s3-muted)]";
 type View = "board" | "table" | "archive";
 type Props = { me: Profile; members: Profile[]; teams: Team[]; initial: Project[]; initialTasks: ProjectTask[]; initialRoster: ProjectRosterRow[]; today: string; operational: boolean;
   /** Project yang langsung dibuka (dari tautan notifikasi ?p=). */
-  initialOpen?: string | null };
+  initialOpen?: string | null;
+  /** Supplied only by canonical Request route. Regular project rendering is unchanged. */
+  requestDetail?: { id: string; closeHref: string; fullHref: string; fullPage: boolean; hideBoard: boolean; info: React.ReactNode; document: React.ReactNode; qc: React.ReactNode; canDelete: boolean; canEditMetadata: boolean; updatedAt: string | null; statusLabel?: string };
+};
 
 function Bar({ value }: { value: number }) {
   return <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></div><span className="s3-tnum w-10 text-right text-[12px] font-medium">{value}%</span></div>;
 }
 
 /** Project & tugas mingguan lintas divisi, tampil di bawah To-do (REV-005/006). Hak akses ditegakkan RLS/RPC; UI hanya menyembunyikan aksi. */
-export function ProjectSection({ me, members, teams, initial, initialTasks, initialRoster, today, operational, initialOpen = null }: Props) {
+export function ProjectSection({ me, members, teams, initial, initialTasks, initialRoster, today, operational, initialOpen = null, requestDetail }: Props) {
+  const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const busy = useRef(false);
   const [confirm, confirmDialog] = useConfirm();
@@ -66,8 +71,8 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const lintas = (pid: string) => new Set(rosterOf(pid).map((r) => r.team_id).filter(Boolean)).size > 1;
   const canManage = (p: Project) => me.role === "super_admin" || (me.role === "leader" && (p.team_id === me.team_id || rosterOf(p.id).some((r) => r.user_id === me.id && r.member_role === "pengelola")));
   const canArchive = (p: Project) => !p.request_id && (canManage(p) || p.user_id === me.id);
-  // Request selesai hanya dapat dihapus SPV atau Leader Marketing; request asal tetap tersimpan.
-  const canDelete = (p: Project) => p.request_id ? p.status === "selesai" && (me.role === "super_admin" || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id && teams.some((t) => t.id === me.team_id && t.slug === "marketing"))) : (me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
+  // Request parent is deleted through its single transactional RPC, never directly through the child.
+  const canDelete = (p: Project) => p.request_id ? !!requestDetail?.canDelete && requestDetail.id === p.request_id : (me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
   const canEditDoc = (p: Project) => me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id);
   const owners = members.filter((m) => m.active && (me.role === "super_admin" || m.id === me.id || (me.role === "leader" && m.team_id === me.team_id)));
   const writable = operational;
@@ -78,6 +83,9 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const archived = sortProjects(visible.filter((p) => p.archived), sort);
   const display = view === "archive" ? archived : view === "table" ? sortProjects(visible, sort) : live;
   const selected = projects.find((p) => p.id === detail);
+  const linkedHref = (id: string) => { const q=new URLSearchParams(window.location.search); q.delete("p"); q.set("asal","project"); return `/preview-dashboard/request-v3/${id}?${q}`; };
+  function openProject(p: Project) { if(p.request_id && !requestDetail) router.push(linkedHref(p.request_id)); else setDetail(p.id); }
+  function closeProject() { if(requestDetail) router.push(requestDetail.closeHref); else setDetail(null); }
   const doneUnarchived = live.filter((p) => p.status === "selesai" && canArchive(p));
 
   async function run<T>(fn: () => Promise<T>, okMsg: string, failMsg: string) {
@@ -115,6 +123,15 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       const saved = r.data; setProjects((old) => old.map((x) => (x.id === p.id ? saved : x)));
     }, label, "Project belum tersimpan.");
   }
+  async function patchRequestMetadata(p: Project, patch: {title?:string; requested_deadline?:string|null}) {
+    if(!writable||!requestDetail?.canEditMetadata||p.request_id!==requestDetail.id)return;
+    if(patch.title && patch.title.length>200){setMessage("Judul request maksimal 200 karakter.");return;}
+    await run(async()=>{
+      const r=await supabase.from("marketing_requests").update(patch).eq("id",requestDetail.id).eq("updated_at",requestDetail.updatedAt!).select("id").single();
+      if(r.error||!r.data)throw r.error??Error("Request berubah. Muat ulang.");
+      router.refresh();
+    },"Request diperbarui.","Request belum tersimpan.");
+  }
   async function archiveOne(p: Project, value: boolean) {
     if (!(await confirm({ title: value ? "Arsipkan project?" : "Keluarkan dari arsip?", message: `"${p.title}" ${value ? "akan dipindah ke tab Arsip." : "akan kembali ke daftar aktif."}`, confirmLabel: value ? "Arsipkan" : "Keluarkan" }))) return;
     await patchProject(p, { archived: value }, value ? "Project diarsipkan." : "Project dikembalikan.");
@@ -132,12 +149,11 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   }
   async function deleteProject(p: Project) {
     if (!writable || !canDelete(p)) return;
-    if (!(await confirm({ title: "Hapus project?", message: p.request_id ? `"${p.title}" beserta tugas, anggota, dan dokumen project akan dihapus permanen. Request Marketing asal dan riwayat tracking tetap tersimpan.` : `"${p.title}" beserta tugas, anggota, dan dokumennya akan dihapus permanen. Pilih Arsipkan bila hanya ingin menyembunyikannya.`, confirmLabel: "Hapus permanen", danger: true }))) return;
+    if (!(await confirm({ title: p.request_id ? "Hapus request & project?" : "Hapus project?", message: p.request_id ? `"${p.title}" beserta request, project, tugas, anggota, dokumen, diskusi, dan QC terkait akan dihapus permanen dari kedua menu dan tracking.` : `"${p.title}" beserta tugas, anggota, dan dokumennya akan dihapus permanen. Pilih Arsipkan bila hanya ingin menyembunyikannya.`, confirmLabel: "Hapus permanen", danger: true }))) return;
     await run(async () => {
-      const r = await supabase.from("projects").delete().eq("id", p.id).select("id");
-      if (r.error) throw r.error;
-      if (!r.data?.length) throw new Error("Project tidak terhapus. Mungkin kamu tidak punya izin.");
-      setDetail(null);
+      if(p.request_id){ const r=await supabase.rpc("delete_marketing_request",{p_request:p.request_id}); if(r.error||r.data!==true)throw r.error??Error("Request belum terhapus."); }
+      else { const r = await supabase.from("projects").delete().eq("id", p.id).select("id"); if (r.error) throw r.error; if (!r.data?.length) throw new Error("Project tidak terhapus. Mungkin kamu tidak punya izin."); }
+      closeProject();
       setProjects((old) => old.filter((x) => x.id !== p.id));
       setTasks((old) => old.filter((t) => t.project_id !== p.id));
       setRoster((old) => old.filter((x) => x.project_id !== p.id));
@@ -199,39 +215,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
 
   const pill = (active: boolean) => `inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? "bg-[var(--s3-card)] text-[var(--s3-text)] shadow-sm ring-1 ring-[var(--s3-border)]" : "text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)]"}`;
   const filtered = member !== "all" || deadline !== "semua" || sort !== "deadline";
-  return <section id="project" aria-label="Project" className="space-y-3 scroll-mt-20">
-    {/* Satu bar ala To-do: tampilan + tim di kiri, filter + Baru di kanan */}
-    <div className="flex flex-wrap items-center gap-2 min-h-10">
-      <div className="flex items-center gap-1">{([{ id: "board", label: "Board", icon: LayoutGrid }, { id: "table", label: "Tabel", icon: List }, { id: "archive", label: `Arsip (${archived.length})`, icon: Archive }] as const).map((t) => <button key={t.id} type="button" aria-pressed={view === t.id} className={pill(view === t.id)} onClick={() => setView(t.id)}><t.icon className="size-4" aria-hidden />{t.label}</button>)}</div>
-      {me.role === "super_admin" && teams.length > 1 && <><span className="mx-1 h-5 w-px bg-[var(--s3-border)]" aria-hidden /><div className="flex items-center gap-1">{[{ id: "all", name: "Semua tim" }, ...teams].map((t) => <button key={t.id} type="button" aria-pressed={team === t.id} className={pill(team === t.id)} onClick={() => { setTeam(t.id); setMember("all"); }}>{t.name}</button>)}</div></>}
-      <div className="ml-auto flex items-center gap-1.5">
-        <span role="status" className={`mr-1 text-[12px] ${muted}`}>{display.length} project{message ? ` · ${message}` : ""}</span>
-        <button type="button" aria-label="Filter & urutan" title="Filter & urutan" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} className={`relative size-8 grid place-items-center rounded-md transition-colors cursor-pointer hover:bg-[var(--s3-nested)] ${filtersOpen || filtered ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)] hover:text-[var(--s3-text)]"}`}><SlidersHorizontal className="size-4" />{filtered && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-[var(--s3-action)]" aria-hidden />}</button>
-        {doneUnarchived.length > 0 && writable && <Button variant="ghost" size="sm" disabled={saving} onClick={archiveDone} title="Arsipkan semua project selesai"><Archive className="size-4" />Arsipkan selesai ({doneUnarchived.length})</Button>}
-        {owners.length > 0 && writable && <button type="button" onClick={() => openNew()} className="ml-1 inline-flex items-center gap-1 h-8 pl-2.5 pr-3 rounded-lg bg-[var(--s3-action)] hover:bg-[var(--s3-action-hover)] text-[var(--s3-on-action)] text-sm font-bold transition-colors cursor-pointer"><Plus className="size-4" strokeWidth={2.5} aria-hidden />Baru</button>}
-      </div>
-    </div>
-    {filtersOpen && <div className="flex flex-wrap items-center gap-2">
-      {members.length > 1 && <Select value={member} onValueChange={setMember}><SelectTrigger aria-label="Filter anggota project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Semua anggota</SelectItem>{members.filter((m) => team === "all" || m.team_id === team).map((p) => <SelectItem key={p.id} value={p.id}>{p.nickname}</SelectItem>)}</SelectContent></Select>}
-      <Select value={deadline} onValueChange={(v) => setDeadline(v as DeadlineFilter)}><SelectTrigger aria-label="Filter deadline"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(DEADLINE_FILTER_LABEL) as DeadlineFilter[]).map((k) => <SelectItem key={k} value={k}>{DEADLINE_FILTER_LABEL[k]}</SelectItem>)}</SelectContent></Select>
-      {deadline === "rentang" && <><DateField ariaLabel="Deadline dari" placeholder="Dari" value={range.from} onChange={(v) => setRange((r) => ({ ...r, from: v }))} className="w-40" /><DateField ariaLabel="Deadline sampai" placeholder="Sampai" value={range.to} onChange={(v) => setRange((r) => ({ ...r, to: v }))} className="w-40" /></>}
-      <Select value={sort} onValueChange={(v) => setSort(v as ProjectSort)}><SelectTrigger aria-label="Urutkan project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="deadline">Deadline terdekat</SelectItem><SelectItem value="manual">Urutan manual</SelectItem></SelectContent></Select>
-      {filtered && <Button variant="ghost" size="sm" onClick={() => { setMember("all"); setDeadline("semua"); setSort("deadline"); }}>Reset</Button>}
-    </div>}
-    {view === "table" ? <Card className="min-w-0 overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-[13px]"><thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]"><tr>{["Project", "PIC", "Anggota", "Progress", "Deadline", "Status"].map((n) => <th key={n} className="px-3 py-3 text-left font-medium">{n}</th>)}</tr></thead><tbody>{display.map((p) => <tr key={p.id} className="border-t border-[var(--s3-border)]"><td className="p-3"><Button variant="link" className="h-auto whitespace-normal px-0 text-left" onClick={() => setDetail(p.id)}>{p.title || "Tanpa judul"}</Button></td><td>{nick(p.user_id)}</td><td>{rosterOf(p.id).length}{lintas(p.id) ? " · lintas divisi" : ""}</td><td className="min-w-[105px] pr-3"><Bar value={p.progress} /></td><td>{p.deadline ? formatDate(p.deadline) : "—"}</td><td>{STATUS_LABEL[p.status]}{p.archived && <span className={`ml-1 text-[11px] ${muted}`}>· Arsip</span>}</td></tr>)}</tbody></table>{!display.length && <p className={`p-6 text-center text-sm ${muted}`}>Belum ada project.</p>}</div></Card> :
-      <div className="grid min-w-0 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">{BOARD.map((c) => <section key={c} aria-label={STATUS_LABEL[c]} className="s3-nested min-w-0 space-y-3 p-3"><header className="flex items-center gap-2 px-1"><h3 className="text-[13px] font-semibold">{STATUS_LABEL[c]}</h3><span className={`ml-auto text-[12px] ${muted}`}>{display.filter((p) => p.status === c).length}</span></header>
-        {display.filter((p) => p.status === c).map((p) => { const ts = tasks.filter((t) => t.project_id === p.id && !t.parent_id); return <Card key={p.id} className="space-y-3 rounded-[14px] p-3.5">
-          <button type="button" className="s3-focus block w-full cursor-pointer text-left text-[14px] font-semibold" onClick={() => setDetail(p.id)}>{p.title || "Tanpa judul"}</button>
-          <Bar value={p.progress} />
-          <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${muted}`}>{ts.length > 0 && <span>Tugas {ts.filter((t) => t.status === "selesai").length}/{ts.length}</span>}{lintas(p.id) && <span className="rounded-full bg-[var(--s3-soft)] px-2 py-0.5 text-[var(--s3-action-text)]">Lintas divisi</span>}<span className="flex items-center gap-1"><Users className="size-3" />{rosterOf(p.id).length}</span></div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-3"><div className="flex min-w-0 items-center gap-1.5"><Avatar name={nick(p.user_id)} src={photo(p.user_id)} size={23} /><span className="truncate text-[12px]">{nick(p.user_id)}</span></div><span className={`text-[12px] ${muted}`}>{p.deadline ? formatDate(p.deadline) : "—"}</span>{dueNote(p)}</div>
-          {canArchive(p) && writable && p.archived && <div className="flex flex-wrap gap-2"><Button variant="secondary" size="sm" disabled={saving} onClick={() => archiveOne(p, false)}><ArchiveRestore className="size-4" />Keluarkan dari arsip</Button>{canDelete(p) && <Button variant="ghost" size="sm" disabled={saving} onClick={() => deleteProject(p)} className="text-[var(--s3-bad)]"><Trash2 className="size-4" />Hapus</Button>}</div>}
-        </Card>; })}
-        {!display.some((p) => p.status === c) && <p className={`p-3 text-center text-xs ${muted}`}>Kosong</p>}
-      </section>)}</div>}
-
-    <Dialog open={!!selected} onOpenChange={(o) => { if (!o && !busy.current) setDetail(null); }}><DialogContent open={!!selected} bare title={selected?.title || "Detail project"} description="Detail, progres, tugas, dan dokumen project" size="lg" className="lg:w-[960px] lg:max-w-[960px]"
-      actions={selected && (canManage(selected) || selected.user_id === me.id) ? <Link href={`/preview-dashboard/weekly-target-v3/${selected.id}`} aria-label="Buka sebagai halaman penuh" title="Buka sebagai halaman penuh" className="s3-focus grid size-10 place-items-center rounded-xl text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"><Maximize2 className="size-4" aria-hidden /></Link> : null}>{selected && (() => {
+  const detailBody = selected && (() => {
       const p = selected; const manage = canManage(p); const ts = tasks.filter((t) => t.project_id === p.id); const top = ts.filter((t) => !t.parent_id);
       const editProps = (manage || p.user_id === me.id) && writable && !p.request_id;
       const doneTop = top.filter((t) => t.status === "selesai").length;
@@ -242,15 +226,16 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         : sisa === 0 ? <span className="font-semibold text-[var(--s3-warn)]">Deadline hari ini</span>
         : <span className={sisa <= 2 ? "font-semibold text-[var(--s3-warn)]" : ""}>{sisa} hari lagi</span>;
       return <div className="mx-auto w-full max-w-[740px]">
-        <ProjectTitle key={p.id} value={p.title} disabled={!editProps || saving} onSave={(title) => patchProject(p, { title }, "Nama project tersimpan.")} />
+        <ProjectTitle key={p.request_id?`${p.id}-${p.title}`:p.id} value={p.title} disabled={!(editProps||requestDetail?.canEditMetadata) || saving} onSave={(title) => p.request_id ? void patchRequestMetadata(p,{title}) : void patchProject(p, { title }, "Nama project tersimpan.")} />
+        {requestDetail?.qc}
 
         {/* Dua status utama di atas, sama dengan Status Naskah / Status Konten */}
         <div className="mt-5 grid grid-cols-2 gap-x-6 text-[14px]">
           <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CircleDot className="size-4" aria-hidden />Status</p><div className="mt-1 min-h-8">{editProps
             ? <NotionSelect label="Status project" value={p.status} options={BOARD.map((c) => ({ value: c, label: STATUS_LABEL[c], tone: STATUS_TONE[c] }))} onChange={(v) => { if (v && v !== p.status) void patchProject(p, { status: v as ProjectStatus }, "Status project tersimpan."); }} />
-            : <span className="inline-block px-1.5 py-1"><NTag tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</NTag></span>}</div></div>
-          <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CalendarDays className="size-4" aria-hidden />Deadline</p><div className="mt-1 min-h-8">{editProps
-            ? <NotionDate label="Deadline project" value={p.deadline ?? ""} onChange={(v) => { const d = v ? v.slice(0, 10) : null; if (d !== p.deadline) void patchProject(p, { deadline: d }, "Deadline tersimpan."); }} />
+            : <span className="inline-block px-1.5 py-1"><NTag tone={STATUS_TONE[p.status]}>{requestDetail?.statusLabel??STATUS_LABEL[p.status]}</NTag></span>}</div></div>
+          <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CalendarDays className="size-4" aria-hidden />Deadline</p><div className="mt-1 min-h-8">{(editProps||requestDetail?.canEditMetadata)
+            ? <NotionDate label="Deadline project" value={p.deadline ?? ""} onChange={(v) => { const d = v ? v.slice(0, 10) : null; if (d !== p.deadline) { if(p.request_id)void patchRequestMetadata(p,{requested_deadline:d}); else void patchProject(p, { deadline: d }, "Deadline tersimpan."); } }} />
             : <span className="block px-1.5 py-1">{p.deadline ? formatDate(p.deadline) : <span className={muted}>Empty</span>}</span>}</div></div>
         </div>
 
@@ -269,7 +254,8 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
           <PropRow icon={ListChecks} label="Tugas selesai"><span className="s3-tnum px-1.5">{doneTop}/{top.length}</span></PropRow>
           <PropRow icon={Archive} label="Arsip"><label className="flex h-8 items-center px-1.5"><input type="checkbox" aria-label="Arsipkan project" className="size-4 cursor-pointer accent-[var(--s3-action)] disabled:cursor-default" checked={p.archived} disabled={!canArchive(p) || !writable || saving} onChange={() => archiveOne(p, !p.archived)} /></label></PropRow>
         </dl>
-        {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />Hapus project</Button></div>}
+        {requestDetail?.info}
+        {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />{p.request_id?"Hapus request & project":"Hapus project"}</Button></div>}
 
         {/* Tugas mingguan */}
         <section className="mt-8 space-y-2 border-b-2 border-[var(--s3-line)] pb-6" aria-label="Tugas mingguan"><h2 className={`mb-1 text-[14px] font-medium ${muted}`}>Tugas mingguan</h2>
@@ -286,11 +272,46 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {message && <p role="status" className={`mt-3 text-[11px] ${muted}`}>{message}</p>}
 
         {/* Isi bebas ala naskah/Notion: tulis apa pun, gambar, video, link */}
-        <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />
+        {p.request_id ? (requestDetail?.document ?? <Link href={`/preview-dashboard/request-v3/${p.request_id}`}>Buka detail request & project</Link>) : <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />}
 
-      </div>; })()}</DialogContent></Dialog>
+      </div>; })();
+  return <section id="project" aria-label="Project" className="space-y-3 scroll-mt-20">
+    {(!requestDetail || !requestDetail.hideBoard) && <>
+    {/* Satu bar ala To-do: tampilan + tim di kiri, filter + Baru di kanan */}
+    <div className="flex flex-wrap items-center gap-2 min-h-10">
+      <div className="flex items-center gap-1">{([{ id: "board", label: "Board", icon: LayoutGrid }, { id: "table", label: "Tabel", icon: List }, { id: "archive", label: `Arsip (${archived.length})`, icon: Archive }] as const).map((t) => <button key={t.id} type="button" aria-pressed={view === t.id} className={pill(view === t.id)} onClick={() => setView(t.id)}><t.icon className="size-4" aria-hidden />{t.label}</button>)}</div>
+      {me.role === "super_admin" && teams.length > 1 && <><span className="mx-1 h-5 w-px bg-[var(--s3-border)]" aria-hidden /><div className="flex items-center gap-1">{[{ id: "all", name: "Semua tim" }, ...teams].map((t) => <button key={t.id} type="button" aria-pressed={team === t.id} className={pill(team === t.id)} onClick={() => { setTeam(t.id); setMember("all"); }}>{t.name}</button>)}</div></>}
+      <div className="ml-auto flex items-center gap-1.5">
+        <span role="status" className={`mr-1 text-[12px] ${muted}`}>{display.length} project{message ? ` · ${message}` : ""}</span>
+        <button type="button" aria-label="Filter & urutan" title="Filter & urutan" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} className={`relative size-8 grid place-items-center rounded-md transition-colors cursor-pointer hover:bg-[var(--s3-nested)] ${filtersOpen || filtered ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)] hover:text-[var(--s3-text)]"}`}><SlidersHorizontal className="size-4" />{filtered && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-[var(--s3-action)]" aria-hidden />}</button>
+        {doneUnarchived.length > 0 && writable && <Button variant="ghost" size="sm" disabled={saving} onClick={archiveDone} title="Arsipkan semua project selesai"><Archive className="size-4" />Arsipkan selesai ({doneUnarchived.length})</Button>}
+        {owners.length > 0 && writable && <button type="button" onClick={() => openNew()} className="ml-1 inline-flex items-center gap-1 h-8 pl-2.5 pr-3 rounded-lg bg-[var(--s3-action)] hover:bg-[var(--s3-action-hover)] text-[var(--s3-on-action)] text-sm font-bold transition-colors cursor-pointer"><Plus className="size-4" strokeWidth={2.5} aria-hidden />Baru</button>}
+      </div>
+    </div>
+    {filtersOpen && <div className="flex flex-wrap items-center gap-2">
+      {members.length > 1 && <Select value={member} onValueChange={setMember}><SelectTrigger aria-label="Filter anggota project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Semua anggota</SelectItem>{members.filter((m) => team === "all" || m.team_id === team).map((p) => <SelectItem key={p.id} value={p.id}>{p.nickname}</SelectItem>)}</SelectContent></Select>}
+      <Select value={deadline} onValueChange={(v) => setDeadline(v as DeadlineFilter)}><SelectTrigger aria-label="Filter deadline"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(DEADLINE_FILTER_LABEL) as DeadlineFilter[]).map((k) => <SelectItem key={k} value={k}>{DEADLINE_FILTER_LABEL[k]}</SelectItem>)}</SelectContent></Select>
+      {deadline === "rentang" && <><DateField ariaLabel="Deadline dari" placeholder="Dari" value={range.from} onChange={(v) => setRange((r) => ({ ...r, from: v }))} className="w-40" /><DateField ariaLabel="Deadline sampai" placeholder="Sampai" value={range.to} onChange={(v) => setRange((r) => ({ ...r, to: v }))} className="w-40" /></>}
+      <Select value={sort} onValueChange={(v) => setSort(v as ProjectSort)}><SelectTrigger aria-label="Urutkan project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="deadline">Deadline terdekat</SelectItem><SelectItem value="manual">Urutan manual</SelectItem></SelectContent></Select>
+      {filtered && <Button variant="ghost" size="sm" onClick={() => { setMember("all"); setDeadline("semua"); setSort("deadline"); }}>Reset</Button>}
+    </div>}
+    {view === "table" ? <Card className="min-w-0 overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-[13px]"><thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]"><tr>{["Project", "PIC", "Anggota", "Progress", "Deadline", "Status"].map((n) => <th key={n} className="px-3 py-3 text-left font-medium">{n}</th>)}</tr></thead><tbody>{display.map((p) => <tr key={p.id} className="border-t border-[var(--s3-border)]"><td className="p-3"><Button variant="link" className="h-auto whitespace-normal px-0 text-left" onClick={() => openProject(p)}>{p.title || "Tanpa judul"}</Button></td><td>{nick(p.user_id)}</td><td>{rosterOf(p.id).length}{lintas(p.id) ? " · lintas divisi" : ""}</td><td className="min-w-[105px] pr-3"><Bar value={p.progress} /></td><td>{p.deadline ? formatDate(p.deadline) : "—"}</td><td>{STATUS_LABEL[p.status]}{p.archived && <span className={`ml-1 text-[11px] ${muted}`}>· Arsip</span>}</td></tr>)}</tbody></table>{!display.length && <p className={`p-6 text-center text-sm ${muted}`}>Belum ada project.</p>}</div></Card> :
+      <div className="grid min-w-0 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">{BOARD.map((c) => <section key={c} aria-label={STATUS_LABEL[c]} className="s3-nested min-w-0 space-y-3 p-3"><header className="flex items-center gap-2 px-1"><h3 className="text-[13px] font-semibold">{STATUS_LABEL[c]}</h3><span className={`ml-auto text-[12px] ${muted}`}>{display.filter((p) => p.status === c).length}</span></header>
+        {display.filter((p) => p.status === c).map((p) => { const ts = tasks.filter((t) => t.project_id === p.id && !t.parent_id); return <Card key={p.id} className="space-y-3 rounded-[14px] p-3.5">
+          <button type="button" className="s3-focus block w-full cursor-pointer text-left text-[14px] font-semibold" onClick={() => openProject(p)}>{p.title || "Tanpa judul"}</button>
+          <Bar value={p.progress} />
+          <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${muted}`}>{ts.length > 0 && <span>Tugas {ts.filter((t) => t.status === "selesai").length}/{ts.length}</span>}{lintas(p.id) && <span className="rounded-full bg-[var(--s3-soft)] px-2 py-0.5 text-[var(--s3-action-text)]">Lintas divisi</span>}<span className="flex items-center gap-1"><Users className="size-3" />{rosterOf(p.id).length}</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-3"><div className="flex min-w-0 items-center gap-1.5"><Avatar name={nick(p.user_id)} src={photo(p.user_id)} size={23} /><span className="truncate text-[12px]">{nick(p.user_id)}</span></div><span className={`text-[12px] ${muted}`}>{p.deadline ? formatDate(p.deadline) : "—"}</span>{dueNote(p)}</div>
+          {canArchive(p) && writable && p.archived && <div className="flex flex-wrap gap-2"><Button variant="secondary" size="sm" disabled={saving} onClick={() => archiveOne(p, false)}><ArchiveRestore className="size-4" />Keluarkan dari arsip</Button>{canDelete(p) && <Button variant="ghost" size="sm" disabled={saving} onClick={() => deleteProject(p)} className="text-[var(--s3-bad)]"><Trash2 className="size-4" />Hapus</Button>}</div>}
+        </Card>; })}
+        {!display.some((p) => p.status === c) && <p className={`p-3 text-center text-xs ${muted}`}>Kosong</p>}
+      </section>)}</div>}
 
-    <Dialog open={newOpen} onOpenChange={(o) => { if (!busy.current) setNewOpen(o); }}><DialogContent open={newOpen} title="Project baru" size="lg" className="lg:w-[560px]"><form noValidate className="space-y-3" onSubmit={(e) => { e.preventDefault(); createProject(); }}>
+    </>}
+    {requestDetail?.fullPage ? <div className="mx-auto max-w-[960px] px-5 py-6"><Link href={requestDetail.closeHref} className="mb-4 inline-flex text-sm text-[var(--s3-action-text)]">Kembali</Link>{detailBody}</div> : <Dialog open={!!selected} onOpenChange={(o) => { if (!o && !busy.current) closeProject(); }}><DialogContent open={!!selected} bare title={selected?.title || "Detail project"} description="Detail, progres, tugas, dan dokumen project" size="lg" className="lg:w-[960px] lg:max-w-[960px]"
+      actions={selected && (requestDetail || canManage(selected) || selected.user_id === me.id) ? <Link href={requestDetail?.fullHref??`/preview-dashboard/weekly-target-v3/${selected.id}`} aria-label="Buka sebagai halaman penuh" title="Buka sebagai halaman penuh" className="s3-focus grid size-10 place-items-center rounded-xl text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"><Maximize2 className="size-4" aria-hidden /></Link> : null}>{detailBody}</DialogContent></Dialog>}
+
+    <Dialog open={!requestDetail && newOpen} onOpenChange={(o) => { if (!busy.current) setNewOpen(o); }}><DialogContent open={!requestDetail && newOpen} title="Project baru" size="lg" className="lg:w-[560px]"><form noValidate className="space-y-3" onSubmit={(e) => { e.preventDefault(); createProject(); }}>
       <label className="block space-y-1 text-sm">Nama project<Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} /></label>
       <Select value={form.owner} onValueChange={(v) => setForm((f) => ({ ...f, owner: v, extra: f.extra.filter((x) => x !== v) }))}><SelectTrigger aria-label="PIC utama"><SelectValue placeholder="PIC utama" /></SelectTrigger><SelectContent>{owners.map((m) => <SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select>
       <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v as ProjectStatus }))}><SelectTrigger aria-label="Status awal"><SelectValue /></SelectTrigger><SelectContent>{COLUMNS.map((c) => <SelectItem key={c} value={c}>{STATUS_LABEL[c]}</SelectItem>)}</SelectContent></Select>

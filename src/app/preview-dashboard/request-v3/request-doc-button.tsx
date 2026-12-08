@@ -40,7 +40,7 @@ export function RequestDocButton({ request, me, theme }: { request: MarketingReq
         if (r.error || !r.data) throw r.error ?? new Error("Dokumen belum tersimpan.");
         id = r.data.id;
       }
-      router.push(`/preview-dashboard/scripts-v3/ads/${id}${suffix}`);
+      router.push(`/preview-dashboard/request-v3/${request.id}${suffix}`);
     } catch (e) {
       setError(pesanError(e, "request.dokumen"));
     } finally {

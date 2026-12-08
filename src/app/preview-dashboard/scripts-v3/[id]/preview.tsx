@@ -78,9 +78,10 @@ function ChipSelect({ label, value, options, tone, onChange, disabled, property 
   return <NotionSelect property={property} label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
-export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc }: { requestDoc?: { requestId: string; info?: ReactNode }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform;picId?:string|null} }) {
+export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc }: { requestDoc?: { requestId: string; info?: ReactNode; embedded?: boolean }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform;picId?:string|null} }) {
   const router=useRouter();
   const isAd=!!ad;
+  const embedded=!!requestDoc?.embedded;
   const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role)&&canEditOperationalScript(me,item);
   const [adPlatform,setAdPlatform]=useState<AdPlatform>(ad?.platform??"instagram");
   const [adPic,setAdPic]=useState<string|null>(ad?.picId??null);
@@ -211,7 +212,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         if(cleanTitle.length>300){setSaveState("Judul maksimal 300 karakter; perubahan belum disimpan.");return false;}
         pendingDraft.current=null;
         try{
-          const ok=await save({title:cleanTitle,content:draft.blocks});
+          const ok=await save(embedded ? {content:draft.blocks} : {title:cleanTitle,content:draft.blocks});
           if(!ok){
             if(!pendingDraft.current)pendingDraft.current=draft;
             setSaveState("Naskah belum tersimpan");return false;
@@ -226,7 +227,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     const active=drain().finally(()=>{flushInFlight.current=null;});
     flushInFlight.current=active;
     return active;
-  },[writable,conflict,save,busy]);
+  },[writable,conflict,save,busy,embedded]);
   const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||Boolean(flushInFlight.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
   const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
     if (!canEdit) return;
@@ -400,16 +401,16 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           {(!liveComments||writable||entry.authorId===me.id)&&<Button size="sm" variant="ghost" className="mt-2" disabled={commentBusy} onClick={() => liveComments?void mutateComment({}, {id:entry.id,value:!entry.resolved}):persistComments(comments.map((c) => c.id === entry.id ? { ...c, resolved: !c.resolved } : c))}>{entry.resolved ? "Buka kembali" : "Tandai selesai"}</Button>}
   </>:null;
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
-  return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme} dataFixture={fixture}>
+  const body = <>
     <LinkPreviewLayer />
-    <div className={qcPanel ? "flex min-w-0 flex-col lg:flex-row lg:items-start" : "contents"}>
-    <div className={`${qcPanel ? "min-w-0 flex-1 " : ""}script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
-      <article ref={documentRef} data-link-preview className={`script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 px-5 py-10 sm:px-8 lg:py-14 ${comments.length || composerOpen ? "2xl:col-start-2" : ""}`}>
+    <div className={qcPanel ? (embedded?"flex min-w-0 flex-col":"flex min-w-0 flex-col lg:flex-row lg:items-start") : "contents"}>
+    <div className={`${qcPanel ? "min-w-0 flex-1 " : ""}script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${!embedded&&(comments.length || composerOpen) ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"} ${embedded?"!bg-transparent":""}`}>
+      <article ref={documentRef} data-link-preview className={`script-document-canvas min-w-0 ${embedded?"px-0 py-2":"min-h-[calc(100dvh-150px)] px-5 py-10 sm:px-8 lg:py-14"} ${!embedded&&(comments.length || composerOpen) ? "2xl:col-start-2" : ""}`}>
         <div className="mx-auto w-full max-w-[740px]">
         {operational&&!fixture&&<div className="mb-4 flex justify-end"><ShareScriptButton kind={isAd?"ad":"content"} id={item.id} canShare={writable}/></div>}
-        <textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
-          className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
-        {qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} hideAction={!!qcPanel&&qc.status!=="acc"} />}
+        {!embedded&&<textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
+          className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />}
+        {!embedded&&qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} hideAction={!!qcPanel&&qc.status!=="acc"} />}
         {operational&&!writable&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">Anda tidak punya akses untuk mengubah naskah ini.</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
         {/* Naskah iklan: properti di atas isi naskah (platform, PIC, pembuat, terakhir diubah). */}
         {isAd&&!requestDoc&&<div className="mt-5 text-[14px]">
@@ -489,10 +490,10 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           onReady={editorReady} onChange={(next) => { setBlocks(next); saveDraft(title, next); }} />}</div>
         </div>
       </article>
-      {(comments.length > 0 || composerOpen) && <aside className="script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 2xl:w-full 2xl:max-w-[320px]"
+      {(comments.length > 0 || composerOpen) && <aside className={`script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 ${embedded?"!h-auto !max-w-none":"2xl:w-full 2xl:max-w-[320px]"}`}
         style={{ "--script-comment-rail-height": `${railHeight + 24}px` } as CSSProperties} aria-label="Komentar naskah">
         {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Komentar hanya tersimpan di browser ini.</p>}
-        {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className="script-comment-card s3-nested mb-3 p-3 text-[12px] xl:absolute xl:left-3 xl:right-3 xl:mb-0" style={{ top: positions.composer ?? 0 }}>
+        {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card s3-nested mb-3 p-3 text-[12px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions.composer ?? 0 }}>
           <div className="flex items-center justify-between gap-2"><strong>{liveComments?"Komentar":"Komentar lokal"}</strong><button type="button" onClick={() => setComposerOpen(false)} className="text-[var(--s3-muted)]">Tutup</button></div>
           <p className="mt-2 text-[var(--s3-muted)]">Pilih teks di editor atau satu blok.</p>
           <Select value={selectedBlock || "__none__"} onValueChange={(value) => { setSelectedBlock(value === "__none__" ? "" : value); setAnchor(null); }}><SelectTrigger aria-label="Pilih blok komentar" className="mt-2 h-9 w-full min-w-0 rounded-lg px-2 text-[12px] font-medium"><SelectValue /></SelectTrigger><SelectContent className="max-w-[min(320px,85vw)]"><SelectItem value="__none__">Pilih blok…</SelectItem>{blockOptions.map((block) => <SelectItem key={block.id} value={block.id}><span className="line-clamp-2 break-words">{block.label}</span></SelectItem>)}</SelectContent></Select>
@@ -502,7 +503,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           <Button size="sm" onClick={()=>void addComment()} disabled={commentBusy||!activeAnchor || !commentText.trim()}>{liveComments?"Kirim komentar":"Simpan komentar lokal"}</Button>
         </div>}
         {comments.map((comment) => <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }}
-          className="script-comment-card s3-nested mb-3 p-3 text-[12px] xl:absolute xl:left-3 xl:right-3 xl:mb-0" style={{ top: positions[comment.id] ?? 0 }}>
+          className={`script-comment-card s3-nested mb-3 p-3 text-[12px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions[comment.id] ?? 0 }}>
           <div className="flex items-start justify-between gap-2"><strong>{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div>
           <button type="button" onClick={() => document.querySelector(`[data-id="${CSS.escape(comment.blockId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
             className="mt-2 block max-w-full truncate text-left font-medium text-[var(--s3-warn)]">“{comment.quote}”</button>
@@ -512,7 +513,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         </div>)}
       </aside>}
     </div>
-    {qcPanel && <div className="min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0">{qcPanel}</div>}
+    {qcPanel && <div className={embedded?"min-w-0":"min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0"}>{qcPanel}</div>}
     </div>
-  </AppShell>;
+  </>;
+  return embedded?body:<AppShell role={me.role} teamSlug={teamSlug} activeHref={requestDoc?"/request":"/naskah"} initialTheme={theme} dataFixture={fixture}>{body}</AppShell>;
 }

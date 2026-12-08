@@ -112,3 +112,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
 done
 psql_local -f "$ROOT/supabase/tests/recovery_8des_test.sql"
 echo "PASS: recovery 8 Des (notifikasi project, tracking email, hapus/pulihkan booking, bagikan naskah)."
+
+# Request-only candidate: execute after existing tests without altering their expectations.
+psql_local -f "$ROOT/supabase/drafts/request_project_single_source.sql"
+psql_local -f "$ROOT/supabase/tests/request_project_single_source_test.sql"
+echo "PASS: Request / Project single source candidate."

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { todayWib, formatLongDate } from "@/lib/date";
@@ -21,6 +22,8 @@ export default async function ProjectV3Page({
   const operational = todoOperationalEnabled(process.env.NODE_ENV, sp.mode);
   const today = todayWib();
   const projectData = await loadProjectsV3(supabase, profile);
+  const linked = projectData.projects.find(p=>p.id===sp.p)?.request_id;
+  if(linked){const q=new URLSearchParams({asal:"project"});if(sp.tema)q.set("tema",sp.tema);if(sp.mode)q.set("mode",sp.mode);redirect(`/preview-dashboard/request-v3/${linked}?${q}`);}
 
   return (
     <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/project" initialTheme={isDark ? "dark" : "light"}>

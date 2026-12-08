@@ -49,8 +49,8 @@ function Summary({rows,active,onSelect}:{rows:RequestTracking[];active:string;on
   })}</>;
 }
 
-type Props={me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean;operational?:boolean};
-export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequestId,today,requests:initialRequests,tracking:initialTracking,members,initialTheme,publicView=false,operational=false}:Props){
+type Props={me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean;operational?:boolean;embedded?:boolean};
+export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequestId,today,requests:initialRequests,tracking:initialTracking,members,initialTheme,publicView=false,operational=false,embedded=false}:Props){
   const writable=canOperateRequest(operational,publicView,canManage,!!me);
   const router=useRouter();
   const busy=useRef(false);
@@ -239,5 +239,6 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
     </div>}</DialogContent></Dialog>
     <Dialog open={!!stageTo} onOpenChange={v=>{if(!v&&!busy.current)setStageTo(null)}}><DialogContent open={!!stageTo} title={stageTo?`Pindah ke ${REQUEST_STAGE_LABEL[stageTo.stage]}`:"Pindah status"} description={requests.find(r=>r.id===stageTo?.id)?.title}>{stageTo&&<div className="space-y-3">{stageTo.stage==="canceled"?<><label className="block text-sm font-semibold" htmlFor="alasan-cancel">Alasan (opsional, ikut dikirim ke email pemohon)</label><textarea id="alasan-cancel" value={note} onChange={e=>setNote(e.target.value)} rows={3} maxLength={2000} className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-sm"/></>:<><p className={`m-0 text-xs ${muted}`}>Pilih siapa yang mengerjakan dan tanggal pengerjaannya. Request masuk ke kalender dan project PIC.</p><div className="grid gap-2 sm:grid-cols-2"><Select value={pic||undefined} onValueChange={setPic}><SelectTrigger aria-label="PIC" className="w-full"><SelectValue placeholder="Pilih PIC"/></SelectTrigger><SelectContent>{members.filter(m=>m.active).map(m=><SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select><DateField ariaLabel="Tanggal pengerjaan" clearable={false} value={date} onChange={setDate}/></div></>}{notice&&<p role="status" className="s3-nested p-2 text-xs">{notice}</p>}<div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setStageTo(null)}>Batal</Button><Button variant={stageTo.stage==="canceled"?"danger":"primary"} disabled={saving||(stageTo.stage!=="canceled"&&(!pic||!date))} onClick={()=>void moveStage(stageTo.id,stageTo.stage,stageTo.stage==="canceled"?{note}:{pic,date})}>{saving?"Menyimpan…":stageTo.stage==="canceled"?"Batalkan request":"Simpan"}</Button></div></div>}</DialogContent></Dialog>
   </div>;
+  if(embedded)return body;
   return publicView?<main data-spv3={theme} className="min-h-dvh bg-[var(--s3-canvas)] px-4 py-6 text-[var(--s3-text)] sm:px-6"><div className="mx-auto max-w-[1440px]">{body}</div></main>:<AppShell role={me?.role} teamSlug={teamSlug} activeHref="/request" initialTheme={initialTheme}>{body}</AppShell>;
 }
