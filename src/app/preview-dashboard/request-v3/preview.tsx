@@ -68,6 +68,12 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   const [tab,setTab]=useState<"antrean"|"kalender"|"tracking">(isMarketing&&!publicView?"antrean":"tracking");
   const [division,setDivision]=useState("semua");
   const [query,setQuery]=useState("");
+  // Filter tambahan untuk tracking: PIC, jenis request, prioritas, rentang deadline.
+  const [picF,setPicF]=useState("semua");
+  const [typeF,setTypeF]=useState("semua");
+  const [prioF,setPrioF]=useState("semua");
+  const [dlFrom,setDlFrom]=useState("");
+  const [dlTo,setDlTo]=useState("");
   const [status,setStatus]=useState("semua");
   const focused=initialTracking.find(r=>r.id===initialRequestId);
   const [period,setPeriod]=useState(focused?focused.received_on?.slice(0,7)??"semua":today.slice(0,7));
@@ -94,7 +100,23 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   useEffect(()=>{if(!publicView)return;document.documentElement.dataset.spv3=theme;return()=>{delete document.documentElement.dataset.spv3}},[publicView,theme]);
   const divs=[...new Set([...tracking.map(r=>r.division),...requests.map(r=>r.division)])].sort((a,b)=>a.localeCompare(b,"id"));
   const divisions=[{value:"semua",label:"Semua divisi"},...divs.map(d=>({value:d,label:d}))];
-  const match=(r:{title:string;division:string},name="")=>(division==="semua"||r.division===division)&&(!query||`${r.title} ${r.division} ${name}`.toLowerCase().includes(query.toLowerCase()));
+  const reqById=new Map(requests.map(r=>[r.id,r]));
+  const picNames=[...new Set([...tracking.map(r=>r.pic_name).filter((n):n is string=>!!n),...requests.map(r=>members.find(m=>m.id===r.pic_id)?.nickname).filter((n):n is string=>!!n)])].sort((a,b)=>a.localeCompare(b,"id"));
+  const types=[...new Set(requests.map(r=>r.request_type?.trim()).filter((t):t is string=>!!t))].sort((a,b)=>a.localeCompare(b,"id"));
+  const extraActive=picF!=="semua"||typeF!=="semua"||prioF!=="semua"||!!dlFrom||!!dlTo;
+  const resetExtra=()=>{setPicF("semua");setTypeF("semua");setPrioF("semua");setDlFrom("");setDlTo("");};
+  const match=(r:{id?:string;title:string;division:string;requested_deadline?:string|null;pic_name?:string|null;pic_id?:string|null},name="")=>{
+    if(!((division==="semua"||r.division===division)&&(!query||`${r.title} ${r.division} ${name}`.toLowerCase().includes(query.toLowerCase()))))return false;
+    const full=r.id?reqById.get(r.id):undefined;
+    const picName=r.pic_name??(r.pic_id?members.find(m=>m.id===r.pic_id)?.nickname:undefined)??(full?.pic_id?members.find(m=>m.id===full.pic_id)?.nickname:undefined)??null;
+    if(picF!=="semua"&&(picF==="__none"?!!picName:picName!==picF))return false;
+    if(typeF!=="semua"&&(full?.request_type?.trim()??"")!==typeF)return false;
+    if(prioF!=="semua"&&(full?.priority??"normal")!==prioF)return false;
+    const dl=r.requested_deadline??full?.requested_deadline??null;
+    if(dlFrom&&(!dl||dl<dlFrom))return false;
+    if(dlTo&&(!dl||dl>dlTo))return false;
+    return true;
+  };
   const calendarRows=tracking.filter(r=>match(r,r.pic_name??""));
   const periodRows=calendarRows.filter(r=>matchesTrackingPeriod(r,period,kind));
   const filtered=periodRows.filter(r=>status==="semua"||group(r)===status).sort((a,b)=>(kind==="selesai"?b.completed_at??b.created_at:b.received_on??b.created_at).localeCompare(kind==="selesai"?a.completed_at??a.created_at:a.received_on??a.created_at));
@@ -214,6 +236,14 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
       {!publicView&&<div className="s3-nested flex flex-wrap gap-1 p-1">{(isMarketing?["antrean","kalender","tracking"] as const:["tracking"] as const).map(t=><Button key={t} size="sm" variant={tab===t?"secondary":"ghost"} className={tab===t?"bg-[var(--s3-card)] shadow-sm":""} onClick={()=>{setTab(t);setStatus("semua");setSelected(null);resetLimits()}}>{t==="antrean"?"Request Masuk":t==="kalender"?"Kalender":"Tracking"}</Button>)}</div>}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2"><div className="relative w-full sm:w-44"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]"/><Input aria-label="Cari request" value={query} placeholder="Cari request" className="h-10 pl-9" onChange={e=>{setQuery(e.target.value);resetLimits()}}/></div><div className="w-full sm:w-44"><Filter label="Filter divisi" value={division} options={divisions} onChange={v=>{setDivision(v);resetLimits()}}/></div></div>
     </div>
+    {!publicView&&<div className="grid min-w-0 grid-cols-2 items-end gap-2 md:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+      <Filter label="Filter PIC" value={picF} options={[{value:"semua",label:"Semua PIC"},{value:"__none",label:"Belum ada PIC"},...picNames.map(n=>({value:n,label:n}))]} onChange={v=>{setPicF(v);resetLimits()}}/>
+      {types.length>0&&<Filter label="Filter jenis request" value={typeF} options={[{value:"semua",label:"Semua jenis"},...types.map(t=>({value:t,label:t}))]} onChange={v=>{setTypeF(v);resetLimits()}}/>}
+      <Filter label="Filter prioritas" value={prioF} options={[{value:"semua",label:"Semua prioritas"},{value:"mendesak",label:"Mendesak"},{value:"tinggi",label:"Tinggi"},{value:"normal",label:"Normal"}]} onChange={v=>{setPrioF(v);resetLimits()}}/>
+      <label className={`flex min-w-0 flex-col gap-1 text-[11px] ${muted}`}>Deadline dari<DateField value={dlFrom} onChange={v=>{setDlFrom(v);resetLimits()}} ariaLabel="Deadline dari" placeholder="Semua"/></label>
+      <label className={`flex min-w-0 flex-col gap-1 text-[11px] ${muted}`}>Deadline sampai<DateField value={dlTo} onChange={v=>{setDlTo(v);resetLimits()}} ariaLabel="Deadline sampai" placeholder="Semua" min={dlFrom||undefined}/></label>
+      {extraActive&&<Button size="sm" variant="ghost" className="h-10" onClick={()=>{resetExtra();resetLimits()}}>Reset filter</Button>}
+    </div>}
     {tab==="tracking"&&<><div className="grid min-w-0 gap-2 sm:grid-cols-3"><Filter label="Status tracking" value={status} options={[{value:"semua",label:"Semua status"},...SUMMARY_GROUPS.map(g=>({value:g.id,label:g.label}))]} onChange={v=>{setStatus(v);if(v!=="selesai")setKind("masuk");resetLimits()}}/><Filter label="Jenis tanggal" value={kind} options={[{value:"masuk",label:"Tanggal masuk"},{value:"selesai",label:"Tanggal selesai"}]} onChange={v=>{setKind(v as TrackingDateKind);if(v==="selesai")setStatus("selesai");resetLimits()}}/><Filter label="Filter periode" value={period} options={trackingPeriodOptions(tracking,today)} onChange={v=>{setPeriod(v);resetLimits()}}/></div><p className={`text-[12px] ${muted}`}>Berdasarkan tanggal {kind==="masuk"?"masuk":"selesai"}. Arsip tanpa tanggal dapat dilihat melalui Semua waktu.{status==="semua"&&periodRows.some(r=>r.review_status==="ditolak")&&<> · Request ditolak tersedia melalui filter <button type="button" className="s3-focus font-semibold text-[var(--s3-action-text)] hover:underline" onClick={()=>selectSummary("ditolak")}>Ditolak</button>.</>}</p></>}
     {notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
     {tab==="antrean"&&isMarketing&&<><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-3"><CardTitle>Request Masuk</CardTitle>{canManage&&<span className="text-[11px] text-[var(--s3-muted)]">Geser kartu untuk crosscheck</span>}</div>{canManage&&<Button size="sm" variant="secondary" disabled={!writable||saving} onClick={()=>void syncLegacy()}>{saving?"Memproses…":"Sinkronkan sheet"}</Button>}</div><div className="min-w-0 overflow-x-auto"><div className="grid min-w-[850px] grid-cols-4 items-stretch gap-3">{QUEUE.map(g=>{const items=queue.filter(r=>reviewGroup(r)===g.id);return <section key={g.id} aria-label={g.label} onDragOver={e=>boardOver(e,g.id)} onDragLeave={e=>boardLeave(e,g.id)} onDrop={e=>boardDrop(e,g.id,"queue")} className={`s3-nested min-h-[300px] min-w-0 space-y-3 p-3 ${dropGroup===g.id?"!border-[var(--s3-brand)] !bg-[var(--s3-soft)]":""}`}><div className="flex items-center gap-2 px-1"><span className="size-2 rounded-full" style={{background:g.color}}/><h2 className="text-[13px] font-bold">{g.label}</h2><span className={`ml-auto text-xs ${muted}`}>{items.length}</span></div>{items.slice(0,limits[g.id]??12).map(r=><Card key={r.id} className={`space-y-3 rounded-[14px] p-3.5 ${canManage&&!publicView?"cursor-grab active:cursor-grabbing":""} ${dragId===r.id?"opacity-50":""}`} draggable={canManage&&!publicView} onDragStart={e=>startDrag(e,r.id)} onDragEnd={endDrag}><button className="s3-focus block w-full cursor-pointer text-left" onClick={()=>open(r.id)}><div className="flex items-center justify-between gap-2 text-[11px]"><span className={muted}>{r.division} · {r.request_type||"Request"}</span>{r.priority!=="normal"&&<span style={{color:r.priority==="mendesak"?"var(--s3-bad)":"var(--s3-warn)"}}>{r.priority==="mendesak"?"Mendesak":"Tinggi"}</span>}</div><h3 className="mt-2 text-[14px] font-semibold leading-snug">{r.title}</h3><p className={`mt-2 text-xs ${muted}`}>{r.requested_deadline?"Deadline "+formatDate(r.requested_deadline):"Tanpa deadline"}</p><div className="mt-3 flex items-center justify-between gap-1 border-t border-[var(--s3-border)] pt-3 text-[11px]"><span className={muted}>{REVIEW_STATUS_LABEL[r.review_status]}</span><Ellipsis className="size-4 text-[var(--s3-muted)]"/></div></button></Card>)}{!items.length&&<p className={`p-3 text-center text-xs ${muted}`}>Belum ada request</p>}{items.length>(limits[g.id]??12)&&<Button size="sm" variant="secondary" className="w-full" onClick={()=>setLimits(o=>({...o,[g.id]:(o[g.id]??12)+12}))}>Tampilkan lagi</Button>}</section>})}</div></div></>}
