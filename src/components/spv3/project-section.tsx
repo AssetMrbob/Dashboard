@@ -224,7 +224,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {!display.some((p) => p.status === c) && <p className={`p-3 text-center text-xs ${muted}`}>Kosong</p>}
       </section>)}</div>}
 
-    <Dialog open={!!selected} onOpenChange={(o) => { if (!o && !busy.current) setDetail(null); }}><DialogContent open={!!selected} title={selected?.title || "Detail project"} description="Detail, progres, tugas, dan dokumen project" size="lg" className="md:h-[calc(100dvh-2rem)] md:max-h-none md:justify-self-end lg:w-[880px] lg:max-w-[880px]">{selected && (() => {
+    <Dialog open={!!selected} onOpenChange={(o) => { if (!o && !busy.current) setDetail(null); }}><DialogContent open={!!selected} title={selected?.title || "Detail project"} description="Detail, progres, tugas, dan dokumen project" size="lg" className="lg:w-[880px] lg:max-w-[880px]">{selected && (() => {
       const p = selected; const manage = canManage(p); const ts = tasks.filter((t) => t.project_id === p.id); const top = ts.filter((t) => !t.parent_id);
       return <div className="space-y-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ n: "PIC utama", v: nick(p.user_id) }, { n: "Deadline", v: p.deadline ? formatDate(p.deadline) : "—" }, { n: "Status", v: STATUS_LABEL[p.status] }, { n: "Tugas selesai", v: `${top.filter((t) => t.status === "selesai").length}/${top.length}` }].map((x) => <div key={x.n} className="s3-nested p-3"><p className={`text-xs ${muted}`}>{x.n}</p><p className="mt-1 text-sm font-semibold">{x.v}</p></div>)}</div>
