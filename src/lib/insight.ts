@@ -121,7 +121,7 @@ export function projectSummary(all: P[], today: string) {
   const active = all.filter((p) => !p.archived);
   const open = active.filter((p) => p.status !== "selesai");
   const selesai = active.filter((p) => p.status === "selesai");
-  const berjalan = active.filter((p) => p.status === "berjalan");
+  const berjalan = active.filter((p) => p.status === "berjalan" || p.status === "revisi");
   const telat = open.filter((p) => p.deadline && diffDays(today, p.deadline) < 0);
   const mepet = open.filter((p) => p.deadline && diffDays(today, p.deadline) >= 0 && diffDays(today, p.deadline) <= 2);
   const tanpaDeadline = open.filter((p) => !p.deadline);

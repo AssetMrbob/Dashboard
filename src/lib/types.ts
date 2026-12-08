@@ -73,7 +73,7 @@ export interface Notification {
   read_at: string | null; created_at: string;
 }
 
-export type ProjectStatus = "belum_mulai" | "berjalan" | "selesai";
+export type ProjectStatus = "belum_mulai" | "berjalan" | "revisi" | "selesai";
 export type ProjectKind = "campaign" | "ide" | "iklan" | "lainnya";
 
 export interface Project {
@@ -106,6 +106,7 @@ export interface Project {
 export const STATUS_LABEL: Record<ProjectStatus, string> = {
   belum_mulai: "Belum mulai",
   berjalan: "Berjalan",
+  revisi: "Revisi",
   selesai: "Selesai",
 };
 export const KIND_LABEL: Record<ProjectKind, string> = {

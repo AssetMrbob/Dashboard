@@ -34,6 +34,7 @@ const ghost = "h-8 rounded-lg px-2 -mx-0.5 bg-transparent border border-transpar
 const STATUS_STYLE: Record<ProjectStatus, string> = {
   belum_mulai: "bg-sunken text-muted",
   berjalan: "bg-kobalt-soft text-kobalt",
+  revisi: "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]",
   selesai: "bg-hijau-soft text-hijau",
 };
 
@@ -169,7 +170,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
                 value={p.status}
                 disabled={locked}
                 onChange={(val) => val && save({ status: val as ProjectStatus })}
-                options={(["belum_mulai", "berjalan", "selesai"] as ProjectStatus[]).map((s) => ({
+                options={(["belum_mulai", "berjalan", "revisi", "selesai"] as ProjectStatus[]).map((s) => ({
                   value: s,
                   label: STATUS_LABEL[s],
                 }))}

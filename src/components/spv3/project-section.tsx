@@ -20,8 +20,11 @@ import { formatDate, diffDays } from "@/lib/date";
 import { DEADLINE_FILTER_LABEL, matchesDeadline, sortProjects, type DeadlineFilter, type ProjectSort } from "@/lib/project-filters";
 import { PROJECT_FIELDS, PROJECT_TASK_FIELDS, STATUS_LABEL, type Profile, type Project, type ProjectRosterRow, type ProjectStatus, type ProjectTask, type Team } from "@/lib/types";
 
+/** Status tugas (3 tahap). */
 const COLUMNS: ProjectStatus[] = ["belum_mulai", "berjalan", "selesai"];
-const STATUS_TONE: Record<ProjectStatus, Tone> = { belum_mulai: "gray", berjalan: "blue", selesai: "green" };
+/** Kolom board & status project: ada tahap Revisi di antara Berjalan dan Selesai. */
+const BOARD: ProjectStatus[] = ["belum_mulai", "berjalan", "revisi", "selesai"];
+const STATUS_TONE: Record<ProjectStatus, Tone> = { belum_mulai: "gray", berjalan: "blue", revisi: "orange", selesai: "green" };
 const muted = "text-[var(--s3-muted)]";
 type View = "board" | "table" | "archive";
 type Props = { me: Profile; members: Profile[]; teams: Team[]; initial: Project[]; initialTasks: ProjectTask[]; initialRoster: ProjectRosterRow[]; today: string; operational: boolean;
@@ -216,7 +219,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       {filtered && <Button variant="ghost" size="sm" onClick={() => { setMember("all"); setDeadline("semua"); setSort("deadline"); }}>Reset</Button>}
     </div>}
     {view === "table" ? <Card className="min-w-0 overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-[13px]"><thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]"><tr>{["Project", "PIC", "Anggota", "Progress", "Deadline", "Status"].map((n) => <th key={n} className="px-3 py-3 text-left font-medium">{n}</th>)}</tr></thead><tbody>{display.map((p) => <tr key={p.id} className="border-t border-[var(--s3-border)]"><td className="p-3"><Button variant="link" className="h-auto whitespace-normal px-0 text-left" onClick={() => setDetail(p.id)}>{p.title || "Tanpa judul"}</Button></td><td>{nick(p.user_id)}</td><td>{rosterOf(p.id).length}{lintas(p.id) ? " · lintas divisi" : ""}</td><td className="min-w-[105px] pr-3"><Bar value={p.progress} /></td><td>{p.deadline ? formatDate(p.deadline) : "—"}</td><td>{STATUS_LABEL[p.status]}{p.archived && <span className={`ml-1 text-[11px] ${muted}`}>· Arsip</span>}</td></tr>)}</tbody></table>{!display.length && <p className={`p-6 text-center text-sm ${muted}`}>Belum ada project.</p>}</div></Card> :
-      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-3">{COLUMNS.map((c) => <section key={c} aria-label={STATUS_LABEL[c]} className="s3-nested min-w-0 space-y-3 p-3"><header className="flex items-center gap-2 px-1"><h3 className="text-[13px] font-semibold">{STATUS_LABEL[c]}</h3><span className={`ml-auto text-[12px] ${muted}`}>{display.filter((p) => p.status === c).length}</span></header>
+      <div className="grid min-w-0 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">{BOARD.map((c) => <section key={c} aria-label={STATUS_LABEL[c]} className="s3-nested min-w-0 space-y-3 p-3"><header className="flex items-center gap-2 px-1"><h3 className="text-[13px] font-semibold">{STATUS_LABEL[c]}</h3><span className={`ml-auto text-[12px] ${muted}`}>{display.filter((p) => p.status === c).length}</span></header>
         {display.filter((p) => p.status === c).map((p) => { const ts = tasks.filter((t) => t.project_id === p.id && !t.parent_id); return <Card key={p.id} className="space-y-3 rounded-[14px] p-3.5">
           <button type="button" className="s3-focus block w-full cursor-pointer text-left text-[14px] font-semibold" onClick={() => setDetail(p.id)}>{p.title || "Tanpa judul"}</button>
           <Bar value={p.progress} />
@@ -244,7 +247,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {/* Dua status utama di atas, sama dengan Status Naskah / Status Konten */}
         <div className="mt-5 grid grid-cols-2 gap-x-6 text-[14px]">
           <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CircleDot className="size-4" aria-hidden />Status</p><div className="mt-1 min-h-8">{editProps
-            ? <NotionSelect label="Status project" value={p.status} options={COLUMNS.map((c) => ({ value: c, label: STATUS_LABEL[c], tone: STATUS_TONE[c] }))} onChange={(v) => { if (v && v !== p.status) void patchProject(p, { status: v as ProjectStatus }, "Status project tersimpan."); }} />
+            ? <NotionSelect label="Status project" value={p.status} options={BOARD.map((c) => ({ value: c, label: STATUS_LABEL[c], tone: STATUS_TONE[c] }))} onChange={(v) => { if (v && v !== p.status) void patchProject(p, { status: v as ProjectStatus }, "Status project tersimpan."); }} />
             : <span className="inline-block px-1.5 py-1"><NTag tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</NTag></span>}</div></div>
           <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CalendarDays className="size-4" aria-hidden />Deadline</p><div className="mt-1 min-h-8">{editProps
             ? <NotionDate label="Deadline project" value={p.deadline ?? ""} onChange={(v) => { const d = v ? v.slice(0, 10) : null; if (d !== p.deadline) void patchProject(p, { deadline: d }, "Deadline tersimpan."); }} />
