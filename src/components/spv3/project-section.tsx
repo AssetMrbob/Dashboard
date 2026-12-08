@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Archive, ArchiveRestore, FolderKanban, LayoutGrid, List, Plus, Trash2, Users } from "lucide-react";
+import { Archive, ArchiveRestore, LayoutGrid, List, Plus, SlidersHorizontal, Trash2, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { Card } from "@/components/ui/card";
@@ -42,6 +42,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const [deadline, setDeadline] = useState<DeadlineFilter>("semua");
   const [range, setRange] = useState({ from: "", to: "" });
   const [sort, setSort] = useState<ProjectSort>("deadline");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [form, setForm] = useState({ title: "", owner: me.id, status: "belum_mulai" as ProjectStatus, deadline: "", extra: [] as string[] });
@@ -169,19 +170,27 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
     </div>;
   };
 
-  return <section id="project" aria-label="Project" className="mt-8 space-y-4 scroll-mt-20">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="flex items-center gap-2 text-[18px] font-bold"><FolderKanban className="size-5 text-[var(--s3-action-text)]" />Project</h2><p className={`mt-1 text-[12px] ${muted}`}>Semua project aktif tim, termasuk kolaborasi lintas divisi. Tidak dibatasi minggu.</p></div>
-      <div className="flex flex-wrap items-center gap-2">{doneUnarchived.length > 0 && writable && <Button variant="secondary" size="sm" disabled={saving} onClick={archiveDone}><Archive className="size-4" />Arsipkan selesai ({doneUnarchived.length})</Button>}{owners.length > 0 && writable && <Button size="sm" onClick={() => openNew()}><Plus className="size-4" />Project baru</Button>}</div>
+  const pill = (active: boolean) => `inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? "bg-[var(--s3-card)] text-[var(--s3-text)] shadow-sm ring-1 ring-[var(--s3-border)]" : "text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)]"}`;
+  const filtered = member !== "all" || deadline !== "semua" || sort !== "deadline";
+  return <section id="project" aria-label="Project" className="space-y-3 scroll-mt-20">
+    {/* Satu bar ala To-do: tampilan + tim di kiri, filter + Baru di kanan */}
+    <div className="flex flex-wrap items-center gap-2 min-h-10">
+      <div className="flex items-center gap-1">{([{ id: "board", label: "Board", icon: LayoutGrid }, { id: "table", label: "Tabel", icon: List }, { id: "archive", label: `Arsip (${archived.length})`, icon: Archive }] as const).map((t) => <button key={t.id} type="button" aria-pressed={view === t.id} className={pill(view === t.id)} onClick={() => setView(t.id)}><t.icon className="size-4" aria-hidden />{t.label}</button>)}</div>
+      {me.role === "super_admin" && teams.length > 1 && <><span className="mx-1 h-5 w-px bg-[var(--s3-border)]" aria-hidden /><div className="flex items-center gap-1">{[{ id: "all", name: "Semua tim" }, ...teams].map((t) => <button key={t.id} type="button" aria-pressed={team === t.id} className={pill(team === t.id)} onClick={() => { setTeam(t.id); setMember("all"); }}>{t.name}</button>)}</div></>}
+      <div className="ml-auto flex items-center gap-1.5">
+        <span role="status" className={`mr-1 text-[12px] ${muted}`}>{display.length} project{message ? ` · ${message}` : ""}</span>
+        <button type="button" aria-label="Filter & urutan" title="Filter & urutan" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} className={`relative size-8 grid place-items-center rounded-md transition-colors cursor-pointer hover:bg-[var(--s3-nested)] ${filtersOpen || filtered ? "text-[var(--s3-action-text)]" : "text-[var(--s3-muted)] hover:text-[var(--s3-text)]"}`}><SlidersHorizontal className="size-4" />{filtered && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-[var(--s3-action)]" aria-hidden />}</button>
+        {doneUnarchived.length > 0 && writable && <Button variant="ghost" size="sm" disabled={saving} onClick={archiveDone} title="Arsipkan semua project selesai"><Archive className="size-4" />Arsipkan selesai ({doneUnarchived.length})</Button>}
+        {owners.length > 0 && writable && <button type="button" onClick={() => openNew()} className="ml-1 inline-flex items-center gap-1 h-8 pl-2.5 pr-3 rounded-lg bg-[var(--s3-action)] hover:bg-[var(--s3-action-hover)] text-[var(--s3-on-action)] text-sm font-bold transition-colors cursor-pointer"><Plus className="size-4" strokeWidth={2.5} aria-hidden />Baru</button>}
+      </div>
     </div>
-    <div className="flex flex-wrap items-center gap-2">
-      {me.role === "super_admin" && teams.length > 1 && <div className="s3-nested flex flex-wrap gap-1 p-1">{[{ id: "all", name: "Semua tim" }, ...teams].map((t) => <Button key={t.id} size="sm" variant={team === t.id ? "secondary" : "ghost"} className={team === t.id ? "bg-[var(--s3-card)] shadow-sm" : ""} onClick={() => { setTeam(t.id); setMember("all"); }}>{t.name}</Button>)}</div>}
+    {filtersOpen && <div className="flex flex-wrap items-center gap-2">
       {members.length > 1 && <Select value={member} onValueChange={setMember}><SelectTrigger aria-label="Filter anggota project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Semua anggota</SelectItem>{members.filter((m) => team === "all" || m.team_id === team).map((p) => <SelectItem key={p.id} value={p.id}>{p.nickname}</SelectItem>)}</SelectContent></Select>}
       <Select value={deadline} onValueChange={(v) => setDeadline(v as DeadlineFilter)}><SelectTrigger aria-label="Filter deadline"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(DEADLINE_FILTER_LABEL) as DeadlineFilter[]).map((k) => <SelectItem key={k} value={k}>{DEADLINE_FILTER_LABEL[k]}</SelectItem>)}</SelectContent></Select>
       {deadline === "rentang" && <><DateField ariaLabel="Deadline dari" placeholder="Dari" value={range.from} onChange={(v) => setRange((r) => ({ ...r, from: v }))} className="w-40" /><DateField ariaLabel="Deadline sampai" placeholder="Sampai" value={range.to} onChange={(v) => setRange((r) => ({ ...r, to: v }))} className="w-40" /></>}
       <Select value={sort} onValueChange={(v) => setSort(v as ProjectSort)}><SelectTrigger aria-label="Urutkan project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="deadline">Deadline terdekat</SelectItem><SelectItem value="manual">Urutan manual</SelectItem></SelectContent></Select>
-    </div>
-    <div className="flex flex-wrap items-center justify-between gap-3"><div className="s3-nested flex gap-1 p-1">{([{ id: "board", label: "Board", icon: LayoutGrid }, { id: "table", label: "Tabel", icon: List }, { id: "archive", label: `Arsip (${archived.length})`, icon: Archive }] as const).map((t) => <Button key={t.id} size="sm" variant={view === t.id ? "secondary" : "ghost"} className={view === t.id ? "bg-[var(--s3-card)] shadow-sm" : ""} onClick={() => setView(t.id)}><t.icon className="size-4" />{t.label}</Button>)}</div><span role="status" className={`text-[12px] ${muted}`}>{display.length} project{message ? ` · ${message}` : ""}</span></div>
+      {filtered && <Button variant="ghost" size="sm" onClick={() => { setMember("all"); setDeadline("semua"); setSort("deadline"); }}>Reset</Button>}
+    </div>}
     {view === "table" ? <Card className="min-w-0 overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-[13px]"><thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]"><tr>{["Project", "PIC", "Anggota", "Progress", "Deadline", "Status"].map((n) => <th key={n} className="px-3 py-3 text-left font-medium">{n}</th>)}</tr></thead><tbody>{display.map((p) => <tr key={p.id} className="border-t border-[var(--s3-border)]"><td className="p-3"><Button variant="link" className="h-auto whitespace-normal px-0 text-left" onClick={() => setDetail(p.id)}>{p.title || "Tanpa judul"}</Button></td><td>{nick(p.user_id)}</td><td>{rosterOf(p.id).length}{lintas(p.id) ? " · lintas divisi" : ""}</td><td className="min-w-[105px] pr-3"><Bar value={p.progress} /></td><td>{p.deadline ? formatDate(p.deadline) : "—"}</td><td>{STATUS_LABEL[p.status]}{p.archived && <span className={`ml-1 text-[11px] ${muted}`}>· Arsip</span>}</td></tr>)}</tbody></table>{!display.length && <p className={`p-6 text-center text-sm ${muted}`}>Belum ada project.</p>}</div></Card> :
       <div className="grid min-w-0 items-start gap-3 lg:grid-cols-3">{COLUMNS.map((c) => <section key={c} aria-label={STATUS_LABEL[c]} className="s3-nested min-w-0 space-y-3 p-3"><header className="flex items-center gap-2 px-1"><h3 className="text-[13px] font-semibold">{STATUS_LABEL[c]}</h3><span className={`ml-auto text-[12px] ${muted}`}>{display.filter((p) => p.status === c).length}</span></header>
         {display.filter((p) => p.status === c).map((p) => { const ts = tasks.filter((t) => t.project_id === p.id && !t.parent_id); return <Card key={p.id} className="space-y-3 rounded-[14px] p-3.5">
@@ -191,7 +200,6 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-3"><div className="flex min-w-0 items-center gap-1.5"><Avatar name={nick(p.user_id)} src={null} size={23} /><span className="truncate text-[12px]">{nick(p.user_id)}</span></div><span className={`text-[12px] ${muted}`}>{p.deadline ? formatDate(p.deadline) : "—"}</span>{dueNote(p)}</div>
           {canArchive(p) && writable && p.archived && <Button variant="secondary" size="sm" disabled={saving} onClick={() => archiveOne(p, false)}><ArchiveRestore className="size-4" />Keluarkan dari arsip</Button>}
         </Card>; })}
-        {owners.length > 0 && writable && view === "board" && <Button variant="ghost" className="w-full justify-start text-[var(--s3-muted)]" size="sm" onClick={() => openNew(c)}><Plus className="size-4" />Project baru</Button>}
         {!display.some((p) => p.status === c) && <p className={`p-3 text-center text-xs ${muted}`}>Kosong</p>}
       </section>)}</div>}
 
