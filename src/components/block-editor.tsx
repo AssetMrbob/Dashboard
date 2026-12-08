@@ -9,6 +9,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import { id } from "@/lib/blocknote-id";
 import { uploadKonten } from "@/lib/upload";
 import { resolveStorageUrl } from "@/lib/storage-url";
+import { pesanError } from "@/lib/errors";
 
 const URL_RE = /(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
 type Inline = { type?: string; text?: string; styles?: Record<string, unknown>; href?: string; content?: unknown };
@@ -59,12 +60,40 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   }, [useSpvTheme]);
   // URL yang tertulis sebagai teks biasa (mis. hasil impor Notion) dijadikan link agar bisa diklik & dipratinjau. Teksnya tidak berubah.
   const linked = useMemo(() => initial?.length ? linkifyBlocks(initial) : initial, [initial]);
+  const [uploadMsg, setUploadMsg] = useState("");
+  const allowRef = useRef(allowUpload);
+  useEffect(() => { allowRef.current = allowUpload; }, [allowUpload]);
+  const upload = useCallback(async (file: File) => {
+    if (!allowRef.current) { setUploadMsg("Tempel/unggah gambar tidak tersedia di halaman ini."); throw new Error("upload-disabled"); }
+    setUploadMsg("Mengunggah gambar…");
+    try { const ref = await uploadKonten(file, userId); setUploadMsg(""); return ref; }
+    catch (err) { setUploadMsg(pesanError(err, "upload")); throw err; }
+  }, [userId]);
   const editor = useCreateBlockNote({
     dictionary: id,
     initialContent: linked?.length ? (linked as PartialBlock[]) : undefined,
     // Simpan referensi stabil storage://konten/...; ubah ke signed URL saat ditampilkan.
-    uploadFile: (file: File) => allowUpload ? uploadKonten(file, userId) : Promise.reject(new Error("Unggah tidak tersedia di pratinjau.")),
+    uploadFile: upload,
     resolveFileUrl: (url: string) => resolveStorageUrl(url).catch(() => ""),
+    // Bawaan BlockNote mendahulukan HTML/teks di atas file, jadi gambar yang disalin dari browser, Finder,
+    // WhatsApp, dsb. hanya menempelkan teks/nama file. Di sini gambar di clipboard selalu didahulukan.
+    pasteHandler: ({ event, editor: ed, defaultPasteHandler }) => {
+      const files = Array.from(event.clipboardData?.items ?? []).filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter((f): f is File => !!f);
+      if (!files.length) return defaultPasteHandler();
+      void (async () => {
+        let anchor = ed.getTextCursorPosition().block;
+        for (const file of files) {
+          const block = { type: "image", props: { name: file.name || "gambar" } } as PartialBlock;
+          const id = Array.isArray(anchor.content) && anchor.content.length === 0 && anchor.type === "paragraph" ? ed.updateBlock(anchor, block).id : ed.insertBlocks([block], anchor, "after")[0].id;
+          const url = await upload(file).catch(() => undefined);
+          const now = ed.getBlock(id);
+          if (!now) continue;
+          if (url) ed.updateBlock(id, { props: { url } } as PartialBlock); else ed.removeBlocks([id]);
+          anchor = ed.getBlock(id) ?? anchor;
+        }
+      })();
+      return true;
+    },
   });
   useEffect(() => { onReady?.(editor.document as unknown[]); }, [editor, onReady]);
 
@@ -144,6 +173,7 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
       />
       {onComment && <FormattingToolbarController formattingToolbar={commentToolbar} />}
     </BlockNoteView>
+    {uploadMsg && <p role="status" aria-live="polite" className="mt-1 px-[54px] text-[12px] text-[var(--s3-muted)]">{uploadMsg} {uploadMsg !== "Mengunggah gambar…" && <button type="button" className="underline" onClick={() => setUploadMsg("")}>Tutup</button>}</p>}
     </div>
   );
 }
