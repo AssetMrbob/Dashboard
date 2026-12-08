@@ -147,27 +147,36 @@ function createMainWindow(showNow) {
   if (showNow) mainWin.once("ready-to-show", () => showMain());
 }
 
-/** Jendela utama selalu memenuhi layar kerja (di bawah menu bar / di atas taskbar), supaya wallpaper tidak
- *  terlihat di sekeliling jendela saat dibuka dari kartu notifikasi atau ikon tray. Layar penuh asli dibiarkan. */
+/** Jendela utama memenuhi layar kerja tempat pengguna sedang bekerja (layar yang ada kursornya), supaya
+ *  wallpaper tidak terlihat. Hanya ukuran yang diatur, bukan mode maximize/zoom, jadi tombol kecilkan,
+ *  tutup, dan geser tetap normal. Layar penuh asli dibiarkan. */
 function fillScreen() {
   if (!mainWin || mainWin.isDestroyed() || mainWin.isFullScreen()) return;
-  const area = screen.getDisplayMatching(mainWin.getBounds()).workArea;
-  mainWin.setBounds(area);
-  if (!mainWin.isMaximized()) mainWin.maximize();
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  if (IS_MAC) mainWin.setBounds(area);
+  else { mainWin.setBounds(area); if (!mainWin.isMaximized()) mainWin.maximize(); }
 }
 
-function showMain(url) {
-  if (!mainWin) return;
-  if (IS_MAC) void app.dock?.show();
-  if (mainWin.isMinimized()) mainWin.restore();
-  fillScreen();
-  mainWin.show();
-  // Dibuka dari kartu notifikasi (jendela panel yang tidak bisa fokus): di Mac aplikasi belum aktif,
-  // jadi jendela tampil di belakang/kosong dan wallpaper terlihat. Paksa aplikasi aktif & jendela di depan.
-  if (IS_MAC) app.focus({ steal: true });
-  mainWin.moveTop();
-  mainWin.focus();
+let showing = false;
+async function showMain(url) {
+  if (!mainWin || mainWin.isDestroyed()) return;
   if (url && isOwnUrl(url) && mainWin.webContents.getURL() !== url) void mainWin.loadURL(url);
+  if (showing) return;
+  showing = true;
+  try {
+    // Ikon Dock harus kembali dulu (aplikasi jadi "regular") sebelum jendela tampil; kalau tidak, macOS
+    // menganggapnya aplikasi tanpa Dock: jendela tidak bisa dikecilkan dan tidak aktif dengan benar.
+    if (IS_MAC && app.dock && !app.dock.isVisible()) await app.dock.show();
+    if (mainWin.isMinimized()) mainWin.restore();
+    fillScreen();
+    // Tampil di Space/desktop yang sedang dipakai, bukan melompat ke Space tempat jendela terakhir dibuka.
+    if (IS_MAC) mainWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    mainWin.show();
+    if (IS_MAC) app.focus({ steal: true });
+    mainWin.moveTop();
+    mainWin.focus();
+    if (IS_MAC) setTimeout(() => { if (!mainWin.isDestroyed()) mainWin.setVisibleOnAllWorkspaces(false, { skipTransformProcessType: true }); }, 250);
+  } finally { showing = false; }
 }
 
 /* ---------------- Notifikasi di atas layar (kartu kaca) ---------------- */
