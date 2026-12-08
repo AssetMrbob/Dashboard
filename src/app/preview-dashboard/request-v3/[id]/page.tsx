@@ -9,7 +9,7 @@ import type { ContentItem, Person } from "@/lib/content";
 import { ScriptDocumentPreview } from "../../scripts-v3/[id]/preview";
 import { NaskahQcPanel } from "../../scripts-v3/[id]/qc-panel";
 import type { AdScript } from "../../scripts-v3/ads/workspace";
-import { requestDocSeed } from "../request-doc-button";
+import { requestDocSeed } from "@/lib/request-doc";
 import "@/components/spv3/theme.css";
 
 export const metadata = { title: "Request", robots: { index: false, follow: false } };

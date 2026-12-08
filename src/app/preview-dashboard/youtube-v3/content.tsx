@@ -1,10 +1,11 @@
 import { getMe } from "@/lib/auth";
 import { todayWib, formatDate } from "@/lib/date";
-import { angka } from "@/components/performa/chart";
 import { muatYoutube, type YoutubeData } from "@/lib/integrasi/sumber";
 import { rentangHari, ytRingkas } from "@/lib/integrasi/ads-api";
 import { SumberBelumSiap, WaktuAmbil, PilihHari } from "@/components/integrasi/status-sumber";
 
+// Komponen server: jangan impor fungsi dari file "use client" (memanggilnya di server membuat halaman error).
+const angka = (n: number, d = 0) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);
 const persen = (n: number | null) => (n === null ? "–" : `${angka(n, 1)}%`);
 const jam = (menit: number) => (menit >= 600 ? `${angka(menit / 60)} jam` : `${angka(menit)} mnt`);
 
