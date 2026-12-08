@@ -17,12 +17,12 @@ Tidak ada merge, deploy, atau migrasi produksi. Semua menunggu persetujuan Owner
 | W3 | To-do hari ini dikelompokkan per anggota, yang belum mengisi di atas | Selesai |
 | W4 | Kalender disiplin: foto + nama utuh, pakai periode asli (bukan data contoh November) | Selesai |
 | W5 | Benchmark & timeline diganti ringkasan sosmed (IG+TikTok) dan iklan | Selesai |
-| W6 | Project: tombol Hapus + tampilan peek ala Notion dengan dokumen bebas | Belum |
-| W7 | Form request & tracking cukup dengan email | DB selesai, UI belum |
-| W8 | Booking publik: hapus + pulihkan di dashboard tim | DB selesai, UI belum |
-| W9 | Bagikan naskah (lihat / edit) | DB selesai, UI belum |
-| W10 | Notifikasi anggota/PIC project dengan deadline | Selesai (DB) |
-| D | Desktop v1.2.0 | Belum |
+| W6 | Project: tombol Hapus + tampilan peek ala Notion dengan dokumen bebas | Selesai (gambar acuan 5-6 tidak tersedia; mengikuti desain project yang ada) |
+| W7 | Form request & tracking cukup dengan email | Selesai |
+| W8 | Booking publik: hapus + pulihkan di dashboard tim | Selesai |
+| W9 | Bagikan naskah (lihat / edit) | Selesai |
+| W10 | Notifikasi anggota/PIC project dengan deadline | Selesai (tautan membuka project langsung) |
+| D | Desktop v1.2.0: logo, pengaturan dikunci, klik notifikasi di Mac | Kode selesai; installer belum di-build (lihat bawah) |
 
 ## Migrasi baru (belum di produksi)
 
@@ -42,8 +42,8 @@ Rollback: `supabase/rollback/2026120812*.rollback.sql` (diuji: rollback lalu pas
 - `npm run test:rls` (Postgres lokal sementara, bukan produksi): 428 uji lulus, 44 di antaranya uji recovery.
   Uji menemukan 2 bug logika NULL di fungsi baru (pemulihan booking, cabut tautan); sudah diperbaiki.
 - Uji RLS lama di main sempat gagal karena stub `supabase_realtime` belum ada; stub ditambahkan.
-- typecheck, vitest (58 file, 528 uji), next build: lulus.
-- lint: 1 error lama di `use-autosave.ts` diperbaiki; 1 error lama di `booking-week-calendar.tsx` tersisa (dikerjakan di W8).
+- Akhir: typecheck lulus, lint 0 error (2 error lama ikut diperbaiki), vitest 59 file / 530 uji lulus, next build lulus,
+  uji RLS 428 lulus. Tampilan dicek dengan screenshot (kalender, modal To-do, ringkasan, peek project, form email).
 
 ## Keputusan yang diambil
 
@@ -52,6 +52,14 @@ Rollback: `supabase/rollback/2026120812*.rollback.sql` (diuji: rollback lalu pas
 - Hapus booking publik (keputusan Owner: siapa pun di halaman publik). Hapus = dibatalkan + riwayat, bukan hapus permanen.
 - Tautan edit naskah hanya bisa mengubah isi naskah, tidak judul/status/PIC/tim.
 - Ringkasan iklan hanya untuk SPV dan tim Marketing (sama dengan halaman Creative Iklan).
+
+## Belum bisa diverifikasi di sini
+
+- Desktop: installer tidak bisa di-build di sesi ini (unduhan Electron diblokir) dan efeknya belum dicoba di Mac/Windows asli.
+  Build di Mac: `cd desktop && npm ci && npx electron-builder --mac zip --arm64 --x64`; Windows lihat desktop/README.md.
+- Perbaikan "menu bar Mac" dari sesi lama tidak terbaca rinciannya di transkrip; yang dikerjakan: klik notifikasi membawa jendela ke depan.
+- Ringkasan iklan butuh variabel API Google/TikTok Ads di Vercel (sama dengan halaman Creative Iklan).
+- Uji dengan akun asli (Supabase non-produksi/branch) setelah migrasi dipasang.
 
 ## Push manual (akses GitHub dari sesi ini diblokir)
 
