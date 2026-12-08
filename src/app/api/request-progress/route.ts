@@ -3,7 +3,7 @@ import nodemailer from "nodemailer";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { originDitolak } from "@/lib/origin";
-import { REQUEST_STATUS_LABEL, REVIEW_STATUS_LABEL, type RequestStatus, type ReviewStatus } from "@/lib/requests";
+import { REQUEST_STAGE_LABEL, REQUEST_STATUS_LABEL, REVIEW_STATUS_LABEL, requestStage, stageNeedsPic, type RequestStatus, type ReviewStatus } from "@/lib/requests";
 
 /**
  * Simpan perubahan request (jadwal, status, crosscheck) lalu kirim email progres ke pemohon
@@ -14,6 +14,7 @@ const SENDER = "timkontenmrbob@gmail.com";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("status"), id: z.uuid(), status: z.enum(["dijadwalkan", "dikerjakan", "revisi", "selesai"]), expected: z.iso.datetime({ offset: true }).optional() }),
   z.object({ action: z.literal("plan"), id: z.uuid(), date: z.iso.date(), pic: z.uuid(), expected: z.iso.datetime({ offset: true }).optional() }),
+  z.object({ action: z.literal("stage"), id: z.uuid(), stage: z.enum(["waiting", "progress", "revision", "dealdone", "canceled"]), pic: z.uuid().optional(), date: z.iso.date().optional(), note: z.string().max(2000).default(""), expected: z.iso.datetime({ offset: true }).optional() }),
   z.object({ action: z.literal("review"), id: z.uuid(), review: z.enum(["disetujui", "perlu_info", "ditolak"]), note: z.string().max(2000).default(""), expected: z.iso.datetime({ offset: true }).optional() }),
 ]);
 
@@ -73,14 +74,51 @@ export async function POST(request: NextRequest) {
   if (!userData.user) return NextResponse.json({ error: "Masuk dahulu." }, { status: 401 });
   const { data: allowed, error: permissionError } = await db.rpc("can_manage_marketing_requests");
   if (permissionError || !allowed) return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
-  const { data: before, error: readError } = await db.from("marketing_requests").select("id,title,requester_name,requester_email,status,review_status,updated_at").eq("id", v.id).single();
+  const { data: before, error: readError } = await db.from("marketing_requests").select("id,title,requester_name,requester_email,status,review_status,pic_id,scheduled_date,updated_at").eq("id", v.id).single();
   if (readError || !before) return NextResponse.json({ error: "Request tidak ditemukan." }, { status: 404 });
   if (v.expected && Date.parse(before.updated_at) !== Date.parse(v.expected)) return NextResponse.json({ error: "Request berubah. Muat ulang data." }, { status: 409 });
 
   const link = `${request.nextUrl.origin}/tracking-request?r=${before.id}`;
   let subject = "", line = "", note = "", badge = "";
   let tone: Isi["tone"] = "info";
-  if (v.action === "plan") {
+  if (v.action === "stage") {
+    const from = requestStage(before);
+    const replan = !!v.pic && !!v.date && (v.pic !== before.pic_id || v.date !== before.scheduled_date);
+    if (from === v.stage && !replan) return NextResponse.json({ ok: true, emailSent: false, unchanged: true });
+    const target: Record<string, RequestStatus> = { progress: "dikerjakan", revision: "revisi", dealdone: "selesai" };
+    if (v.stage === "waiting") {
+      const { data, error } = await db.from("marketing_requests").update({ status: "antrian", review_status: "menunggu" }).eq("id", before.id).eq("updated_at", before.updated_at).select("id").single();
+      if (error || !data) return NextResponse.json({ error: "Gagal memindahkan request. Muat ulang data." }, { status: 409 });
+      return NextResponse.json({ ok: true, emailSent: false });
+    }
+    if (v.stage === "canceled") {
+      const { data, error } = await db.from("marketing_requests").update({ review_status: "ditolak", review_note: v.note, reviewed_by: userData.user.id, reviewed_at: new Date().toISOString() }).eq("id", before.id).eq("updated_at", before.updated_at).select("id").single();
+      if (error || !data) return NextResponse.json({ error: "Gagal membatalkan request. Muat ulang data." }, { status: 409 });
+      subject = `Request dibatalkan: ${before.title}`; badge = "Canceled"; tone = "bad"; note = v.note;
+      line = "Mohon maaf, request kamu dibatalkan dan tidak dilanjutkan.";
+    } else {
+      // On Progress / Revision / Dealdone wajib punya PIC + tanggal pengerjaan.
+      const needPlan = from === "waiting" || from === "canceled" || !before.pic_id || !before.scheduled_date || replan;
+      if (stageNeedsPic(v.stage) && needPlan && (!v.pic || !v.date)) return NextResponse.json({ error: "Pilih PIC dan tanggal pengerjaan." }, { status: 400 });
+      if (before.review_status !== "disetujui") {
+        const { error } = await db.from("marketing_requests").update({ review_status: "disetujui", reviewed_by: userData.user.id, reviewed_at: new Date().toISOString() }).eq("id", before.id).eq("updated_at", before.updated_at);
+        if (error) return NextResponse.json({ error: "Gagal memindahkan request. Muat ulang data." }, { status: 409 });
+      }
+      if (needPlan) {
+        const { error } = await db.rpc("plan_marketing_request", { p_request: before.id, p_date: v.date!, p_pic: v.pic! });
+        if (error) return NextResponse.json({ error: "PIC atau tanggal tidak valid." }, { status: 400 });
+      }
+      const { error } = await db.from("marketing_requests").update({ status: target[v.stage] }).eq("id", before.id);
+      if (error) return NextResponse.json({ error: "Status gagal disimpan. Muat ulang data." }, { status: 409 });
+      if (from === v.stage) return NextResponse.json({ ok: true, emailSent: false });
+      badge = REQUEST_STAGE_LABEL[v.stage];
+      tone = v.stage === "dealdone" ? "ok" : v.stage === "revision" ? "warn" : "info";
+      subject = `Update request: ${badge}`;
+      line = v.stage === "progress" ? `Request kamu sedang dikerjakan tim${v.date ? `, dijadwalkan ${new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" }).format(new Date((v.date ?? "") + "T00:00:00+07:00"))}` : ""}.`
+        : v.stage === "revision" ? "Request kamu sedang dalam tahap revisi."
+        : "Request kamu sudah selesai dikerjakan (Dealdone).";
+    }
+  } else if (v.action === "plan") {
     if (before.status !== "antrian" && before.status !== "dijadwalkan") return NextResponse.json({ error: "Request tidak dapat dijadwalkan." }, { status: 409 });
     const { error } = await db.rpc("plan_marketing_request", { p_request: before.id, p_date: v.date, p_pic: v.pic });
     if (error) return NextResponse.json({ error: "Penjadwalan gagal." }, { status: 400 });

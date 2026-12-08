@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, ExternalLink, LogOut, Plus } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, LogOut, Plus, X } from "lucide-react";
 import { PemohonEmailGate } from "@/components/pemohon-email-gate";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/date";
-import { REVIEW_STATUS_LABEL, type RequestStatus, type ReviewStatus } from "@/lib/requests";
+import { REQUEST_STAGES, REQUEST_STAGE_LABEL, requestStage, type RequestStage, type RequestStatus, type ReviewStatus } from "@/lib/requests";
 import "@/components/spv3/theme.css";
 import "../login/login.css";
 
@@ -23,36 +23,35 @@ export interface MyRequest {
   created_at: string; updated_at: string; completed_at: string | null;
 }
 
-const STEPS: { id: RequestStatus; label: string }[] = [
-  { id: "antrian", label: "Antre" },
-  { id: "dijadwalkan", label: "Dijadwalkan" },
-  { id: "dikerjakan", label: "Dikerjakan" },
-  { id: "revisi", label: "Revisi" },
-  { id: "selesai", label: "Selesai" },
-];
+/** Milestone sama dengan board tim: Waiting List → On Progress → Revision → Dealdone; Canceled menggantikan sisa langkah. */
+const STEPS = REQUEST_STAGES.filter((s) => s.id !== "canceled");
 const muted = "text-[var(--s3-muted)]";
 const isClosed = (r: MyRequest) => r.status === "selesai" || r.review_status === "ditolak";
 
 /** Milestone: titik tersambung garis. Selesai = terisi + centang, sekarang = cincin bercahaya, berikutnya = kosong. */
 export function Milestone({ status, rejected, size = "sm" }: { status: RequestStatus; rejected?: boolean; size?: "sm" | "lg" }) {
-  if (rejected) return <p className="text-[12px] font-semibold text-[var(--s3-bad)]">Ditolak · lihat catatan crosscheck</p>;
-  const at = STEPS.findIndex((s) => s.id === status);
+  const stage = requestStage({ status, review_status: rejected ? "ditolak" : "disetujui" });
+  const steps: { id: RequestStage; label: string }[] = stage === "canceled" ? [STEPS[0], { id: "canceled", label: REQUEST_STAGE_LABEL.canceled }] : STEPS;
+  const at = steps.findIndex((s) => s.id === stage);
+  const final = stage === "dealdone";
   const dot = size === "lg" ? "size-7" : "size-5";
   return (
-    <ol aria-label={`Status: ${STEPS[at]?.label ?? status}`} className="m-0 flex list-none items-start p-0">
-      {STEPS.map((s, i) => {
-        const done = i < at || status === "selesai";
-        const now = i === at && status !== "selesai";
+    <ol aria-label={`Status: ${REQUEST_STAGE_LABEL[stage]}`} className="m-0 flex list-none items-start p-0">
+      {steps.map((s, i) => {
+        const bad = s.id === "canceled";
+        const done = !bad && (i < at || final);
+        const now = i === at && !final;
+        const tone = bad ? "var(--s3-bad)" : "var(--s3-action)";
         return (
           <li key={s.id} className="relative flex min-w-0 flex-1 flex-col items-center gap-1.5">
-            {i > 0 && <span aria-hidden className={`absolute right-1/2 h-0.5 w-full ${size === "lg" ? "top-3.5" : "top-2.5"} ${i <= at ? "bg-[var(--s3-action)]" : "bg-[var(--s3-border)]"}`} />}
-            <span aria-hidden className={`relative z-[1] grid ${dot} place-items-center rounded-full border-2 ${
-              done ? "border-[var(--s3-action)] bg-[var(--s3-action)] text-[var(--s3-on-action)]"
-              : now ? "border-[var(--s3-action)] bg-[var(--s3-card)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--s3-action)_22%,transparent)]"
-              : "border-[var(--s3-border)] bg-[var(--s3-card)]"}`}>
-              {done ? <Check className={size === "lg" ? "size-4" : "size-3"} strokeWidth={3} /> : now ? <span className={`${size === "lg" ? "size-2.5" : "size-2"} rounded-full bg-[var(--s3-action)]`} /> : null}
+            {i > 0 && <span aria-hidden className={`absolute right-1/2 h-0.5 w-full ${size === "lg" ? "top-3.5" : "top-2.5"}`} style={{ background: i <= at ? tone : "var(--s3-border)" }} />}
+            <span aria-hidden className={`relative z-[1] grid ${dot} place-items-center rounded-full border-2`}
+              style={done ? { borderColor: tone, background: tone, color: "var(--s3-on-action)" }
+                : now ? { borderColor: tone, background: "var(--s3-card)", boxShadow: `0 0 0 4px color-mix(in srgb, ${tone} 22%, transparent)` }
+                : { borderColor: "var(--s3-border)", background: "var(--s3-card)" }}>
+              {done ? <Check className={size === "lg" ? "size-4" : "size-3"} strokeWidth={3} /> : now ? (bad ? <X className={size === "lg" ? "size-4" : "size-3"} strokeWidth={3} style={{ color: tone }} /> : <span className={`${size === "lg" ? "size-2.5" : "size-2"} rounded-full`} style={{ background: tone }} />) : null}
             </span>
-            <span className={`max-w-full truncate text-center ${size === "lg" ? "text-[12px]" : "text-[11px]"} leading-tight ${now ? "font-bold text-[var(--s3-text)]" : done ? "text-[var(--s3-text)]" : muted}`}>{s.label}</span>
+            <span className={`max-w-full truncate text-center ${size === "lg" ? "text-[12px]" : "text-[11px]"} leading-tight ${now ? "font-bold" : done ? "" : muted}`} style={now && bad ? { color: tone } : undefined}>{s.label}</span>
           </li>
         );
       })}
@@ -94,10 +93,10 @@ function Detail({ r }: { r: MyRequest }) {
         <Field label="Jadwal" value={r.scheduled_date ? formatDate(r.scheduled_date) : "Belum"} />
         <Field label="PIC" value={r.pic_name ?? "Belum ada"} />
       </div>
-      {(r.review_note || r.review_status !== "disetujui") && (
-        <div className={`rounded-[14px] border px-3 py-2 text-[13px] ${r.review_status === "ditolak" ? "border-[color-mix(in_srgb,var(--s3-bad)_35%,transparent)] bg-[var(--s3-bad-soft)]" : r.review_status === "perlu_info" ? "border-[color-mix(in_srgb,var(--s3-warn)_35%,transparent)] bg-[var(--s3-warn-soft)]" : "border-[var(--s3-border)]"}`}>
-          <strong>Crosscheck: {REVIEW_STATUS_LABEL[r.review_status]}</strong>
-          {r.review_note && <p className="mt-0.5 whitespace-pre-wrap">{r.review_note}</p>}
+      {r.review_note && (
+        <div className={`rounded-[14px] border px-3 py-2 text-[13px] ${r.review_status === "ditolak" ? "border-[color-mix(in_srgb,var(--s3-bad)_35%,transparent)] bg-[var(--s3-bad-soft)]" : "border-[var(--s3-border)] bg-[var(--s3-nested)]"}`}>
+          <strong>Catatan tim</strong>
+          <p className="mt-0.5 whitespace-pre-wrap">{r.review_note}</p>
         </div>
       )}
       <div className="space-y-1">

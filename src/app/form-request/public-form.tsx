@@ -54,7 +54,7 @@ export function PublicRequestForm({ email = "" }: { email?: string }) {
     finally { setBusy(false); }
   }
 
-  if (sent) return <div className="card p-8 sm:p-12 text-center"><CheckCircle2 className="size-12 text-hijau mx-auto" /><h2 className="text-xl font-black mt-4">Request terkirim</h2><p className="text-sm text-muted mt-2">Tim Marketing akan melakukan crosscheck. Simpan link tracking untuk melihat progres dan jadwalnya.</p><div className="flex justify-center gap-3 mt-6"><Link className="btn-primary" href={`/tracking-request?r=${trackingId}`}>Buka tracking</Link><button className="btn-outline" onClick={() => { setSent(false); setData((x) => ({ ...x, title: "", brief: "", requested_deadline: "", reference_url: "", reference_file_url: "" })); }}>Buat request lain</button></div></div>;
+  if (sent) return <div className="card p-8 sm:p-12 text-center"><CheckCircle2 className="size-12 text-hijau mx-auto" /><h2 className="text-xl font-black mt-4">Request terkirim</h2><p className="text-sm text-muted mt-2">Request masuk Waiting List tim Marketing. Simpan link tracking untuk melihat progres dan jadwalnya.</p><div className="flex justify-center gap-3 mt-6"><Link className="btn-primary" href={`/tracking-request?r=${trackingId}`}>Buka tracking</Link><button className="btn-outline" onClick={() => { setSent(false); setData((x) => ({ ...x, title: "", brief: "", requested_deadline: "", reference_url: "", reference_file_url: "" })); }}>Buat request lain</button></div></div>;
 
   return <form onSubmit={submit} noValidate className="card p-5 sm:p-8 space-y-7">
     <section className="space-y-4"><div><h2 className="font-black text-lg">1. Kontak pemohon</h2><p className="text-xs text-muted">Agar tim bisa menghubungi kamu jika brief perlu dilengkapi.</p></div>
@@ -75,7 +75,7 @@ export function PublicRequestForm({ email = "" }: { email?: string }) {
     <label className="absolute -left-[9999px]" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={data.website} onChange={(e) => set("website", e.target.value)} /></label>
     {error && <div role="alert" className="rounded-lg bg-merah-soft p-3 text-sm text-merah">{error}</div>}
     <button className="btn-primary w-full justify-center py-3" disabled={busy}>{busy ? "Mengirim…" : "Kirim request"}</button>
-    <p className="text-xs text-muted text-center">Setelah dikirim, request masuk antrean crosscheck Marketing.</p>
+    <p className="text-xs text-muted text-center">Setelah dikirim, request masuk Waiting List tim Marketing.</p>
   </form>;
 }
 

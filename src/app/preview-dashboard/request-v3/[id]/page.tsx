@@ -4,7 +4,7 @@ import { getMe } from "@/lib/auth";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { formatDate } from "@/lib/date";
 import { loadNaskahQc, loadNaskahQcItem } from "@/lib/naskah-qc";
-import { REQUEST_STATUS_LABEL, REVIEW_STATUS_LABEL, type MarketingRequest } from "@/lib/requests";
+import { REQUEST_STAGE_LABEL, requestStage, type MarketingRequest } from "@/lib/requests";
 import type { ContentItem, Person } from "@/lib/content";
 import { ScriptDocumentPreview } from "../../scripts-v3/[id]/preview";
 import { NaskahQcPanel } from "../../scripts-v3/[id]/qc-panel";
@@ -71,8 +71,7 @@ export default async function RequestDocPage({ params, searchParams }: { params:
     ["Deadline", req.requested_deadline ? formatDate(req.requested_deadline) : "Tanpa deadline"],
     ["Jadwal", req.scheduled_date ? formatDate(req.scheduled_date) : "—"],
     ["PIC", picName ?? "Belum ada PIC"],
-    ["Status", REQUEST_STATUS_LABEL[req.status] ?? req.status],
-    ["Crosscheck", REVIEW_STATUS_LABEL[req.review_status] ?? req.review_status],
+    ["Status", REQUEST_STAGE_LABEL[requestStage(req)]],
     ["Jumlah", req.quantity || "—"],
     ["Tujuan", req.purpose || "—"],
   ];
@@ -82,7 +81,7 @@ export default async function RequestDocPage({ params, searchParams }: { params:
     <div className="mt-5 text-[14px]">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 text-[14px] font-semibold text-[var(--s3-muted)]">Data request</h2>
-        <Link href={kelolaHref} className="s3-focus rounded-lg border border-[var(--s3-border)] px-2.5 py-1 text-[12px] font-semibold text-[var(--s3-action-text)] hover:bg-[var(--s3-soft)]">Crosscheck, PIC & jadwal</Link>
+        <Link href={kelolaHref} className="s3-focus rounded-lg border border-[var(--s3-border)] px-2.5 py-1 text-[12px] font-semibold text-[var(--s3-action-text)] hover:bg-[var(--s3-soft)]">Ubah status, PIC & jadwal</Link>
       </div>
       <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
         {rows.map(([label, value]) => (

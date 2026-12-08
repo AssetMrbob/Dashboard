@@ -64,3 +64,26 @@ export const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {
   perlu_info: "Perlu informasi",
   ditolak: "Ditolak",
 };
+
+/**
+ * Satu alur status request (board & tracking publik): Waiting List → On Progress → Revision → Dealdone, atau Canceled.
+ * Diturunkan dari kolom database `status` + `review_status` (crosscheck lama dan "dijadwalkan" masuk Waiting List).
+ */
+export type RequestStage = "waiting" | "progress" | "revision" | "dealdone" | "canceled";
+export const REQUEST_STAGES: { id: RequestStage; label: string }[] = [
+  { id: "waiting", label: "Waiting List" },
+  { id: "progress", label: "On Progress" },
+  { id: "revision", label: "Revision" },
+  { id: "dealdone", label: "Dealdone" },
+  { id: "canceled", label: "Canceled" },
+];
+export const REQUEST_STAGE_LABEL: Record<RequestStage, string> = Object.fromEntries(REQUEST_STAGES.map((s) => [s.id, s.label])) as Record<RequestStage, string>;
+export function requestStage(r: { status: RequestStatus | string; review_status: ReviewStatus | string }): RequestStage {
+  if (r.review_status === "ditolak") return "canceled";
+  if (r.status === "dikerjakan") return "progress";
+  if (r.status === "revisi") return "revision";
+  if (r.status === "selesai") return "dealdone";
+  return "waiting";
+}
+/** Stage yang butuh PIC dan tanggal pengerjaan. */
+export const stageNeedsPic = (s: RequestStage) => s === "progress" || s === "revision" || s === "dealdone";
