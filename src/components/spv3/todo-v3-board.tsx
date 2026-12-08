@@ -27,7 +27,6 @@ import {
   Clock,
   Layers,
   Gauge,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Sparkles,
@@ -51,7 +50,7 @@ import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
-import { addDays, diffDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
+import { addDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
 import { CustomDropdown } from "@/components/custom-dropdown";
 import { TodoCalendarArchive } from "@/components/todo-calendar-archive";
@@ -102,16 +101,6 @@ const sortTodos = (a: Todo, b: Todo) =>
   Number(a.done) - Number(b.done) ||
   (a.start_time ?? "99").localeCompare(b.start_time ?? "99") ||
   a.sort_order - b.sort_order;
-
-const deadlineTone = (t: Todo, today: string) => {
-  if (t.done || !t.deadline) return "";
-  const d = diffDays(today, t.deadline);
-  return d < 0
-    ? "text-[var(--s3-bad)] font-semibold"
-    : d <= 1
-    ? "text-[var(--s3-warn)] font-semibold"
-    : "";
-};
 
 /** Sel tabel ala Notion: polos, garis biru saat sel aktif. */
 const cellTd =
@@ -494,7 +483,6 @@ export function TodoV3Board({
     kategori: (t) => t.category,
     output: (t) => t.output_type,
     progress: (t) => t.progress,
-    deadline: (t) => t.deadline,
   });
   const kata = q.trim().toLowerCase();
   const sorted = kata
@@ -845,8 +833,8 @@ export function TodoV3Board({
 
         {/* Desktop: tabel ala Notion (≥ md) */}
         <div className="hidden md:block">
-          <div className="overflow-x-auto">
-            <table className="s3-notion-table w-full text-sm min-w-[820px] border-collapse">
+          <div>
+            <table className="s3-notion-table w-full text-sm border-collapse">
               <thead>
                 <tr className="group text-[13px] text-[var(--s3-muted)] [&>th:not(:first-child)]:border-b [&>th]:border-[var(--s3-border)] [&>th+th+th]:border-l">
                   <th className="w-8 p-0">
@@ -864,8 +852,7 @@ export function TodoV3Board({
                   <SortTh quiet className="w-24 px-2 py-2 text-left font-medium" label={<><Clock className="size-4" aria-hidden />Jam</>} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
                   <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={<><Tag className="size-4" aria-hidden />Kategori</>} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
                   <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={<><Layers className="size-4" aria-hidden />Jenis Output</>} k="output" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-32 px-2 py-2 text-left font-medium" label={<><Gauge className="size-4" aria-hidden />Progress</>} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-36 px-2 py-2 text-left font-medium" label={<><CalendarDays className="size-4" aria-hidden />Deadline</>} k="deadline" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-28 px-2 py-2 text-left font-medium" label={<><Gauge className="size-4" aria-hidden />Progress</>} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
                 </tr>
               </thead>
               <tbody className="[&>tr>td:not(:first-child)]:border-b [&>tr>td+td+td]:border-l [&>tr>td]:border-[var(--s3-border)]">
@@ -899,7 +886,7 @@ export function TodoV3Board({
                         className={cn(cellInput, "font-semibold placeholder:font-normal placeholder:text-[var(--s3-muted)]/70", adding && "opacity-60")}
                       />
                     </td>
-                    <td /><td /><td /><td /><td />
+                    <td /><td /><td /><td />
                   </tr>
                 )}
 
@@ -907,7 +894,7 @@ export function TodoV3Board({
                 {canEdit && !draftOpen && sorted.length > 0 && (
                   <tr className="[&>td]:!border-b-0">
                     <td />
-                    <td colSpan={7} className="!border-l-0 p-0">
+                    <td colSpan={6} className="!border-l-0 p-0">
                       <button
                         type="button"
                         onClick={startDraft}
@@ -923,7 +910,7 @@ export function TodoV3Board({
                 {sorted.length === 0 && !draftOpen && (
                   <tr className="[&>td]:!border-b-0">
                     <td />
-                    <td colSpan={7} className="!border-l-0 py-6 text-center">
+                    <td colSpan={6} className="!border-l-0 py-6 text-center">
                       {canEdit && !kata ? (
                         <button
                           type="button"
@@ -980,6 +967,35 @@ type RowProps = {
   anySelected: boolean;
   onSelect: () => void;
 };
+
+/** Sel Progress: angka biasa (0–100), diketik langsung. "40" atau "40%". */
+function ProgressCell({ t, canEdit, onPatch, onNotice, className }: Pick<RowProps, "t" | "canEdit" | "onPatch" | "onNotice"> & { className?: string }) {
+  const shown = `${t.progress}%`;
+  const [v, setV] = useSynced(shown);
+  const commit = () => {
+    const m = v.trim().match(/^(\d{1,3})\s*%?$/);
+    const n = m ? Number(m[1]) : NaN;
+    if (!(n >= 0 && n <= 100)) { setV(shown); onNotice("Progress diisi angka 0 sampai 100."); return; }
+    if (n !== t.progress) onPatch({ progress: n });
+    setV(`${n}%`);
+  };
+  return (
+    <input
+      disabled={!canEdit}
+      value={v}
+      inputMode="numeric"
+      aria-label={`Progress: ${t.title}`}
+      onFocus={(e) => { setV(String(t.progress)); requestAnimationFrame(() => e.target.select()); }}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") { setV(String(t.progress)); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
+      }}
+      className={cn(cellInput, "s3-tnum", className)}
+    />
+  );
+}
 
 /** Sel Jam: diketik langsung seperti "10.00", "10", "1030". */
 function JamCell({ t, canEdit, onPatch, onNotice }: Pick<RowProps, "t" | "canEdit" | "onPatch" | "onNotice">) {
@@ -1040,9 +1056,7 @@ function DesktopRow({
   onSelect,
 }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
-  const [progress, setProgress] = useSynced(t.progress);
   const detailId = useId();
-  const commitProgress = () => progress !== t.progress && onPatch({ progress });
 
   return (
     <Fragment>
@@ -1180,41 +1194,8 @@ function DesktopRow({
         </td>
 
         {/* Progress */}
-        <td className={cn(cellTd, "px-2")}>
-          <div className="group/p relative flex items-center gap-2 h-9">
-            <div className="flex-1 h-1.5 rounded-full bg-[var(--s3-nested)] overflow-hidden">
-              <div
-                className={cn(
-                  "h-full rounded-full",
-                  t.done ? "bg-[var(--s3-ok)]" : "bg-[var(--s3-action)]"
-                )}
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            <span className="text-xs s3-tnum w-8 text-right text-[var(--s3-muted)]">
-              {progress}%
-            </span>
-            {canEdit && (
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={10}
-                value={progress}
-                aria-label={`Progress: ${t.title}`}
-                onChange={(e) => setProgress(Number(e.target.value))}
-                onPointerUp={commitProgress}
-                onKeyUp={commitProgress}
-                onBlur={commitProgress}
-                className="progress-range absolute inset-y-0 left-0 right-10 opacity-0 group-hover/p:opacity-100 focus:opacity-100 focus-visible:opacity-100 cursor-pointer"
-              />
-            )}
-          </div>
-        </td>
-
-        {/* Deadline */}
         <td className={cellTd}>
-          <DateField disabled={!canEdit} value={t.deadline ?? ""} ariaLabel={`Deadline: ${t.title}`} onChange={(v) => onPatch({ deadline: v || null })} className={cn("min-w-[140px]", deadlineTone(t, today))} />
+          <ProgressCell t={t} canEdit={canEdit} onPatch={onPatch} onNotice={onNotice} />
         </td>
       </tr>
 
@@ -1223,7 +1204,7 @@ function DesktopRow({
         <tr id={detailId}>
           <td />
           <td />
-          <td colSpan={6} className="!border-l-0 px-2 pb-4 pt-2 bg-[var(--s3-nested)]/40">
+          <td colSpan={5} className="!border-l-0 px-2 pb-4 pt-2 bg-[var(--s3-nested)]/40">
             <div className="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
               <textarea
                 className="w-full px-3 py-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-brand)] resize-none"
@@ -1290,11 +1271,10 @@ function MobileCard({
   outputTypes,
   categories,
   onAddCategory,
+  onNotice,
 }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
-  const [progress, setProgress] = useSynced(t.progress);
   const id = useId();
-  const commitProgress = () => progress !== t.progress && onPatch({ progress });
 
   return (
     <li className={cn("s3-surface overflow-hidden", open && "border-[var(--s3-action)]/40")}>
@@ -1332,12 +1312,6 @@ function MobileCard({
               <Gauge className="size-3" />
               {t.progress}%
             </span>
-            {t.deadline && (
-              <span className={cn("inline-flex items-center gap-1", deadlineTone(t, today))}>
-                <CalendarDays className="size-3" />
-                {formatDate(t.deadline)}
-              </span>
-            )}
             <StatusChips t={t} />
           </span>
         </button>
@@ -1376,9 +1350,9 @@ function MobileCard({
               </div>
               <div>
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
-                  Deadline
+                  Progress
                 </label>
-                <DateField disabled={!canEdit} value={t.deadline ?? ""} ariaLabel="Deadline" onChange={(v) => onPatch({ deadline: v || null })} className={cn("w-full", deadlineTone(t, today))} />
+                <ProgressCell t={t} canEdit={canEdit} onPatch={onPatch} onNotice={onNotice} className="h-10 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3" />
               </div>
               <div>
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
@@ -1413,24 +1387,6 @@ function MobileCard({
                   clearLabel="Bukan output"
                 />
               </div>
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
-                Progress{" "}
-                <span className="s3-tnum text-[var(--s3-text)]">{progress}%</span>
-              </label>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={10}
-                value={progress}
-                disabled={!canEdit}
-                onChange={(e) => setProgress(Number(e.target.value))}
-                onPointerUp={commitProgress}
-                onBlur={commitProgress}
-                className="w-full h-11 cursor-pointer accent-[var(--s3-action)]"
-              />
             </div>
             <div>
               <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
