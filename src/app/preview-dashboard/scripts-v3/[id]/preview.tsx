@@ -1,4 +1,5 @@
 "use client";
+import { ShareScriptButton } from "@/components/spv3/share-script";
 
 import { NotionDate, NotionLinkField, NotionSelect } from "@/components/spv3/notion-fields";
 import { LinkPreviewLayer } from "@/components/spv3/link-preview";
@@ -402,6 +403,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     <div className={`${qcPanel ? "min-w-0 flex-1 " : ""}script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
       <article ref={documentRef} data-link-preview className={`script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 px-5 py-10 sm:px-8 lg:py-14 ${comments.length || composerOpen ? "2xl:col-start-2" : ""}`}>
         <div className="mx-auto w-full max-w-[740px]">
+        {operational&&!fixture&&<div className="mb-4 flex justify-end"><ShareScriptButton kind={isAd?"ad":"content"} id={item.id} canShare={writable}/></div>}
         <textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
           className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
         {qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} hideAction={!!qcPanel&&qc.status!=="acc"} />}
