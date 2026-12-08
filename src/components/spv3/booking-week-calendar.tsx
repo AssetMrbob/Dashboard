@@ -187,7 +187,7 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
         <div className="grid select-none pb-3" style={{ minWidth: Math.max(920, 64 + layout.dayLanes.reduce((a, n) => a + n * 128, 0)), gridTemplateColumns: `64px ${layout.dayLanes.map((n) => `minmax(${n * 128}px, ${n}fr)`).join(" ")}` }}>
           <div className="sticky top-0 z-[2] border-b border-[var(--s3-border)] bg-[var(--s3-card)]" />
           {days.map((d, i) => (
-            <div key={d} className={`border-b border-l border-[var(--s3-border)] px-2 py-2 text-center ${d === today ? "bg-[var(--s3-soft)]" : ""}`}>
+            <div key={d} className={`border-b border-l border-[var(--s3-border)] px-2 py-2 text-center`}>
               <span className="block text-[11px] font-semibold uppercase text-[var(--s3-muted)]">{DAY_NAMES[i]}</span>
               <span className={`s3-tnum mx-auto mt-0.5 grid size-7 place-items-center rounded-full text-[15px] font-bold ${d === today ? "bg-[var(--s3-action)] text-[var(--s3-on-action)]" : ""}`}>{Number(d.slice(8))}</span>
             </div>
@@ -206,7 +206,7 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
           {days.map((d) => {
             const dayItems = items.filter((b) => localDate(b.starts_at) === d && b.status !== "cancelled");
             return (
-              <div key={d} className={`relative border-l border-[var(--s3-border)] ${d === today ? "bg-[color-mix(in_srgb,var(--s3-soft)_45%,transparent)]" : ""}`}>
+              <div key={d} className="relative border-l border-[var(--s3-border)]">
                 {SLOTS.map((m, si) => {
                   const sel = drag && drag.date === d && m >= Math.min(drag.from, drag.to) && m <= Math.max(drag.from, drag.to);
                   return (
