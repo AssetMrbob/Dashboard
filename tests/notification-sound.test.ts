@@ -51,3 +51,16 @@ describe("suara notifikasi", () => {
     expect(normalizePrefs({ volume: 9, tone: "keras", enabled: "ya" })).toEqual({ ...DEFAULT_PREFS, volume: 1 });
   });
 });
+
+describe("pengingat KPI & leader", () => {
+  it("pengingat KPI selalu penting", async () => {
+    const { isImportant } = await import("@/lib/notification-sound");
+    expect(isImportant({ kind: "kpi_urgent", link: "/target-kpi" })).toBe(true);
+    expect(isImportant({ kind: "kpi_tutor_talent", link: null })).toBe(true);
+    expect(isImportant({ kind: "leader_todo_belum", link: "/absen" })).toBe(true);
+  });
+  it("tautan /absen menuju halaman Absen", async () => {
+    const { notificationV3Href } = await import("@/lib/notifications-v3");
+    expect(notificationV3Href("/absen", "leader", "light")).toBe("/preview-dashboard/absen-v3");
+  });
+});

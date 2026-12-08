@@ -26,6 +26,7 @@ export function notificationV3Href(link:string|null,role:Role,theme:"light"|"dar
   else if(/^\/naskah\/ads\/[0-9a-f-]{36}$/i.test(p))dest="scripts-v3/ads/"+p.split("/").at(-1);
   else if(/^\/naskah\/[0-9a-f-]{36}$/i.test(p))dest="scripts-v3/"+p.split("/").at(-1);
   else if(p==="/naskah"||p.startsWith("/naskah/"))dest="scripts-v3";
+  else if(p==="/absen")dest="absen-v3";
   else if(p==="/target-mingguan"||p.startsWith("/target-mingguan/"))dest="weekly-target-v3";
   else if(p==="/target-kpi"||p==="/validasi"){dest=role==="member"?"kpi-v3":"kpi-management-v3";if(p==="/target-kpi"&&role!=="member")q.set("tab","target");}
   else if(p==="/booking"){dest="booking-v3";const id=u.searchParams.get("b"),month=u.searchParams.get("m");if(id&&/^[0-9a-f-]{36}$/i.test(id))q.set("b",id);if(month&&/^\d{4}-(0[1-9]|1[0-2])$/.test(month))q.set("m",month);}

@@ -252,3 +252,48 @@ export function NotificationPrompt() {
     portalTarget(),
   );
 }
+
+/**
+ * Pengingat KPI urgent (tiap 4 Senin): pop-up di tengah, wajib diklik, hanya pada hari notifikasi dibuat.
+ * Klik menandai notifikasi terbaca lalu membuka halaman KPI.
+ */
+export function KpiUrgentPrompt({ role, theme }: { role: Role; theme: "light" | "dark" }) {
+  const router = useRouter();
+  const [item, setItem] = useState<{ id: string; title: string; body: string; link: string | null } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const db = createClient();
+    const load = async () => {
+      const auth = await db.auth.getUser();
+      if (!alive || !auth.data.user) return;
+      const start = new Date(`${today()}T00:00:00+07:00`).toISOString();
+      const res = await db.from("notifications").select("id,title,body,link").eq("user_id", auth.data.user.id)
+        .eq("kind", "kpi_urgent").is("read_at", null).gte("created_at", start).order("created_at", { ascending: false }).limit(1);
+      if (alive && !res.error) setItem(res.data?.[0] ?? null);
+    };
+    void load();
+    window.addEventListener(CHANGED, load);
+    return () => { alive = false; window.removeEventListener(CHANGED, load); };
+  }, []);
+  if (!item || typeof document === "undefined") return null;
+  const go = async () => {
+    const it = item;
+    setItem(null);
+    await createClient().from("notifications").update({ read_at: new Date().toISOString() }).eq("id", it.id);
+    window.dispatchEvent(new Event(CHANGED));
+    const href = notificationV3Href(it.link, role, theme);
+    if (href) router.push(href);
+  };
+  return createPortal(
+    <div className="fixed inset-0 z-[95] grid place-items-center bg-black/60 p-4">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="kpi-urgent-title" aria-describedby="kpi-urgent-desc" className="w-full max-w-[380px] rounded-2xl border border-[var(--s3-bad)] bg-[var(--s3-card)] p-6 text-center text-[var(--s3-text)] shadow-2xl">
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-[color-mix(in_srgb,var(--s3-bad)_14%,transparent)] text-[var(--s3-bad)]"><Bell className="size-7" aria-hidden /></span>
+        <p className="mt-3 text-[12px] font-bold uppercase tracking-wide text-[var(--s3-bad)]">Urgent · hari ini</p>
+        <h2 id="kpi-urgent-title" className="mt-1 text-[18px] font-bold">{item.title}</h2>
+        <p id="kpi-urgent-desc" className="mt-1.5 text-[13px] leading-5 text-[var(--s3-muted)]">{item.body}</p>
+        <button type="button" autoFocus onClick={() => void go()} className="s3-focus mt-5 h-11 w-full rounded-xl bg-[var(--s3-action)] text-[14px] font-semibold text-[var(--s3-on-action)]">Isi KPI sekarang</button>
+      </div>
+    </div>,
+    portalTarget(),
+  );
+}

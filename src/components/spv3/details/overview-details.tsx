@@ -205,46 +205,54 @@ export function DisciplineDetail() {
   const t = spv?.trend ?? trend();
   const statsList = spv?.stats ?? STATS;
   const rawReports = spv?.rawReports ?? REPORTS;
+  const today = spv?.today ?? TODAY;
 
-  const trendData = t.map((d) => ({ day: d.day, pct: d.expected > 0 ? Math.round((d.onTime / d.expected) * 100) : 0 }));
-  const cmp = [...statsList].sort((a, b) => b.discipline - a.discipline).map((s) => ({ name: s.profile.nickname.replace("Anggota ", ""), pct: s.discipline, id: s.profile.id }));
+  // Hanya hari yang sudah berjalan; hari depan bukan 0%. Anggota tanpa hari wajib lapor belum punya nilai.
+  const trendData = t.filter((d) => d.day <= today && d.expected > 0).map((d) => ({ day: d.day, pct: Math.round((d.onTime / d.expected) * 100) }));
+  const rated = statsList.filter((s) => s.expected > 0);
+  const hasData = rated.length > 0;
+  const pct = (v: number) => (hasData ? `${v}%` : "–");
+  const cmp = [...rated].sort((a, b) => b.discipline - a.discipline).map((s) => ({ name: s.profile.nickname.replace("Anggota ", ""), pct: s.discipline, id: s.profile.id }));
   const issues = rawReports.filter((r) => !r.on_time).map((r) => ({ user: r.user_id, date: r.date, kind: "Terlambat", time: hhmm(r.submitted_at), late: minutesLate(r.submitted_at) }))
     .concat(statsList.flatMap((s) => Object.entries(s.days).filter(([, v]) => v === "kosong" || v === "hari-ini").map(([d, v]) => ({ user: s.profile.id, date: d, kind: v === "hari-ini" ? "Belum lapor" : "Kosong", time: "–", late: 0 }))))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
   return (
     <Stack>
       <StatGrid items={[
-        { label: "Rata-rata tim", value: `${summary.discipline}%`, sub: "Laporan tepat waktu ÷ hari wajib lapor" },
-        ...teamSummaries.map((x) => ({ label: `Tim ${x.team.name}`, value: `${x.discipline}%` })),
-        { label: "Terlambat periode ini", value: rawReports.filter((r) => !r.on_time).length, tone: "warn" as const },
+        { label: "Rata-rata tim", value: pct(summary.discipline), sub: hasData ? undefined : "Dihitung mulai besok" },
+        ...teamSummaries.map((x) => ({ label: `Tim ${x.team.name}`, value: pct(x.discipline) })),
+        { label: "Terlambat", value: rawReports.filter((r) => !r.on_time).length, tone: "warn" as const },
         { label: "Hari kosong", value: issues.filter((i) => i.kind === "Kosong").length, tone: "bad" as const },
       ]} />
-      <TwoCol>
-        <Section title="Tren laporan tepat waktu per hari">
-          <SmoothAreaChart ariaLabel="Persen laporan tepat waktu per hari" data={trendData} xKey="day" yKey="pct" label="Tepat waktu" yMax={100}
-            xFormatter={(v) => dayLabel(String(v), { day: "numeric" })} tooltipLabel={(v) => dayLabel(String(v))} valueFormatter={(v) => `${v}%`}
-            onPointClick={(row) => open({ kind: "day", date: String(row.day) })} />
-        </Section>
-        <Section title="Perbandingan anggota">
-          <SimpleBarChart ariaLabel="Disiplin laporan per anggota" data={cmp} xKey="name" horizontal yMax={100} height={280}
-            bars={[{ key: "pct", label: "Disiplin", color: "var(--s3-brand)" }]} valueFormatter={(v) => `${v}%`}
-            xFormatter={(v) => `Anggota ${v}`} tooltipLabel={(v) => `Anggota ${v}`} onBarClick={(row) => open({ kind: "member", id: String(row.id), tab: "laporan" })} />
-        </Section>
-      </TwoCol>
-      <Section title="Laporan terlambat dan kosong">
-        <Table>
-          <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Anggota</TableHead><TableHead>Status</TableHead><TableHead>Jam kirim</TableHead><TableHead>Keterlambatan</TableHead><TableHead /></TableRow></TableHeader>
-          <TableBody>{issues.map((i) => (
-            <TableRow key={i.user + i.date}>
-              <TableCell className="whitespace-nowrap">{dayLabel(i.date)}</TableCell>
-              <TableCell><MemberLink id={i.user} /></TableCell>
-              <TableCell><Pill tone={i.kind === "Terlambat" ? "warn" : "bad"}>{i.kind}</Pill></TableCell>
-              <TableCell className="s3-tnum">{i.time}</TableCell>
-              <TableCell className="s3-tnum">{i.late ? `${i.late} menit` : "-"}</TableCell>
-              <TableCell><Button size="sm" variant="ghost" onClick={() => open({ kind: "report", userId: i.user, date: i.date })}>Lihat</Button></TableCell>
-            </TableRow>
-          ))}</TableBody>
-        </Table>
+      {hasData ? (
+        <TwoCol>
+          <Section title="Tepat waktu per hari">
+            <SmoothAreaChart ariaLabel="Persen laporan tepat waktu per hari" data={trendData} xKey="day" yKey="pct" label="Tepat waktu" yMax={100}
+              xFormatter={(v) => dayLabel(String(v), { day: "numeric" })} tooltipLabel={(v) => dayLabel(String(v))} valueFormatter={(v) => `${v}%`}
+              onPointClick={(row) => open({ kind: "day", date: String(row.day) })} />
+          </Section>
+          <Section title="Per anggota">
+            <SimpleBarChart ariaLabel="Disiplin laporan per anggota" data={cmp} xKey="name" horizontal yMax={100} height={Math.max(160, cmp.length * 30)}
+              bars={[{ key: "pct", label: "Disiplin", color: "var(--s3-brand)" }]} valueFormatter={(v) => `${v}%`}
+              onBarClick={(row) => open({ kind: "member", id: String(row.id), tab: "laporan" })} />
+          </Section>
+        </TwoCol>
+      ) : <EmptyState title="Periode baru dimulai hari ini" body="Grafik muncul setelah hari kerja pertama selesai." />}
+      <Section title="Terlambat & belum lapor">
+        {issues.length ? (
+          <Table>
+            <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Anggota</TableHead><TableHead>Status</TableHead><TableHead>Jam kirim</TableHead><TableHead /></TableRow></TableHeader>
+            <TableBody>{issues.map((i) => (
+              <TableRow key={i.user + i.date}>
+                <TableCell className="whitespace-nowrap">{dayLabel(i.date)}</TableCell>
+                <TableCell><MemberLink id={i.user} /></TableCell>
+                <TableCell><Pill tone={i.kind === "Terlambat" ? "warn" : "bad"}>{i.kind}{i.late ? ` · ${i.late} mnt` : ""}</Pill></TableCell>
+                <TableCell className="s3-tnum">{i.time}</TableCell>
+                <TableCell className="text-right"><Button size="sm" variant="ghost" onClick={() => open({ kind: "report", userId: i.user, date: i.date })}>Lihat</Button></TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table>
+        ) : <EmptyState title="Semua laporan tepat waktu" />}
       </Section>
       <FixtureNote />
     </Stack>

@@ -46,6 +46,7 @@ export function normalizePrefs(raw: unknown): SoundPrefs {
 
 /** Notifikasi penting: QC, ACC to-do, pengingat laporan, request. Booking/konten/KPI/lainnya tidak. */
 export function isImportant(n: { kind: string; link: string | null }): boolean {
+  if (n.kind.startsWith("kpi_")) return true; // pengingat KPI terjadwal selalu penting
   const c = notificationCategory(n);
   return c === "QC" || c === "To-do" || c === "Laporan" || c === "Request";
 }

@@ -12,7 +12,7 @@ import type { Notification,Role } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
-import { NotificationWatcher, NotificationPrompt, NotificationSoundSettings, useSoundPrefs } from "./notification-sound";
+import { NotificationWatcher, NotificationPrompt, KpiUrgentPrompt, NotificationSoundSettings, useSoundPrefs } from "./notification-sound";
 import { Settings2, Volume2, VolumeX } from "lucide-react";
 import { Popover,PopoverTrigger,PopoverContent } from "@/components/ui/popover";
 const CATEGORIES:NotificationCategory[]=["QC","To-do","Laporan","Request","Konten","Booking","KPI","Lainnya"];
@@ -154,7 +154,7 @@ function Empty({loading,error}:{loading:boolean;error:string}){
 export function V3NotificationBell({role,theme}:{role:Role;theme:"light"|"dark"}){
   const n=useNotifications(20);const [open,setOpen]=useState(false);const [showSettings,setShowSettings]=useState(false);
   const [sound]=useSoundPrefs();
-  return <><NotificationWatcher role={role} theme={theme}/><NotificationPrompt/><Popover open={open} onOpenChange={v=>{setOpen(v);if(v)void n.refresh();}}>
+  return <><NotificationWatcher role={role} theme={theme}/><NotificationPrompt/><KpiUrgentPrompt role={role} theme={theme}/><Popover open={open} onOpenChange={v=>{setOpen(v);if(v)void n.refresh();}}>
     <PopoverTrigger asChild><button className="s3-focus relative grid size-10 place-items-center rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)]" aria-label={n.unread===null?"Notifikasi":`Notifikasi, ${n.unread} belum dibaca`}><Bell className="size-5"/>{!!n.unread&&<span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--s3-bad)] px-1 text-center text-[10px] font-bold text-white">{n.unread>99?"99+":n.unread}</span>}</button></PopoverTrigger>
     <PopoverContent align="end" className="w-[min(390px,92vw)] rounded-2xl border-[var(--s3-border)] bg-[var(--s3-card)] p-0 text-[var(--s3-text)] shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--s3-border)] p-3">
