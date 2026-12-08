@@ -10,8 +10,8 @@ const field = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 tex
 const divisions = ["Academic", "Creative Dept.", "Curriculum Dept.", "Finance Dept.", "Front Office Dept.", "HRGA", "Mr.BOB Juniors", "Sales & Marketing Dept.", "Tutor Dept.", "Lainnya"];
 const types = ["Desain grafis", "Video", "Foto / dokumentasi", "Copywriting / naskah", "Campaign / event", "Lainnya"];
 
-export function PublicRequestForm() {
-  const [data, setData] = useState({ requester_name: "", requester_email: "", requester_phone: "", division: "", title: "", brief: "", request_type: "", priority: "normal", quantity: "", deliverable: "", purpose: "", reference_url: "", reference_file_url: "", requested_deadline: "", website: "" });
+export function PublicRequestForm({ email = "" }: { email?: string }) {
+  const [data, setData] = useState({ requester_name: "", requester_email: email, requester_phone: "", division: "", title: "", brief: "", request_type: "", priority: "normal", quantity: "", deliverable: "", purpose: "", reference_url: "", reference_file_url: "", requested_deadline: "", website: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -59,7 +59,7 @@ export function PublicRequestForm() {
   return <form onSubmit={submit} noValidate className="card p-5 sm:p-8 space-y-7">
     <section className="space-y-4"><div><h2 className="font-black text-lg">1. Kontak pemohon</h2><p className="text-xs text-muted">Agar tim bisa menghubungi kamu jika brief perlu dilengkapi.</p></div>
       <div className="grid sm:grid-cols-2 gap-4"><Field label="Nama lengkap" required><input className={field} required maxLength={120} value={data.requester_name} onChange={(e) => set("requester_name", e.target.value)} /></Field><Field label="Divisi / departemen" required><CustomDropdown ariaLabel="Divisi / departemen" value={data.division} onChange={(v) => set("division", (v ?? "").slice(0, 80))} options={divisions.map((d) => ({ value: d, label: d }))} allowCustom customLabelPrefix="Gunakan divisi" placeholder="Pilih atau ketik divisi" clearable={false} triggerClassName="!h-10 !rounded-xl !px-3.5" /></Field></div>
-      <div className="grid sm:grid-cols-2 gap-4"><Field label="Email" required><input type="email" className={field} required value={data.requester_email} onChange={(e) => set("requester_email", e.target.value)} /></Field><Field label="Nomor WhatsApp" required><input type="tel" className={field} required minLength={8} maxLength={30} value={data.requester_phone} onChange={(e) => set("requester_phone", e.target.value)} /></Field></div>
+      <div className="grid sm:grid-cols-2 gap-4"><Field label="Email" required><input type="email" className={field} required value={data.requester_email} readOnly={!!email} aria-readonly={!!email} onChange={(e) => set("requester_email", e.target.value)} /></Field><Field label="Nomor WhatsApp" required><input type="tel" className={field} required minLength={8} maxLength={30} value={data.requester_phone} onChange={(e) => set("requester_phone", e.target.value)} /></Field></div>
     </section>
     <section className="space-y-4 border-t border-line pt-6"><div><h2 className="font-black text-lg">2. Kebutuhan pekerjaan</h2><p className="text-xs text-muted">Semakin jelas output dan tujuannya, semakin mudah request dijadwalkan.</p></div>
       <Field label="Judul singkat" required><input className={field} required maxLength={200} placeholder="Contoh: Flyer kelas IELTS bulan Desember" value={data.title} onChange={(e) => set("title", e.target.value)} /></Field>

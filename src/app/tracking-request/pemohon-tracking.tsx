@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronRight, ExternalLink, Eye, EyeOff, LoaderCircle, LockKeyhole, LogOut, Mail, Plus } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { Check, ChevronRight, ExternalLink, LogOut, Plus } from "lucide-react";
+import { PemohonEmailGate } from "@/components/pemohon-email-gate";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/date";
@@ -161,79 +161,20 @@ export function MyRequestList({ email, requests, initialRequestId, onSignOut }: 
   );
 }
 
-/** Masuk pemohon. Gaya = halaman login dashboard utama (login.css). Email baru otomatis terdaftar. */
-function AuthCard({ onDone }: { onDone: () => void }) {
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy) return;
-    const form = new FormData(e.currentTarget);
-    const email = String(form.get("email") ?? "").trim();
-    const password = String(form.get("password") ?? "");
-    setBusy(true); setError("");
-    const db = createClient();
-    try {
-      const signIn = await db.auth.signInWithPassword({ email, password });
-      if (!signIn.error) { onDone(); return; }
-      // Belum punya akun → daftarkan otomatis dengan email + password ini.
-      if (password.length < 8) throw new Error("Email atau password salah. Akun baru butuh password minimal 8 karakter.");
-      const signUp = await db.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/tracking-request` } });
-      if (signUp.error) throw new Error(signUp.error.message.toLowerCase().includes("registered") ? "Password salah untuk email ini." : "Belum bisa masuk. Coba lagi.");
-      if (signUp.data.session) { onDone(); return; }
-      if (signUp.data.user && !signUp.data.user.identities?.length) throw new Error("Password salah untuk email ini.");
-      throw new Error("Akun dibuat. Buka email Anda dan klik link konfirmasi, lalu masuk lagi.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Terjadi kesalahan.");
-    } finally { setBusy(false); }
-  }
-  return (
-    <section className="login-panel" aria-labelledby="tracking-heading">
-      <div className="login-intro text-center">
-        <h1 id="tracking-heading">Masuk</h1>
-      </div>
-      <form onSubmit={submit} className="login-form" aria-busy={busy}>
-        <div>
-          <label className="login-label" htmlFor="email">Alamat email</label>
-          <div className="login-field-wrap">
-            <Mail className="login-field-icon" aria-hidden="true" />
-            <input id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required placeholder="nama@email.com" className="login-field" aria-invalid={!!error} aria-describedby={error ? "login-error" : undefined} />
-          </div>
-        </div>
-        <div>
-          <label className="login-label" htmlFor="password">Password</label>
-          <div className="login-field-wrap login-password">
-            <LockKeyhole className="login-field-icon" aria-hidden="true" />
-            <input id="password" name="password" type={show ? "text" : "password"} autoComplete="current-password" required placeholder="Masukkan password" className="login-field" aria-invalid={!!error} aria-describedby={error ? "login-error" : undefined} />
-            <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Sembunyikan password" : "Lihat password"} aria-pressed={show} className="login-password-toggle">
-              {show ? <EyeOff className="size-[18px]" aria-hidden="true" /> : <Eye className="size-[18px]" aria-hidden="true" />}
-            </button>
-          </div>
-        </div>
-        {error && <p id="login-error" role="alert" className="login-error">{error}</p>}
-        <button type="submit" disabled={busy} className="login-submit">
-          {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
-          {busy ? "Memproses…" : "Masuk"}
-          {!busy && <ArrowRight className="size-4" aria-hidden="true" />}
-        </button>
-      </form>
-    </section>
-  );
-}
-
 /** Halaman /tracking-request: login sekali (sesi tersimpan di perangkat), lalu lihat request milik sendiri. */
 export function PemohonTracking({ initialRequestId }: { initialRequestId: string | null }) {
   // Tema mengikuti perangkat (keputusan Owner 7 Des 2026).
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [state, setState] = useState<{ kind: "loading" } | { kind: "auth" } | { kind: "error"; text: string } | { kind: "ready"; email: string; rows: MyRequest[] }>({ kind: "loading" });
+  // Permintaan 8 Des: cukup email (tersimpan di perangkat), tanpa password.
   const load = useCallback(async () => {
-    const db = createClient();
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) { setState({ kind: "auth" }); return; }
-    const { data, error } = await db.rpc("my_marketing_requests");
-    if (error) { setState({ kind: "error", text: "Request belum bisa dimuat. Coba lagi sebentar lagi." }); return; }
-    setState({ kind: "ready", email: user.email ?? "", rows: (data ?? []) as MyRequest[] });
+    try {
+      const res = await fetch("/api/pemohon", { cache: "no-store" });
+      if (res.status === 401) { setState({ kind: "auth" }); return; }
+      const out = await res.json();
+      if (!res.ok) { setState({ kind: "error", text: out.error || "Request belum bisa dimuat. Coba lagi sebentar lagi." }); return; }
+      setState({ kind: "ready", email: out.email ?? "", rows: (out.rows ?? []) as MyRequest[] });
+    } catch { setState({ kind: "error", text: "Koneksi terputus. Coba lagi." }); }
   }, []);
   useEffect(() => {
     try { if (window.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark"); } catch { /* abaikan */ }
@@ -241,10 +182,13 @@ export function PemohonTracking({ initialRequestId }: { initialRequestId: string
   }, [load]);
   // Isi dialog dirender di luar <main>; pasang tema di <html> agar ikut bertema.
   useEffect(() => { document.documentElement.dataset.spv3 = theme; return () => { delete document.documentElement.dataset.spv3; }; }, [theme]);
-  async function signOut() { await createClient().auth.signOut(); setState({ kind: "auth" }); }
+  async function signOut() {
+    await fetch("/api/pemohon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "keluar" }) }).catch(() => null);
+    setState({ kind: "auth" });
+  }
   if (state.kind === "auth") return (
     <main className="login-page">
-      <AuthCard onDone={load} />
+      <PemohonEmailGate onDone={() => { void load(); }} note="Pakai email yang kamu tulis saat mengirim request. Tidak perlu password." />
     </main>
   );
   return (

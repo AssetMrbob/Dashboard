@@ -6,7 +6,9 @@ export async function updateSession(request: NextRequest) {
   const isLogin = request.nextUrl.pathname.startsWith("/login");
   const isPreview = (request.nextUrl.pathname.startsWith("/preview-dashboard") && !request.nextUrl.pathname.startsWith("/preview-dashboard/spv-live")) ||
                     request.nextUrl.pathname.startsWith("/dev");
-  const isPublicRequest = request.nextUrl.pathname === "/form-request" || request.nextUrl.pathname === "/tracking-request" || request.nextUrl.pathname === "/api/public-request" || request.nextUrl.pathname === "/booking-publik" || request.nextUrl.pathname === "/api/public-booking";
+  const isPublicRequest = request.nextUrl.pathname === "/form-request" || request.nextUrl.pathname === "/tracking-request" || request.nextUrl.pathname === "/api/public-request" || request.nextUrl.pathname === "/booking-publik" || request.nextUrl.pathname === "/api/public-booking" ||
+    // Recovery 8 Des: masuk pemohon cukup email, dan tautan naskah bersama (tanpa login dashboard).
+    request.nextUrl.pathname === "/api/pemohon" || request.nextUrl.pathname === "/api/naskah-bersama" || request.nextUrl.pathname.startsWith("/naskah-bersama/");
 
   if (isPreview || isPublicRequest) {
     return NextResponse.next({ request });

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { clientIp, createLimiter } from "@/lib/rate-limit";
 import { originDitolak } from "@/lib/origin";
+import { PEMOHON_COOKIE, rapikanEmail } from "@/lib/pemohon";
 
 const limiter = createLimiter({ max: 12, windowMs: 15 * 60 * 1000 });
 const optionalUrl = z.union([z.literal(""), z.url().max(2000).refine((url) => /^https?:\/\//i.test(url))]);
@@ -36,6 +37,9 @@ export async function POST(request: NextRequest) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Lengkapi semua kolom wajib dengan format yang benar." }, { status: 400 });
   const { website: _, requested_deadline, ...fields } = parsed.data;
+  // Pemohon yang sudah masuk dengan email: email request selalu email itu (agar muncul di tracking-nya).
+  const masuk = rapikanEmail(request.cookies.get(PEMOHON_COOKIE)?.value);
+  if (masuk) fields.requester_email = masuk;
   void _;
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
