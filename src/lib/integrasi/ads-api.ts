@@ -296,3 +296,6 @@ export function namaRapi(nama: string): string {
 /** Target CTR tim Marketing (persen). */
 export const TARGET_CTR_IKLAN = 1;
 export const lolosCtr = (ctr: number | null) => ctr !== null && ctr > TARGET_CTR_IKLAN;
+
+/** Format angka Indonesia (1.234,5) yang aman dipakai di server maupun browser. */
+export const angkaId = (n: number, d = 0) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: d }).format(n);

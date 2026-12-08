@@ -121,3 +121,11 @@ describe("namaRapi & lolosCtr", () => {
     expect(lolosCtr(null)).toBe(false);
   });
 });
+
+import { angkaId } from "@/lib/integrasi/ads-api";
+describe("angkaId", () => {
+  it("format Indonesia", () => {
+    expect(angkaId(145000)).toBe("145.000");
+    expect(angkaId(12.345, 1)).toBe("12,3");
+  });
+});
