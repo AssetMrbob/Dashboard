@@ -159,14 +159,15 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
       if(!await askConfirm("Simpan perubahan request?"))return false;
       busy.current=true;setSaving(true);setNotice("");
       let persisted=false;
+      let emailSent=false;
       try{
         const db=createClient();
-        if(scheduling){
-          const current=await db.from("marketing_requests").select("updated_at").eq("id",id).single();
-          if(current.error||current.data?.updated_at!==original.updated_at)throw new Error("Request berubah. Muat ulang data.");
-          const result=await db.rpc("plan_marketing_request",{p_request:id,p_date:change.scheduled_date,p_pic:change.pic_id});
-          if(result.error)throw result.error;
-        }else{
+        // Simpan lewat server supaya pemohon mendapat email progres (jadwal, status, crosscheck).
+        const post=async(payload:Record<string,unknown>)=>{const response=await fetch("/api/request-progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,id,expected:original.updated_at})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error??"Perubahan gagal disimpan.");return Boolean(result.emailSent);};
+        if(scheduling)emailSent=await post({action:"plan",date:change.scheduled_date,pic:change.pic_id});
+        else if(change.review_status!==undefined&&change.review_status!=="menunggu")emailSent=await post({action:"review",review:change.review_status,note:change.review_note??original.review_note??""});
+        else if(change.status!==undefined)emailSent=await post({action:"status",status:change.status});
+        else{
           const payload=change.review_status!==undefined?{review_status:change.review_status,review_note:change.review_note??original.review_note,reviewed_by:me.id,reviewed_at:new Date().toISOString()}:{status:change.status};
           const result=await db.from("marketing_requests").update(payload).eq("id",id).eq("updated_at",original.updated_at).select("id").single();
           if(result.error||!result.data)throw result.error??new Error("Request berubah atau tidak dapat diakses.");
@@ -176,7 +177,7 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
         if(actual.error||publicRow.error||!actual.data||!publicRow.data)throw new Error("Muat ulang untuk melihat hasil tersimpan.");
         const saved=actual.data, tracked=publicRow.data;
         setRequests(old=>old.map(r=>r.id===id?saved:r));setTracking(old=>old.some(r=>r.id===id)?old.map(r=>r.id===id?tracked:r):[tracked,...old]);
-        setNotice("Perubahan request tersimpan.");setSelected(null);return true;
+        setNotice(emailSent?"Perubahan tersimpan. Email progres terkirim ke pemohon.":"Perubahan request tersimpan.");setSelected(null);return true;
       }catch(err){setNotice((persisted?"Perubahan tersimpan, tetapi pembacaan ulang gagal. ":"Perubahan belum dapat dikonfirmasi. ")+pesanError(err));return false;}
       finally{busy.current=false;setSaving(false);}
     }
