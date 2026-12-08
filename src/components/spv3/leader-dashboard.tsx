@@ -51,7 +51,7 @@ function LeaderDashboardInner({
 
   // Filter anggota tim
   const filteredMembers = React.useMemo(() => {
-    if (filterStatus === "missing") return members.filter((m) => !m.todayReport);
+    if (filterStatus === "missing") return members.filter((m) => !m.todayReport && !m.absentToday);
     if (filterStatus === "low_disc") return members.filter((m) => m.discipline < 80);
     return members;
   }, [members, filterStatus]);
@@ -348,6 +348,7 @@ export function LeaderDashboard({
       pendingTodos: initialData.pending,
       rawTodos: initialData.rawTodos ?? [],
       rawReports: initialData.rawReports,
+      absences: initialData.absences,
       activity: initialData.activity,
       insights: initialData.insights,
     };

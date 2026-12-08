@@ -7,17 +7,18 @@ import { cn } from "@/lib/utils";
 import { ELAPSED, MEMBERS, REPORTS, TODAY } from "./fixtures";
 import type { DailyReport, Profile } from "@/lib/types";
 import { dayLabel, hhmm } from "./stats";
+import { ABSENCE_LABEL, absenceOn, type Absence } from "@/lib/absences";
 
 export type TimelineCellData = {
   date: string;
   report?: DailyReport;
-  status: "tepat" | "telat" | "kosong" | "hari_ini_belum";
+  status: "tepat" | "telat" | "kosong" | "hari_ini_belum" | "absen";
   label: string;
   timeText: string;
   delayText?: string;
 };
 
-export function getMemberTimelineData(userId: string, dates = ELAPSED, reports = REPORTS, today = TODAY): TimelineCellData[] {
+export function getMemberTimelineData(userId: string, dates = ELAPSED, reports = REPORTS, today = TODAY, absences: Absence[] = []): TimelineCellData[] {
   return dates.map((date) => {
     const report = reports.find((r) => r.user_id === userId && r.date === date);
     const isToday = date === today;
@@ -39,6 +40,17 @@ export function getMemberTimelineData(userId: string, dates = ELAPSED, reports =
         label: "Terlambat",
         timeText: hhmm(report.submitted_at),
         delayText: "lewat batas 16:30 WIB",
+      };
+    }
+
+    const off = absenceOn(absences, userId, date);
+    if (off) {
+      return {
+        date,
+        status: "absen",
+        label: ABSENCE_LABEL[off.kind],
+        timeText: ABSENCE_LABEL[off.kind],
+        delayText: off.note ? off.note : "tercatat tidak masuk, tidak wajib lapor",
       };
     }
 
@@ -70,6 +82,7 @@ export function ReportingTimeline({
   dates = ELAPSED,
   reports = REPORTS,
   today = TODAY,
+  absences = [],
 }: {
   userIds: string[];
   onSelectReport: (userId: string, date: string) => void;
@@ -78,6 +91,7 @@ export function ReportingTimeline({
   dates?: string[];
   reports?: DailyReport[];
   today?: string;
+  absences?: Absence[];
 }) {
   const members = userIds
     .map((id) => membersData.find((m) => m.id === id))
@@ -131,7 +145,7 @@ export function ReportingTimeline({
               </thead>
               <tbody className="divide-y divide-[var(--s3-border)]">
                 {members.map((m) => {
-                  const timeline = getMemberTimelineData(m.id, dates, reports, today);
+                  const timeline = getMemberTimelineData(m.id, dates, reports, today, absences);
                   return (
                     <tr key={m.id} className="transition-colors hover:bg-[var(--s3-nested)]/50">
                       <td className="sticky left-0 z-10 bg-[var(--s3-card)] px-4 py-3 shadow-[1px_0_0_var(--s3-border)]">
@@ -156,6 +170,7 @@ export function ReportingTimeline({
                               cell.status === "telat" && "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)] font-bold",
                               cell.status === "kosong" && "bg-[var(--s3-bad-soft)] text-[var(--s3-bad)] font-bold",
                               cell.status === "hari_ini_belum" && "border border-dashed border-[var(--s3-bad)] bg-[var(--s3-bad-soft)]/40 text-[var(--s3-bad)] font-bold",
+                              cell.status === "absen" && "bg-[var(--s3-nested)] text-[var(--s3-muted)] font-semibold text-[10.5px]",
                               isToday && "ring-1.5 ring-[var(--s3-brand)]"
                             )}
                             aria-label={`${m.nickname}, ${dayLabel(cell.date, { dateStyle: "medium" })}: ${cell.label} (${cell.timeText})`}
@@ -177,7 +192,8 @@ export function ReportingTimeline({
                                       "size-2 rounded-full",
                                       cell.status === "tepat" && "bg-[var(--s3-brand)]",
                                       cell.status === "telat" && "bg-[var(--s3-warn)]",
-                                      (cell.status === "kosong" || cell.status === "hari_ini_belum") && "bg-[var(--s3-bad)]"
+                                      (cell.status === "kosong" || cell.status === "hari_ini_belum") && "bg-[var(--s3-bad)]",
+                                      cell.status === "absen" && "bg-[var(--s3-muted)]"
                                     )}
                                   />
                                   <span>{cell.label} ({cell.timeText})</span>
@@ -221,6 +237,10 @@ export function ReportingTimeline({
           <div className="flex items-center gap-1.5">
             <span className="size-3 rounded bg-[var(--s3-bad-soft)] border border-[var(--s3-bad)]/30" />
             <span>Kosong / Belum lapor (—)</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="size-3 rounded bg-[var(--s3-nested)] border border-[var(--s3-border)]" />
+            <span>Sakit / Izin / Cuti</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="size-3 rounded border-1.5 border-[var(--s3-brand)]" />

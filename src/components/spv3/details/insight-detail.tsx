@@ -41,6 +41,7 @@ export function InsightDetail({ id }: { id: string }) {
             dates={spv?.elapsed}
             reports={spv?.rawReports}
             today={spv?.today}
+            absences={spv?.absences}
             onSelectReport={(userId, date) => open({ kind: "report", userId, date })}
             onSelectDate={(date) => open({ kind: "day", date })}
           />

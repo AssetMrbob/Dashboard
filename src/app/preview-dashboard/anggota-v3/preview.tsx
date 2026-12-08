@@ -21,7 +21,7 @@ import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 
 export type DirectoryMember={
   id:string;name:string;fullName:string;job:string;role:Role;teamId:string|null;teamName:string;avatar:string|null;active:boolean;fillsDaily:boolean;isSelf:boolean;email?:string;version?:string;
-  score:number|null;validated:number;indicatorCount:number;stat:MemberStat|null;pending:number|null;
+  score:number|null;validated:number;indicatorCount:number;stat:MemberStat|null;pending:number|null;absentToday?:"sakit"|"izin"|"cuti"|null;
 };
 const ROLE:Record<Role,string>={super_admin:"Super Admin",leader:"Leader",member:"Member"};
 const fmt=new Intl.NumberFormat("id-ID",{maximumFractionDigits:1});
@@ -122,7 +122,7 @@ function MemberDetail({member:m,isAdmin,periodLabel,periodId,workday,pastDeadlin
   const todoHref="/preview-dashboard/todo-v3?u="+encodeURIComponent(m.id)+suffix;
   const score=m.score!==null&&Number.isFinite(m.score)?m.score:null;
   const canOpen=m.active&&m.role!=="super_admin";
-  const reportText=!m.fillsDaily?"Tidak wajib lapor":!m.active?"Akun nonaktif":report?formatTime(report.submitted_at)+" WIB · "+(report.on_time?"Tepat waktu":"Terlambat"):!s?"—":!workday?"Di luar hari kerja":pastDeadline?"Belum lapor":"Menunggu laporan";
+  const reportText=!m.fillsDaily?"Tidak wajib lapor":!m.active?"Akun nonaktif":report?formatTime(report.submitted_at)+" WIB · "+(report.on_time?"Tepat waktu":"Terlambat"):m.absentToday?({sakit:"Sakit",izin:"Izin",cuti:"Cuti"} as const)[m.absentToday]+" · tidak wajib lapor":!s?"—":!workday?"Di luar hari kerja":pastDeadline?"Belum lapor":"Menunggu laporan";
   return <div className="space-y-3">
     <div className="s3-nested p-3">
       <div className="flex items-center gap-3 sm:gap-4">

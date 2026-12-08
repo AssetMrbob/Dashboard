@@ -56,7 +56,7 @@ export function generateLeaderInsights(params: {
   }
 
   // 2. Laporan Hari Ini yang Belum Terkirim
-  const missingToday = members.filter((m) => !m.todayReport);
+  const missingToday = members.filter((m) => !m.todayReport && !m.absentToday);
   if (missingToday.length > 0) {
     const names = missingToday.map((m) => m.nickname).join(", ");
     items.push({

@@ -1,4 +1,5 @@
 "use client";
+import type { Absence } from "@/lib/absences";
 
 import * as React from "react";
 import type { DailyReport, Period, Profile, Team, Todo } from "@/lib/types";
@@ -55,6 +56,7 @@ export interface SpvDataContextValue {
   pendingTodos: Todo[];
   rawTodos: Todo[];
   rawReports: DailyReport[];
+  absences?: Absence[];
   activity: SpvActivityItem[];
   insights: Insight[];
 }

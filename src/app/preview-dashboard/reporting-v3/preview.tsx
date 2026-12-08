@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { formatLongDate, formatTime, todayWib } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
-import { buildWhatsAppText } from "@/app/preview-dashboard/reporting-v3/report-form";
 import { DEFAULT_CATEGORIES, mergeCategories, saveCategory } from "@/lib/todo-categories";
 import { CustomDropdown } from "@/components/custom-dropdown";
 import type { DailyReport, Profile, Todo } from "@/lib/types";
@@ -93,7 +92,6 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
     } catch (err) { setNotice({ ok: false, text: "Laporan belum tersimpan. " + pesanError(err) }); }
     finally { lock.current = false; setBusy(false); }
   }
-  const waLink = (r: DailyReport) => "https://wa.me/?text=" + encodeURIComponent(buildWhatsAppText(me.nickname, r.date, r.todo_summary ?? [], r.notes, r.problems, r.extras ?? {}));
 
   return (
     <AppShell role={me.role} teamSlug={teamSlug} activeHref={me.role === "leader" ? "/laporan-harian" : "/laporan"} initialTheme={initialTheme} dataFixture={fixture}>
@@ -107,7 +105,6 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
             <div className="flex items-center gap-2 text-[14px] font-semibold"><Check className="size-5 text-[var(--s3-ok)]" />Laporan terkirim · {formatTime(saved.submitted_at)} WIB{saved.on_time ? "" : " · terlambat"}</div>
             <p className="text-[13px] text-[var(--s3-muted)]">{summary}</p>
             <div className="flex flex-wrap gap-2">
-              <Button asChild><a href={waLink(saved)} target="_blank" rel="noreferrer"><Send className="size-4" />Kirim ke WhatsApp</a></Button>
               {writable ? <Button variant="secondary" onClick={() => { setEditing(true); setStep(0); setNotice(null); }}>Ubah laporan</Button> : null}
             </div>
           </Card>

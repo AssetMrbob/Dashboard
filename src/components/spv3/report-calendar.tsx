@@ -73,7 +73,8 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
               const time = rep ? hhmm(rep.submitted_at) : null;
               const late = rep && !rep.on_time ? minutesLate(rep.submitted_at) : 0;
               const future = st === "nanti";
-              const statusText = st === "tepat" ? "Tepat waktu" : st === "telat" ? `Terlambat ${late} menit` : st === "hari-ini" ? "Belum lapor (hari ini)" : st === "kosong" ? "Tidak ada laporan" : "Belum berjalan";
+              const off = st === "sakit" ? "Sakit" : st === "izin" ? "Izin" : st === "cuti" ? "Cuti" : null;
+              const statusText = off ? `${off} (tidak wajib lapor)` : st === "tepat" ? "Tepat waktu" : st === "telat" ? `Terlambat ${late} menit` : st === "hari-ini" ? "Belum lapor (hari ini)" : st === "kosong" ? "Tidak ada laporan" : "Belum berjalan";
               const cell = (
                 <button type="button" role="gridcell" data-r={r} data-c={c} disabled={future}
                   onClick={() => onCell(s.profile.id, d)}
@@ -85,9 +86,10 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
                     st === "telat" && "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]",
                     (st === "kosong" || st === "hari-ini") && "border-[1.5px] border-dashed border-[var(--s3-bad)] text-[var(--s3-bad)]",
                     future && "bg-[var(--s3-nested)] text-transparent",
+                    off && "bg-[var(--s3-nested)] text-[10.5px] text-[var(--s3-muted)]",
                     d === TODAY && "ring-2 ring-[var(--s3-brand)] ring-offset-1 ring-offset-[var(--s3-card)]"
                   )}>
-                  {future ? "" : time ?? "–"}
+                  {future ? "" : time ?? off ?? "–"}
                 </button>
               );
               if (future) return <React.Fragment key={d}>{cell}</React.Fragment>;
@@ -116,6 +118,7 @@ export function CalendarLegend() {
       <span className="flex items-center gap-1.5"><span className="size-3 rounded bg-[var(--s3-soft)] ring-1 ring-[var(--s3-brand)]/40" />Tepat (≤ 16:30)</span>
       <span className="flex items-center gap-1.5"><span className="size-3 rounded bg-[var(--s3-warn-soft)] ring-1 ring-[var(--s3-warn)]/40" />Terlambat</span>
       <span className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-[var(--s3-bad)]" />Kosong</span>
+      <span className="flex items-center gap-1.5"><span className="size-3 rounded bg-[var(--s3-nested)] ring-1 ring-[var(--s3-border)]" />Sakit / Izin / Cuti</span>
     </span>
   );
 }

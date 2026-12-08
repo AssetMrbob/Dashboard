@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DailyReport, Period, Profile, Team, Todo } from "@/lib/types";
+import { absenceOn, loadAbsences } from "@/lib/absences";
 import { todayWib, nowWib, workdaysBetween, REPORT_DEADLINE_MIN } from "@/lib/date";
 import { visibleMembers } from "@/lib/members";
 import { isLeaderOrAdmin } from "@/lib/auth";
@@ -37,7 +38,7 @@ export function computeSummary(stats: SpvMemberStat[]): SpvSummary {
     sent: stats.filter((s) => s.todayReport).length,
     onTimeToday: stats.filter((s) => s.todayReport?.on_time).length,
     lateToday: stats.filter((s) => s.todayReport && !s.todayReport.on_time).length,
-    missingToday: stats.filter((s) => !s.todayReport).length,
+    missingToday: stats.filter((s) => !s.todayReport && !s.absentToday).length,
     todayDone: sum(stats.map((s) => s.todayDone)),
     todayTotal: sum(stats.map((s) => s.todayTotal)),
     periodDone: sum(stats.map((s) => s.periodDone)),
@@ -142,6 +143,7 @@ export async function loadSpvLiveDashboard(
     const activity = (activityRes.data ?? []) as SpvActivityItem[];
     const pendingTodos = (pendingRes.data ?? []) as Todo[];
     const rawTodos = (rawTodosRes.data ?? []) as Todo[];
+    const absences = await loadAbsences(supabase, ids, start, end);
 
     const rows = daily.filter((r) => ids.includes(r.user_id));
 
@@ -154,11 +156,15 @@ export async function loadSpvLiveDashboard(
       const days: Record<string, DayStatus> = {};
       for (const d of workdays) {
         const r = myReps.find((x) => x.date === d);
-        days[d] = r ? (r.on_time ? "tepat" : "telat") : d === today ? "hari-ini" : d > today ? "nanti" : "kosong";
+        const off = r ? null : absenceOn(absences, m.id, d);
+        days[d] = r ? (r.on_time ? "tepat" : "telat") : off && d <= today ? off.kind : d === today ? "hari-ini" : d > today ? "nanti" : "kosong";
       }
 
       const onTime = myReps.filter((r) => r.on_time && elapsed.includes(r.date)).length;
-      const expected = closed.length + (myReps.some((r) => r.date === today) ? 1 : 0);
+      // Hari tidak masuk (tanpa laporan) tidak dihitung wajib lapor.
+      const offClosed = closed.filter((d) => !myReps.some((r) => r.date === d) && absenceOn(absences, m.id, d)).length;
+      const expected = closed.length - offClosed + (myReps.some((r) => r.date === today) ? 1 : 0);
+      const todayRep = myReps.find((r) => r.date === today) ?? null;
       const team = teams.find((x) => x.id === m.team_id);
 
       return {
@@ -172,7 +178,8 @@ export async function loadSpvLiveDashboard(
         teamName: team?.name ?? "Tanpa Tim",
         todayDone: t?.todos_done ?? 0,
         todayTotal: t?.todos_total ?? 0,
-        todayReport: myReps.find((r) => r.date === today) ?? null,
+        todayReport: todayRep,
+        absentToday: todayRep ? null : absenceOn(absences, m.id, today)?.kind ?? null,
         periodDone: mine.reduce((s, r) => s + r.todos_done, 0),
         periodTotal: mine.reduce((s, r) => s + r.todos_total, 0),
         outputs: mine.reduce((s, r) => s + r.outputs_done, 0),
@@ -209,7 +216,7 @@ export async function loadSpvLiveDashboard(
         total: dayRows.reduce((s, r) => s + r.todos_total, 0),
         reports: dayReps.length,
         onTime: dayReps.filter((r) => r.on_time).length,
-        expected: members.length,
+        expected: members.filter((m) => dayReps.some((r) => r.user_id === m.id) || !absenceOn(absences, m.id, d)).length,
       };
     });
 
@@ -276,6 +283,7 @@ export async function loadSpvLiveDashboard(
         pendingTodos,
         rawTodos,
         rawReports: reports,
+        absences,
         activity: activity.filter((a) => ids.includes(a.user_id)).slice(0, 8),
         insights,
       },

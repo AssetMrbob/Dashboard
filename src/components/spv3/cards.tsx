@@ -58,8 +58,11 @@ const STATUS = {
   telat: { text: "Lapor terlambat", cls: "text-[var(--s3-warn)]" },
   belum: { text: "Belum lapor", cls: "text-[var(--s3-bad)]" },
 };
+const ABSEN_TEXT = { sakit: "Sakit", izin: "Izin", cuti: "Cuti" } as const;
 export function reportStatus(s: MemberStat) {
-  return s.todayReport ? (s.todayReport.on_time ? STATUS.tepat : STATUS.telat) : STATUS.belum;
+  if (s.todayReport) return s.todayReport.on_time ? STATUS.tepat : STATUS.telat;
+  if (s.absentToday) return { text: ABSEN_TEXT[s.absentToday], cls: "text-[var(--s3-muted)]" };
+  return STATUS.belum;
 }
 
 export function MemberCard({ s, onOpen }: { s: MemberStat; onOpen: () => void }) {

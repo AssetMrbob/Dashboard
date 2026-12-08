@@ -5,10 +5,11 @@
 import type { DailyReport, Profile } from "@/lib/types";
 import { ELAPSED, MEMBERS, REPORTS, TEAMS, TODAY, TODOS, WORKDAYS, type FxTodo } from "./fixtures";
 
-export type DayStatus = "tepat" | "telat" | "kosong" | "hari-ini" | "nanti";
+/** sakit/izin/cuti = tercatat tidak masuk (tidak dihitung wajib lapor). */
+export type DayStatus = "tepat" | "telat" | "kosong" | "hari-ini" | "nanti" | "sakit" | "izin" | "cuti";
 export type MemberStat = {
   profile: Profile; teamName: string; teamSlug: string;
-  todayDone: number; todayTotal: number; todayReport: DailyReport | null;
+  todayDone: number; todayTotal: number; todayReport: DailyReport | null; absentToday?: "sakit" | "izin" | "cuti" | null;
   periodDone: number; periodTotal: number; outputs: number; approved: number; ideas: number;
   onTime: number; expected: number; discipline: number; days: Record<string, DayStatus>;
 };
@@ -63,7 +64,7 @@ export function summarize(stats: MemberStat[]) {
     sent: stats.filter((s) => s.todayReport).length,
     onTimeToday: stats.filter((s) => s.todayReport?.on_time).length,
     lateToday: stats.filter((s) => s.todayReport && !s.todayReport.on_time).length,
-    missingToday: stats.filter((s) => !s.todayReport).length,
+    missingToday: stats.filter((s) => !s.todayReport && !s.absentToday).length,
     todayDone: sum(stats.map((s) => s.todayDone)), todayTotal: sum(stats.map((s) => s.todayTotal)),
     periodDone: sum(stats.map((s) => s.periodDone)), periodTotal: sum(stats.map((s) => s.periodTotal)),
     outputs: sum(stats.map((s) => s.outputs)), approved: sum(stats.map((s) => s.approved)), ideas: sum(stats.map((s) => s.ideas)),

@@ -20,6 +20,7 @@ import type {
 import { generateStaffInsights } from "./staff-insights";
 import { skorIndikator, skorKpi } from "@/lib/skor";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { absenceOn, loadAbsences } from "@/lib/absences";
 import { todayWib, nowWib, workdaysBetween, REPORT_DEADLINE_MIN } from "@/lib/date";
 
 /**
@@ -285,16 +286,22 @@ export async function loadStaffLiveDashboard(
 
     // 5. Hitung kedisiplinan pelaporan
     const todayReport = allReports.find((r) => r.date === today) ?? null;
+    const absences = await loadAbsences(supabase, [currentUser.id], start, end);
     const onTimeReports = allReports.filter((r) => r.on_time && elapsed.includes(r.date)).length;
-    const expectedReports = closed.length + (todayReport ? 1 : 0);
+    // Hari tidak masuk (tanpa laporan) tidak dihitung wajib lapor.
+    const offClosed = closed.filter((d) => !allReports.some((r) => r.date === d) && absenceOn(absences, currentUser.id, d)).length;
+    const expectedReports = closed.length - offClosed + (todayReport ? 1 : 0);
     const discipline =
       expectedReports > 0 ? Math.round((onTimeReports / expectedReports) * 100) : 100;
 
-    const days: Record<string, "tepat" | "telat" | "kosong" | "hari-ini" | "nanti"> = {};
+    const days: StaffDashboardData["days"] = {};
     for (const d of workdays) {
       const r = allReports.find((x) => x.date === d);
+      const off = r ? null : absenceOn(absences, currentUser.id, d);
       if (r) {
         days[d] = r.on_time ? "tepat" : "telat";
+      } else if (off && d <= today) {
+        days[d] = off.kind;
       } else if (d === today) {
         days[d] = "hari-ini";
       } else if (d > today) {
@@ -335,6 +342,7 @@ export async function loadStaffLiveDashboard(
       nowTime: nowTimeText,
       isPastDeadline,
       todayReport,
+      absentToday: todayReport ? null : absenceOn(absences, currentUser.id, today)?.kind ?? null,
       summary,
       todayTodos,
       upcomingDeadlines,

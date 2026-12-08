@@ -1,3 +1,4 @@
+import { absenceOn, loadAbsences } from "@/lib/absences";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { previewRoleHome } from "@/lib/preview-navigation";
@@ -8,7 +9,7 @@ import { loadDashboard } from "@/lib/dashboard";
 import { susunPeringkat } from "@/lib/leaderboard";
 import { effectiveFollowerTarget, isFollowerTarget } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
-import { formatDate, nowWib, REPORT_DEADLINE_MIN } from "@/lib/date";
+import { formatDate, nowWib, REPORT_DEADLINE_MIN, todayWib } from "@/lib/date";
 import type { KpiIndicator, KpiRealisasi, Profile } from "@/lib/types";
 import { AppShell } from "@/components/spv3/app-shell";
 import { MembersPreview, type DirectoryMember } from "./preview";
@@ -50,12 +51,14 @@ export default async function MembersPage({searchParams}:{searchParams:Promise<{
   const pendingComplete=Boolean(pendingRes&&!pendingRes.error&&pendingRes.count!==null&&pendingRes.count===pendingRes.data?.length);
   const pending=new Map<string,number>();
   if(pendingComplete)for(const row of pendingRes?.data??[])pending.set(row.user_id,(pending.get(row.user_id)??0)+1);
+  const hariIni=todayWib();
+  const absences=await loadAbsences(supabase,profiles.map(p=>p.id),hariIni,hariIni);
   const members:DirectoryMember[]=profiles.map(m=>{
     const stat=dashboard?.stats.find(s=>s.id===m.id);
     const score=scores.find(s=>s.id===m.id);
     return {id:m.id,name:m.nickname,fullName:m.full_name,job:m.job_title,role:m.role,teamId:m.team_id,teamName:teams.find(t=>t.id===m.team_id)?.name??"Tanpa tim",avatar:m.avatar_url,active:m.active,fillsDaily:m.fills_daily,isSelf:m.id===profile.id,
       email:admin?m.email:undefined,version:operational?accountFingerprint(m):undefined,score:score?.skor??null,validated:score?.valid??0,indicatorCount:score?.total??0,
-      stat:stat??null,pending:pendingComplete&&m.active&&m.role!=="super_admin"?(pending.get(m.id)??0):null};
+      stat:stat??null,absentToday:absenceOn(absences,m.id,hariIni)?.kind??null,pending:pendingComplete&&m.active&&m.role!=="super_admin"?(pending.get(m.id)??0):null};
   });
   return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/anggota" initialTheme={tema==="gelap"?"dark":"light"}><MembersPreview members={members} isAdmin={admin} operational={operational} teams={operational?teams:[]} periodLabel={period?formatDate(period.start_date)+" – "+formatDate(period.end_date,{day:"numeric",month:"short",year:"numeric"}):null} periodId={period?.id} workday={Boolean(dashboard?.workdays.includes(dashboard.today))} pastDeadline={nowWib().minutes>=REPORT_DEADLINE_MIN}/></AppShell>;
 }

@@ -19,12 +19,13 @@ import { Avatar } from "@/components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatLongDate, formatTime, isWeekend } from "@/lib/date";
 import { hasProblem } from "@/lib/insight";
+import { ABSENCE_LABEL, absenceOn, type Absence } from "@/lib/absences";
 import type { DailyReport, Profile, Team, Todo } from "@/lib/types";
 import { TeamIssueLive } from "@/components/spv3/team-issue-live";
 
 type TeamFilter = "all" | "sosmed" | "marketing";
 type Props = {
-  me: Profile; teamSlug?: string; teams: Team[]; members: Profile[]; reports: DailyReport[];
+  me: Profile; teamSlug?: string; teams: Team[]; members: Profile[]; reports: DailyReport[]; absences?: Absence[];
   todos: Todo[]; dates: string[]; today: string; showDesignRef: boolean;
   isPastDeadline: boolean; initialTheme: "light" | "dark";
 };
@@ -86,7 +87,12 @@ function PreviewContent(props: Props) {
   const selectedDate = date || today;
   const selectedReports = reports.filter((report) => report.date === selectedDate && filteredIds.has(report.user_id));
   const feedReports = reports.filter((report) => filteredIds.has(report.user_id) && (!date || report.date === date));
-  const missing = isWeekend(selectedDate) ? [] : filteredMembers.filter((member) => !selectedReports.some((report) => report.user_id === member.id));
+  const offList = isWeekend(selectedDate) ? [] : filteredMembers.flatMap((member) => {
+    if (selectedReports.some((report) => report.user_id === member.id)) return [];
+    const off = absenceOn(props.absences, member.id, selectedDate);
+    return off ? [{ member, off }] : [];
+  });
+  const missing = isWeekend(selectedDate) ? [] : filteredMembers.filter((member) => !selectedReports.some((report) => report.user_id === member.id) && !offList.some((x) => x.member.id === member.id));
   const neutralMissing = isWeekend(selectedDate) || (selectedDate === today && !isPastDeadline);
   const reportedTasks = selectedReports.flatMap((report) => Array.isArray(report.todo_summary) ? report.todo_summary : []);
   const finishedTasks = reportedTasks.filter((task) => task.done).length;
@@ -128,7 +134,7 @@ function PreviewContent(props: Props) {
     {me.fills_daily && <ReadOnlyForm me={me} report={ownReport} todos={todos} showDesignRef={showDesignRef} />}
     {me.role !== "member" && <TeamIssueLive me={me} teamFilter={teamFilter}/>}
     <section id="laporan-anggota" className="space-y-3"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-bold">Laporan anggota</h2><span className="text-[12px] text-[var(--s3-muted)]">{feedReports.length} laporan · {date ? formatLongDate(date) : "14 hari terakhir"}</span></div><div className="flex flex-col gap-3">{feedReports.map((report) => { const member = members.find((item) => item.id === report.user_id); return member ? <ReportCard key={report.id} report={report} member={member} onDetail={() => open({ kind: "report", userId: report.user_id, date: report.date })} /> : null; })}</div>{!feedReports.length && <div className="s3-surface p-5 text-[13px] text-[var(--s3-muted)]">Tidak ada laporan pada pilihan tanggal, tim, dan anggota ini.</div>}</section>
-    <section id="belum-lapor" className="space-y-3"><h2 className="text-[17px] font-bold">{neutralMissing ? "Menunggu laporan" : "Anggota belum lapor"} · {formatLongDate(selectedDate)}</h2><div className="s3-surface p-4 text-[13px]">{missing.length ? <ul className="flex flex-wrap gap-x-5 gap-y-2">{missing.map((member) => <li key={member.id} className="flex items-center gap-2"><Avatar name={member.nickname} src={member.avatar_url} size={26} /><span>{member.nickname}</span></li>)}</ul> : <p className="text-[var(--s3-muted)]">{isWeekend(selectedDate) ? "Akhir pekan: tidak ada kewajiban laporan." : filteredMembers.length ? "Semua anggota pada filter ini sudah lapor." : "Tidak ada anggota pada filter ini."}</p>}</div></section>
+    <section id="belum-lapor" className="space-y-3"><h2 className="text-[17px] font-bold">{neutralMissing ? "Menunggu laporan" : "Anggota belum lapor"} · {formatLongDate(selectedDate)}</h2><div className="s3-surface p-4 text-[13px]">{offList.length ? <p className="m-0 mb-3 text-[var(--s3-muted)]">Tidak masuk: {offList.map((x) => `${x.member.nickname} (${ABSENCE_LABEL[x.off.kind]})`).join(", ")}</p> : null}{missing.length ? <ul className="flex flex-wrap gap-x-5 gap-y-2">{missing.map((member) => <li key={member.id} className="flex items-center gap-2"><Avatar name={member.nickname} src={member.avatar_url} size={26} /><span>{member.nickname}</span></li>)}</ul> : <p className="text-[var(--s3-muted)]">{isWeekend(selectedDate) ? "Akhir pekan: tidak ada kewajiban laporan." : filteredMembers.length ? "Semua anggota pada filter ini sudah lapor." : "Tidak ada anggota pada filter ini."}</p>}</div></section>
     <DetailHost />
   </div>;
 }

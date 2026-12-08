@@ -648,6 +648,8 @@ export function StaffDashboard({
                           ? "bg-[var(--s3-bad-soft)] border-[color-mix(in_srgb,var(--s3-bad)_30%,transparent)] text-[var(--s3-bad)]"
                           : status === "hari-ini"
                           ? "bg-[var(--s3-soft)] border-[var(--s3-action)] text-[var(--s3-action-text)]"
+                          : status === "sakit" || status === "izin" || status === "cuti"
+                          ? "bg-[var(--s3-nested)] border-[var(--s3-border)] text-[var(--s3-muted)]"
                           : "bg-[var(--s3-nested)] border-[var(--s3-border)] text-[var(--s3-muted)] opacity-60"
                       )}
                     >
@@ -666,6 +668,12 @@ export function StaffDashboard({
                           ? "Kosong"
                           : status === "hari-ini"
                           ? "Hari Ini"
+                          : status === "sakit"
+                          ? "Sakit"
+                          : status === "izin"
+                          ? "Izin"
+                          : status === "cuti"
+                          ? "Cuti"
                           : "Nanti"}
                       </span>
                     </div>

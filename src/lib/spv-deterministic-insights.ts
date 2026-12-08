@@ -79,8 +79,10 @@ export function generateDeterministicInsights({
 
   // 2. Insight: Status Laporan Hari Ini (Belum Lapor / Terlambat)
   if (summary.missingToday > 0) {
-    const unsubmitted = stats.filter((s) => !s.todayReport);
+    const unsubmitted = stats.filter((s) => !s.todayReport && !s.absentToday);
     const unsubmittedNames = unsubmitted.map((s) => s.nickname).join(", ");
+    // Tercatat sakit/izin/cuti: tidak dihitung belum lapor, disebut terpisah.
+    const absentNames = stats.filter((s) => !s.todayReport && s.absentToday).map((s) => s.nickname);
     insights.push({
       id: "insight-laporan-hari-ini",
       severity: isPastDeadline ? "bad" : "warn",
@@ -101,6 +103,7 @@ export function generateDeterministicInsights({
         { label: "Belum lapor", value: `${summary.missingToday} orang` },
         { label: "Sudah lapor", value: `${summary.sent} orang` },
         { label: "Tepat waktu", value: `${summary.onTimeToday} orang` },
+        ...(absentNames.length ? [{ label: "Tidak masuk", value: `${absentNames.length} orang` }] : []),
       ],
       affected: unsubmitted.map((s) => s.nickname),
       patterns: [

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { loadAbsences } from "@/lib/absences";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import { addDays, isWeekend, nowWib, REPORT_DEADLINE_MIN, todayWib } from "@/lib/date";
@@ -41,6 +42,7 @@ export default async function LaporanV3Page({
         .order("done", { ascending: false }).order("sort_order").returns<Todo[]>()
     : { data: [] as Todo[], error: null };
   cekError(ownTodosRes.error, "to-do laporan pratinjau");
+  const absences = await loadAbsences(supabase, ids, from, today);
   const dates: string[] = [];
   for (let day = from; day <= today; day = addDays(day, 1)) if (!isWeekend(day)) dates.push(day);
 
@@ -51,6 +53,7 @@ export default async function LaporanV3Page({
       teams={teams}
       members={members}
       reports={reports}
+      absences={absences}
       todos={ownTodosRes.data ?? []}
       isPastDeadline={nowWib().minutes >= REPORT_DEADLINE_MIN}
       dates={dates}

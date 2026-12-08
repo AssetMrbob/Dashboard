@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { loadAbsences } from "@/lib/absences";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import { addDays, todayWib, workdaysBetween } from "@/lib/date";
@@ -69,6 +70,7 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
     ];
   }
 
+  const absences = await loadAbsences(supabase, ids, date, date);
   const dates = workdaysBetween(addDays(today, -41), today).reverse();
   if (!dates.includes(date)) dates.unshift(date);
 
@@ -86,6 +88,7 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
       members={members}
       todos={todosRes.data ?? []}
       reports={reportsRes.data ?? []}
+      absences={absences}
       projects={projectsRes.data ?? []}
       sosmed={sosmed}
       sosmedRows={fmRows}

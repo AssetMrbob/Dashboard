@@ -42,7 +42,7 @@ function LiveOverview({
   // Filter anggota berdasarkan filter tim atau status belum lapor
   const filteredStats = React.useMemo(() => {
     if (team === "all") return data.stats;
-    if (team === "missing") return data.stats.filter((s) => !s.todayReport);
+    if (team === "missing") return data.stats.filter((s) => !s.todayReport && !s.absentToday);
     return data.stats.filter((s) => s.teamId === team || s.teamSlug === team);
   }, [data.stats, team]);
 
@@ -57,7 +57,7 @@ function LiveOverview({
       sent: stats.filter((s) => s.todayReport).length,
       onTimeToday: stats.filter((s) => s.todayReport?.on_time).length,
       lateToday: stats.filter((s) => s.todayReport && !s.todayReport.on_time).length,
-      missingToday: stats.filter((s) => !s.todayReport).length,
+      missingToday: stats.filter((s) => !s.todayReport && !s.absentToday).length,
       todayDone: sum(stats.map((s) => s.todayDone)),
       todayTotal: sum(stats.map((s) => s.todayTotal)),
       periodDone: sum(stats.map((s) => s.periodDone)),
@@ -385,6 +385,7 @@ export function Spv3LiveDashboard({
             pendingTodos: data.pendingTodos,
             rawTodos: data.rawTodos,
             rawReports: data.rawReports,
+            absences: data.absences,
             activity: data.activity as unknown as import("./data-context").SpvActivityItem[],
             insights: data.insights,
           }}

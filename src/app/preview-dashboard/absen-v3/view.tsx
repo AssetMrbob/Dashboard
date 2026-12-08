@@ -5,6 +5,7 @@ import { Check, Circle, Copy, Pencil, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/spv3/app-shell";
 import { DateField } from "@/components/spv3/date-field";
+import { ABSENCE_KINDS, ABSENCE_LABEL, absenceOn, type Absence, type AbsenceKind } from "@/lib/absences";
 import { PageHeader } from "@/components/spv3/page-header";
 import Link from "next/link";
 import { Pill, Section } from "@/components/spv3/kit";
@@ -33,9 +34,9 @@ const statusTodo = (t: Todo) => (t.done ? "Selesai" : t.progress > 0 ? `Berjalan
 
 /** Absen Leader: satu kolom menurun, proporsional seperti tampilan HP. */
 export function AbsenView({
-  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, periodStart, members, todos, reports, projects, sosmed, sosmedRows, loadError, theme,
+  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, periodStart, members, todos, reports, absences = [], projects, sosmed, sosmedRows, loadError, theme,
 }: {
-  me: Profile; teamSlug?: string; timSlug: string; teamName: string; teamPicker?: { slug: string; name: string; active: boolean }[]; today: string; date: string; dates: string[]; periodStart: string;
+  me: Profile; teamSlug?: string; timSlug: string; teamName: string; teamPicker?: { slug: string; name: string; active: boolean }[]; today: string; date: string; dates: string[]; periodStart: string; absences?: Absence[];
   members: Profile[]; todos: Todo[]; reports: DailyReport[]; projects: Project[]; sosmed: SosmedCard[]; sosmedRows: CatatanAkun[]; loadError: boolean; theme: "light" | "dark";
 }) {
   const router = useRouter();
@@ -57,13 +58,16 @@ export function AbsenView({
     return { m, list, done: list.filter((t) => t.done).length };
   });
   const totalDone = todos.filter((t) => t.done).length;
+  // Anggota yang tercatat sakit/izin/cuti tidak dihitung belum lapor.
+  const belumLapor = members.filter((m) => !reports.some((r) => r.user_id === m.id) && !absenceOn(absences, m.id, date)).length;
   const temuan = reports.filter((r) => hasProblem(r.problems)).map((r) => ({ who: nama[r.user_id] ?? "Anggota", text: r.problems.trim() }));
   const temuanLeader = catatan.trim();
 
   const teks = React.useMemo(() => {
     const baris: string[] = [`*ABSEN ${teamName.toUpperCase()}*`, formatLongDate(date), "", `*To-do tim:* ${totalDone} dari ${todos.length} selesai`];
     for (const p of perOrang) {
-      baris.push(`- ${nama[p.m.id]} (${p.done}/${p.list.length})`);
+      const off = absenceOn(absences, p.m.id, date);
+      baris.push(`- ${nama[p.m.id]} (${p.done}/${p.list.length})${off ? ` · ${ABSENCE_LABEL[off.kind]}${off.note ? `: ${off.note}` : ""}` : ""}`);
       for (const t of p.list) baris.push(`   ${t.done ? "✓" : "•"} ${t.title}${t.done ? "" : ` (${statusTodo(t).toLowerCase()})`}`);
     }
     if (projects.length) {
@@ -82,7 +86,7 @@ export function AbsenView({
       }
     }
     return baris.join("\n");
-  }, [teamName, date, totalDone, todos.length, perOrang, nama, projects, temuan, temuanLeader, sosmed]);
+  }, [teamName, date, totalDone, todos.length, perOrang, nama, projects, temuan, temuanLeader, sosmed, absences]);
 
   const salin = async () => {
     try { await navigator.clipboard.writeText(teks); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); }
@@ -127,12 +131,13 @@ export function AbsenView({
           <div className="flex flex-col gap-3">
             {perOrang.length ? perOrang.map(({ m, list, done }) => (
               <section key={m.id} aria-label={`To-do ${nama[m.id]}`} className="s3-surface overflow-hidden">
-                <header className="flex items-center gap-3 px-4 py-3">
+                <header className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <Avatar name={m.nickname} src={m.avatar_url} size={36} />
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-[15px]">{nama[m.id]}</strong>
                     <span className="block truncate text-[13px] text-[var(--s3-muted)]">{m.job_title}</span>
                   </span>
+                  <AbsenceControl userId={m.id} name={nama[m.id]} date={date} absence={absenceOn(absences, m.id, date)} />
                   <span className="w-28 shrink-0">
                     <span className="s3-tnum block text-right text-[13px] font-semibold">{done} dari {list.length}</span>
                     {list.length ? <Meter value={done} total={list.length} label={`To-do ${nama[m.id]}`} /> : null}
@@ -168,29 +173,37 @@ export function AbsenView({
           </div>
         </Section>
 
-        <Section title={`Project (${projects.length})`}>
-          <div className="s3-surface divide-y divide-[var(--s3-border)]">
-            {projects.length ? projects.map((p) => (
-              <div key={p.id} className="flex flex-col gap-1.5 px-4 py-3">
-                <div className="flex items-baseline justify-between gap-3 text-[14px]">
-                  <strong className="min-w-0 truncate">{p.title}</strong>
-                  <span className="shrink-0 text-[12px] text-[var(--s3-muted)]">{nama[p.user_id] ?? ""}{p.deadline ? ` · ${formatLongDate(p.deadline)}` : ""}</span>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Section title={`Project (${projects.length})`}>
+            <div className="flex flex-col gap-2">
+              {projects.length ? projects.map((p) => (
+                <div key={p.id} className="s3-surface flex flex-col gap-2 px-4 py-3">
+                  <div className="flex items-start justify-between gap-3 text-[14px]">
+                    <strong className="min-w-0 break-words">{p.title}</strong>
+                    <span className="s3-tnum shrink-0 text-[13px] font-semibold">{p.progress}%</span>
+                  </div>
+                  <span className="text-[12px] text-[var(--s3-muted)]">{nama[p.user_id] ?? "–"}{p.deadline ? ` · deadline ${formatLongDate(p.deadline)}` : " · tanpa deadline"}</span>
+                  <Meter value={p.progress} total={100} label={p.title} />
                 </div>
-                <Meter value={p.progress} total={100} label={p.title} />
-              </div>
-            )) : <p className="px-4 py-3 text-[13px] text-[var(--s3-muted)]">Tidak ada project berjalan.</p>}
-          </div>
-        </Section>
+              )) : <p className="s3-surface m-0 px-4 py-3 text-[13px] text-[var(--s3-muted)]">Tidak ada project berjalan.</p>}
+            </div>
+          </Section>
 
-        <Section title="Temuan masalah">
-          <div className="s3-surface flex flex-col gap-2 px-4 py-3">
-            {temuan.length ? temuan.map((t, i) => (
-              <div key={i} className="text-[13px]"><strong>{t.who}</strong><p className="m-0 whitespace-pre-wrap text-[var(--s3-muted)]">{t.text}</p></div>
-            )) : <p className="m-0 text-[13px] text-[var(--s3-muted)]">Tidak ada kendala di laporan harian anggota.</p>}
-            <label htmlFor="absen-catatan" className="mt-1 text-[12px] font-semibold text-[var(--s3-muted)]">Catatan Leader (opsional)</label>
-            <textarea id="absen-catatan" rows={2} maxLength={1000} value={catatan} onChange={(e) => setCatatan(e.target.value)} className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-2.5 text-[13px]" />
-          </div>
-        </Section>
+          <Section title={`Temuan masalah (${temuan.length})`}>
+            <div className="flex flex-col gap-2">
+              {temuan.length ? temuan.map((t, i) => (
+                <div key={i} className="s3-surface border-l-4 border-l-[var(--s3-warn)] px-4 py-3 text-[13px]">
+                  <span className="flex items-center gap-2"><span className="s3-tnum grid size-5 shrink-0 place-items-center rounded-full bg-[var(--s3-warn-soft)] text-[11px] font-bold text-[var(--s3-warn)]">{i + 1}</span><strong>{t.who}</strong></span>
+                  <p className="m-0 mt-1.5 whitespace-pre-wrap text-[var(--s3-muted)]">{t.text}</p>
+                </div>
+              )) : <p className="s3-surface m-0 px-4 py-3 text-[13px] text-[var(--s3-muted)]">Tidak ada kendala di laporan harian anggota.</p>}
+              <div className="s3-surface flex flex-col gap-1.5 px-4 py-3">
+                <label htmlFor="absen-catatan" className="text-[12px] font-semibold text-[var(--s3-muted)]">Catatan Leader (opsional)</label>
+                <textarea id="absen-catatan" rows={2} maxLength={1000} value={catatan} onChange={(e) => setCatatan(e.target.value)} className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-2.5 text-[13px]" />
+              </div>
+            </div>
+          </Section>
+        </div>
 
         {sosmed.length ? (
           <Section title="Pertumbuhan sosmed">
@@ -206,9 +219,72 @@ export function AbsenView({
           </Button>
           <Button variant="secondary" onClick={salin}><Copy className="size-4" />{copied ? "Tersalin" : "Salin teks"}</Button>
         </div>
-        {reports.length < members.length ? <Pill tone="warn">{members.length - reports.length} anggota belum kirim laporan harian</Pill> : null}
+        {belumLapor > 0 ? <Pill tone="warn">{belumLapor} anggota belum kirim laporan harian</Pill> : null}
       </div>
     </AppShell>
+  );
+}
+
+/** Tandai anggota tidak masuk (Sakit/Izin/Cuti) untuk tanggal ini; hanya Leader tim / SPV (dijaga RLS). */
+function AbsenceControl({ userId, name, date, absence }: { userId: string; name: string; date: string; absence: Absence | null }) {
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false);
+  const [kind, setKind] = React.useState<AbsenceKind>("izin");
+  const [until, setUntil] = React.useState(date);
+  const [note, setNote] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState("");
+  const supabase = React.useMemo(() => createClient(), []);
+
+  const simpan = async () => {
+    setBusy(true); setErr("");
+    const { error } = await supabase.from("member_absences").insert({ user_id: userId, date_from: date, date_to: until < date ? date : until, kind, note: note.trim() });
+    setBusy(false);
+    if (error) { setErr(pesanError(error, "absen.tandai")); return; }
+    setOpen(false); setNote(""); router.refresh();
+  };
+  const hapus = async () => {
+    if (!absence) return;
+    setBusy(true); setErr("");
+    const { error } = await supabase.from("member_absences").delete().eq("id", absence.id);
+    setBusy(false);
+    if (error) { setErr(pesanError(error, "absen.hapus")); return; }
+    router.refresh();
+  };
+
+  if (absence) {
+    return (
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className="flex items-center gap-1.5">
+          <Pill tone="neutral">{ABSENCE_LABEL[absence.kind]}{absence.date_to > absence.date_from ? ` s/d ${formatDate(absence.date_to)}` : ""}</Pill>
+          <button type="button" disabled={busy} onClick={hapus} className="s3-focus cursor-pointer rounded-md px-1.5 py-0.5 text-[12px] text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" aria-label={`Hapus tanda ${ABSENCE_LABEL[absence.kind]} ${name}`}>Hapus</button>
+        </span>
+        {absence.note ? <span className="max-w-[220px] truncate text-[11px] text-[var(--s3-muted)]" title={absence.note}>{absence.note}</span> : null}
+        {err ? <span role="alert" className="text-[11px] text-[var(--s3-bad)]">{err}</span> : null}
+      </span>
+    );
+  }
+  if (!open) {
+    return <button type="button" onClick={() => { setOpen(true); setUntil(date); }} className="s3-focus shrink-0 cursor-pointer rounded-lg border border-[var(--s3-border)] px-2.5 py-1 text-[12px] font-semibold text-[var(--s3-muted)] hover:text-[var(--s3-text)]">Tandai tidak masuk</button>;
+  }
+  return (
+    <div className="flex w-full max-w-[340px] shrink-0 flex-col gap-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-2.5" role="group" aria-label={`Tandai ${name} tidak masuk`}>
+      <div className="flex gap-1">
+        {ABSENCE_KINDS.map((k) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
+            className={`s3-focus h-8 flex-1 cursor-pointer rounded-lg text-[12px] font-semibold ${kind === k ? "bg-[var(--s3-card)] text-[var(--s3-text)] shadow-sm" : "text-[var(--s3-muted)]"}`}>{ABSENCE_LABEL[k]}</button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-[12px] text-[var(--s3-muted)]">Sampai
+        <DateField value={until} onChange={(v) => setUntil(v || date)} ariaLabel="Sampai tanggal" clearable={false} min={date} />
+      </label>
+      <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Keterangan (opsional)" className="h-8 text-[12px]" />
+      {err ? <span role="alert" className="text-[11px] text-[var(--s3-bad)]">{err}</span> : null}
+      <div className="flex gap-2">
+        <Button size="sm" className="flex-1" disabled={busy} onClick={simpan}>Simpan</Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setOpen(false); setErr(""); }}>Batal</Button>
+      </div>
+    </div>
   );
 }
 

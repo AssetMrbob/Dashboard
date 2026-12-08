@@ -17,6 +17,8 @@ export interface LeaderDashboardData {
   workdays: string[];
   elapsed: string[];
   rawReports: DailyReport[];
+  /** Catatan sakit/izin/cuti dalam periode (opsional). */
+  absences?: import("@/lib/absences").Absence[];
   summary: SpvSummary;
   members: SpvMemberStat[];
   trend: SpvDayPoint[];

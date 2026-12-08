@@ -1,7 +1,9 @@
 import type { DailyReport, Period, Profile, Team, Todo } from "@/lib/types";
 import type { Insight } from "@/components/spv3/insights";
+import type { Absence, AbsenceKind } from "@/lib/absences";
 
-export type DayStatus = "tepat" | "telat" | "kosong" | "hari-ini" | "nanti";
+/** sakit/izin/cuti = tercatat tidak masuk (tidak dihitung wajib lapor). */
+export type DayStatus = "tepat" | "telat" | "kosong" | "hari-ini" | "nanti" | AbsenceKind;
 
 export interface SpvMemberStat {
   id: string;
@@ -15,6 +17,8 @@ export interface SpvMemberStat {
   todayDone: number;
   todayTotal: number;
   todayReport: DailyReport | null;
+  /** Tercatat tidak masuk hari ini (dan belum lapor). */
+  absentToday?: AbsenceKind | null;
   periodDone: number;
   periodTotal: number;
   outputs: number;
@@ -93,6 +97,7 @@ export interface SpvDashboardData {
   pendingTodos: Todo[];
   rawTodos: Todo[];
   rawReports: DailyReport[];
+  absences?: Absence[];
   activity: SpvActivityItem[];
   insights: Insight[];
 }

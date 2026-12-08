@@ -10,6 +10,8 @@ export function generateStaffInsights(params: {
   nowTime: string;
   isPastDeadline: boolean;
   todayReport: DailyReport | null;
+  /** Tercatat sakit/izin/cuti hari ini: tidak diingatkan soal laporan. */
+  absentToday?: string | null;
   summary: StaffPersonalSummary;
   todayTodos: Todo[];
   upcomingDeadlines: Todo[];
@@ -20,6 +22,7 @@ export function generateStaffInsights(params: {
     today,
     isPastDeadline,
     todayReport,
+    absentToday,
     summary,
     todayTodos,
     upcomingDeadlines,
@@ -30,7 +33,7 @@ export function generateStaffInsights(params: {
   const items: StaffInsight[] = [];
 
   // 1. Status Laporan Harian & Batas Waktu
-  if (!todayReport) {
+  if (!todayReport && !absentToday) {
     if (isPastDeadline) {
       items.push({
         id: "staff-report-late",
