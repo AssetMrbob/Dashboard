@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { urutkanPutaran, type QcItem, type QcRound } from "@/lib/qc";
 
 /** Naskah yang bisa diajukan ke QC: konten (content_items) atau naskah iklan (ad_scripts). */
 export type NaskahKind = "konten" | "iklan";
@@ -58,4 +59,23 @@ export async function loadNaskahOptions(supabase: SupabaseClient): Promise<Naska
   const a = ((konten.data ?? []) as { id: string; title: string; platform: string }[]).map((r) => ({ ...r, kind: "konten" as const }));
   const b = ((iklan.data ?? []) as { id: string; title: string; platform: string }[]).map((r) => ({ ...r, kind: "iklan" as const }));
   return [...a, ...b].filter((r) => r.title?.trim());
+}
+
+/**
+ * Kartu QC terakhir sebuah naskah + peran leader tujuannya, untuk panel penilaian di halaman naskah.
+ * Hanya SELECT; RLS qc_* menentukan apa yang terlihat. Gagal/tidak terlihat = null (panel tidak tampil).
+ */
+export async function loadNaskahQcItem(supabase: SupabaseClient, itemId: string | null, naskahId: string): Promise<{ item: QcItem; targetLeaderRole: string | null } | null> {
+  if (!itemId || !UUID.test(itemId)) return null;
+  const [res, leaders] = await Promise.all([
+    supabase.from("qc_items").select("*, rounds:qc_rounds(*)").eq("id", itemId).maybeSingle(),
+    supabase.rpc("qc_leader_options"),
+  ]);
+  if (res.error || !res.data) return null;
+  const raw = res.data as QcItem;
+  const item = { ...raw, rounds: urutkanPutaran((raw.rounds ?? []) as QcRound[]) };
+  // Pastikan kartu ini memang untuk naskah ini.
+  if (!item.rounds.some((r) => naskahFromUrl(r.file_url)?.id === naskahId.toLowerCase())) return null;
+  const role = ((leaders.data ?? []) as { id: string; role: string }[]).find((l) => l.id === item.target_leader_id)?.role ?? null;
+  return { item, targetLeaderRole: role };
 }

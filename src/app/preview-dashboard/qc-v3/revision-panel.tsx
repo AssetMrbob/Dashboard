@@ -139,8 +139,8 @@ export function QcRevisionPanelPreview({
       </div>
 
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-        {/* LIST OF REVISION NOTES (TIMESTAMPS & PINS) */}
-        <div className="space-y-2">
+        {/* LIST OF REVISION NOTES (TIMESTAMPS & PINS) — naskah memakai komentar di halaman naskah. */}
+        {!(naskahUrl && listAnnotations.length === 0) && <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-bold text-[var(--s3-text)]">Catatan Revisi Detik / Titik</span>
             {isViewingOpenRound && canReview && listAnnotations.length > 0 && (
@@ -231,7 +231,11 @@ export function QcRevisionPanelPreview({
               })}
             </ol>
           )}
-        </div>
+        </div>}
+
+        {naskahUrl && canReview && item.status === "menunggu" && terbuka && isViewingOpenRound && (
+          <p className="text-[11px] text-[var(--s3-muted)]">Komentar di naskah hanya catatan. Revisi dihitung saat Anda menekan Minta Revisi.</p>
+        )}
 
         {/* REVIEW FORM (FOR LEADER) */}
         {canReview && item.status === "menunggu" && terbuka && isViewingOpenRound && (

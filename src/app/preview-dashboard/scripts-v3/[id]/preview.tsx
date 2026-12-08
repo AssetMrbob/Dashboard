@@ -10,7 +10,7 @@ import { ContentExtras } from "./content-extras";
 import { NaskahQcBar } from "./qc-bar";
 import type { NaskahQcInfo } from "@/lib/naskah-qc";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft, CalendarDays, Check, CircleDot, Copy, ImageIcon, Link2, List, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, Loader, Pencil, Trash2, X } from "lucide-react";
 import { Tag, scriptTone, contentTone, thumbTone, productionTone, toneStyle } from "@/components/spv3/content-chips";
 import { AppShell } from "@/components/spv3/app-shell";
@@ -76,7 +76,7 @@ function ChipSelect({ label, value, options, tone, onChange, disabled, property 
   return <NotionSelect property={property} label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
-export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase }: { qc?: NaskahQcInfo; qcBase?: string; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
+export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel }: { qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
   const router=useRouter();
   const isAd=!!ad;
   const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role)&&canEditOperationalScript(me,item);
@@ -398,12 +398,13 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme} dataFixture={fixture}>
     <LinkPreviewLayer />
-    <div className={`script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
+    <div className={qcPanel ? "flex min-w-0 flex-col lg:flex-row lg:items-start" : "contents"}>
+    <div className={`${qcPanel ? "min-w-0 flex-1 " : ""}script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${comments.length || composerOpen ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
       <article ref={documentRef} data-link-preview className={`script-document-canvas min-h-[calc(100dvh-150px)] min-w-0 px-5 py-10 sm:px-8 lg:py-14 ${comments.length || composerOpen ? "2xl:col-start-2" : ""}`}>
         <div className="mx-auto w-full max-w-[740px]">
         <textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
           className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
-        {qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} />}
+        {qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} hideAction={!!qcPanel&&qc.status!=="acc"} />}
         {operational&&!writable&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">Anda tidak punya akses untuk mengubah naskah ini.</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
         {isAd&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
         {!isAd&&!operational&&<dl className="mt-4 space-y-0.5 text-[14px]">
@@ -494,6 +495,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           {threadActions(comment)}
         </div>)}
       </aside>}
+    </div>
+    {qcPanel && <div className="min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0">{qcPanel}</div>}
     </div>
   </AppShell>;
 }

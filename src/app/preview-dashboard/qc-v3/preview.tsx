@@ -144,6 +144,12 @@ export function QcDashboardPreview({
   };
   // Dibuka dari halaman naskah yang sedang di-QC: langsung tampilkan kartu QC-nya.
   // Sekali saja per kunjungan: data yang dimuat ulang setelah simpan tidak boleh membuka ulang kartu/form.
+  // Naskah dinilai langsung di halaman naskah (komentar + panel keputusan berdampingan).
+  const naskahHref = (item: QcItem) => {
+    const n = [...item.rounds].reverse().map((r) => naskahFromUrl(r.file_url)).find(Boolean);
+    if (!n) return null;
+    return naskahPath(n.kind, n.id) + (writable ? "?mode=operasional" + (theme === "dark" ? "&tema=gelap" : "") : theme === "dark" ? "?tema=gelap" : "");
+  };
   const deepLinkUsed = useRef(false);
   const lepasDeepLink = () => {
     deepLinkUsed.current = true;
@@ -155,6 +161,9 @@ export function QcDashboardPreview({
   useEffect(() => {
     if (deepLinkUsed.current || !initialItem || !items.some((i) => i.id === initialItem)) return;
     lepasDeepLink();
+    const target = items.find((i) => i.id === initialItem);
+    const href = target && !fixture ? naskahHref(target) : null;
+    if (href) return router.push(href);
     setActiveId(initialItem);
     setViewRound(null);
   }, [initialItem, items]);
@@ -204,6 +213,9 @@ export function QcDashboardPreview({
   };
 
   const openDetail = (id: string) => {
+    const target = items.find((i) => i.id === id);
+    const href = target && !fixture ? naskahHref(target) : null;
+    if (href) return router.push(href);
     setActiveId(id);
     setViewRound(null);
     setDraftAnn([]);
@@ -276,7 +288,7 @@ export function QcDashboardPreview({
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-white">
                   <FileText className="size-8 text-[var(--s3-brand)]" aria-hidden />
                   <p className="max-w-sm text-[14px] font-semibold">{active.title}</p>
-                  <p className="max-w-sm text-[12px] text-white/70">Review dan beri komentar langsung di halaman naskah. Revisi naskah dihitung otomatis.</p>
+                  <p className="max-w-sm text-[12px] text-white/70">Review naskah dan beri keputusan QC langsung di halaman naskah.</p>
                   <Link href={naskahPath(naskahFromUrl(shown.file_url)!.kind, naskahFromUrl(shown.file_url)!.id) + (writable ? "?mode=operasional" + (theme === "dark" ? "&tema=gelap" : "") : theme === "dark" ? "?tema=gelap" : "")} className="s3-focus inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 text-[13px] font-semibold text-[var(--s3-on-action)]">
                     Buka naskah &amp; komentar
                   </Link>
