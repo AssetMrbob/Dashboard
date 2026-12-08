@@ -89,7 +89,7 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
     mainItems.push({ href: "/anggota", label: "Anggota", icon: Users });
     mainItems.push({ href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck });
   } else {
-    mainItems.push({ href: "/scorecard", label: "KPI Scorecard", icon: BadgeCheck });
+    // KPI Scorecard disembunyikan untuk staff (keputusan Owner 8 Des 2026).
     mainItems.push({ href: "/leaderboard", label: "Leaderboard", icon: Trophy });
     if (isSosmed) {
       mainItems.push({ href: "/kalender", label: "Kalender Konten", icon: CalendarDays });

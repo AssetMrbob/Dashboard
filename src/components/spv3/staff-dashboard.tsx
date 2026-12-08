@@ -487,8 +487,8 @@ export function StaffDashboard({
             <CardHeader className="p-0 pb-2 flex-row items-center justify-between">
               <CardTitle className="text-[15px] font-bold text-[var(--s3-text)]">Target KPI periode ini</CardTitle>
               <Button variant="link" size="sm" asChild>
-                <Link href={previewHref("/scorecard")!}>
-                  Rapor Scorecard <ExternalLink className="size-3.5 ml-1" />
+                <Link href={previewHref("/target-kpi")!}>
+                  Lihat Target KPI <ExternalLink className="size-3.5 ml-1" />
                 </Link>
               </Button>
             </CardHeader>
