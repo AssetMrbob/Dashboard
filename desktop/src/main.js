@@ -147,10 +147,20 @@ function createMainWindow(showNow) {
   if (showNow) mainWin.once("ready-to-show", () => showMain());
 }
 
+/** Jendela utama selalu memenuhi layar kerja (di bawah menu bar / di atas taskbar), supaya wallpaper tidak
+ *  terlihat di sekeliling jendela saat dibuka dari kartu notifikasi atau ikon tray. Layar penuh asli dibiarkan. */
+function fillScreen() {
+  if (!mainWin || mainWin.isDestroyed() || mainWin.isFullScreen()) return;
+  const area = screen.getDisplayMatching(mainWin.getBounds()).workArea;
+  mainWin.setBounds(area);
+  if (!mainWin.isMaximized()) mainWin.maximize();
+}
+
 function showMain(url) {
   if (!mainWin) return;
   if (IS_MAC) void app.dock?.show();
   if (mainWin.isMinimized()) mainWin.restore();
+  fillScreen();
   mainWin.show();
   // Dibuka dari kartu notifikasi (jendela panel yang tidak bisa fokus): di Mac aplikasi belum aktif,
   // jadi jendela tampil di belakang/kosong dan wallpaper terlihat. Paksa aplikasi aktif & jendela di depan.

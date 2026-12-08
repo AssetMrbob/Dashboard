@@ -89,10 +89,26 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
     timer.current = setTimeout(() => { void flush(); }, 900);
   }
 
+  if (variant === "page") {
+    // Sama dengan halaman naskah: baris status kecil lalu editor langsung, tanpa judul/kotak.
+    return (
+      <section aria-label="Dokumen project">
+        <p role="status" aria-live="polite" className="mt-3 inline-flex items-center gap-1 text-[11px] text-[var(--s3-muted)]">
+          {state === "saving" ? <><Loader2 className="size-3 animate-spin" aria-hidden />Menyimpan…</> : state === "saved" ? <><Check className="size-3" aria-hidden />Tersimpan</> : initial === null ? "Memuat dokumen…" : canEdit ? "Project dimuat · ketik \"/\" untuk judul, daftar, gambar, video, atau tautan" : "Akses baca saja"}
+        </p>
+        {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
+        <div className="mt-7 min-h-64">
+          {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
+            : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} useSpvTheme />}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Dokumen project" className="space-y-2">
       <div className="flex items-center gap-2">
-        <h3 className={variant === "page" ? "text-[14px] font-semibold text-[var(--s3-muted)]" : "text-sm font-bold"}>{variant === "page" ? "Brief, catatan & lampiran" : "Catatan, gambar, video & link"}</h3>
+        <h3 className="text-sm font-bold">Catatan, gambar, video & link</h3>
         <span role="status" aria-live="polite" className="ml-auto inline-flex items-center gap-1 text-[12px] text-[var(--s3-muted)]">
           {state === "saving" && <><Loader2 className="size-3.5 animate-spin" aria-hidden />Menyimpan</>}
           {state === "saved" && <><Check className="size-3.5" aria-hidden />Tersimpan</>}
@@ -100,7 +116,7 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
       </div>
       {canEdit && <p className="text-[12px] text-[var(--s3-muted)]">Ketik &quot;/&quot; untuk menambah judul, daftar, gambar, video, atau tautan. Tersimpan otomatis.</p>}
       {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
-      <div className={variant === "page" ? "-mx-3 min-h-64 py-1" : "min-h-40 rounded-xl border border-[var(--s3-border)] px-1 py-3"}>
+      <div className="min-h-40 rounded-xl border border-[var(--s3-border)] px-1 py-3">
         {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
           : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} useSpvTheme />}
       </div>

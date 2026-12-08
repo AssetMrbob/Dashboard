@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Archive, ArchiveRestore, CalendarDays, Hourglass, LayoutGrid, List, ListChecks, Loader, Maximize2, Plus, SlidersHorizontal, Trash2, TrendingUp, UserRound, Users, X } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid, List, ListChecks, Maximize2, Plus, SlidersHorizontal, Trash2, TrendingUp, UserRound, Users, X } from "lucide-react";
 import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import type { Tone } from "@/components/spv3/content-chips";
 import { ProjectDocument } from "@/components/spv3/project-doc";
@@ -238,38 +238,38 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         : sisa < 0 ? <span className="font-semibold text-[var(--s3-bad)]">{-sisa} hari melebihi deadline</span>
         : sisa === 0 ? <span className="font-semibold text-[var(--s3-warn)]">Deadline hari ini</span>
         : <span className={sisa <= 2 ? "font-semibold text-[var(--s3-warn)]" : ""}>{sisa} hari lagi</span>;
-      return <div className="mx-auto w-full max-w-[780px]">
+      return <div className="mx-auto w-full max-w-[740px]">
         <ProjectTitle key={p.id} value={p.title} disabled={!editProps || saving} onSave={(title) => patchProject(p, { title }, "Nama project tersimpan.")} />
 
-        {/* Baris properti utama ala Notion */}
-        <div className="mt-6 flex flex-wrap gap-x-8 gap-y-4 text-[14px]">
-          <TopProp icon={Loader} label="Status"><div className="min-w-[140px]">{editProps
+        {/* Dua status utama di atas, sama dengan Status Naskah / Status Konten */}
+        <div className="mt-5 grid grid-cols-2 gap-x-6 text-[14px]">
+          <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CircleDot className="size-4" aria-hidden />Status</p><div className="mt-1 min-h-8">{editProps
             ? <NotionSelect label="Status project" value={p.status} options={COLUMNS.map((c) => ({ value: c, label: STATUS_LABEL[c], tone: STATUS_TONE[c] }))} onChange={(v) => { if (v && v !== p.status) void patchProject(p, { status: v as ProjectStatus }, "Status project tersimpan."); }} />
-            : <NTag tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</NTag>}</div></TopProp>
-          <TopProp icon={CalendarDays} label="Deadline"><div className="min-w-[150px]">{editProps
+            : <span className="inline-block px-1.5 py-1"><NTag tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</NTag></span>}</div></div>
+          <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CalendarDays className="size-4" aria-hidden />Deadline</p><div className="mt-1 min-h-8">{editProps
             ? <NotionDate label="Deadline project" value={p.deadline ?? ""} onChange={(v) => { const d = v ? v.slice(0, 10) : null; if (d !== p.deadline) void patchProject(p, { deadline: d }, "Deadline tersimpan."); }} />
-            : <span className="px-1.5">{p.deadline ? formatDate(p.deadline) : <span className={muted}>Empty</span>}</span>}</div></TopProp>
-          <TopProp icon={Archive} label="Arsip"><label className="flex h-8 items-center px-1.5"><input type="checkbox" aria-label="Arsipkan project" className="size-4 cursor-pointer accent-[var(--s3-action)] disabled:cursor-default" checked={p.archived} disabled={!canArchive(p) || !writable || saving} onChange={() => archiveOne(p, !p.archived)} /></label></TopProp>
-          <TopProp icon={ListChecks} label="Tugas selesai"><span className="s3-tnum flex h-8 items-center px-1.5">{doneTop}/{top.length}</span></TopProp>
+            : <span className="block px-1.5 py-1">{p.deadline ? formatDate(p.deadline) : <span className={muted}>Empty</span>}</span>}</div></div>
         </div>
-
-        <div className="mt-6 max-w-[360px] text-[14px]"><p className={`mb-1 flex items-center gap-2 font-semibold ${muted}`}><TrendingUp className="size-4" aria-hidden />Progress</p><Bar value={p.progress} /></div>
 
         {/* Properties */}
         <h2 className={`mb-1 mt-8 text-[14px] font-semibold ${muted}`}>Properties</h2>
         <dl className="space-y-0.5 text-[14px]">
           <PropRow icon={UserRound} label="PIC utama"><span className="flex items-center gap-2 px-1.5"><Avatar name={nick(p.user_id)} src={photo(p.user_id)} size={22} />{nick(p.user_id)}</span></PropRow>
-          <PropRow icon={Hourglass} label="Countdown"><span className="px-1.5">{countdown}</span></PropRow>
           <PropRow icon={Users} label="Anggota"><div className="space-y-1 px-1.5 py-1">
             <ul className="flex flex-wrap gap-x-3 gap-y-1.5">{rosterOf(p.id).map((r) => <li key={r.user_id} className="group flex items-center gap-1.5"><Avatar name={r.nickname} src={photo(r.user_id)} size={22} /><span>{r.nickname}</span><span className={`text-[11px] ${muted}`}>{r.team_name ?? "Tanpa tim"}{r.member_role === "pemilik" ? " · PIC" : r.member_role === "pengelola" ? " · Pengelola" : ""}</span>{manage && writable && r.member_role !== "pemilik" && (me.role === "super_admin" || members.some((m) => m.id === r.user_id && m.team_id === me.team_id)) && <button type="button" aria-label={`Lepas ${r.nickname}`} title="Lepas dari project" onClick={() => removeMember(p, r)} className="grid size-6 place-items-center rounded text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-bad)]"><X className="size-3.5" /></button>}</li>)}</ul>
             {lintas(p.id) && <span className="inline-block rounded-full bg-[var(--s3-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--s3-action-text)]">Lintas divisi</span>}
             {manage && writable && candidates(p).length > 0 && <div className="flex flex-wrap items-center gap-2 pt-1"><Select value={memberPick || undefined} onValueChange={setMemberPick}><SelectTrigger aria-label="Tambah anggota project" className="h-8 min-w-[180px] text-[13px]"><SelectValue placeholder="+ Tambah anggota" /></SelectTrigger><SelectContent>{candidates(p).map((m) => <SelectItem key={m.id} value={m.id}>{m.nickname}{teams.find((t) => t.id === m.team_id) ? ` · ${teams.find((t) => t.id === m.team_id)!.name}` : ""}</SelectItem>)}</SelectContent></Select>{memberPick && <Button size="sm" variant="secondary" disabled={saving} onClick={() => addMember(p)}>Tambah</Button>}</div>}
             {me.role === "leader" && manage && <p className={`text-[11px] ${muted}`}>Leader hanya dapat menambah anggota timnya sendiri; lintas divisi diatur SPV.</p>}
           </div></PropRow>
+          <PropRow icon={Hourglass} label="Countdown"><span className="px-1.5">{countdown}</span></PropRow>
+          <PropRow icon={TrendingUp} label="Progress"><div className="w-full max-w-[280px] px-1.5"><Bar value={p.progress} /></div></PropRow>
+          <PropRow icon={ListChecks} label="Tugas selesai"><span className="s3-tnum px-1.5">{doneTop}/{top.length}</span></PropRow>
+          <PropRow icon={Archive} label="Arsip"><label className="flex h-8 items-center px-1.5"><input type="checkbox" aria-label="Arsipkan project" className="size-4 cursor-pointer accent-[var(--s3-action)] disabled:cursor-default" checked={p.archived} disabled={!canArchive(p) || !writable || saving} onChange={() => archiveOne(p, !p.archived)} /></label></PropRow>
         </dl>
+        {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />Hapus project</Button></div>}
 
         {/* Tugas mingguan */}
-        <section className="mt-8 space-y-2" aria-label="Tugas mingguan"><h2 className={`text-[14px] font-semibold ${muted}`}>Tugas mingguan</h2>
+        <section className="mt-8 space-y-2 border-b border-[var(--s3-border)] pb-4" aria-label="Tugas mingguan"><h2 className={`mb-1 text-[14px] font-medium ${muted}`}>Tugas mingguan</h2>
           {top.length === 0 && <p className={`text-[13px] ${muted}`}>Belum ada tugas.</p>}
           {top.map((t) => <div key={t.id} className="space-y-2">{renderTask(p, t)}{ts.filter((s) => s.parent_id === t.id).map((s) => renderTask(p, s, true))}
             {(manage || p.user_id === me.id) && writable && <SubtaskAdd disabled={saving} onAdd={(title) => addTask(p, t, title, t.pic_id ?? "", "")} />}</div>)}
@@ -280,13 +280,11 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
             <Button size="sm" disabled={saving || !taskForm.title.trim()} onClick={() => addTask(p, null, taskForm.title, taskForm.pic, taskForm.deadline)}>Tambah</Button></div>}
         </section>
 
-        {message && <p role="status" className={`mt-3 text-[12px] ${muted}`}>{message}</p>}
-        <hr className="my-8 border-[var(--s3-border)]" />
+        {message && <p role="status" className={`mt-3 text-[11px] ${muted}`}>{message}</p>}
 
         {/* Isi bebas ala naskah/Notion: tulis apa pun, gambar, video, link */}
         <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />
 
-        {canDelete(p) && writable && <div className="mt-10 border-t border-[var(--s3-border)] pt-4"><Button variant="ghost" size="sm" disabled={saving} onClick={() => deleteProject(p)} className="text-[var(--s3-bad)]"><Trash2 className="size-4" />Hapus project</Button></div>}
       </div>; })()}</DialogContent></Dialog>
 
     <Dialog open={newOpen} onOpenChange={(o) => { if (!busy.current) setNewOpen(o); }}><DialogContent open={newOpen} title="Project baru" size="lg" className="lg:w-[560px]"><form noValidate className="space-y-3" onSubmit={(e) => { e.preventDefault(); createProject(); }}>
@@ -311,11 +309,6 @@ function PropRow({ icon: Icon, label, children }: { icon: React.ComponentType<{ 
   return <div className="grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
     <dt className="flex min-h-9 min-w-0 items-center gap-2.5 text-[var(--s3-muted)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} />{label}</dt>
     <dd className="m-0 flex min-h-9 min-w-0 items-center break-words text-[var(--s3-text)]">{children}</dd></div>;
-}
-
-/** Properti di baris atas: label berikon di atas, nilai di bawah (seperti Status/Deadline di Notion). */
-function TopProp({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; label: string; children: React.ReactNode }) {
-  return <div className="min-w-0"><p className="flex items-center gap-2 font-semibold text-[var(--s3-muted)]"><Icon className="size-4" strokeWidth={1.9} />{label}</p><div className="mt-1">{children}</div></div>;
 }
 
 /** Judul besar yang bisa diketik langsung; disimpan saat keluar dari kolom atau Enter. */
