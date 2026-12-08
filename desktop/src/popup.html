@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Notifikasi</title>
+<style>
+  /* Kartu kaca: latar diburamkan oleh sistem (vibrancy Mac / acrylic Windows 11); di sini cukup lapisan tipis. */
+  :root { color-scheme: light dark; --tint: rgba(255,255,255,.42); --solid:#ffffff; --text:#111827; --muted:rgba(17,24,39,.62);
+    --line: rgba(255,255,255,.55); --chip: rgba(19,196,233,.16); --chip-text:#0b7f99; --x-hover: rgba(0,0,0,.08); }
+  @media (prefers-color-scheme: dark) { :root { --tint: rgba(22,26,32,.38); --solid:#1c2128; --text:#f3f5f8; --muted:rgba(243,245,248,.62);
+    --line: rgba(255,255,255,.10); --chip: rgba(19,196,233,.18); --chip-text:#7fdcf2; --x-hover: rgba(255,255,255,.10); } }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:transparent; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; user-select:none; -webkit-font-smoothing:antialiased; }
+  .card { position:relative; display:flex; gap:12px; align-items:flex-start; padding:12px 10px 12px 12px; color:var(--text);
+    background:var(--tint); border:1px solid var(--line); border-radius:14px; cursor:pointer; animation:in .22s ease-out; }
+  body.solid .card { background:var(--solid); }
+  body.mac .card { border-radius:12px; }
+  @keyframes in { from { opacity:0; transform: translateX(18px); } to { opacity:1; transform:none; } }
+  .ava { width:38px; height:38px; border-radius:50%; flex-shrink:0; object-fit:cover; background:rgba(127,127,127,.18); display:grid; place-items:center; font-weight:700; font-size:14px; }
+  .txt { min-width:0; flex:1; }
+  .top { display:flex; align-items:center; gap:6px; }
+  .name { font-weight:650; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chip { font-size:10.5px; font-weight:600; color:var(--chip-text); background:var(--chip); padding:1px 7px; border-radius:99px; flex-shrink:0; }
+  .time { margin-left:auto; font-size:11px; color:var(--muted); flex-shrink:0; }
+  .body { margin-top:2px; font-size:13px; line-height:1.38; white-space:pre-line; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+  .app { margin-top:3px; font-size:11px; color:var(--muted); }
+  .x { border:0; background:transparent; color:var(--muted); width:24px; height:24px; border-radius:7px; font-size:13px; line-height:1; cursor:pointer; flex-shrink:0; opacity:.55; transition:opacity .12s; }
+  .card:hover .x, .x:focus-visible { opacity:1; }
+  .x:hover { background: var(--x-hover); color: var(--text); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+  const AUTO_MS = 12000; // notifikasi biasa hilang sendiri; notifikasi penting tetap sampai diklik
+  const fmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" });
+  const initials = (s) => (s || "CD").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  window.popupApi.onItem((item) => {
+    document.body.classList.toggle("solid", !item.glass);
+    document.body.classList.toggle("mac", !!item.mac);
+    const card = el("div", "card");
+    card.setAttribute("role", "button");
+    let ava;
+    if (item.icon) { ava = el("img", "ava"); ava.src = item.icon; ava.alt = ""; ava.onerror = () => ava.replaceWith(el("div", "ava", initials(item.title))); }
+    else ava = el("div", "ava", initials(item.title));
+    const txt = el("div", "txt"), top = el("div", "top");
+    top.append(el("span", "name", item.title));
+    if (item.urgent && !item.local) top.append(el("span", "chip", "Penting"));
+    top.append(el("span", "time", fmt.format(new Date(item.at))));
+    txt.append(top, el("div", "body", item.body), el("div", "app", "Creative Dashboard"));
+    const x = el("button", "x", "✕"); x.setAttribute("aria-label", "Tutup");
+    x.addEventListener("click", (e) => { e.stopPropagation(); window.popupApi.close(item.id); });
+    card.append(ava, txt, x);
+    card.addEventListener("click", () => window.popupApi.open(item.id));
+    document.getElementById("root").append(card);
+
+    if (!item.sticky) {
+      let t = null;
+      const start = () => { t = setTimeout(() => window.popupApi.close(item.id), AUTO_MS); };
+      card.addEventListener("mouseenter", () => clearTimeout(t));
+      card.addEventListener("mouseleave", () => { clearTimeout(t); start(); });
+      start();
+    }
+    requestAnimationFrame(() => window.popupApi.resize(card.getBoundingClientRect().height));
+  });
+</script>
+</body>
+</html>

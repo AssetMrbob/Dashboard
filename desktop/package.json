@@ -1,0 +1,59 @@
+{
+  "name": "creative-dashboard-desktop",
+  "version": "1.1.0",
+  "description": "Aplikasi desktop Creative Dashboard Mr.BOB: notifikasi realtime melayang & autostart",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac zip --arm64 --x64"
+  },
+  "keywords": [],
+  "author": "Creative Marketing Mr.BOB",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "resedit": "^2.0.3"
+  },
+  "productName": "Creative Dashboard",
+  "build": {
+    "appId": "com.mrbob.creativedashboard",
+    "productName": "Creative Dashboard",
+    "copyright": "Mr.BOB Kampung Inggris",
+    "files": [
+      "src/**",
+      "assets/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "afterPack": "scripts/after-pack.js",
+    "win": {
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "artifactName": "Creative-Dashboard-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Creative Dashboard",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Creative-Dashboard-Mac-${arch}-${version}.${ext}"
+    }
+  }
+}

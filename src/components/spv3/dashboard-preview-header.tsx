@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Cloud, LogOut, Moon, Search, Settings, UserRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { PwaSettings } from "@/components/pwa-settings";
+import { AppDownload } from "@/components/app-download";
 import type { Role } from "@/lib/types";
 import { getRoleNavItems, type NavItemDef } from "@/lib/role-nav";
 import type { StoredSearchResult } from "@/lib/dashboard-search";
@@ -151,7 +151,7 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
         <PopoverContent align="end" className="w-56 space-y-1 p-2">
           <p className="truncate border-b border-[var(--s3-border)] px-2 py-2 text-[12px] font-semibold">{displayProfile.name}</p>
           <button type="button" onClick={openSettings} className="s3-focus flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] hover:bg-[var(--s3-soft)]"><UserRound className="size-4" aria-hidden /> Ganti foto profil</button>
-          <div className="py-1"><PwaSettings /></div>
+          <div className="py-1 empty:hidden"><AppDownload /></div>
           <form action="/auth/logout" method="post"><button type="submit" className="s3-focus flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] text-[var(--s3-bad)] hover:bg-[var(--s3-soft)]"><LogOut className="size-4" aria-hidden /> Keluar / ganti akun</button></form>
         </PopoverContent>
       </Popover>

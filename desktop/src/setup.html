@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Pengaturan Creative Dashboard</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f4f6f8; --card:#fff; --text:#1b2430; --muted:#5b6675; --border:rgba(15,23,42,.12); --brand:#0c819d; --on:#0c819d; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#11151b; --card:#1c2128; --text:#eef1f5; --muted:#9aa4b2; --border:rgba(255,255,255,.10); --on:#2bb3d4; --warn:#f0b35a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:14px; }
+  main { padding:24px 22px 20px; max-width:520px; margin:0 auto; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 18px; line-height:1.45; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:18px 4px 8px; }
+  .group { background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  label.row { display:flex; gap:14px; align-items:center; padding:13px 14px; cursor:pointer; }
+  label.row + label.row { border-top:1px solid var(--border); }
+  .t { flex:1; min-width:0; }
+  .t b { display:block; font-weight:600; }
+  .t > span { display:block; color:var(--muted); font-size:12.5px; line-height:1.4; margin-top:2px; }
+  input[type=checkbox] { appearance:none; width:42px; height:24px; border-radius:99px; background:rgba(127,127,127,.35); position:relative; flex-shrink:0; cursor:pointer; transition:background .15s; margin:0; }
+  input[type=checkbox]::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .15s; box-shadow:0 1px 2px rgba(0,0,0,.3); }
+  input[type=checkbox]:checked { background:var(--on); }
+  input[type=checkbox]:checked::after { transform:translateX(18px); }
+  input[type=checkbox]:focus-visible { outline:2px solid var(--on); outline-offset:2px; }
+  .warn { color:var(--warn); font-size:12.5px; margin:8px 4px 0; display:none; line-height:1.4; }
+  .note { color:var(--muted); font-size:12.5px; line-height:1.45; margin:10px 4px 0; }
+  .actions { display:flex; gap:10px; margin-top:22px; }
+  button { height:42px; border-radius:11px; font:inherit; font-weight:600; cursor:pointer; padding:0 16px; }
+  .ghost { background:transparent; color:var(--text); border:1px solid var(--border); }
+  .primary { flex:1; background:var(--brand); color:#fff; border:0; }
+  button:focus-visible { outline:2px solid var(--on); outline-offset:2px; }
+  .ver { text-align:center; color:var(--muted); font-size:11px; margin-top:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Atur aplikasi</h1>
+  <p class="sub">Supaya QC, revisi, dan pengingat tidak terlewat. Bisa diubah lagi kapan saja: klik ikon Mr.BOB <span id="where">di pojok kanan bawah layar</span>, lalu pilih Pengaturan.</p>
+
+  <h2>Notifikasi</h2>
+  <div class="group">
+    <label class="row"><div class="t"><b>Tampilkan notifikasi di atas layar</b><span>Muncul di pojok layar, di atas semua jendela, juga saat presentasi.</span></div><input type="checkbox" data-k="popup"></label>
+    <label class="row"><div class="t"><b>Notifikasi penting tidak hilang sendiri</b><span>QC, revisi, ACC, dan KPI tetap tampil sampai diklik. Notifikasi lain hilang setelah 12 detik.</span></div><input type="checkbox" data-k="stickyImportant"></label>
+    <label class="row"><div class="t"><b>Simpan juga di daftar notifikasi komputer</b><span id="sysdesc">Supaya bisa dilihat lagi nanti.</span></div><input type="checkbox" data-k="systemNotif"></label>
+  </div>
+  <p class="warn" id="w-notif">Dua-duanya mati: notifikasi hanya terlihat kalau jendela aplikasi sedang dibuka.</p>
+
+  <h2>Saat komputer dinyalakan</h2>
+  <div class="group">
+    <label class="row"><div class="t"><b>Buka aplikasi otomatis</b><span>Tidak perlu membuka sendiri setiap pagi.</span></div><input type="checkbox" data-k="autostart"></label>
+    <label class="row"><div class="t"><b>Buka tanpa menampilkan jendela</b><span>Aplikasi berjalan diam-diam dan notifikasi tetap masuk. Klik ikon Mr.BOB untuk membukanya.</span></div><input type="checkbox" data-k="startHidden"></label>
+  </div>
+  <p class="warn" id="w-auto">Kalau dimatikan, notifikasi baru masuk setelah kamu membuka aplikasi sendiri.</p>
+
+  <h2>Lainnya</h2>
+  <div class="group">
+    <label class="row"><div class="t"><b>Jangan biarkan komputer tidur sendiri</b><span>Supaya notifikasi tetap masuk walau komputer lama tidak dipakai. Layar tetap boleh mati. Matikan kalau ingin hemat baterai.</span></div><input type="checkbox" data-k="keepAwake"></label>
+  </div>
+
+  <p class="note">Suara dan volume nada diatur di dashboard: klik ikon lonceng.</p>
+  <p class="note" id="macnote" hidden>Kalau aplikasi tidak terbuka sendiri saat Mac dinyalakan: buka System Settings, pilih General, lalu Login Items, dan nyalakan Creative Dashboard.</p>
+
+  <div class="actions">
+    <button class="ghost" id="test" type="button">Coba notifikasi</button>
+    <button class="primary" id="done" type="button">Simpan & mulai</button>
+  </div>
+  <p class="ver" id="ver"></p>
+</main>
+<script>
+  const boxes = [...document.querySelectorAll("input[data-k]")];
+  let state = {};
+  function refresh() {
+    for (const b of boxes) b.checked = !!state[b.dataset.k];
+    document.getElementById("w-notif").style.display = !state.popup && !state.systemNotif ? "block" : "none";
+    document.getElementById("w-auto").style.display = !state.autostart ? "block" : "none";
+    const hid = document.querySelector('[data-k="startHidden"]');
+    hid.disabled = !state.autostart; hid.closest("label").style.opacity = state.autostart ? 1 : .5;
+    const sticky = document.querySelector('[data-k="stickyImportant"]');
+    sticky.disabled = !state.popup; sticky.closest("label").style.opacity = state.popup ? 1 : .5;
+  }
+  window.setupApi.get().then((s) => {
+    state = s;
+    document.getElementById("where").textContent = s.mac ? "di bagian atas layar (dekat jam)" : "di pojok kanan bawah layar (dekat jam)";
+    document.getElementById("sysdesc").textContent = s.mac ? "Supaya bisa dilihat lagi nanti. Mac akan meminta izin sekali." : "Supaya bisa dilihat lagi nanti.";
+    document.getElementById("macnote").hidden = !s.mac;
+    document.getElementById("ver").textContent = "Creative Dashboard " + s.version;
+    refresh();
+  });
+  for (const b of boxes) b.addEventListener("change", async () => {
+    state = { ...state, ...(await window.setupApi.set({ [b.dataset.k]: b.checked })) };
+    refresh();
+  });
+  document.getElementById("test").addEventListener("click", () => window.setupApi.test());
+  document.getElementById("done").addEventListener("click", () => window.setupApi.done());
+</script>
+</body>
+</html>
