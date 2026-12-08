@@ -29,3 +29,23 @@ describe("periode tracking request", () => {
     expect(values).toEqual(["semua", "2026-11", "2026-10", "2026-01"]);
   });
 });
+
+describe("periode board Request internal berdasarkan tanggal masuk", () => {
+  it("semua status memakai bulan masuk, bukan bulan selesai", () => {
+    const statuses: RequestTracking["status"][] = ["antrian", "dijadwalkan", "dikerjakan", "revisi", "selesai"];
+    for (const status of statuses) {
+      const item = row(status, "2026-08-26", "2026-12-08T00:00:00Z");
+      expect(matchesTrackingPeriod(item, "2026-08", "masuk")).toBe(true);
+      expect(matchesTrackingPeriod(item, "2026-12", "masuk")).toBe(false);
+      expect(matchesTrackingPeriod(item, "semua", "masuk")).toBe(true);
+    }
+    const canceled = {...row("antrian", "2026-08-26", null), review_status: "ditolak" as const};
+    expect(matchesTrackingPeriod(canceled, "2026-08", "masuk")).toBe(true);
+    expect(matchesTrackingPeriod(canceled, "2026-12", "masuk")).toBe(false);
+  });
+  it("opsi bulan internal tidak memasukkan bulan selesai tanpa tanggal masuk", () => {
+    const items = [row("selesai", "2026-08-26", "2026-10-01T00:00:00Z"), row("antrian", null, null)];
+    expect(trackingPeriodOptions(items, "2026-12-08", "masuk").map(o=>o.value)).toEqual(["semua","2026-12","2026-11","2026-08"]);
+    expect(trackingPeriodOptions(items, "2026-12-08").map(o=>o.value)).toContain("2026-10");
+  });
+});
