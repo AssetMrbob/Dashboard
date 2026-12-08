@@ -11,6 +11,7 @@ const serverCode = () => process.env.PUBLIC_BOOKING_CODE ?? "0808";
 const unit = z.string().refine((value) => BOOKING_UNITS.some((item) => item.id === value));
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list"), from: z.iso.date(), to: z.iso.date() }),
+  z.object({ action: z.literal("delete"), id: z.uuid(), name: z.string().trim().min(2).max(80) }),
   z.object({
     action: z.literal("create"),
     name: z.string().trim().min(2).max(80),
@@ -42,6 +43,12 @@ export async function POST(request: NextRequest) {
     });
     if (error) return NextResponse.json({ error: "Jadwal belum dapat dimuat." }, { status: 500 });
     return NextResponse.json({ items: data ?? [] });
+  }
+  if (parsed.data.action === "delete") {
+    // Riwayat tersimpan di dashboard tim dan bisa dipulihkan (keputusan Owner 8 Des).
+    const { error } = await db.rpc("delete_public_take_booking", { p_code: serverCode(), p_id: parsed.data.id, p_name: parsed.data.name });
+    if (error) return NextResponse.json({ error: "Booking belum terhapus. Muat ulang jadwal lalu coba lagi." }, { status: 400 });
+    return NextResponse.json({ ok: true });
   }
   const value = parsed.data;
   const { data, error } = await db.rpc("create_public_take_booking", {

@@ -22,9 +22,14 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<{
  const first=month+"-01";
  const next=new Date(first+"T00:00:00Z");next.setUTCMonth(next.getUTCMonth()+1);
  const end=next.toISOString().slice(0,10);
- const [bookings,people]=await Promise.all([
+ const [bookings,people,deletions]=await Promise.all([
   supabase.from("take_bookings").select("*").gte("starts_at",addDays(first,-6)+"T00:00:00+07:00").lt("starts_at",addDays(end,14)+"T00:00:00+07:00").order("starts_at").returns<TakeBooking[]>(),
-  supabase.rpc("booking_people")
+  supabase.rpc("booking_people"),
+  supabase.from("take_booking_deletions").select("id,booking_id,deleted_name,deleted_at").is("restored_at",null).order("deleted_at",{ascending:false}).limit(30).returns<{id:string;booking_id:string;deleted_name:string;deleted_at:string}[]>()
  ]);
- return <BookingView key={month+":"+sp.b+":"+(initialWeek??"")} me={{id:profile.id,role:profile.role,team_id:profile.team_id}} teamSlug={team?.slug} month={month} today={today} nowMs={nowMs} initialWeek={initialWeek} theme={sp.tema==="gelap"?"dark":"light"} initialBookingId={sp.b??null} items={bookings.data??[]} people={Array.isArray(people.data)?people.data as BookingPerson[]:[]} available={!bookings.error&&!people.error&&Array.isArray(people.data)} operational={bookingLocalWriteAllowed(process.env.NODE_ENV,process.env.NEXT_PUBLIC_SUPABASE_URL)&&todoOperationalEnabled(process.env.NODE_ENV,sp.mode)}/>;
+ // Booking yang dihapus lewat halaman publik (status cancelled) untuk panel pemulihan.
+ const deletedIds=(deletions.data??[]).map(d=>d.booking_id);
+ const deletedRows=deletedIds.length?(await supabase.from("take_bookings").select("*").in("id",deletedIds).eq("status","cancelled").returns<TakeBooking[]>()).data??[]:[];
+ const deleted=(deletions.data??[]).flatMap(d=>{const b=deletedRows.find(x=>x.id===d.booking_id);return b?[{...d,booking:b}]:[];});
+ return <BookingView key={month+":"+sp.b+":"+(initialWeek??"")} me={{id:profile.id,role:profile.role,team_id:profile.team_id}} teamSlug={team?.slug} month={month} today={today} nowMs={nowMs} initialWeek={initialWeek} theme={sp.tema==="gelap"?"dark":"light"} initialBookingId={sp.b??null} items={bookings.data??[]} people={Array.isArray(people.data)?people.data as BookingPerson[]:[]} available={!bookings.error&&!people.error&&Array.isArray(people.data)} deleted={deleted} operational={bookingLocalWriteAllowed(process.env.NODE_ENV,process.env.NEXT_PUBLIC_SUPABASE_URL)&&todoOperationalEnabled(process.env.NODE_ENV,sp.mode)}/>;
 }

@@ -36,9 +36,14 @@ function rangeLabel(start: string) {
   return `${f(start, { day: "numeric", month: "short" })} – ${f(addDays(start, 4), { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
-export function BookingWeekCalendar({ today, items: initial, people, onSave, submit, onSubmitted, canCreate = true, canEdit, initialWeek, publicMode = false, onWeekChange, nowMs }: {
+/** Waktu sekarang (dipakai di handler, bukan saat render). */
+const nowOr = (ms?: number) => ms ?? Date.now();
+
+export function BookingWeekCalendar({ today, items: initial, people, onSave, submit, onSubmitted, canCreate = true, canEdit, initialWeek, publicMode = false, onWeekChange, nowMs, onPublicOpen }: {
   /** Jalur publik: isi Nama (bukan pilih Person), tanpa status, hanya membuat booking baru. */
   publicMode?: boolean;
+  /** Jalur publik: klik booking yang ada (mis. untuk menghapusnya). */
+  onPublicOpen?: (b: TakeBooking) => void;
   onWeekChange?: (weekStart: string) => void;
   nowMs?: number;
   today: string; items: TakeBooking[]; people: BookingPerson[];
@@ -135,7 +140,8 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
   const busy = (kind: "device" | "person", id: string) => conflicts.find((c) => c.kind === kind && c.id === id);
 
   function openEdit(b: TakeBooking) {
-    if (publicMode || (canEdit && !canEdit(b))) return;
+    if (publicMode) { if (b.status === "booked") onPublicOpen?.(b); return; }
+    if (canEdit && !canEdit(b)) return;
     setDraft({ id: b.id, date: localDate(b.starts_at), start: minutesOf(b.starts_at), end: minutesOf(b.ends_at), name: "", location: b.location, purpose: b.purpose, units: b.resource_units, people: b.person_ids, status: b.status });
     setError("");
   }
@@ -154,7 +160,7 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
     if (publicMode) {
       if (draft.name.trim().length < 2) return setError("Isi nama Anda.");
       if (!draft.units.length) return setError("Pilih minimal satu alat.");
-      if (Date.parse(startIso) <= (nowMs ?? Date.now())) return setError("Pilih jam yang belum lewat.");
+      if (Date.parse(startIso) <= nowOr(nowMs)) return setError("Pilih jam yang belum lewat.");
     } else if (!draft.people.length) return setError("Pilih minimal satu person.");
     if (draft.end <= draft.start) return setError("Jam selesai harus setelah jam mulai.");
     if (draft.units.some((u) => busy("device", u)) || draft.people.some((p) => busy("person", p))) return setError("Ada alat atau person yang sudah dibooking di jam ini.");

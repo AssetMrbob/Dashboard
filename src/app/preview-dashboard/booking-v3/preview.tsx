@@ -8,10 +8,11 @@ import {Button} from "@/components/ui/button";
 import {canManageBooking,localDate,type TakeBooking,type BookingPerson,bookingWeekStart} from "@/lib/booking-v3";
 import "./booking-responsive.css";
 import type {Role} from "@/lib/types";
-import {saveBooking} from "./actions";
+import {saveBooking,restoreBooking} from "./actions";
 import {DEMO_KEY,decodeDemoBookings,applyDemoBooking,type BookingDraft} from "@/lib/booking-demo-v3";
 import {BookingWeekCalendar} from "@/components/spv3/booking-week-calendar";
-type Props={me:{id:string;role:Role;team_id:string|null};teamSlug?:string;month:string;today:string;nowMs:number;theme:"light"|"dark";initialBookingId:string|null;initialWeek?:string;items:TakeBooking[];people:BookingPerson[];available:boolean;operational:boolean;demo?:boolean};
+export type DeletedBooking={id:string;booking_id:string;deleted_name:string;deleted_at:string;booking:TakeBooking};
+type Props={deleted?:DeletedBooking[];me:{id:string;role:Role;team_id:string|null};teamSlug?:string;month:string;today:string;nowMs:number;theme:"light"|"dark";initialBookingId:string|null;initialWeek?:string;items:TakeBooking[];people:BookingPerson[];available:boolean;operational:boolean;demo?:boolean};
 export function BookingView(props:Props){
  const {me,teamSlug,month,today,theme,people}=props;const demo=props.demo===true;
  const [demoRows,setDemoRows]=useState<TakeBooking[]>([]),[demoReady,setDemoReady]=useState(false),[demoError,setDemoError]=useState("");
@@ -37,6 +38,26 @@ export function BookingView(props:Props){
    <BookingWeekCalendar key={week} today={today} items={items} people={people} initialWeek={week} nowMs={props.nowMs} canCreate={operational&&available} canEdit={editable}
     submit={d=>onSave({id:d.id,expected:d.expected,location:d.location,purpose:d.purpose,start:d.start,end:d.end,units:d.units,people:d.people,status:d.status})}
     onSubmitted={saved}/>
-  </section></>}
+  </section>
+  {!demo&&props.deleted&&props.deleted.length>0&&<DeletedPanel rows={props.deleted} nowMs={props.nowMs} canRestore={operational} onDone={()=>router.refresh()}/>}</>}
  </AppShell>;
+}
+
+/** Booking yang dihapus dari halaman publik: riwayat + tombol pulihkan (permintaan 8 Des). */
+function DeletedPanel({rows,nowMs,canRestore,onDone}:{rows:DeletedBooking[];nowMs:number;canRestore:boolean;onDone:()=>void}){
+ const [busy,setBusy]=useState<string|null>(null),[msg,setMsg]=useState("");
+ const fmt=(iso:string,o:Intl.DateTimeFormatOptions)=>new Date(iso).toLocaleString("id-ID",{timeZone:"Asia/Jakarta",...o});
+ async function restore(d:DeletedBooking){
+  if(busy||!await askConfirm({title:"Pulihkan booking?",message:`"${d.booking.purpose}" kembali ke jadwal bila alat dan jamnya masih kosong.`,confirmLabel:"Pulihkan"}))return;
+  setBusy(d.booking_id);setMsg("");const r=await restoreBooking(d.booking_id);setBusy(null);setMsg(r.message);if(r.ok)onDone();
+ }
+ return <section aria-label="Dihapus dari halaman publik" className="s3-surface mt-3 min-w-0 p-4">
+  <h2 className="text-[15px] font-bold">Dihapus dari halaman publik ({rows.length})</h2>
+  <p className="mt-0.5 text-[12px] text-[var(--s3-muted)]">Riwayat booking yang dihapus lewat /booking-publik. Pulihkan bila terhapus tidak sengaja.</p>
+  {msg&&<p role="status" className="mt-2 text-[12px]">{msg}</p>}
+  <ul className="mt-3 flex flex-col divide-y divide-[var(--s3-border)]">{rows.map(d=><li key={d.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[13px]">
+   <span className="min-w-0 flex-1"><strong className="block truncate">{d.booking.purpose}</strong><span className="block text-[12px] text-[var(--s3-muted)]">{d.booking.location} · {fmt(d.booking.starts_at,{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})} · dihapus {d.deleted_name}, {fmt(d.deleted_at,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span></span>
+   {canRestore&&Date.parse(d.booking.ends_at)>nowMs?<Button size="sm" variant="secondary" disabled={busy!==null} onClick={()=>restore(d)}>{busy===d.booking_id?"Memulihkan…":"Pulihkan"}</Button>:<span className="text-[12px] text-[var(--s3-muted)]">{canRestore?"Sudah lewat":"Hanya baca"}</span>}
+  </li>)}</ul>
+ </section>;
 }
