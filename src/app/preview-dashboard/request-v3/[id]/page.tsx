@@ -83,7 +83,7 @@ export default async function RequestDocPage({params,searchParams}:{params:Promi
       <details className="rounded-xl border border-[var(--s3-border)] px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Data request</summary><dl className="mt-2 text-[13px]">{rows.map(([label,value])=><div key={label} className="grid grid-cols-[105px_minmax(0,1fr)] gap-3 py-1.5"><dt className="text-[var(--s3-muted)]">{label}</dt><dd className="m-0 whitespace-pre-wrap break-words">{value}</dd></div>)}</dl>{req.review_note&&<p className="s3-nested p-2 text-xs">{req.review_note}</p>}</details>
     </div>;
   }
-  const canDelete=!!req&&canManage&&operational&&req.status==="selesai"&&(!project||project.status==="selesai"&&(profile.role==="super_admin"||project.team_id===profile.team_id));
+  const canDelete=!!req&&canManage&&operational&&(!project||profile.role==="super_admin"||project.team_id===profile.team_id);
   let background:React.ReactNode=null;
   if(!fullPage&&!fromProject&&isMarketing){
     const [requests,tracking,members]=await Promise.all([

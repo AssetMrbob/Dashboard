@@ -117,3 +117,8 @@ echo "PASS: recovery 8 Des (notifikasi project, tracking email, hapus/pulihkan b
 psql_local -f "$ROOT/supabase/drafts/request_project_single_source.sql"
 psql_local -f "$ROOT/supabase/tests/request_project_single_source_test.sql"
 echo "PASS: Request / Project single source candidate."
+
+# Follow-up to P0: all-status deletion, retaining the previous regression suite.
+psql_local -f "$ROOT/supabase/drafts/request_delete_all_statuses.sql"
+psql_local -f "$ROOT/supabase/tests/request_delete_all_statuses_test.sql"
+echo "PASS: Request deletion in all statuses."
