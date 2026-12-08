@@ -10,7 +10,7 @@ export function trackingMonth(value: string | null): string | null {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit" }).format(date);
 }
 
-export function trackingPeriodOptions(rows: RequestTracking[], today: string) {
+export function trackingPeriodOptions(rows: RequestTracking[], today: string, kind?: TrackingDateKind) {
   const current = today.slice(0, 7);
   const previousDate = new Date(`${current}-01T00:00:00Z`);
   previousDate.setUTCMonth(previousDate.getUTCMonth() - 1);
@@ -19,8 +19,8 @@ export function trackingPeriodOptions(rows: RequestTracking[], today: string) {
   for (const row of rows) {
     const entered = row.received_on?.slice(0, 7) ?? null;
     const completed = trackingMonth(row.completed_at);
-    if (entered) months.add(entered);
-    if (completed) months.add(completed);
+    if (entered && kind !== "selesai") months.add(entered);
+    if (completed && kind !== "masuk") months.add(completed);
   }
   return [{ value: "semua", label: "Semua waktu" }, ...[...months].sort().reverse().map((value) => {
     const label = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" })

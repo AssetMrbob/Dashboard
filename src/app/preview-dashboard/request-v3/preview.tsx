@@ -27,7 +27,7 @@ import type { Profile } from "@/lib/types";
 // Satu alur request: Waiting List → On Progress → Revision → Dealdone, atau Canceled.
 const STAGE_COLOR: Record<RequestStage,string> = { waiting:"var(--s3-muted)", progress:"var(--s3-brand)", revision:"var(--s3-warn)", dealdone:"var(--s3-ok)", canceled:"var(--s3-bad)" };
 const STAGES = REQUEST_STAGES.map(s=>({...s,color:STAGE_COLOR[s.id]}));
-/** Dealdone & Canceled menumpuk dari waktu ke waktu, jadi hanya kolom itu yang mengikuti filter periode. */
+/** Pertahankan filter periode tracking publik; board internal memakai tanggal masuk untuk semua status. */
 const ARCHIVE_STAGES = new Set<RequestStage>(["dealdone","canceled"]);
 const muted = "text-[var(--s3-muted)]";
 type Option = {value:string;label:string};
@@ -60,12 +60,10 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   const [tab,setTab]=useState<"request"|"kalender">("request");
   const [division,setDivision]=useState("semua");
   const [query,setQuery]=useState("");
-  // Filter tambahan untuk tracking: PIC, jenis request, prioritas, rentang deadline.
+  // Filter tambahan untuk request internal: PIC, jenis request, prioritas.
   const [picF,setPicF]=useState("semua");
   const [typeF,setTypeF]=useState("semua");
   const [prioF,setPrioF]=useState("semua");
-  const [dlFrom,setDlFrom]=useState("");
-  const [dlTo,setDlTo]=useState("");
   const [status,setStatus]=useState("semua");
   const focused=initialTracking.find(r=>r.id===initialRequestId);
   const [period,setPeriod]=useState(focused?focused.received_on?.slice(0,7)??"semua":today.slice(0,7));
@@ -96,8 +94,8 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   const reqById=new Map(requests.map(r=>[r.id,r]));
   const picNames=[...new Set([...tracking.map(r=>r.pic_name).filter((n):n is string=>!!n),...requests.map(r=>members.find(m=>m.id===r.pic_id)?.nickname).filter((n):n is string=>!!n)])].sort((a,b)=>a.localeCompare(b,"id"));
   const types=[...new Set(requests.map(r=>r.request_type?.trim()).filter((t):t is string=>!!t))].sort((a,b)=>a.localeCompare(b,"id"));
-  const extraActive=picF!=="semua"||typeF!=="semua"||prioF!=="semua"||!!dlFrom||!!dlTo;
-  const resetExtra=()=>{setPicF("semua");setTypeF("semua");setPrioF("semua");setDlFrom("");setDlTo("");};
+  const extraActive=picF!=="semua"||typeF!=="semua"||prioF!=="semua";
+  const resetExtra=()=>{setPicF("semua");setTypeF("semua");setPrioF("semua");};
   const match=(r:{id?:string;title:string;division:string;requested_deadline?:string|null;pic_name?:string|null;pic_id?:string|null},name="")=>{
     if(!((division==="semua"||r.division===division)&&(!query||`${r.title} ${r.division} ${name}`.toLowerCase().includes(query.toLowerCase()))))return false;
     const full=r.id?reqById.get(r.id):undefined;
@@ -105,13 +103,10 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
     if(picF!=="semua"&&(picF==="__none"?!!picName:picName!==picF))return false;
     if(typeF!=="semua"&&(full?.request_type?.trim()??"")!==typeF)return false;
     if(prioF!=="semua"&&(full?.priority??"normal")!==prioF)return false;
-    const dl=r.requested_deadline??full?.requested_deadline??null;
-    if(dlFrom&&(!dl||dl<dlFrom))return false;
-    if(dlTo&&(!dl||dl>dlTo))return false;
     return true;
   };
   const calendarRows=tracking.filter(r=>match(r,r.pic_name??""));
-  const boardRows=calendarRows.filter(r=>!ARCHIVE_STAGES.has(requestStage(r))||matchesTrackingPeriod(r,period,requestStage(r)==="dealdone"?"selesai":"masuk"));
+  const boardRows=calendarRows.filter(r=>publicView ? !ARCHIVE_STAGES.has(requestStage(r))||matchesTrackingPeriod(r,period,requestStage(r)==="dealdone"?"selesai":"masuk") : matchesTrackingPeriod(r,period,"masuk"));
   const prio=(id:string)=>({mendesak:0,tinggi:1,normal:2}[reqById.get(id)?.priority??"normal"]??2);
   const sortRows=(stage:RequestStage,rows:RequestTracking[])=>stage==="waiting"
     ?[...rows].sort((a,b)=>prio(a.id)-prio(b.id)||(a.requested_deadline??"9999").localeCompare(b.requested_deadline??"9999")||a.created_at.localeCompare(b.created_at))
@@ -214,15 +209,14 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
       {!publicView&&isMarketing&&<div className="s3-nested flex flex-wrap gap-1 p-1">{(["request","kalender"] as const).map(t=><Button key={t} size="sm" variant={tab===t?"secondary":"ghost"} className={tab===t?"bg-[var(--s3-card)] shadow-sm":""} onClick={()=>{setTab(t);setSelected(null);resetLimits()}}>{t==="request"?"Request":"Kalender"}</Button>)}</div>}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2"><div className="relative w-full sm:w-44"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]"/><Input aria-label="Cari request" value={query} placeholder="Cari request" className="h-10 pl-9" onChange={e=>{setQuery(e.target.value);resetLimits()}}/></div><div className="w-full sm:w-44"><Filter label="Filter divisi" value={division} options={divisions} onChange={v=>{setDivision(v);resetLimits()}}/></div></div>
     </div>
-    {!publicView&&<div className="grid min-w-0 grid-cols-2 items-end gap-2 md:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+    {!publicView&&<div className="grid min-w-0 grid-cols-2 items-end gap-2 md:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.35fr)_auto]">
       <Filter label="Filter PIC" value={picF} options={[{value:"semua",label:"Semua PIC"},{value:"__none",label:"Belum ada PIC"},...picNames.map(n=>({value:n,label:n}))]} onChange={v=>{setPicF(v);resetLimits()}}/>
       {types.length>0&&<Filter label="Filter jenis request" value={typeF} options={[{value:"semua",label:"Semua jenis"},...types.map(t=>({value:t,label:t}))]} onChange={v=>{setTypeF(v);resetLimits()}}/>}
       <Filter label="Filter prioritas" value={prioF} options={[{value:"semua",label:"Semua prioritas"},{value:"mendesak",label:"Mendesak"},{value:"tinggi",label:"Tinggi"},{value:"normal",label:"Normal"}]} onChange={v=>{setPrioF(v);resetLimits()}}/>
-      <label className={`flex min-w-0 flex-col gap-1 text-[11px] ${muted}`}>Deadline dari<DateField value={dlFrom} onChange={v=>{setDlFrom(v);resetLimits()}} ariaLabel="Deadline dari" placeholder="Semua"/></label>
-      <label className={`flex min-w-0 flex-col gap-1 text-[11px] ${muted}`}>Deadline sampai<DateField value={dlTo} onChange={v=>{setDlTo(v);resetLimits()}} ariaLabel="Deadline sampai" placeholder="Semua" min={dlFrom||undefined}/></label>
-      {extraActive&&<Button size="sm" variant="ghost" className="h-10" onClick={()=>{resetExtra();resetLimits()}}>Reset filter</Button>}
+       {tab==="request"&&<Filter label="Periode request masuk" value={period} options={trackingPeriodOptions(tracking,today,"masuk")} onChange={v=>{setPeriod(v);resetLimits()}}/>}
+       <div className="flex flex-wrap items-center justify-end gap-2">{extraActive&&<Button size="sm" variant="ghost" className="h-10" onClick={()=>{resetExtra();resetLimits()}}>Reset filter</Button>}{tab==="request"&&canManage&&<Button size="sm" variant="secondary" className="h-10 whitespace-nowrap" disabled={!writable||saving} onClick={()=>void syncLegacy()}>{saving?"Memproses…":"Sinkronkan sheet"}</Button>}</div>
     </div>}
-    {tab==="request"&&<div className="flex flex-wrap items-end gap-3"><div className="w-full sm:w-64"><Filter label="Periode Dealdone dan Canceled" value={period} options={trackingPeriodOptions(tracking,today)} onChange={v=>{setPeriod(v);resetLimits()}}/></div><p className={`m-0 text-[12px] ${muted}`}>Periode hanya untuk kolom Dealdone dan Canceled. Waiting List, On Progress, dan Revision selalu tampil semua.{canManage&&!publicView?" Geser kartu untuk memindah status.":""}</p>{canManage&&!publicView&&<Button size="sm" variant="secondary" className="ml-auto" disabled={!writable||saving} onClick={()=>void syncLegacy()}>{saving?"Memproses…":"Sinkronkan sheet"}</Button>}</div>}
+     {tab==="request"&&publicView&&<div className="flex flex-wrap items-end gap-3"><div className="w-full sm:w-64"><Filter label="Periode Dealdone dan Canceled" value={period} options={trackingPeriodOptions(tracking,today)} onChange={v=>{setPeriod(v);resetLimits()}}/></div><p className={`m-0 text-[12px] ${muted}`}>Periode hanya untuk kolom Dealdone dan Canceled. Waiting List, On Progress, dan Revision selalu tampil semua.</p></div>}
     {notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
 
     {tab==="request"&&<div className="min-w-0 overflow-x-auto"><div className={status!=="semua"?"grid max-w-[380px] grid-cols-1 items-stretch gap-3":"grid min-w-[1080px] grid-cols-5 items-stretch gap-3"}>{STAGES.filter(g=>status==="semua"||g.id===status).map(g=>{const items=sortRows(g.id,boardRows.filter(r=>requestStage(r)===g.id));const full=(id:string)=>reqById.get(id);return <section key={g.id} aria-label={g.label} onDragOver={e=>boardOver(e,g.id)} onDragLeave={e=>boardLeave(e,g.id)} onDrop={e=>boardDrop(e,g.id)} className={`s3-nested min-h-[300px] min-w-0 space-y-3 p-3 ${dropGroup===g.id?"!border-[var(--s3-brand)] !bg-[var(--s3-soft)]":""}`}><div className="flex items-center gap-2 px-1"><span className="size-2 rounded-full" style={{background:g.color}}/><h2 className="text-[13px] font-bold">{g.label}</h2><span className={`ml-auto text-xs ${muted}`}>{items.length}</span></div>{items.slice(0,limits[g.id]??12).map(r=>{const f=full(r.id);return <Card key={r.id} className={`space-y-3 rounded-[14px] p-3.5 ${r.id===initialRequestId?"ring-2 ring-[var(--s3-brand)]":""} ${canManage&&!publicView&&f?"cursor-grab active:cursor-grabbing":""} ${dragId===r.id?"opacity-50":""}`} draggable={canManage&&!publicView&&!!f} onDragStart={e=>startDrag(e,r.id)} onDragEnd={endDrag}><button className="s3-focus block w-full cursor-pointer text-left" onClick={()=>open(r.id)}><div className="flex items-center justify-between gap-2 text-[11px]"><span className={`min-w-0 truncate ${muted}`}>{r.division}{f?.request_type?` · ${f.request_type}`:""}</span>{f&&f.priority!=="normal"&&<span className="shrink-0" style={{color:f.priority==="mendesak"?"var(--s3-bad)":"var(--s3-warn)"}}>{f.priority==="mendesak"?"Mendesak":"Tinggi"}</span>}</div><h3 className="mt-2 line-clamp-3 text-[14px] font-semibold leading-snug" title={r.title}>{r.title}</h3><div className={`mt-2 flex items-center gap-1.5 text-xs ${muted}`}><CalendarDays className="size-3.5"/>{r.requested_deadline?"Deadline "+formatDate(r.requested_deadline):"Tanpa deadline"}</div>{r.scheduled_date&&g.id!=="canceled"&&<p className={`mt-1 text-xs ${muted}`}>Jadwal {formatDate(r.scheduled_date)}</p>}<div className="mt-3 flex items-center gap-2 border-t border-[var(--s3-border)] pt-3"><Avatar name={r.pic_name??"Belum ada PIC"} src={publicView?null:members.find(m=>m.nickname===r.pic_name)?.avatar_url} size={23}/><span className="min-w-0 flex-1 truncate text-[12px]">{r.pic_name??"Belum ada PIC"}</span><Ellipsis className="size-4 shrink-0 text-[var(--s3-muted)]"/></div></button></Card>})}{!items.length&&<p className={`p-3 text-center text-xs ${muted}`}>Belum ada request</p>}{items.length>(limits[g.id]??12)&&<Button size="sm" variant="secondary" className="w-full" onClick={()=>setLimits(o=>({...o,[g.id]:(o[g.id]??12)+12}))}>Tampilkan lagi · {items.length-(limits[g.id]??12)}</Button>}</section>})}</div></div>}
