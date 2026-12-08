@@ -6,6 +6,7 @@ import { Bell, Play, Volume2, VolumeX, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/ui/avatar";
 import { notificationV3Href } from "@/lib/notifications-v3";
+import { ensurePushRegistered } from "@/lib/push-auto";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
 import {
   DEFAULT_PREFS, TONES, audioReady, claimOnce, findNew, hasPushSubscription, installAudioUnlock, loadLocalPrefs, normalizePrefs,
@@ -107,6 +108,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
 
   useEffect(() => {
     installAudioUnlock();
+    void ensurePushRegistered(); // izin sudah ada → daftarkan perangkat ke Web Push sekali
     since.current = Date.now();
     let alive = true;
     const db = createClient();
@@ -238,6 +240,7 @@ export function NotificationPrompt() {
     try { localStorage.setItem(DAY_KEY, today()); } catch { /* abaikan */ }
     unlockAudioNow();
     if (needPerm) { try { setPerm(await Notification.requestPermission()); } catch { /* abaikan */ } }
+    void ensurePushRegistered(); // notifikasi tetap muncul walau tab ditutup
     window.setTimeout(() => { if (playTone(prefs.tone, prefs.volume || 0.8)) setAudioOk(true); }, 150);
   };
   return createPortal(
