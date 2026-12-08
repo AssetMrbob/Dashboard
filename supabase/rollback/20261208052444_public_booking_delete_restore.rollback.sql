@@ -1,4 +1,4 @@
--- Rollback 20261208120200_public_booking_delete_restore.
+-- Rollback 20261208052444_public_booking_delete_restore.
 -- PERHATIAN: riwayat hapus (take_booking_deletions) ikut terhapus. Booking yang dihapus tetap 'cancelled'.
 -- Ekspor tabelnya dulu bila riwayat perlu disimpan.
 drop function if exists public.restore_take_booking(uuid);

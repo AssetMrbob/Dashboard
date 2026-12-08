@@ -24,18 +24,18 @@ Tidak ada merge, deploy, atau migrasi produksi. Semua menunggu persetujuan Owner
 | W10 | Notifikasi anggota/PIC project dengan deadline | Selesai (tautan membuka project langsung) |
 | D | Desktop v1.2.0: logo, pengaturan dikunci, klik notifikasi di Mac | Kode selesai; installer belum di-build (lihat bawah) |
 
-## Migrasi baru (belum di produksi)
+## Migrasi baru (SUDAH dipasang di produksi 8 Des, persetujuan Owner)
 
 | File | Isi |
 |---|---|
 | `20261204042637_public_booking_code_access.sql` | SUDAH di produksi (4 Des). Disalin agar repo = database. Jangan dijalankan ulang. |
-| `20261208120000_project_assign_notify.sql` | Notifikasi PIC utama, anggota, PIC tugas, perubahan deadline |
-| `20261208120100_request_tracking_email.sql` | `requests_for_email` untuk tracking cukup email |
-| `20261208120200_public_booking_delete_restore.sql` | Hapus booking publik (riwayat tersimpan) + pulihkan |
-| `20261208120300_script_shares.sql` | Tabel + fungsi tautan bagikan naskah |
-| `20261208120400_script_share_public_access.sql` | Baca/simpan lewat tautan; pengecualian sempit di `ad_guard` |
+| `20261208052404_project_assign_notify.sql` | Notifikasi PIC utama, anggota, PIC tugas, perubahan deadline |
+| `20261208052431_request_tracking_email.sql` | `requests_for_email` untuk tracking cukup email |
+| `20261208052444_public_booking_delete_restore.sql` | Hapus booking publik (riwayat tersimpan) + pulihkan |
+| `20261208052513_script_shares.sql` | Tabel + fungsi tautan bagikan naskah |
+| `20261208052517_script_share_public_access.sql` | Baca/simpan lewat tautan; pengecualian sempit di `ad_guard` |
 
-Rollback: `supabase/rollback/2026120812*.rollback.sql` (diuji: rollback lalu pasang ulang 2x berhasil).
+Rollback: `supabase/rollback/2026120805*.rollback.sql` (diuji: rollback lalu pasang ulang 2x berhasil).
 
 ## Pengujian
 

@@ -1,4 +1,4 @@
--- Rollback 20261208120000_project_assign_notify: kembali ke isi notifikasi rev005 (tidak menyentuh data).
+-- Rollback 20261208052404_project_assign_notify: kembali ke isi notifikasi rev005 (tidak menyentuh data).
 drop trigger if exists task_deadline_notify on public.project_tasks;
 drop trigger if exists projects_owner_notify on public.projects;
 drop function if exists creative_collaboration_private.task_deadline_notify();

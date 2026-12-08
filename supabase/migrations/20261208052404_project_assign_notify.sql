@@ -1,4 +1,4 @@
--- Recovery permintaan 8 Des 2026 (W10). BELUM dipasang di produksi.
+-- Recovery permintaan 8 Des 2026 (W10). SUDAH DIPASANG DI PRODUKSI (8 Des 2026, persetujuan Owner).
 -- Anggota yang ditambahkan ke project, ditunjuk sebagai PIC utama, atau menjadi PIC tugas
 -- langsung mendapat notifikasi berisi nama project dan deadline-nya.
 -- Hanya mengganti isi notifikasi; hak akses dan aturan project tidak berubah.

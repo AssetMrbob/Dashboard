@@ -1,4 +1,4 @@
--- Recovery permintaan 8 Des 2026 (W9). BELUM dipasang di produksi.
+-- Recovery permintaan 8 Des 2026 (W9). SUDAH DIPASANG DI PRODUKSI (8 Des 2026, persetujuan Owner).
 -- Tombol Bagikan untuk naskah konten (content_items) dan naskah iklan (ad_scripts).
 -- Tautan berisi token acak 64 karakter; akses "lihat" atau "edit". Bisa dicabut kapan saja.
 -- Tabel tidak bisa dibaca/ditulis langsung; semua lewat fungsi di bawah.

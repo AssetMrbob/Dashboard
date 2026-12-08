@@ -1,4 +1,4 @@
--- Recovery permintaan 8 Des 2026 (W8). BELUM dipasang di produksi.
+-- Recovery permintaan 8 Des 2026 (W8). SUDAH DIPASANG DI PRODUKSI (8 Des 2026, persetujuan Owner).
 -- Keputusan Owner 8 Des: halaman /booking-publik tanpa login boleh menghapus booking mana pun.
 -- Booking tidak dihapus permanen: status menjadi 'cancelled', slot alat dibebaskan,
 -- dan riwayatnya disimpan supaya tim (dashboard, login) bisa memulihkannya.

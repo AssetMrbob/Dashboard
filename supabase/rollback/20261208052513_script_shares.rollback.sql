@@ -1,4 +1,4 @@
--- Rollback 20261208120400 + 20261208120300 (bagikan naskah). Jalankan sekaligus; urutan penting.
+-- Rollback 20261208052517 + 20261208052513 (bagikan naskah). Jalankan sekaligus; urutan penting.
 -- ad_guard dikembalikan persis ke versi produksi sebelum recovery. Semua tautan bersama ikut hilang.
 drop function if exists public.save_shared_script(text, jsonb, timestamptz);
 drop function if exists public.get_shared_script(text);

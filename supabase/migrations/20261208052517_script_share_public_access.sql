@@ -1,4 +1,4 @@
--- Recovery permintaan 8 Des 2026 (W9, bagian 2). BELUM dipasang di produksi.
+-- Recovery permintaan 8 Des 2026 (W9, bagian 2). SUDAH DIPASANG DI PRODUKSI (8 Des 2026, persetujuan Owner).
 -- Halaman /naskah-bersama/<token>: siapa pun yang memegang tautan bisa membaca naskah;
 -- tautan "edit" juga bisa mengubah ISI naskah saja (judul, status, PIC, tim tidak bisa diubah).
 -- Dipanggil lewat server (/api/naskah-bersama) dengan pembatas laju.

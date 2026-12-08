@@ -1,4 +1,4 @@
--- Recovery permintaan 8 Des 2026 (W7). BELUM dipasang di produksi.
+-- Recovery permintaan 8 Des 2026 (W7). SUDAH DIPASANG DI PRODUKSI (8 Des 2026, persetujuan Owner).
 -- Keputusan Owner 8 Des: pemohon cukup mengetik email (tanpa password) untuk mengisi form
 -- dan melacak request. Fungsi ini mengembalikan request yang dikirim dengan email itu.
 -- Dipanggil server (/api/pemohon) dengan pembatas laju; kolom yang dikembalikan sama

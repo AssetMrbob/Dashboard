@@ -56,7 +56,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Migrasi recovery 8 Des bergantung pada v3_final; dipasang setelahnya (lihat bawah).
-  [[ "$(basename "$f")" > "20261208115959" ]] && continue
+  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access)\.sql$ ]] && continue
   echo "migrasi: $(basename "$f")"
   psql_local -f "$f"
 done
@@ -106,7 +106,7 @@ echo "PASS: V3 collaboration and shared editor RLS."
 
 # Recovery 8 Des: migrasi baru dipasang berurutan setelah v3_final, lalu diuji.
 for f in "$ROOT"/supabase/migrations/*.sql; do
-  [[ "$(basename "$f")" > "20261208115959" ]] || continue
+  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access)\.sql$ ]] || continue
   echo "migrasi: $(basename "$f")"
   psql_local -f "$f"
 done
