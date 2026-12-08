@@ -13,7 +13,7 @@ export const metadata = { title: "Project" };
 export default async function ProjectV3Page({
   searchParams,
 }: {
-  searchParams: Promise<{ tema?: string; mode?: string }>;
+  searchParams: Promise<{ tema?: string; mode?: string; p?: string }>;
 }) {
   const { supabase, profile, team, teams } = await getMe();
   const sp = await searchParams;
@@ -42,6 +42,7 @@ export default async function ProjectV3Page({
           initialRoster={projectData.roster}
           today={today}
           operational={operational}
+          initialOpen={sp.p ?? null}
         />
       </div>
     </AppShell>

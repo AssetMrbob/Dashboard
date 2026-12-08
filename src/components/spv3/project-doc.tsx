@@ -1,0 +1,107 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Loader2 } from "lucide-react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { pesanError } from "@/lib/errors";
+import { useLeaveGuard } from "@/lib/use-autosave";
+import { PROJECT_FIELDS, type Project } from "@/lib/types";
+
+const BlockEditor = dynamic(() => import("@/components/block-editor"), {
+  ssr: false,
+  loading: () => <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />,
+});
+
+type Props = {
+  supabase: SupabaseClient;
+  project: Project;
+  meId: string;
+  canEdit: boolean;
+  /** Dipanggil setelah tersimpan, agar versi (updated_at) di daftar project ikut baru. */
+  onSaved: (row: Project) => void;
+};
+
+/**
+ * Dokumen bebas di dalam project (konsep sama dengan naskah): tulis apa pun, gambar, video, dan link.
+ * Ketik "/" untuk memilih blok. Isi disimpan otomatis ke kolom projects.content, dengan pengecekan versi
+ * supaya tidak menimpa perubahan orang lain.
+ */
+export function ProjectDocument({ supabase, project, meId, canEdit, onSaved }: Props) {
+  const [initial, setInitial] = useState<unknown[] | null>(null);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const version = useRef<string>(project.updated_at);
+  const pending = useRef<unknown[] | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saving = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    supabase.from("projects").select("content,updated_at").eq("id", project.id).single<{ content: unknown[] | null; updated_at: string }>()
+      .then(({ data, error: e }) => {
+        if (!alive) return;
+        if (e || !data) { setError(`Dokumen belum bisa dimuat. ${pesanError(e)}`); setLoadFailed(true); setInitial([]); return; }
+        version.current = data.updated_at;
+        setInitial(Array.isArray(data.content) ? data.content : []);
+      }, () => { if (alive) { setError("Dokumen belum bisa dimuat. Periksa koneksi lalu buka lagi."); setLoadFailed(true); setInitial([]); } });
+    return () => { alive = false; };
+  }, [supabase, project.id]);
+
+  // Perubahan properti dari panel (status, arsip) menaikkan versi; ikuti agar simpan berikutnya tidak bentrok.
+  useEffect(() => { if (!saving.current) version.current = project.updated_at; }, [project.updated_at]);
+
+  const flush = useCallback(async () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (saving.current) return;
+    // Simpan berulang sampai tidak ada perubahan tertunda (perubahan bisa masuk saat sedang menyimpan).
+    while (pending.current) {
+      const blocks = pending.current;
+      pending.current = null;
+      saving.current = true;
+      setState("saving");
+      const r = await supabase.from("projects").update({ content: blocks }).eq("id", project.id).eq("updated_at", version.current)
+        .select(PROJECT_FIELDS).maybeSingle<Project>();
+      saving.current = false;
+      if (r.error || !r.data) {
+        pending.current = pending.current ?? blocks;
+        setState("error");
+        setError(r.error ? `Belum tersimpan. ${pesanError(r.error)}` : "Project diubah di tempat lain. Tutup lalu buka lagi agar tidak menimpa perubahan itu.");
+        return;
+      }
+      version.current = r.data.updated_at;
+      setError("");
+      setState("saved");
+      onSaved(r.data);
+    }
+  }, [supabase, project.id, onSaved]);
+
+  useLeaveGuard(() => Boolean(pending.current) || saving.current, () => { void flush(); });
+  useEffect(() => () => { void flush(); }, [flush]);
+
+  function onChange(blocks: unknown[]) {
+    pending.current = blocks;
+    setState("saving");
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { void flush(); }, 900);
+  }
+
+  return (
+    <section aria-label="Dokumen project" className="space-y-2">
+      <div className="flex items-center gap-2">
+        <h3 className="text-sm font-bold">Catatan, gambar, video & link</h3>
+        <span role="status" aria-live="polite" className="ml-auto inline-flex items-center gap-1 text-[12px] text-[var(--s3-muted)]">
+          {state === "saving" && <><Loader2 className="size-3.5 animate-spin" aria-hidden />Menyimpan</>}
+          {state === "saved" && <><Check className="size-3.5" aria-hidden />Tersimpan</>}
+        </span>
+      </div>
+      {canEdit && <p className="text-[12px] text-[var(--s3-muted)]">Ketik &quot;/&quot; untuk menambah judul, daftar, gambar, video, atau tautan. Tersimpan otomatis.</p>}
+      {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
+      <div className="min-h-40 rounded-xl border border-[var(--s3-border)] px-1 py-3">
+        {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
+          : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} useSpvTheme />}
+      </div>
+    </section>
+  );
+}
