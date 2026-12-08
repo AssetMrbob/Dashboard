@@ -7,7 +7,7 @@ import type {AdScript} from "../workspace";
 import {loadNaskahQc,loadNaskahQcItem} from "@/lib/naskah-qc";
 import {NaskahQcPanel} from "../../[id]/qc-panel";
 import "@/components/spv3/theme.css";
-export const metadata={title:"Naskah Iklan",robots:{index:false,follow:false}};
+export const metadata={title:"Naskah",robots:{index:false,follow:false}};
 export default async function Page({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{tema?:string;mode?:string}>}){
  const {supabase,profile,team}=await getMe();const [{id},sp]=await Promise.all([params,searchParams]);
  if(!/^[0-9a-f-]{36}$/i.test(id)||sp.mode==="fixture")notFound();
@@ -18,10 +18,11 @@ export default async function Page({params,searchParams}:{params:Promise<{id:str
  if(peopleResult.error)throw Error("Daftar anggota naskah belum dapat dimuat.");
  const people:Person[]=((peopleResult.data??[]) as {id:string;nickname:string}[]).map(p=>({...p,job_title:"",avatar_url:null}));
  // Adapter for the shared document UI. Organic-only metadata is hidden and never written to ad_scripts.
- const item:ContentItem={...ad,platform:ad.platform==="other"?"instagram":ad.platform,format:null,pic_id:null,pillar:null,script_status:"draft",production_status:null,thumbnail_status:null,content_status:null,revision_count:0,is_idea:false,publish_at:null,post_url:null,talent:"",reference:"",assets:"",thumbnail_url:null,template:"promo_iklan",source:"ad_script"};
+ const {request_id:_r,pic_id:_p,...adBase}=ad;void _r;void _p;
+ const item:ContentItem={...adBase,platform:ad.platform==="other"?"instagram":ad.platform,format:null,pic_id:null,pillar:null,script_status:"draft",production_status:null,thumbnail_status:null,content_status:null,revision_count:0,is_idea:false,publish_at:null,post_url:null,talent:"",reference:"",assets:"",thumbnail_url:null,template:"promo_iklan",source:"ad_script"};
  const operational=todoOperationalEnabled(process.env.NODE_ENV,sp.mode);
  const qc=await loadNaskahQc(supabase,id);
  const qcItem=await loadNaskahQcItem(supabase,qc.itemId,id);
  const qcBase="/preview-dashboard/qc-v3"+(operational?"?mode=operasional"+(sp.tema==="gelap"?"&tema=gelap":""):sp.tema==="gelap"?"?tema=gelap":"");
- return <ScriptDocumentPreview key={`${id}-${operational}`} me={profile} teamSlug={team?.slug} item={item} theme={sp.tema==="gelap"?"dark":"light"} operational={operational} people={people} eligiblePeople={people} ad={{platform:ad.platform}} qc={qc} qcBase={qcBase} qcPanel={qcItem?<NaskahQcPanel me={profile} item={qcItem.item} targetLeaderRole={qcItem.targetLeaderRole} operational={operational}/>:undefined}/>;
+ return <ScriptDocumentPreview key={`${id}-${operational}`} me={profile} teamSlug={team?.slug} item={item} theme={sp.tema==="gelap"?"dark":"light"} operational={operational} people={people} eligiblePeople={people} ad={{platform:ad.platform}} requestDoc={ad.request_id?{requestId:ad.request_id}:undefined} qc={qc} qcBase={qcBase} qcPanel={qcItem?<NaskahQcPanel me={profile} item={qcItem.item} targetLeaderRole={qcItem.targetLeaderRole} operational={operational}/>:undefined}/>;
 }

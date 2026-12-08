@@ -62,7 +62,7 @@ export function CreateNaskahButton({ me, members, pillars, theme, disabled }: { 
         const row = { team_id: team, title: judul, platform: iklanPlatform, content: [] as unknown[] };
         let r = await db.from("ad_scripts").insert({ ...row, pic_id: pic || null }).select("id").single();
         // Kolom PIC datang dari migrasi 20261208170000; bila belum dipasang, simpan tanpa PIC.
-        if (r.error && /pic_id/.test(r.error.message ?? "")) r = await db.from("ad_scripts").insert(row).select("id").single();
+        if (r.error && (/pic_id|permission/i.test(r.error.message ?? "") || r.error.code === "42501")) r = await db.from("ad_scripts").insert(row).select("id").single();
         if (r.error || !r.data) throw r.error ?? new Error("Naskah belum tersimpan.");
         router.push(`/preview-dashboard/scripts-v3/ads/${r.data.id}${suffix}`);
       } else {

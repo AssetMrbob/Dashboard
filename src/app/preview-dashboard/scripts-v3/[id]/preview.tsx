@@ -77,7 +77,7 @@ function ChipSelect({ label, value, options, tone, onChange, disabled, property 
   return <NotionSelect property={property} label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
-export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel }: { qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
+export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc }: { requestDoc?: { requestId: string }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform} }) {
   const router=useRouter();
   const isAd=!!ad;
   const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role)&&canEditOperationalScript(me,item);
@@ -314,7 +314,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     setReply((prev) => ({ ...prev, [id]: "" }));
   };
   const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${blocksToText(blocks)}`); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
-  const back = `/preview-dashboard/scripts-v3${isAd?"/ads":""}${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : operational?`?mode=operasional${theme==="dark"?"&tema=gelap":""}`:theme === "dark" ? "?tema=gelap" : ""}`;
+  // Dokumen request kembali ke detail request, bukan daftar naskah iklan.
+  const back = requestDoc ? `/preview-dashboard/request-v3?r=${encodeURIComponent(requestDoc.requestId)}${theme==="dark"?"&tema=gelap":""}` : `/preview-dashboard/scripts-v3${isAd?"/ads":""}${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : operational?`?mode=operasional${theme==="dark"?"&tema=gelap":""}`:theme === "dark" ? "?tema=gelap" : ""}`;
   const pic = people.find((entry) => entry.id === properties.picId);
   const picOptions = operational?eligiblePeople:people.some((entry) => entry.id === me.id) ? people : [...people, me];
   const persistProperties = (next: LocalProperties) => {
@@ -408,7 +409,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />
         {qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} hideAction={!!qcPanel&&qc.status!=="acc"} />}
         {operational&&!writable&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">Anda tidak punya akses untuk mengubah naskah ini.</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
-        {isAd&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
+        {isAd&&!requestDoc&&<div className="mt-4 flex flex-wrap items-end gap-2"><label className="text-sm text-[var(--s3-muted)]">Platform iklan<Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}><SelectTrigger className="mt-1 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></label>{metaNotice&&<p role="status" className="text-xs">{metaNotice}</p>}</div>}
         {!isAd&&!operational&&<dl className="mt-4 space-y-0.5 text-[14px]">
           {metadata.filter(m=>!operational||["status","finalVideo","pic","reference","assets"].includes(m.id)).map(({ id, label, icon: Icon, value }) => <div key={id}>
             <div className="group grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">

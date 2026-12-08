@@ -19,7 +19,7 @@ export default async function ScriptsPage({ searchParams }: { searchParams: Prom
     visibleMembers(supabase, false),
     supabase.from("content_items").select("id,team_id,created_by,title,platform,format,pic_id,pillar,script_status,production_status,thumbnail_status,content_status,revision_count,is_idea,publish_at,post_url,talent,reference,assets,thumbnail_url,template,source,created_at,updated_at")
       .order("updated_at", { ascending: false }).limit(500).returns<ContentItem[]>(),
-    supabase.from("ad_scripts").select("id,team_id,created_by,title,platform,created_at,updated_at").order("updated_at", { ascending: false }).limit(500),
+    supabase.from("ad_scripts").select("id,team_id,created_by,title,platform,created_at,updated_at").is("request_id", null).order("updated_at", { ascending: false }).limit(500),
   ]);
   cekError(result.error, "naskah");
   const items = result.data ?? [];

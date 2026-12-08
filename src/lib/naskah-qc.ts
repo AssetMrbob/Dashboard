@@ -54,7 +54,7 @@ export async function loadNaskahQc(supabase: SupabaseClient, id: string): Promis
 export async function loadNaskahOptions(supabase: SupabaseClient): Promise<NaskahOption[]> {
   const [konten, iklan] = await Promise.all([
     supabase.from("content_items").select("id,title,platform").order("updated_at", { ascending: false }).limit(400),
-    supabase.from("ad_scripts").select("id,title,platform").order("updated_at", { ascending: false }).limit(200),
+    supabase.from("ad_scripts").select("id,title,platform").is("request_id", null).order("updated_at", { ascending: false }).limit(200),
   ]);
   const a = ((konten.data ?? []) as { id: string; title: string; platform: string }[]).map((r) => ({ ...r, kind: "konten" as const }));
   const b = ((iklan.data ?? []) as { id: string; title: string; platform: string }[]).map((r) => ({ ...r, kind: "iklan" as const }));
