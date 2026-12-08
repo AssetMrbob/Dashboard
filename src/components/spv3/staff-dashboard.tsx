@@ -294,6 +294,7 @@ export function StaffDashboard({
           <MetricCard
             label="Disiplin Laporan"
             value={summary.discipline}
+            empty={!summary.expectedReports}
             suffix="%"
             onOpen={() => {}}
             indicator={
