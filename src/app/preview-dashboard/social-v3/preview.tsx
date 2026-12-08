@@ -728,7 +728,7 @@ export function PerformaPreview({
         </Select>
         {canEditMetrics && <Button variant="secondary" size="sm" onClick={() => setManageOpen(true)}>Kelola metrik</Button>}
         {kpiMsg && <span role="status" className="text-xs text-[var(--s3-muted)]">{kpiMsg}</span>}
-        {canEditMetrics && <MetricsManager open={manageOpen} onOpenChange={setManageOpen} platform={platform as "instagram" | "tiktok"} meId={me.id} items={platformItems} metricsMap={metricsMap} onSaved={() => startTransition(() => router.refresh())} />}
+        {canEditMetrics && <MetricsManager open={manageOpen} onOpenChange={setManageOpen} items={platformItems} metricsMap={metricsMap} onSaved={() => startTransition(() => router.refresh())} />}
       </div>} />
 
 
