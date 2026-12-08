@@ -14,7 +14,7 @@ export default async function Page({params,searchParams}:{params:Promise<{id:str
  const r=await supabase.from("ad_scripts").select("*").eq("id",id).maybeSingle<AdScript>();
  if(r.error)throw Error("Naskah iklan belum dapat dimuat.");if(!r.data)notFound();
  const ad=r.data;
- if(ad.request_id){const q=new URLSearchParams();if(sp.tema)q.set("tema",sp.tema);if(sp.mode)q.set("mode",sp.mode);redirect(`/preview-dashboard/request-v3/${ad.request_id}${q.size?"?"+q.toString():""}`); }
+ if(ad.request_id){const q=new URLSearchParams();if(sp.tema)q.set("tema",sp.tema);if(sp.mode)q.set("mode",sp.mode);redirect(`/preview-dashboard/request-v3/${ad.request_id}${q.size?"?"+q:""}`);}
  const peopleResult=await supabase.rpc("ad_script_people",{p_script:id});
  if(peopleResult.error)throw Error("Daftar anggota naskah belum dapat dimuat.");
  const people:Person[]=((peopleResult.data??[]) as {id:string;nickname:string}[]).map(p=>({...p,job_title:"",avatar_url:null}));
