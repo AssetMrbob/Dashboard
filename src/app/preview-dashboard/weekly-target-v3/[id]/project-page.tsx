@@ -38,8 +38,8 @@ const STATUS_STYLE: Record<ProjectStatus, string> = {
   selesai: "bg-hijau-soft text-hijau",
 };
 
-export function ProjectPage({ me, owner, initial, today, canApprove, isNew, backHref="/target-mingguan", requestHref, v3=false, readOnly=false }: {
-  me: Profile; owner: Profile | null; initial: Project; today: string; canApprove: boolean; isNew: boolean; backHref?:string; requestHref?:string; v3?:boolean; readOnly?:boolean;
+export function ProjectPage({ me, owner, initial, today, canApprove, isNew, backHref="/target-mingguan", requestHref, v3=false, readOnly=false, teamSlug }: {
+  me: Profile; owner: Profile | null; initial: Project; today: string; canApprove: boolean; isNew: boolean; backHref?:string; requestHref?:string; v3?:boolean; readOnly?:boolean; teamSlug?:string;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
@@ -93,8 +93,10 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
     contentTimer.current = setTimeout(flushContent, 900);
   }
 
+  const canDelete = canEdit && (!p.request_id || (p.status === "selesai" && (me.role === "super_admin" || (me.role === "leader" && teamSlug === "marketing" && !!me.team_id && p.team_id === me.team_id))));
   async function remove() {
-    if (!confirm("Hapus project ini beserta isinya?")) return;
+    if (!canDelete || deleting) return;
+    if (!confirm(p.request_id ? "Hapus permanen project beserta tugas, anggota, dan dokumennya? Request Marketing asal dan riwayat tracking tetap tersimpan." : "Hapus project ini beserta isinya?")) return;
     setDeleting(true);
     setMsg("");
     const { data, error } = await supabase.from("projects").delete().eq("id", p.id).select("id");
@@ -120,7 +122,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
             {saving === "saving" && <><Loader2 className="size-3.5 animate-spin" aria-hidden />Menyimpan</>}
             {saving === "saved" && <><Check className="size-3.5 text-hijau" aria-hidden />Tersimpan</>}
           </span>
-          {canEdit && !p.request_id && <button className="btn-ghost px-2 hover:text-merah" onClick={remove} disabled={deleting} title="Hapus project" aria-label="Hapus project"><Trash2 className="size-4" /></button>}
+          {canDelete && <button className="btn-ghost px-2 hover:text-merah" onClick={remove} disabled={deleting} title="Hapus project" aria-label="Hapus project"><Trash2 className="size-4" /></button>}
         </div>
       </div>
 

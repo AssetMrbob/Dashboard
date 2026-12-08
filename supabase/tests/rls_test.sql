@@ -264,11 +264,12 @@ select test.check('konten: published tanpa link ditolak',
 select test.check('konten: published dengan link diterima',
   not test.fails($$update public.content_items set content_status = 'published', post_url = 'https://instagram.com/p/abc' where title = 'Reels tips speaking'$$));
 reset role;
-select test.check('konten: Naskah ACC membuat to-do untuk PIC Eksekutor',
-  exists (select 1 from public.todos t join public.content_items c on c.id = t.content_item_id
-          where c.title = 'Reels tips speaking' and t.user_id = test.uid('Sulton') and t.output_type = 'Video'));
-select test.check('konten: to-do dari ACC tidak dobel',
-  (select count(*) = 1 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Reels tips speaking'));
+-- Keputusan Owner 8 Des: ACC mengirim notifikasi, bukan membuat to-do produksi.
+select test.check('konten: Naskah ACC memberi notifikasi ke PIC Eksekutor',
+  exists (select 1 from public.notifications n join public.content_items c on n.link = '/kalender/' || c.id
+          where c.title = 'Reels tips speaking' and n.user_id = test.uid('Sulton') and n.title = 'Naskah ACC, siap diproduksi'));
+select test.check('konten: ACC tidak membuat to-do produksi otomatis',
+  (select count(*) = 0 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Reels tips speaking'));
 select test.login('Mario');
 set role authenticated;
 with u as (delete from public.content_items where title = 'Reels tips speaking' returning 1)
@@ -760,60 +761,58 @@ select test.check('PIC: super admin (tanpa tim) bukan PIC yang sah',
 insert into public.content_items(title, platform, format, pic_id) values ('Konten PIC', 'instagram', 'grafis', test.uid('Zakki'));
 update public.content_items set script_status = 'naskah_acc' where title = 'Konten PIC';
 reset role;
-select test.check('PIC: Naskah ACC membuat to-do untuk Zakki',
-  (select count(*) = 1 from public.todos t join public.content_items c on c.id = t.content_item_id
-    where c.title = 'Konten PIC' and t.user_id = test.uid('Zakki')));
+select test.check('PIC: Naskah ACC memberi notifikasi ke Zakki',
+  exists (select 1 from public.notifications n join public.content_items c on n.link = '/kalender/' || c.id
+    where c.title = 'Konten PIC' and n.user_id = test.uid('Zakki') and n.title = 'Naskah ACC, siap diproduksi'));
+select test.check('PIC: Naskah ACC tidak membuat to-do produksi',
+  not exists (select 1 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
 select test.login('Cindy');
 set role authenticated;
 update public.content_items set pic_id = test.uid('Sulton') where title = 'Konten PIC';
 reset role;
-select test.check('PIC: ganti PIC → to-do produksi pindah ke PIC baru (tidak dobel)',
-  (select count(*) = 1 and bool_and(t.user_id = test.uid('Sulton'))
-     from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
-select test.check('PIC: PIC baru mendapat notifikasi pengalihan',
-  exists (select 1 from public.notifications where user_id = test.uid('Sulton') and title = 'Tugas produksi dialihkan ke kamu'));
-select test.check('PIC: team_id to-do yang dipindah = tim PIC baru',
-  (select bool_and(t.team_id = (select id from public.teams where slug = 'sosmed'))
-     from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
+select test.check('PIC: pengalihan memperbarui PIC konten tanpa membuat to-do',
+  (select pic_id = test.uid('Sulton') from public.content_items where title = 'Konten PIC')
+  and not exists (select 1 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
+select test.check('PIC: PIC baru mendapat notifikasi penugasan konten',
+  exists (select 1 from public.notifications n join public.content_items c on n.link = '/kalender/' || c.id
+    where c.title = 'Konten PIC' and n.user_id = test.uid('Sulton') and n.title = 'Kamu jadi PIC konten'));
 select test.login('Cindy');
 set role authenticated;
 update public.content_items set pic_id = null where title = 'Konten PIC';
 reset role;
-select test.check('PIC: PIC dikosongkan → to-do produksi yang belum selesai dihapus',
-  (select count(*) = 0 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
+select test.check('PIC: PIC dikosongkan tanpa membuat to-do',
+  (select pic_id is null from public.content_items where title = 'Konten PIC')
+  and not exists (select 1 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
 select test.login('Cindy');
 set role authenticated;
 update public.content_items set pic_id = test.uid('Sulton') where title = 'Konten PIC';
 reset role;
-select test.check('PIC: PIC diisi lagi → to-do produksi dibuat lagi',
-  (select count(*) = 1 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
-select test.login('Sulton');
-set role authenticated;
-delete from public.todos where content_item_id = (select id from public.content_items where title = 'Konten PIC');
-reset role;
+select test.check('PIC: PIC diisi lagi tanpa membuat to-do produksi',
+  (select pic_id = test.uid('Sulton') from public.content_items where title = 'Konten PIC')
+  and not exists (select 1 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
 select test.login('Cindy');
 set role authenticated;
 update public.content_items set script_status = 'revisi' where title = 'Konten PIC';
 update public.content_items set script_status = 'naskah_acc' where title = 'Konten PIC';
 reset role;
-select test.check('PIC: to-do produksi tidak dibuat ulang bila sudah pernah ada',
-  (select count(*) = 0 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
--- To-do yang sudah selesai tidak ikut pindah.
+select test.check('PIC: ACC ulang tetap tidak membuat to-do produksi',
+  not exists (select 1 from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Konten PIC'));
+-- Simulasikan to-do selesai dari sebelum penghapusan fitur; history tetap terlindungi.
 select test.logout();
-update public.todos set done = true
- where content_item_id = (select id from public.content_items where title = 'Self ACC') and user_id = test.uid('Zakki');
+insert into public.todos(user_id, title, content_item_id, done)
+values (test.uid('Zakki'), 'QA legacy produksi selesai', (select id from public.content_items where title = 'Self ACC'), true);
 select test.login('Cindy');
 set role authenticated;
 update public.content_items set pic_id = test.uid('Sulton') where title = 'Self ACC';
 reset role;
-select test.check('PIC: to-do produksi yang sudah selesai tetap milik PIC lama, PIC baru dapat to-do baru',
+select test.check('PIC: to-do produksi historis selesai tetap milik PIC lama, tanpa to-do baru',
   (select count(*) filter (where t.user_id = test.uid('Zakki') and t.done) = 1
-      and count(*) filter (where t.user_id = test.uid('Sulton') and not t.done) = 1
+      and count(*) filter (where t.user_id = test.uid('Sulton')) = 0
      from public.todos t join public.content_items c on c.id = t.content_item_id where c.title = 'Self ACC'));
 select test.logout();
-select test.check('PIC: unique index menolak to-do produksi dobel (konten, orang)',
+select test.check('PIC: unique index tetap menolak duplikasi to-do produksi historis',
   test.fails(format($$insert into public.todos(user_id, title, content_item_id) values (%L, 'dobel', %L)$$,
-                    test.uid('Sulton'), (select id from public.content_items where title = 'Self ACC'))));
+                    test.uid('Zakki'), (select id from public.content_items where title = 'Self ACC'))));
 select test.check('validasi: link postingan harus http(s)',
   test.fails($$update public.content_items set post_url = 'instagram.com/p/x' where title = 'Self ACC'$$)
   and test.fails($$update public.content_items set post_url = 'javascript:alert(1)' where title = 'Self ACC'$$));

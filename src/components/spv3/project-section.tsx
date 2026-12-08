@@ -66,8 +66,8 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const lintas = (pid: string) => new Set(rosterOf(pid).map((r) => r.team_id).filter(Boolean)).size > 1;
   const canManage = (p: Project) => me.role === "super_admin" || (me.role === "leader" && (p.team_id === me.team_id || rosterOf(p.id).some((r) => r.user_id === me.id && r.member_role === "pengelola")));
   const canArchive = (p: Project) => !p.request_id && (canManage(p) || p.user_id === me.id);
-  // Sama dengan RLS projects_delete/update (can_access): SPV, PIC utama, Leader tim project. Project dari request tidak bisa dihapus.
-  const canDelete = (p: Project) => !p.request_id && (me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
+  // Request selesai hanya dapat dihapus SPV atau Leader Marketing; request asal tetap tersimpan.
+  const canDelete = (p: Project) => p.request_id ? p.status === "selesai" && (me.role === "super_admin" || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id && teams.some((t) => t.id === me.team_id && t.slug === "marketing"))) : (me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
   const canEditDoc = (p: Project) => me.role === "super_admin" || p.user_id === me.id || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id);
   const owners = members.filter((m) => m.active && (me.role === "super_admin" || m.id === me.id || (me.role === "leader" && m.team_id === me.team_id)));
   const writable = operational;
@@ -132,7 +132,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   }
   async function deleteProject(p: Project) {
     if (!writable || !canDelete(p)) return;
-    if (!(await confirm({ title: "Hapus project?", message: `"${p.title}" beserta tugas, anggota, dan dokumennya akan dihapus permanen. Pilih Arsipkan bila hanya ingin menyembunyikannya.`, confirmLabel: "Hapus permanen", danger: true }))) return;
+    if (!(await confirm({ title: "Hapus project?", message: p.request_id ? `"${p.title}" beserta tugas, anggota, dan dokumen project akan dihapus permanen. Request Marketing asal dan riwayat tracking tetap tersimpan.` : `"${p.title}" beserta tugas, anggota, dan dokumennya akan dihapus permanen. Pilih Arsipkan bila hanya ingin menyembunyikannya.`, confirmLabel: "Hapus permanen", danger: true }))) return;
     await run(async () => {
       const r = await supabase.from("projects").delete().eq("id", p.id).select("id");
       if (r.error) throw r.error;
