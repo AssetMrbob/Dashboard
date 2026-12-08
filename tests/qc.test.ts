@@ -115,3 +115,16 @@ describe("kategoriQc (form QC Creative Marketing)", () => {
     expect(kategoriQc("video", "sosmed")).toContain("Sound");
   });
 });
+
+describe("driveEmbedUrl: Synology NAS & Canva", () => {
+  it("link share QuickConnect & gofile.me disematkan apa adanya; Canva ke mode embed", async () => {
+    const { driveEmbedUrl } = await import("@/lib/qc");
+    const nas = "https://mrbobkampunginggris.quickconnect.to/d/s/1ACZ2qB3N8OwcnpzXYAYcNRyhC78PQfS/nSv8eNC09kBUrk3T_F9Hd8gCiESZeMR6-utFAWc94kA0";
+    expect(driveEmbedUrl(nas)).toBe(nas);
+    expect(driveEmbedUrl("https://192-168-1-53.mrbobkampunginggris.direct.quickconnect.to:5001/d/s/abc/def")).toContain(":5001/d/s/abc/def");
+    expect(driveEmbedUrl("https://gofile.me/7U4FU/u85WWWIcH")).toBe("https://gofile.me/7U4FU/u85WWWIcH");
+    expect(driveEmbedUrl("https://www.canva.com/design/DAHdG9UfL-A/q0-shZAYL1D5KP0od609vg/edit")).toBe("https://www.canva.com/design/DAHdG9UfL-A/q0-shZAYL1D5KP0od609vg/view?embed");
+    expect(driveEmbedUrl("https://mrbobkampunginggris.quickconnect.to/")).toBeNull();
+    expect(driveEmbedUrl("http://gofile.me/x")).toBeNull();
+  });
+});

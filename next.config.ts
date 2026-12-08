@@ -26,8 +26,9 @@ function contentSecurityPolicy() {
     "connect-src": ["'self'", sb.http, sb.ws, ...(isDev ? ["ws:"] : [])],
     // Video QC: stream Drive lewat /api/qc/stream-video (self) atau link file video langsung (.mp4/.webm/.mov) dari host https mana pun.
     "media-src": ["'self'", "blob:", "https:"],
-    // Pratinjau QC yang disematkan: Google Drive (/file/d/ID/preview) dan YouTube (driveEmbedUrl mengubah link YouTube ke /embed/ID).
-    "frame-src": ["https://drive.google.com", "https://docs.google.com", "https://www.youtube.com", "https://www.instagram.com", "https://www.tiktok.com"],
+    // Pratinjau QC yang disematkan: Google Drive (/file/d/ID/preview), YouTube (/embed/ID), share publik
+    // Synology NAS (QuickConnect, termasuk port DDNS seperti :5001, dan short link gofile.me), serta Canva (?embed).
+    "frame-src": ["https://drive.google.com", "https://docs.google.com", "https://www.youtube.com", "https://www.instagram.com", "https://www.tiktok.com", "https://*.quickconnect.to", "https://*.quickconnect.to:*", "https://gofile.me", "https://www.canva.com"],
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

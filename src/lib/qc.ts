@@ -227,12 +227,36 @@ export function isDirectVideoUrl(raw: string): boolean {
 }
 
 /**
- * Ubah link berbagi Google Drive (file) atau YouTube menjadi alamat pratinjau yang boleh disematkan.
- * Mengembalikan null untuk link lain (folder, Figma, Canva, dll): dibuka lewat tombol "Buka karya".
+ * Link share publik Synology NAS (QuickConnect / gofile.me) dan desain Canva yang boleh disematkan.
+ * NAS: halaman share Synology Drive tidak melarang iframe, jadi disematkan apa adanya (harus link publik tanpa password).
+ * Canva: link desain diubah ke mode lihat ?embed (desain harus dibagikan "siapa pun yang punya link").
+ */
+export function nasOrCanvaEmbedUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:") return null;
+    const host = u.hostname.toLowerCase();
+    if ((host === "quickconnect.to" || host.endsWith(".quickconnect.to")) && /^\/(d\/s|sharing)\//.test(u.pathname)) return u.href;
+    if (host === "gofile.me" && u.pathname.length > 1) return u.href;
+    if (host === "www.canva.com" || host === "canva.com") {
+      const m = u.pathname.match(/^\/design\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/(?:edit|view|watch)\/?$/);
+      if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/view?embed`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ubah link berbagi Google Drive (file), YouTube, Synology NAS publik, atau Canva menjadi alamat pratinjau
+ * yang boleh disematkan. Mengembalikan null untuk link lain (folder Drive, Figma, dll): dibuka lewat tombol "Buka karya".
  */
 export function driveEmbedUrl(raw: string): string | null {
   const ytId = extractYoutubeId(raw);
   if (ytId) return `https://www.youtube.com/embed/${ytId}`;
+  const other = nasOrCanvaEmbedUrl(raw);
+  if (other) return other;
   const id = extractDriveId(raw);
   return id ? `https://drive.google.com/file/d/${id}/preview` : null;
 }
