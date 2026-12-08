@@ -842,7 +842,7 @@ export function PerformaPreview({
           <div className="min-w-0">
             <DaftarKonten
               judul="All Content"
-              baris={baris}
+              baris={reportRows}
               onDetail={setFocusedContent}
               kolom={ig ? KOLOM_IG : KOLOM_TIKTOK}
               aksi={(b) => {
