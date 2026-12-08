@@ -32,62 +32,43 @@
   .primary { flex:1; background:var(--brand); color:#fff; border:0; }
   button:focus-visible { outline:2px solid var(--on); outline-offset:2px; }
   .ver { text-align:center; color:var(--muted); font-size:11px; margin-top:14px; }
-</style>
-</head>
-<body>
+  ul.list { list-<body>
 <main>
-  <h1>Atur aplikasi</h1>
-  <p class="sub">Supaya QC, revisi, dan pengingat tidak terlewat. Bisa diubah lagi kapan saja: klik ikon Mr.BOB <span id="where">di pojok kanan bawah layar</span>, lalu pilih Pengaturan.</p>
+  <h1>Aplikasi sudah siap</h1>
+  <p class="sub">Semua pengaturan di bawah ini sudah aktif dan dikunci, supaya QC, revisi, dan pengingat tidak terlewat oleh siapa pun di tim.</p>
 
-  <h2>Notifikasi</h2>
+  <h2>Sudah aktif</h2>
   <div class="group">
-    <label class="row"><div class="t"><b>Tampilkan notifikasi di atas layar</b><span>Muncul di pojok layar, di atas semua jendela, juga saat presentasi.</span></div><input type="checkbox" data-k="popup"></label>
-    <label class="row"><div class="t"><b>Notifikasi penting tidak hilang sendiri</b><span>QC, revisi, ACC, dan KPI tetap tampil sampai diklik. Notifikasi lain hilang setelah 12 detik.</span></div><input type="checkbox" data-k="stickyImportant"></label>
-    <label class="row"><div class="t"><b>Simpan juga di daftar notifikasi komputer</b><span id="sysdesc">Supaya bisa dilihat lagi nanti.</span></div><input type="checkbox" data-k="systemNotif"></label>
-  </div>
-  <p class="warn" id="w-notif">Dua-duanya mati: notifikasi hanya terlihat kalau jendela aplikasi sedang dibuka.</p>
-
-  <h2>Saat komputer dinyalakan</h2>
-  <div class="group">
-    <label class="row"><div class="t"><b>Buka aplikasi otomatis</b><span>Tidak perlu membuka sendiri setiap pagi.</span></div><input type="checkbox" data-k="autostart"></label>
-    <label class="row"><div class="t"><b>Buka tanpa menampilkan jendela</b><span>Aplikasi berjalan diam-diam dan notifikasi tetap masuk. Klik ikon Mr.BOB untuk membukanya.</span></div><input type="checkbox" data-k="startHidden"></label>
-  </div>
-  <p class="warn" id="w-auto">Kalau dimatikan, notifikasi baru masuk setelah kamu membuka aplikasi sendiri.</p>
-
-  <h2>Lainnya</h2>
-  <div class="group">
-    <label class="row"><div class="t"><b>Jangan biarkan komputer tidur sendiri</b><span>Supaya notifikasi tetap masuk walau komputer lama tidak dipakai. Layar tetap boleh mati. Matikan kalau ingin hemat baterai.</span></div><input type="checkbox" data-k="keepAwake"></label>
+    <ul class="list">
+      <li><span class="ok" aria-hidden="true">✓</span><div class="t"><b>Notifikasi tampil di atas layar</b><span>Muncul di pojok layar, di atas semua jendela, juga saat presentasi.</span></div></li>
+      <li><span class="ok" aria-hidden="true">✓</span><div class="t"><b>Notifikasi penting tidak hilang sendiri</b><span>QC, revisi, ACC, dan KPI tetap tampil sampai diklik.</span></div></li>
+      <li><span class="ok" aria-hidden="true">✓</span><div class="t"><b>Tersimpan di daftar notifikasi komputer</b><span id="sysdesc">Supaya bisa dilihat lagi nanti.</span></div></li>
+      <li><span class="ok" aria-hidden="true">✓</span><div class="t"><b>Terbuka otomatis saat komputer dinyalakan</b><span>Berjalan diam-diam tanpa menampilkan jendela. Klik ikon Mr.BOB <span id="where">di pojok kanan bawah layar</span> untuk membukanya.</span></div></li>
+      <li><span class="ok" aria-hidden="true">✓</span><div class="t"><b>Komputer tidak tidur sendiri</b><span>Notifikasi tetap masuk walau komputer lama tidak dipakai. Layar tetap boleh mati.</span></div></li>
+    </ul>
   </div>
 
   <p class="note">Suara dan volume nada diatur di dashboard: klik ikon lonceng.</p>
-  <p class="note" id="macnote" hidden>Kalau aplikasi tidak terbuka sendiri saat Mac dinyalakan: buka System Settings, pilih General, lalu Login Items, dan nyalakan Creative Dashboard.</p>
+  <p class="note" id="macnote" hidden>Mac akan meminta izin notifikasi sekali: pilih Izinkan. Kalau aplikasi tidak terbuka sendiri saat Mac dinyalakan: System Settings, General, Login Items, lalu nyalakan Creative Dashboard.</p>
 
   <div class="actions">
     <button class="ghost" id="test" type="button">Coba notifikasi</button>
-    <button class="primary" id="done" type="button">Simpan & mulai</button>
+    <button class="primary" id="done" type="button">Mulai</button>
   </div>
   <p class="ver" id="ver"></p>
 </main>
 <script>
-  const boxes = [...document.querySelectorAll("input[data-k]")];
-  let state = {};
-  function refresh() {
-    for (const b of boxes) b.checked = !!state[b.dataset.k];
-    document.getElementById("w-notif").style.display = !state.popup && !state.systemNotif ? "block" : "none";
-    document.getElementById("w-auto").style.display = !state.autostart ? "block" : "none";
-    const hid = document.querySelector('[data-k="startHidden"]');
-    hid.disabled = !state.autostart; hid.closest("label").style.opacity = state.autostart ? 1 : .5;
-    const sticky = document.querySelector('[data-k="stickyImportant"]');
-    sticky.disabled = !state.popup; sticky.closest("label").style.opacity = state.popup ? 1 : .5;
-  }
   window.setupApi.get().then((s) => {
-    state = s;
     document.getElementById("where").textContent = s.mac ? "di bagian atas layar (dekat jam)" : "di pojok kanan bawah layar (dekat jam)";
-    document.getElementById("sysdesc").textContent = s.mac ? "Supaya bisa dilihat lagi nanti. Mac akan meminta izin sekali." : "Supaya bisa dilihat lagi nanti.";
+    document.getElementById("sysdesc").textContent = s.mac ? "Supaya bisa dilihat lagi nanti. Mac meminta izin sekali." : "Supaya bisa dilihat lagi nanti.";
     document.getElementById("macnote").hidden = !s.mac;
     document.getElementById("ver").textContent = "Creative Dashboard " + s.version;
-    refresh();
   });
+  document.getElementById("test").addEventListener("click", () => window.setupApi.test());
+  document.getElementById("done").addEventListener("click", () => window.setupApi.done());
+</script>
+</body>
+);
   for (const b of boxes) b.addEventListener("change", async () => {
     state = { ...state, ...(await window.setupApi.set({ [b.dataset.k]: b.checked })) };
     refresh();

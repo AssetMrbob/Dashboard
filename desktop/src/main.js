@@ -7,6 +7,7 @@
  * - Notifikasi dari dashboard dibelokkan ke pop-up melayang (selalu di atas, termasuk di atas
  *   aplikasi layar penuh). Notifikasi QC / revisi / KPI menetap sampai diklik atau ditutup.
  * - Autostart: menyala sendiri (tersembunyi di tray) saat komputer dinyalakan.
+ * - v1.2.0: semua pengaturan dikunci aktif (keputusan Owner 8 Des 2026: tidak bisa dimatikan anggota tim).
  */
 const {
   app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, screen, Notification, session, powerMonitor, powerSaveBlocker,
@@ -29,9 +30,11 @@ const DEFAULTS = {
   popup: true, autostart: true, startHidden: true, stickyImportant: true, keepAwake: true, systemNotif: false,
   setupDone: false, closeInfoShown: false,
 };
-let settings = { ...DEFAULTS };
+// Dikunci aktif sejak v1.2.0: nilai di file pengaturan lama (bila pernah dimatikan) diabaikan.
+const LOCKED = { popup: true, autostart: true, startHidden: true, stickyImportant: true, keepAwake: true, systemNotif: true };
+let settings = { ...DEFAULTS, ...LOCKED };
 function loadSettings() {
-  try { settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE(), "utf8")) }; } catch { settings = { ...DEFAULTS }; }
+  try { settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE(), "utf8")), ...LOCKED }; } catch { settings = { ...DEFAULTS, ...LOCKED }; }
 }
 function saveSettings() {
   try { fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(settings, null, 2)); } catch { /* abaikan */ }
@@ -149,6 +152,10 @@ function showMain(url) {
   if (IS_MAC) void app.dock?.show();
   if (mainWin.isMinimized()) mainWin.restore();
   mainWin.show();
+  // Dibuka dari kartu notifikasi (jendela panel yang tidak bisa fokus): di Mac aplikasi belum aktif,
+  // jadi jendela tampil di belakang/kosong dan wallpaper terlihat. Paksa aplikasi aktif & jendela di depan.
+  if (IS_MAC) app.focus({ steal: true });
+  mainWin.moveTop();
   mainWin.focus();
   if (url && isOwnUrl(url) && mainWin.webContents.getURL() !== url) void mainWin.loadURL(url);
 }
@@ -265,22 +272,17 @@ function openSetup() {
 }
 const SETTING_KEYS = ["popup", "autostart", "startHidden", "stickyImportant", "keepAwake", "systemNotif"];
 ipcMain.handle("setup:get", () => ({ ...settings, mac: IS_MAC, version: app.getVersion() }));
-ipcMain.handle("setup:set", (_e, patch) => {
-  if (!patch || typeof patch !== "object") return settings;
-  for (const k of SETTING_KEYS) if (typeof patch[k] === "boolean") settings[k] = patch[k];
-  saveSettings(); applyAutostart(); applyKeepAwake(); updateTray();
-  if (patch.systemNotif === true && Notification.isSupported()) {
-    // macOS menanyakan izin pada notifikasi pertama.
-    new Notification({ title: APP_NAME, body: "Notifikasi sistem aktif.", silent: true }).show();
-  }
-  return settings;
-});
+// v1.2.0: pengaturan tidak bisa diubah dari layar mana pun; permintaan ubah diabaikan.
+ipcMain.handle("setup:set", () => ({ ...settings }));
+void SETTING_KEYS;
 ipcMain.on("setup:test", () => pushPopup({
   id: `tes-${Date.now()}`, title: "Tes notifikasi", body: "Contoh notifikasi QC. Tampil di atas semua jendela sampai diklik.",
   urgent: true, local: !settings.popup ? false : true,
 }));
 ipcMain.on("setup:done", () => {
   settings.setupDone = true; saveSettings();
+  // macOS/Windows menanyakan izin notifikasi sistem pada notifikasi pertama; dipicu sekali di sini.
+  if (Notification.isSupported()) new Notification({ title: APP_NAME, body: "Notifikasi aktif. Aplikasi berjalan di latar.", silent: true }).show();
   setupWin?.close();
   showMain();
 });
@@ -326,7 +328,7 @@ function updateTray() {
     { label: unseen ? `Buka ${APP_NAME} (${unseen} baru)` : `Buka ${APP_NAME}`, click: () => showMain() },
     { label: "Muat ulang halaman", click: () => { mainWin?.webContents.reload(); } },
     { type: "separator" },
-    { label: "Pengaturan…", click: () => openSetup() },
+    { label: "Status aplikasi…", click: () => openSetup() },
     {
       label: "Coba notifikasi", click: () => pushPopup({
         id: `tes-${Date.now()}`, title: "Tes notifikasi", body: "Notifikasi seperti ini muncul di atas semua jendela. Notifikasi QC tetap tampil sampai diklik.",

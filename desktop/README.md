@@ -5,4 +5,5 @@ Electron yang membuka https://creative.lkbimrbob.com: notifikasi kaca di atas la
 - Jalankan lokal: `cd desktop && npm ci && npm start` (pakai `MRBOB_URL=http://localhost:3000/` untuk dev).
 - Build Windows: `npx electron-builder --win dir --x64`, lalu `makensis build/installer.nsi`.
 - Build Mac: `npx electron-builder --mac zip --arm64 --x64` (belum bertanda tangan; pengguna menjalankan kode pemasangan di Terminal).
+- v1.2.0: logo baru, pengaturan dikunci aktif (layar awal hanya daftar "sudah aktif"), notifikasi diklik di Mac membawa jendela ke depan.
 - Rilis: unggah ke GitHub Release bertag `desktop-vX.Y.Z` dengan nama tetap `Creative-Dashboard-Windows.exe`, `Creative-Dashboard-Mac-Apple.zip`, `Creative-Dashboard-Mac-Intel.zip` (dipakai tombol Download aplikasi di `src/components/app-download.tsx`).
