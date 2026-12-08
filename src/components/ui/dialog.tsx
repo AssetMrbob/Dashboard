@@ -30,7 +30,13 @@ export function DialogContent({
   children,
   onCloseAutoFocus,
   solidOverlay = false,
+  bare = false,
+  actions,
 }: {
+  /** Gaya halaman Notion: judul hanya untuk pembaca layar, header tipis berisi aksi + tombol tutup; isi mengatur judulnya sendiri. */
+  bare?: boolean;
+  /** Aksi kecil di kiri atas (mode bare), mis. tombol buka halaman penuh. */
+  actions?: React.ReactNode;
   onCloseAutoFocus?: () => void;
   /** Latar gelap polos tanpa blur (lebih mudah dibaca). */
   solidOverlay?: boolean;
@@ -70,6 +76,16 @@ export function DialogContent({
                 exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
                 transition={{ duration: reduce ? 0 : DUR.modal, ease: EASE }}
               >
+                {bare ? (
+                <div className="flex items-center justify-between gap-2 px-3 pt-3 md:px-4">
+                  <div className="flex min-w-0 items-center gap-1">{actions}</div>
+                  <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+                  <DialogPrimitive.Description className="sr-only">{description ?? "Detail"}</DialogPrimitive.Description>
+                  <DialogPrimitive.Close className="s3-focus grid size-10 shrink-0 place-items-center rounded-xl text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)] cursor-pointer" aria-label="Tutup">
+                    <X className="size-5" aria-hidden />
+                  </DialogPrimitive.Close>
+                </div>
+                ) : (
                 <div className="flex items-start justify-between gap-4 border-b border-[var(--s3-border)] px-5 py-4 md:px-7 md:py-5 pl-[max(1.25rem,env(safe-area-inset-left))]">
                   <div className="min-w-0">
                     <DialogPrimitive.Title className="m-0 text-[20px] font-bold tracking-tight">{title}</DialogPrimitive.Title>
@@ -86,7 +102,8 @@ export function DialogContent({
                     <X className="size-5" aria-hidden />
                   </DialogPrimitive.Close>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 md:px-7 md:py-6">{children}</div>
+                )}
+                <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", bare ? "px-5 pb-10 pt-2 md:px-10" : "px-5 py-5 md:px-7 md:py-6")}>{children}</div>
               </motion.div>
             </DialogPrimitive.Content>
           </div>

@@ -20,6 +20,8 @@ type Props = {
   canEdit: boolean;
   /** Dipanggil setelah tersimpan, agar versi (updated_at) di daftar project ikut baru. */
   onSaved: (row: Project) => void;
+  /** "page": menyatu dengan halaman seperti naskah/Notion (tanpa kotak); default: dalam kotak. */
+  variant?: "box" | "page";
 };
 
 /**
@@ -27,7 +29,7 @@ type Props = {
  * Ketik "/" untuk memilih blok. Isi disimpan otomatis ke kolom projects.content, dengan pengecekan versi
  * supaya tidak menimpa perubahan orang lain.
  */
-export function ProjectDocument({ supabase, project, meId, canEdit, onSaved }: Props) {
+export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, variant = "box" }: Props) {
   const [initial, setInitial] = useState<unknown[] | null>(null);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState("");
@@ -90,7 +92,7 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved }: P
   return (
     <section aria-label="Dokumen project" className="space-y-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-bold">Catatan, gambar, video & link</h3>
+        <h3 className={variant === "page" ? "text-[14px] font-semibold text-[var(--s3-muted)]" : "text-sm font-bold"}>{variant === "page" ? "Brief, catatan & lampiran" : "Catatan, gambar, video & link"}</h3>
         <span role="status" aria-live="polite" className="ml-auto inline-flex items-center gap-1 text-[12px] text-[var(--s3-muted)]">
           {state === "saving" && <><Loader2 className="size-3.5 animate-spin" aria-hidden />Menyimpan</>}
           {state === "saved" && <><Check className="size-3.5" aria-hidden />Tersimpan</>}
@@ -98,7 +100,7 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved }: P
       </div>
       {canEdit && <p className="text-[12px] text-[var(--s3-muted)]">Ketik &quot;/&quot; untuk menambah judul, daftar, gambar, video, atau tautan. Tersimpan otomatis.</p>}
       {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
-      <div className="min-h-40 rounded-xl border border-[var(--s3-border)] px-1 py-3">
+      <div className={variant === "page" ? "-mx-3 min-h-64 py-1" : "min-h-40 rounded-xl border border-[var(--s3-border)] px-1 py-3"}>
         {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
           : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} useSpvTheme />}
       </div>

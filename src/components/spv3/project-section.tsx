@@ -2,7 +2,9 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Archive, ArchiveRestore, ExternalLink, LayoutGrid, List, Plus, SlidersHorizontal, Trash2, Users } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, Hourglass, LayoutGrid, List, ListChecks, Loader, Maximize2, Plus, SlidersHorizontal, Trash2, TrendingUp, UserRound, Users, X } from "lucide-react";
+import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
+import type { Tone } from "@/components/spv3/content-chips";
 import { ProjectDocument } from "@/components/spv3/project-doc";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
@@ -19,6 +21,7 @@ import { DEADLINE_FILTER_LABEL, matchesDeadline, sortProjects, type DeadlineFilt
 import { PROJECT_FIELDS, PROJECT_TASK_FIELDS, STATUS_LABEL, type Profile, type Project, type ProjectRosterRow, type ProjectStatus, type ProjectTask, type Team } from "@/lib/types";
 
 const COLUMNS: ProjectStatus[] = ["belum_mulai", "berjalan", "selesai"];
+const STATUS_TONE: Record<ProjectStatus, Tone> = { belum_mulai: "gray", berjalan: "blue", selesai: "green" };
 const muted = "text-[var(--s3-muted)]";
 type View = "board" | "table" | "archive";
 type Props = { me: Profile; members: Profile[]; teams: Team[]; initial: Project[]; initialTasks: ProjectTask[]; initialRoster: ProjectRosterRow[]; today: string; operational: boolean;
@@ -101,7 +104,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       setNewOpen(false); setView("board"); setTeam("all"); setMember("all"); setDeadline("semua");
     }, "Project baru tersimpan.", "Project belum dibuat.");
   }
-  async function patchProject(p: Project, patch: Partial<Pick<Project, "status" | "progress" | "archived">>, label: string) {
+  async function patchProject(p: Project, patch: Partial<Pick<Project, "status" | "progress" | "archived" | "title" | "deadline">>, label: string) {
     if (!writable || !canArchive(p) && !(p.user_id === me.id || canManage(p))) return;
     await run(async () => {
       const r = await supabase.from("projects").update(patch).eq("id", p.id).eq("updated_at", p.updated_at).is("request_id", null).select(PROJECT_FIELDS).single<Project>();
@@ -224,32 +227,66 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {!display.some((p) => p.status === c) && <p className={`p-3 text-center text-xs ${muted}`}>Kosong</p>}
       </section>)}</div>}
 
-    <Dialog open={!!selected} onOpenChange={(o) => { if (!o && !busy.current) setDetail(null); }}><DialogContent open={!!selected} title={selected?.title || "Detail project"} description="Detail, progres, tugas, dan dokumen project" size="lg" className="lg:w-[880px] lg:max-w-[880px]">{selected && (() => {
+    <Dialog open={!!selected} onOpenChange={(o) => { if (!o && !busy.current) setDetail(null); }}><DialogContent open={!!selected} bare title={selected?.title || "Detail project"} description="Detail, progres, tugas, dan dokumen project" size="lg" className="lg:w-[960px] lg:max-w-[960px]"
+      actions={selected && (canManage(selected) || selected.user_id === me.id) ? <Link href={`/preview-dashboard/weekly-target-v3/${selected.id}`} aria-label="Buka sebagai halaman penuh" title="Buka sebagai halaman penuh" className="s3-focus grid size-10 place-items-center rounded-xl text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"><Maximize2 className="size-4" aria-hidden /></Link> : null}>{selected && (() => {
       const p = selected; const manage = canManage(p); const ts = tasks.filter((t) => t.project_id === p.id); const top = ts.filter((t) => !t.parent_id);
-      return <div className="space-y-5">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ n: "PIC utama", v: nick(p.user_id) }, { n: "Deadline", v: p.deadline ? formatDate(p.deadline) : "—" }, { n: "Status", v: STATUS_LABEL[p.status] }, { n: "Tugas selesai", v: `${top.filter((t) => t.status === "selesai").length}/${top.length}` }].map((x) => <div key={x.n} className="s3-nested p-3"><p className={`text-xs ${muted}`}>{x.n}</p><p className="mt-1 text-sm font-semibold">{x.v}</p></div>)}</div>
-        <Bar value={p.progress} />
-        {(manage || p.user_id === me.id) && writable && !p.request_id && <div className="flex flex-wrap gap-2">
-          <Select value={p.status} disabled={saving} onValueChange={(v) => patchProject(p, { status: v as ProjectStatus }, "Status project tersimpan.")}><SelectTrigger aria-label="Status project"><SelectValue /></SelectTrigger><SelectContent>{COLUMNS.map((c) => <SelectItem key={c} value={c}>{STATUS_LABEL[c]}</SelectItem>)}</SelectContent></Select>
-          <Button variant="secondary" size="sm" disabled={saving} onClick={() => archiveOne(p, !p.archived)}>{p.archived ? <><ArchiveRestore className="size-4" />Keluarkan dari arsip</> : <><Archive className="size-4" />Arsipkan</>}</Button>
-          {canDelete(p) && <Button variant="ghost" size="sm" disabled={saving} onClick={() => deleteProject(p)} className="text-[var(--s3-bad)]"><Trash2 className="size-4" />Hapus</Button>}</div>}
-        {(manage || p.user_id === me.id) && <Button asChild variant="ghost" size="sm"><Link href={`/preview-dashboard/weekly-target-v3/${p.id}`}><ExternalLink className="size-4" />Buka sebagai halaman penuh</Link></Button>}
-        <div className="space-y-2"><h3 className="flex items-center gap-2 text-sm font-bold"><Users className="size-4" />Anggota project{lintas(p.id) && <span className="rounded-full bg-[var(--s3-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--s3-action-text)]">Lintas divisi</span>}</h3>
-          <ul className="space-y-1">{rosterOf(p.id).map((r) => <li key={r.user_id} className="flex items-center gap-2 text-[13px]"><Avatar name={r.nickname} src={photo(r.user_id)} size={22} /><span className="flex-1">{r.nickname}<span className={`ml-2 text-[11px] ${muted}`}>{r.team_name ?? "Tanpa tim"} · {r.member_role === "pemilik" ? "PIC utama" : r.member_role === "pengelola" ? "Pengelola" : "Anggota"}</span></span>{manage && writable && r.member_role !== "pemilik" && (me.role === "super_admin" || members.some((m) => m.id === r.user_id && m.team_id === me.team_id)) && <Button variant="ghost" size="sm" className="size-8 px-0" aria-label={`Lepas ${r.nickname}`} onClick={() => removeMember(p, r)}><Trash2 className="size-4" /></Button>}</li>)}</ul>
-          {manage && writable && candidates(p).length > 0 && <div className="flex flex-wrap gap-2"><Select value={memberPick || undefined} onValueChange={setMemberPick}><SelectTrigger aria-label="Tambah anggota project"><SelectValue placeholder="Tambah anggota" /></SelectTrigger><SelectContent>{candidates(p).map((m) => <SelectItem key={m.id} value={m.id}>{m.nickname}{teams.find((t) => t.id === m.team_id) ? ` · ${teams.find((t) => t.id === m.team_id)!.name}` : ""}</SelectItem>)}</SelectContent></Select><Button size="sm" variant="secondary" disabled={saving || !memberPick} onClick={() => addMember(p)}>Tambah</Button></div>}
-          {me.role === "leader" && <p className={`text-[11px] ${muted}`}>Leader hanya dapat menambah anggota timnya sendiri; lintas divisi diatur SPV.</p>}</div>
-        <div className="space-y-2"><h3 className="text-sm font-bold">Tugas mingguan</h3>
-          {top.length === 0 && <p className={`text-[12px] ${muted}`}>Belum ada tugas.</p>}
+      const editProps = (manage || p.user_id === me.id) && writable && !p.request_id;
+      const doneTop = top.filter((t) => t.status === "selesai").length;
+      const sisa = p.deadline ? diffDays(today, p.deadline) : null;
+      const countdown = p.status === "selesai" ? <span className="text-[var(--s3-ok)]">Selesai</span>
+        : sisa === null ? <span className={muted}>Empty</span>
+        : sisa < 0 ? <span className="font-semibold text-[var(--s3-bad)]">{-sisa} hari melebihi deadline</span>
+        : sisa === 0 ? <span className="font-semibold text-[var(--s3-warn)]">Deadline hari ini</span>
+        : <span className={sisa <= 2 ? "font-semibold text-[var(--s3-warn)]" : ""}>{sisa} hari lagi</span>;
+      return <div className="mx-auto w-full max-w-[780px]">
+        <ProjectTitle key={p.id} value={p.title} disabled={!editProps || saving} onSave={(title) => patchProject(p, { title }, "Nama project tersimpan.")} />
+
+        {/* Baris properti utama ala Notion */}
+        <div className="mt-6 flex flex-wrap gap-x-8 gap-y-4 text-[14px]">
+          <TopProp icon={Loader} label="Status"><div className="min-w-[140px]">{editProps
+            ? <NotionSelect label="Status project" value={p.status} options={COLUMNS.map((c) => ({ value: c, label: STATUS_LABEL[c], tone: STATUS_TONE[c] }))} onChange={(v) => { if (v && v !== p.status) void patchProject(p, { status: v as ProjectStatus }, "Status project tersimpan."); }} />
+            : <NTag tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</NTag>}</div></TopProp>
+          <TopProp icon={CalendarDays} label="Deadline"><div className="min-w-[150px]">{editProps
+            ? <NotionDate label="Deadline project" value={p.deadline ?? ""} onChange={(v) => { const d = v ? v.slice(0, 10) : null; if (d !== p.deadline) void patchProject(p, { deadline: d }, "Deadline tersimpan."); }} />
+            : <span className="px-1.5">{p.deadline ? formatDate(p.deadline) : <span className={muted}>Empty</span>}</span>}</div></TopProp>
+          <TopProp icon={Archive} label="Arsip"><label className="flex h-8 items-center px-1.5"><input type="checkbox" aria-label="Arsipkan project" className="size-4 cursor-pointer accent-[var(--s3-action)] disabled:cursor-default" checked={p.archived} disabled={!canArchive(p) || !writable || saving} onChange={() => archiveOne(p, !p.archived)} /></label></TopProp>
+          <TopProp icon={ListChecks} label="Tugas selesai"><span className="s3-tnum flex h-8 items-center px-1.5">{doneTop}/{top.length}</span></TopProp>
+        </div>
+
+        <div className="mt-6 max-w-[360px] text-[14px]"><p className={`mb-1 flex items-center gap-2 font-semibold ${muted}`}><TrendingUp className="size-4" aria-hidden />Progress</p><Bar value={p.progress} /></div>
+
+        {/* Properties */}
+        <h2 className={`mb-1 mt-8 text-[14px] font-semibold ${muted}`}>Properties</h2>
+        <dl className="space-y-0.5 text-[14px]">
+          <PropRow icon={UserRound} label="PIC utama"><span className="flex items-center gap-2 px-1.5"><Avatar name={nick(p.user_id)} src={photo(p.user_id)} size={22} />{nick(p.user_id)}</span></PropRow>
+          <PropRow icon={Hourglass} label="Countdown"><span className="px-1.5">{countdown}</span></PropRow>
+          <PropRow icon={Users} label="Anggota"><div className="space-y-1 px-1.5 py-1">
+            <ul className="flex flex-wrap gap-x-3 gap-y-1.5">{rosterOf(p.id).map((r) => <li key={r.user_id} className="group flex items-center gap-1.5"><Avatar name={r.nickname} src={photo(r.user_id)} size={22} /><span>{r.nickname}</span><span className={`text-[11px] ${muted}`}>{r.team_name ?? "Tanpa tim"}{r.member_role === "pemilik" ? " · PIC" : r.member_role === "pengelola" ? " · Pengelola" : ""}</span>{manage && writable && r.member_role !== "pemilik" && (me.role === "super_admin" || members.some((m) => m.id === r.user_id && m.team_id === me.team_id)) && <button type="button" aria-label={`Lepas ${r.nickname}`} title="Lepas dari project" onClick={() => removeMember(p, r)} className="grid size-6 place-items-center rounded text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-bad)]"><X className="size-3.5" /></button>}</li>)}</ul>
+            {lintas(p.id) && <span className="inline-block rounded-full bg-[var(--s3-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--s3-action-text)]">Lintas divisi</span>}
+            {manage && writable && candidates(p).length > 0 && <div className="flex flex-wrap items-center gap-2 pt-1"><Select value={memberPick || undefined} onValueChange={setMemberPick}><SelectTrigger aria-label="Tambah anggota project" className="h-8 min-w-[180px] text-[13px]"><SelectValue placeholder="+ Tambah anggota" /></SelectTrigger><SelectContent>{candidates(p).map((m) => <SelectItem key={m.id} value={m.id}>{m.nickname}{teams.find((t) => t.id === m.team_id) ? ` · ${teams.find((t) => t.id === m.team_id)!.name}` : ""}</SelectItem>)}</SelectContent></Select>{memberPick && <Button size="sm" variant="secondary" disabled={saving} onClick={() => addMember(p)}>Tambah</Button>}</div>}
+            {me.role === "leader" && manage && <p className={`text-[11px] ${muted}`}>Leader hanya dapat menambah anggota timnya sendiri; lintas divisi diatur SPV.</p>}
+          </div></PropRow>
+        </dl>
+
+        {/* Tugas mingguan */}
+        <section className="mt-8 space-y-2" aria-label="Tugas mingguan"><h2 className={`text-[14px] font-semibold ${muted}`}>Tugas mingguan</h2>
+          {top.length === 0 && <p className={`text-[13px] ${muted}`}>Belum ada tugas.</p>}
           {top.map((t) => <div key={t.id} className="space-y-2">{renderTask(p, t)}{ts.filter((s) => s.parent_id === t.id).map((s) => renderTask(p, s, true))}
             {(manage || p.user_id === me.id) && writable && <SubtaskAdd disabled={saving} onAdd={(title) => addTask(p, t, title, t.pic_id ?? "", "")} />}</div>)}
-          {(manage || p.user_id === me.id) && writable && <div className="s3-nested grid gap-2 p-3 sm:grid-cols-[1fr_170px_150px_auto]">
-            <Input aria-label="Judul tugas" placeholder="Tugas baru" value={taskForm.title} onChange={(e) => setTaskForm((f) => ({ ...f, title: e.target.value }))} />
+          {(manage || p.user_id === me.id) && writable && <div className="grid gap-2 sm:grid-cols-[1fr_160px_150px_auto]">
+            <Input aria-label="Judul tugas" placeholder="+ Tugas baru" value={taskForm.title} onChange={(e) => setTaskForm((f) => ({ ...f, title: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter" && taskForm.title.trim()) { e.preventDefault(); void addTask(p, null, taskForm.title, taskForm.pic, taskForm.deadline); } }} />
             <Select value={taskForm.pic || undefined} onValueChange={(v) => setTaskForm((f) => ({ ...f, pic: v }))}><SelectTrigger aria-label="PIC tugas"><SelectValue placeholder="PIC" /></SelectTrigger><SelectContent>{(manage ? picOptions(p) : rosterOf(p.id).filter((r) => r.user_id === me.id)).map((r) => <SelectItem key={r.user_id} value={r.user_id}>{r.nickname}</SelectItem>)}</SelectContent></Select>
             <DateField ariaLabel="Deadline tugas" value={taskForm.deadline} onChange={(v) => setTaskForm((f) => ({ ...f, deadline: v }))} />
             <Button size="sm" disabled={saving || !taskForm.title.trim()} onClick={() => addTask(p, null, taskForm.title, taskForm.pic, taskForm.deadline)}>Tambah</Button></div>}
-        </div>
-        <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} />
-        {message && <p role="status" className={`text-[12px] ${muted}`}>{message}</p>}
+        </section>
+
+        {message && <p role="status" className={`mt-3 text-[12px] ${muted}`}>{message}</p>}
+        <hr className="my-8 border-[var(--s3-border)]" />
+
+        {/* Isi bebas ala naskah/Notion: tulis apa pun, gambar, video, link */}
+        <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />
+
+        {canDelete(p) && writable && <div className="mt-10 border-t border-[var(--s3-border)] pt-4"><Button variant="ghost" size="sm" disabled={saving} onClick={() => deleteProject(p)} className="text-[var(--s3-bad)]"><Trash2 className="size-4" />Hapus project</Button></div>}
       </div>; })()}</DialogContent></Dialog>
 
     <Dialog open={newOpen} onOpenChange={(o) => { if (!busy.current) setNewOpen(o); }}><DialogContent open={newOpen} title="Project baru" size="lg" className="lg:w-[560px]"><form noValidate className="space-y-3" onSubmit={(e) => { e.preventDefault(); createProject(); }}>
@@ -267,4 +304,26 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
 function SubtaskAdd({ onAdd, disabled }: { onAdd: (title: string) => void; disabled: boolean }) {
   const [v, setV] = useState("");
   return <div className="ml-5 flex gap-2"><Input aria-label="Subtugas baru" placeholder="Tambah subtugas" value={v} onChange={(e) => setV(e.target.value)} /><Button size="sm" variant="secondary" disabled={disabled || !v.trim()} onClick={() => { onAdd(v); setV(""); }}>Tambah</Button></div>;
+}
+
+/** Baris properti ala Notion: ikon + nama di kiri, nilai di kanan (sama dengan halaman naskah). */
+function PropRow({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; label: string; children: React.ReactNode }) {
+  return <div className="grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
+    <dt className="flex min-h-9 min-w-0 items-center gap-2.5 text-[var(--s3-muted)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} />{label}</dt>
+    <dd className="m-0 flex min-h-9 min-w-0 items-center break-words text-[var(--s3-text)]">{children}</dd></div>;
+}
+
+/** Properti di baris atas: label berikon di atas, nilai di bawah (seperti Status/Deadline di Notion). */
+function TopProp({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; label: string; children: React.ReactNode }) {
+  return <div className="min-w-0"><p className="flex items-center gap-2 font-semibold text-[var(--s3-muted)]"><Icon className="size-4" strokeWidth={1.9} />{label}</p><div className="mt-1">{children}</div></div>;
+}
+
+/** Judul besar yang bisa diketik langsung; disimpan saat keluar dari kolom atau Enter. */
+function ProjectTitle({ value, disabled, onSave }: { value: string; disabled: boolean; onSave: (title: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const commit = () => { const t = draft.replace(/\s+/g, " ").trim(); if (!t || t.length > 300) { setDraft(value); return; } if (t !== value) onSave(t); };
+  return <textarea rows={1} aria-label="Nama project" value={draft} readOnly={disabled} placeholder="Tanpa judul"
+    ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } }}
+    onChange={(e) => setDraft(e.target.value.replace(/\n/g, " "))} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { setDraft(value); } }}
+    className="block w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] !shadow-none placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" />;
 }
