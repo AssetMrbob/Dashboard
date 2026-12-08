@@ -2,7 +2,7 @@
 import "@blocknote/mantine/style.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
-import { MessageSquare } from "lucide-react";
+import { Download, MessageSquare } from "lucide-react";
 import { BlockNoteSchema, combineByGroup, defaultInlineContentSpecs, filterSuggestionItems, type PartialBlock } from "@blocknote/core";
 import { getMultiColumnSlashMenuItems, locales as multiColumnLocales, multiColumnDropCursor, withMultiColumn } from "@blocknote/xl-multi-column";
 import { createReactInlineContentSpec, useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems, FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems, type FormattingToolbarProps } from "@blocknote/react";
@@ -30,6 +30,28 @@ function linkifyBlocks(blocks: unknown[]): unknown[] {
     const block = b as { content?: unknown; children?: unknown[] };
     return { ...block, content: linkifyInline(block.content), ...(Array.isArray(block.children) ? { children: linkifyBlocks(block.children) } : {}) };
   });
+}
+
+/** Unduh gambar langsung (bukan buka tab), selalu sebagai PNG/JPG (WebP/AVIF dari unggahan dikonversi ke PNG; GIF tetap).
+ *  Gambar dari situs luar tidak bisa diambil karena aturan keamanan (CSP) → dibuka di tab baru. */
+async function downloadImage(src: string, name: string) {
+  const base = ((name || "gambar").replace(/[\\/:*?"<>|]+/g, "_").trim() || "gambar").replace(/\.(png|jpe?g|webp|gif|avif|heic)$/i, "");
+  const save = (href: string, file: string) => { const a = document.createElement("a"); a.href = href; a.download = file; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); };
+  try {
+    const res = await fetch(src, { mode: "cors" });
+    if (!res.ok) throw new Error(String(res.status));
+    let blob = await res.blob();
+    let ext = blob.type === "image/jpeg" ? "jpg" : blob.type === "image/gif" ? "gif" : "png";
+    if (!["image/png", "image/jpeg", "image/gif"].includes(blob.type)) {
+      const bmp = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas"); canvas.width = bmp.width; canvas.height = bmp.height;
+      canvas.getContext("2d")!.drawImage(bmp, 0, 0); bmp.close();
+      blob = await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("konversi"))), "image/png"));
+      ext = "png";
+    }
+    const url = URL.createObjectURL(blob);
+    save(url, `${base}.${ext}`); setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch { window.open(src, "_blank", "noopener"); }
 }
 
 /** Gambar di dalam teks/sel tabel (blok gambar biasa tidak bisa masuk tabel). url = storage://konten/... atau https. */
@@ -76,6 +98,8 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   // URL yang tertulis sebagai teks biasa (mis. hasil impor Notion) dijadikan link agar bisa diklik & dipratinjau. Teksnya tidak berubah.
   const linked = useMemo(() => initial?.length ? linkifyBlocks(initial) : initial, [initial]);
   const [uploadMsg, setUploadMsg] = useState("");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [hoverImg, setHoverImg] = useState<{ el: HTMLImageElement; top: number; left: number } | null>(null);
   const allowRef = useRef(allowUpload);
   useEffect(() => { allowRef.current = allowUpload; }, [allowUpload]);
   const upload = useCallback(async (file: File) => {
@@ -185,7 +209,13 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   </FormattingToolbar>, []);
 
   return (
-    <div onDropCapture={(e) => {
+    <div ref={wrapRef} className="relative" onMouseMove={(e) => {
+      const img = (e.target as HTMLElement).closest?.("img.bn-visual-media, img.block-editor-inline-image") as HTMLImageElement | null;
+      if (img && wrapRef.current && img.currentSrc) {
+        const r = img.getBoundingClientRect(), w = wrapRef.current.getBoundingClientRect();
+        if (hoverImg?.el !== img) setHoverImg({ el: img, top: r.top - w.top + 6, left: r.right - w.left - 6 });
+      } else if (hoverImg && !(e.target as HTMLElement).closest?.(".block-editor-download")) setHoverImg(null);
+    }} onMouseLeave={() => setHoverImg(null)} onDropCapture={(e) => {
       // File gambar dijatuhkan ke sel tabel: bawaan BlockNote selalu membuat blok gambar di luar tabel,
       // jadi tangani sendiri: pindahkan kursor ke titik jatuh lalu sisipkan gambar inline di sel itu.
       if (!editable) return;
@@ -229,6 +259,8 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
       />
       {onComment && <FormattingToolbarController formattingToolbar={commentToolbar} />}
     </BlockNoteView>
+    {hoverImg && <button type="button" className="block-editor-download" style={{ top: hoverImg.top, left: hoverImg.left }} title="Unduh gambar" aria-label="Unduh gambar"
+      onMouseDown={(e) => e.preventDefault()} onClick={() => void downloadImage(hoverImg.el.currentSrc || hoverImg.el.src, hoverImg.el.alt)}><Download size={14} strokeWidth={2.2} aria-hidden />Unduh</button>}
     {uploadMsg && <p role="status" aria-live="polite" className="mt-1 px-[54px] text-[12px] text-[var(--s3-muted)]">{uploadMsg} {uploadMsg !== "Mengunggah gambar…" && <button type="button" className="underline" onClick={() => setUploadMsg("")}>Tutup</button>}</p>}
     </div>
   );
