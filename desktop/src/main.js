@@ -5,7 +5,7 @@
  * - Membuka https://creative.lkbimrbob.com di jendela sendiri; login tersimpan.
  * - Tetap berjalan di tray / menu bar saat jendela ditutup, jadi Supabase Realtime terus mendengar.
  * - Notifikasi dari dashboard dibelokkan ke pop-up melayang (selalu di atas, termasuk di atas
- *   aplikasi layar penuh). Notifikasi QC / revisi / KPI menetap sampai diklik atau ditutup.
+ *   aplikasi layar penuh). Semua notifikasi hilang sendiri setelah 10 detik (v1.2.3).
  * - Autostart: menyala sendiri (tersembunyi di tray) saat komputer dinyalakan.
  * - v1.2.0: semua pengaturan dikunci aktif (keputusan Owner 8 Des 2026: tidak bisa dimatikan anggota tim).
  */
@@ -164,18 +164,19 @@ async function showMain(url) {
   if (showing) return;
   showing = true;
   try {
-    // Ikon Dock harus kembali dulu (aplikasi jadi "regular") sebelum jendela tampil; kalau tidak, macOS
-    // menganggapnya aplikasi tanpa Dock: jendela tidak bisa dikecilkan dan tidak aktif dengan benar.
-    if (IS_MAC && app.dock && !app.dock.isVisible()) await app.dock.show();
+    // Ikon Dock (aplikasi "regular") harus aktif sebelum jendela dipakai; tanpa itu macOS menganggap
+    // aplikasi tanpa Dock, jadi jendela tidak bisa dikecilkan, layar penuh, atau ditutup.
+    if (IS_MAC) {
+      app.setActivationPolicy?.("regular");
+      if (app.dock) await app.dock.show();
+    }
+    // Jendela masih terbuka (tidak disembunyikan/dikecilkan): cukup pindah ke jendela itu.
+    // Ukuran, posisi, Space, dan layar penuhnya dibiarkan apa adanya.
+    const wasHidden = !mainWin.isVisible();
     if (mainWin.isMinimized()) mainWin.restore();
-    fillScreen();
-    // Tampil di Space/desktop yang sedang dipakai, bukan melompat ke Space tempat jendela terakhir dibuka.
-    if (IS_MAC) mainWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-    mainWin.show();
+    if (wasHidden) { fillScreen(); mainWin.show(); }
     if (IS_MAC) app.focus({ steal: true });
-    mainWin.moveTop();
     mainWin.focus();
-    if (IS_MAC) setTimeout(() => { if (!mainWin.isDestroyed()) mainWin.setVisibleOnAllWorkspaces(false, { skipTransformProcessType: true }); }, 250);
   } finally { showing = false; }
 }
 
@@ -215,7 +216,9 @@ function createCard(item) {
     webPreferences: { preload: path.join(__dirname, "popup-preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.setAlwaysOnTop(true, "screen-saver"); // di atas aplikasi layar penuh / presentasi
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // skipTransformProcessType: tanpa ini Electron mengubah aplikasi jadi "tanpa Dock" setiap kartu muncul,
+  // dan jendela utama jadi tidak bisa dikecilkan/ditutup.
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   const entry = { win, height: 96, ready: false };
   cards.set(item.id, entry);
   win.webContents.once("did-finish-load", () => win.webContents.send("card", { ...item, glass: NATIVE_GLASS, mac: IS_MAC }));
@@ -244,7 +247,7 @@ function pushPopup(n) {
     urgent: n.urgent ?? URGENT.test(`${n.url || ""} ${n.title || ""} ${n.body || ""}`),
     at: now, local: !!n.local,
   };
-  item.sticky = item.urgent && (item.local || settings.stickyImportant);
+  item.sticky = false; // v1.2.3: semua notifikasi hilang sendiri setelah 10 detik
   if (!settings.popup && !item.local) {
     // Pop-up dimatikan: cukup lewat pusat notifikasi sistem.
     unseenAndSystem(item);
@@ -295,7 +298,7 @@ ipcMain.handle("setup:get", () => ({ ...settings, mac: IS_MAC, version: app.getV
 ipcMain.handle("setup:set", () => ({ ...settings }));
 void SETTING_KEYS;
 ipcMain.on("setup:test", () => pushPopup({
-  id: `tes-${Date.now()}`, title: "Tes notifikasi", body: "Contoh notifikasi QC. Tampil di atas semua jendela sampai diklik.",
+  id: `tes-${Date.now()}`, title: "Tes notifikasi", body: "Contoh notifikasi QC. Hilang sendiri setelah 10 detik.",
   urgent: true, local: !settings.popup ? false : true,
 }));
 ipcMain.on("setup:done", () => {
@@ -350,7 +353,7 @@ function updateTray() {
     { label: "Status aplikasi…", click: () => openSetup() },
     {
       label: "Coba notifikasi", click: () => pushPopup({
-        id: `tes-${Date.now()}`, title: "Tes notifikasi", body: "Notifikasi seperti ini muncul di atas semua jendela. Notifikasi QC tetap tampil sampai diklik.",
+        id: `tes-${Date.now()}`, title: "Tes notifikasi", body: "Notifikasi seperti ini muncul di atas semua jendela. Hilang sendiri setelah 10 detik.",
         urgent: true, local: true,
       }),
     },

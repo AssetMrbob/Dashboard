@@ -8,7 +8,6 @@ import {
   TODAY,
   WORKDAYS,
   PERIOD,
-  NOW_ISO,
 } from "@/components/spv3/fixtures";
 import { memberStat, summarize, trend } from "@/components/spv3/stats";
 import type { LeaderDashboardData, LeaderDashboardResult } from "./leader-types";
@@ -110,7 +109,7 @@ export function loadLeaderFixture(teamSlug: "sosmed" | "marketing" = "sosmed"): 
         meta: t.output_type ?? "",
       })),
   ]
-    .filter((a) => a.at <= NOW_ISO)
+    .filter((a) => Date.parse(a.at) <= Date.now())
     .sort((a, b) => (a.at < b.at ? 1 : -1))
     .slice(0, 20);
 

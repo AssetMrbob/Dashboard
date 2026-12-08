@@ -33,7 +33,7 @@
 <body>
 <div id="root"></div>
 <script>
-  const AUTO_MS = 12000; // notifikasi biasa hilang sendiri; notifikasi penting tetap sampai diklik
+  const AUTO_MS = 10000; // semua notifikasi hilang sendiri setelah 10 detik (berhenti sementara saat kursor di atasnya)
   const fmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" });
   const initials = (s) => (s || "CD").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

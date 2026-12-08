@@ -180,5 +180,6 @@ export const INSIGHTS: Insight[] = [
   },
 ];
 
-export const pendingWaitHours = (doneAt: string) => Math.round((new Date(NOW_ISO).getTime() - new Date(doneAt).getTime()) / 36e5);
+// Dihitung dari jam sekarang (bukan tanggal contoh NOW_ISO), tidak pernah minus.
+export const pendingWaitHours = (doneAt: string, now: number = Date.now()) => Math.max(0, Math.round((now - new Date(doneAt).getTime()) / 36e5));
 export { OUTPUTS };
