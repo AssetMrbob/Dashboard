@@ -81,6 +81,7 @@ function ChipSelect({ label, value, options, tone, onChange, disabled, property 
 export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc }: { requestDoc?: { requestId: string; info?: ReactNode; embedded?: boolean }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform;picId?:string|null} }) {
   const router=useRouter();
   const isAd=!!ad;
+  const embedded=!!requestDoc?.embedded;
   const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role)&&canEditOperationalScript(me,item);
   const [adPlatform,setAdPlatform]=useState<AdPlatform>(ad?.platform??"instagram");
   const [adPic,setAdPic]=useState<string|null>(ad?.picId??null);
@@ -211,7 +212,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         if(cleanTitle.length>300){setSaveState("Judul maksimal 300 karakter; perubahan belum disimpan.");return false;}
         pendingDraft.current=null;
         try{
-          const ok=await save(requestDoc?.embedded ? {content:draft.blocks} : {title:cleanTitle,content:draft.blocks});
+          const ok=await save(embedded ? {content:draft.blocks} : {title:cleanTitle,content:draft.blocks});
           if(!ok){
             if(!pendingDraft.current)pendingDraft.current=draft;
             setSaveState("Naskah belum tersimpan");return false;
@@ -226,7 +227,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     const active=drain().finally(()=>{flushInFlight.current=null;});
     flushInFlight.current=active;
     return active;
-  },[writable,conflict,save,busy,requestDoc?.embedded]);
+  },[writable,conflict,save,busy,embedded]);
   const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||Boolean(flushInFlight.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
   const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
     if (!canEdit) return;
@@ -400,7 +401,6 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           {(!liveComments||writable||entry.authorId===me.id)&&<Button size="sm" variant="ghost" className="mt-2" disabled={commentBusy} onClick={() => liveComments?void mutateComment({}, {id:entry.id,value:!entry.resolved}):persistComments(comments.map((c) => c.id === entry.id ? { ...c, resolved: !c.resolved } : c))}>{entry.resolved ? "Buka kembali" : "Tandai selesai"}</Button>}
   </>:null;
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
-  const embedded=!!requestDoc?.embedded;
   const body = <>
     <LinkPreviewLayer />
     <div className={qcPanel ? (embedded?"flex min-w-0 flex-col":"flex min-w-0 flex-col lg:flex-row lg:items-start") : "contents"}>
