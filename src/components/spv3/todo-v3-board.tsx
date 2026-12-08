@@ -842,7 +842,7 @@ function DesktopRow({
             onChange={(v) => onPatch({ category: v })}
             options={categories.map((c) => ({ value: c, label: c }))}
             allowCustom
-            customLabelPrefix="+ Tambah kategori"
+            customLabelPrefix="Tambah kategori"
             onRegisterCustom={onAddCategory}
             placeholder="Pilih"
             disabled={!canEdit}
@@ -1149,7 +1149,7 @@ function MobileCard({
                   onChange={(v) => onPatch({ category: v })}
                   options={categories.map((c) => ({ value: c, label: c }))}
                   allowCustom
-                  customLabelPrefix="+ Tambah kategori"
+                  customLabelPrefix="Tambah kategori"
                   onRegisterCustom={onAddCategory}
                   placeholder="Pilih kategori"
                   disabled={!canEdit}
