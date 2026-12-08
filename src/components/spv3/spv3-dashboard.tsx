@@ -124,7 +124,7 @@ function Overview() {
                 const m = MEMBERS.find((x) => x.id === a.user_id)!;
                 return (
                   <li key={i} className="flex gap-3 border-b border-[var(--s3-border)] py-2.5 last:border-0">
-                    <Avatar name={m.nickname} size={32} />
+                    <Avatar name={m.nickname} src={m.avatar_url} size={32} />
                     <span className="min-w-0 flex-1 text-[13px] leading-snug">
                       <strong>{m.nickname}</strong> {a.kind === "laporan" ? `mengirim laporan${a.meta === "Terlambat" ? " (terlambat)" : ""}` : a.kind === "acc" ? `mendapat ACC: ${a.title}` : `menyelesaikan ${a.title}`}
                       <span className="block text-[12px] text-[var(--s3-muted)]">{hhmm(a.at)} WIB</span>

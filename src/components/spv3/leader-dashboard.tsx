@@ -11,7 +11,9 @@ import { MetricCard, MemberCard, InsightPanel } from "./cards";
 import { CircularProgress } from "./circular-progress";
 import { Sparkline } from "./sparkline";
 import { SmoothAreaChart, DonutChart } from "./charts";
-import { ReportingTimeline } from "./reporting-timeline";
+import { ReportCalendar, CalendarLegend } from "./report-calendar";
+import { QuickIklan, QuickSosmed } from "./quick-performance";
+import type { RingkasanPerforma } from "@/lib/ringkasan-performa";
 import { OptionSelect } from "./filters";
 import { DetailProvider, useDetail } from "./detail-context";
 import { DetailHost } from "./detail-host";
@@ -27,14 +29,17 @@ import type { MemberStat } from "./stats";
 export interface LeaderDashboardProps {
   initialData: LeaderDashboardData;
   initialTheme?: "light" | "dark";
+  quick?: RingkasanPerforma;
 }
 
 function LeaderDashboardInner({
   data,
   initialTheme = "light",
+  quick,
 }: {
   data: LeaderDashboardData;
   initialTheme?: "light" | "dark";
+  quick?: RingkasanPerforma;
 }) {
   const router = useRouter();
   const detail = useDetail();
@@ -226,7 +231,7 @@ function LeaderDashboardInner({
                 const member = members.find((m) => m.id === act.user_id);
                 return (
                   <li key={idx} className="flex gap-3 border-b border-[var(--s3-border)] py-2.5 last:border-0">
-                    <Avatar name={member?.nickname ?? "Anggota"} size={32} />
+                    <Avatar name={member?.nickname ?? "Anggota"} src={member?.avatar} size={32} />
                     <span className="min-w-0 flex-1 text-[13px] leading-snug">
                       <strong>{member?.nickname ?? "Anggota"}</strong> · {act.title}
                       {act.meta ? <span className="text-[var(--s3-muted)]"> · {act.meta}</span> : null}
@@ -276,25 +281,30 @@ function LeaderDashboardInner({
           </Card>
         </motion.section>
 
-        {/* 7. Matriks Kalender Kedisiplinan Tim */}
+        {/* 7. Kalender disiplin laporan (pengganti timeline, permintaan 8 Des) */}
         <motion.section {...sectionAnim}>
           <Card>
-            <CardHeader>
-              <CardTitle>Timeline Kedisiplinan Laporan (Periode Berjalan)</CardTitle>
+            <CardHeader className="flex-wrap">
+              <CardTitle>Kalender disiplin laporan</CardTitle>
+              <CalendarLegend />
             </CardHeader>
-            <div className="p-5 pt-3">
-              <ReportingTimeline
-                userIds={filteredMembers.map((m) => m.id)}
-                membersData={data.members.map((m) => m.profile)}
-                dates={data.elapsed}
-                reports={data.rawReports}
-                today={data.today}
-                onSelectReport={(userId, date) => detail.open({ kind: "report", userId, date })}
-                onSelectDate={(date) => detail.open({ kind: "day", date })}
+            <div className="p-5 pt-4">
+              <ReportCalendar
+                stats={filteredMembers as unknown as MemberStat[]}
+                onCell={(userId, date) => detail.open({ kind: "report", userId, date })}
+                onDay={(date) => detail.open({ kind: "day", date })}
               />
             </div>
           </Card>
         </motion.section>
+
+        {/* 8. Ringkasan cepat sosmed + iklan */}
+        {quick ? (
+          <motion.section {...sectionAnim} className="grid gap-4 xl:grid-cols-2">
+            <QuickSosmed data={quick.sosmed} />
+            {quick.iklan ? <QuickIklan data={quick.iklan} /> : null}
+          </motion.section>
+        ) : null}
 
       </motion.div>
 
@@ -307,6 +317,7 @@ function LeaderDashboardInner({
 export function LeaderDashboard({
   initialData,
   initialTheme = "light",
+  quick,
 }: LeaderDashboardProps) {
   // Bentuk adapter value untuk SpvDataProvider agar modal SPV yang sudah ada dapat dikonsumsi langsung
   const contextValue: SpvDataContextValue = React.useMemo(() => {
@@ -335,7 +346,7 @@ export function LeaderDashboard({
         : never,
       outputSlices: initialData.outputSlices,
       pendingTodos: initialData.pending,
-      rawTodos: [],
+      rawTodos: initialData.rawTodos ?? [],
       rawReports: initialData.rawReports,
       activity: initialData.activity,
       insights: initialData.insights,
@@ -348,6 +359,7 @@ export function LeaderDashboard({
         <LeaderDashboardInner
           data={initialData}
           initialTheme={initialTheme}
+          quick={quick}
         />
       </DetailProvider>
     </SpvDataProvider>

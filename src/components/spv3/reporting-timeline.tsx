@@ -137,7 +137,7 @@ export function ReportingTimeline({
                       <td className="sticky left-0 z-10 bg-[var(--s3-card)] px-4 py-3 shadow-[1px_0_0_var(--s3-border)]">
                         <div className="flex items-center gap-2">
                           <Avatar name={m.nickname} src={m.avatar_url} size={24} />
-                          <span className="font-semibold text-[var(--s3-text)] truncate">{m.nickname}</span>
+                          <span className="min-w-0 whitespace-normal break-words font-semibold leading-tight text-[var(--s3-text)]">{m.nickname}</span>
                         </div>
                       </td>
                       {timeline.map((cell) => {

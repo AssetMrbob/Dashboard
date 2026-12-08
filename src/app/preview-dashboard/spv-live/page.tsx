@@ -4,6 +4,8 @@ import "@/components/spv3/theme.css";
 import { getMe } from "@/lib/auth";
 import { previewRoleHome } from "@/lib/preview-navigation";
 import { loadSpvLiveDashboard } from "@/lib/spv-live-loader";
+import { muatRingkasanPerforma } from "@/lib/ringkasan-performa-server";
+import { todayWib } from "@/lib/date";
 import { Spv3LiveDashboard } from "@/components/spv3/spv3-live-dashboard";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -86,7 +88,10 @@ export default async function SpvLiveDashboardPage({
   if (profile.role !== "super_admin") redirect(previewRoleHome(profile.role));
 
   // 3. Muat Data Aktual Melalui Loader
-  const result = await loadSpvLiveDashboard(supabase, profile);
+  const [result, quick] = await Promise.all([
+    loadSpvLiveDashboard(supabase, profile),
+    muatRingkasanPerforma(supabase, todayWib(), { iklan: true }),
+  ]);
 
   if (!result.success) {
     return (
@@ -106,5 +111,5 @@ export default async function SpvLiveDashboardPage({
     );
   }
 
-  return <Spv3LiveDashboard data={result.data} role={profile.role} teamSlug={result.data.teams.find((team) => team.id === profile.team_id)?.slug} initialTheme={initialTheme} glassPreview={glassPreview} headerProfile={{ name: profile.nickname, avatar: profile.avatar_url }} />;
+  return <Spv3LiveDashboard data={result.data} role={profile.role} teamSlug={result.data.teams.find((team) => team.id === profile.team_id)?.slug} initialTheme={initialTheme} glassPreview={glassPreview} headerProfile={{ name: profile.nickname, avatar: profile.avatar_url }} quick={quick} />;
 }

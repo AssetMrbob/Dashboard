@@ -32,7 +32,7 @@ export function MemberLink({ id }: { id: string }) {
   const name = m?.nickname ?? "?";
   return (
     <button type="button" onClick={() => open({ kind: "member", id })} className="s3-focus flex cursor-pointer items-center gap-2 rounded-lg text-left font-semibold hover:text-[var(--s3-action-text)]">
-      <Avatar name={name} size={26} />{name}
+      <Avatar name={name} src={m?.avatar_url} size={26} />{name}
     </button>
   );
 }
@@ -43,16 +43,16 @@ function TodoStatus({ t }: { t: FxTodo }) {
   return <span className="flex items-center gap-1.5 text-[var(--s3-muted)]"><Circle className="size-4" aria-hidden />Belum mulai</span>;
 }
 
-export function TodoTable({ rows, showDate = false }: { rows: FxTodo[]; showDate?: boolean }) {
+export function TodoTable({ rows, showDate = false, hidePic = false }: { rows: FxTodo[]; showDate?: boolean; hidePic?: boolean }) {
   if (!rows.length) return <EmptyState title="Tidak ada to-do" body="Ubah filter untuk melihat to-do lain." />;
   return (
     <Table>
-      <TableHeader><TableRow><TableHead>To-do</TableHead><TableHead>PIC</TableHead>{showDate ? <TableHead>Tanggal</TableHead> : null}<TableHead>Progres</TableHead><TableHead>Deadline</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow><TableHead>To-do</TableHead>{hidePic ? null : <TableHead>PIC</TableHead>}{showDate ? <TableHead>Tanggal</TableHead> : null}<TableHead>Progres</TableHead><TableHead>Deadline</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
       <TableBody>
         {rows.map((t) => (
           <TableRow key={t.id}>
             <TableCell className="font-medium">{t.title}{t.output_type ? <span className="ml-2"><Pill>{t.output_type}</Pill></span> : null}</TableCell>
-            <TableCell><MemberLink id={t.user_id} /></TableCell>
+            {hidePic ? null : <TableCell><MemberLink id={t.user_id} /></TableCell>}
             {showDate ? <TableCell className="s3-tnum whitespace-nowrap">{short(t.date)}</TableCell> : null}
             <TableCell className="w-[140px]"><div className="flex items-center gap-2"><Progress value={t.progress} className="h-1.5" aria-label={`Progres ${t.progress}%`} /><span className="s3-tnum w-9 text-right">{t.progress}%</span></div></TableCell>
             <TableCell className="s3-tnum whitespace-nowrap">{t.deadline ? short(t.deadline) : <span className="text-[var(--s3-muted)]">-</span>}</TableCell>
@@ -64,7 +64,7 @@ export function TodoTable({ rows, showDate = false }: { rows: FxTodo[]; showDate
   );
 }
 
-/* ---------- To-do hari ini ---------- */
+/* ---------- To-do hari ini: dikelompokkan per anggota, yang belum mengisi di paling atas ---------- */
 export function TodayTodoDetail() {
   const spv = useSpvData();
   const summary = spv?.summary ?? ALL;
@@ -72,31 +72,57 @@ export function TodayTodoDetail() {
   const teamsList = spv?.teams ?? TEAMS;
   const todayStr = spv?.today ?? TODAY;
   const rawTodos = spv?.rawTodos ?? TODOS;
+  const statsList = spv?.stats ?? STATS;
 
   const [team, setTeam] = React.useState<"all" | string>("all");
   const [status, setStatus] = React.useState<"all" | "done" | "open">("all");
   const [who, setWho] = React.useState<string | null>(null);
-  const rows = rawTodos.filter((t) => t.date === todayStr)
-    .filter((t) => team === "all" || t.team_id === team)
-    .filter((t) => status === "all" || (status === "done" ? t.done : !t.done))
-    .filter((t) => !who || t.user_id === who)
-    .sort((a, b) => Number(a.done) - Number(b.done) || a.user_id.localeCompare(b.user_id));
+  const todayRows = rawTodos.filter((t) => t.date === todayStr);
+  // Anggota yang tampil di dashboard (bukan hanya yang sudah punya to-do), sesuai filter tim/anggota.
+  const people = statsList
+    .map((s) => s.profile)
+    .filter((p) => team === "all" || p.team_id === team)
+    .filter((p) => !who || p.id === who);
+  const groups = people.map((p) => {
+    const mine = todayRows.filter((t) => t.user_id === p.id);
+    const shown = mine
+      .filter((t) => status === "all" || (status === "done" ? t.done : !t.done))
+      .sort((a, b) => Number(a.done) - Number(b.done));
+    return { p, total: mine.length, done: mine.filter((t) => t.done).length, shown };
+  });
+  const empty = groups.filter((g) => g.total === 0);
+  const filled = groups.filter((g) => g.total > 0)
+    .sort((a, b) => a.done / a.total - b.done / b.total || a.p.nickname.localeCompare(b.p.nickname));
   return (
     <Stack>
       <StatGrid items={[
         { label: "Selesai", value: `${summary.todayDone}/${summary.todayTotal}`, sub: `${summary.todayTotal > 0 ? Math.round((summary.todayDone / summary.todayTotal) * 100) : 0}%` },
-        { label: "Belum selesai", value: summary.todayTotal - summary.todayDone },
+        { label: "Belum mengisi to-do", value: empty.length, tone: empty.length ? "bad" as const : undefined },
         ...teamSummaries.map((t) => ({ label: `Tim ${t.team.name}`, value: `${t.todayDone}/${t.todayTotal}` })),
       ]} />
-      <Section title="Semua to-do hari ini" action={
-        <div className="flex flex-wrap gap-2">
-          <OptionSelect label="Tim" value={team} onChange={setTeam} options={[{ value: "all", label: "Semua tim" }, ...teamsList.map((t) => ({ value: t.id, label: t.name }))]} />
-          <OptionSelect label="Status" value={status} onChange={setStatus} options={[{ value: "all", label: "Semua status" }, { value: "done", label: "Selesai" }, { value: "open", label: "Belum selesai" }]} />
-          <MemberPicker value={who} onChange={setWho} />
-        </div>
-      }>
-        <TodoTable rows={rows as FxTodo[]} />
+      <div className="flex flex-wrap gap-2">
+        <OptionSelect label="Tim" value={team} onChange={setTeam} options={[{ value: "all", label: "Semua tim" }, ...teamsList.map((t) => ({ value: t.id, label: t.name }))]} />
+        <OptionSelect label="Status" value={status} onChange={setStatus} options={[{ value: "all", label: "Semua status" }, { value: "done", label: "Selesai" }, { value: "open", label: "Belum selesai" }]} />
+        <MemberPicker value={who} onChange={setWho} />
+      </div>
+      <Section title={`Belum mengisi to-do hari ini (${empty.length})`}>
+        {empty.length ? (
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {empty.map((g) => (
+              <li key={g.p.id} className="rounded-xl border border-dashed border-[var(--s3-bad)] px-2.5 py-1.5 text-[13px]"><MemberLink id={g.p.id} /></li>
+            ))}
+          </ul>
+        ) : <p className="text-[13px] text-[var(--s3-muted)]">Semua anggota sudah mengisi to-do hari ini.</p>}
       </Section>
+      {filled.map((g) => (
+        <section key={g.p.id} aria-label={`To-do ${g.p.nickname}`} className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <MemberLink id={g.p.id} />
+            <span className="s3-tnum text-[12px] text-[var(--s3-muted)]">{g.done}/{g.total} selesai</span>
+          </div>
+          {g.shown.length ? <TodoTable rows={g.shown as FxTodo[]} hidePic /> : <p className="text-[13px] text-[var(--s3-muted)]">Tidak ada to-do dengan status ini.</p>}
+        </section>
+      ))}
       <FixtureNote />
     </Stack>
   );

@@ -4,17 +4,24 @@ import * as React from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { REPORTS, TODAY, WORKDAYS } from "./fixtures";
+import { Avatar } from "@/components/ui/avatar";
+import { useSpvData } from "./data-context";
 import { dayLabel, hhmm, minutesLate, type MemberStat } from "./stats";
 
 /**
  * Kalender disiplin laporan (heatmap). Sel berisi jam kirim asli (WIB, 24 jam), "–" bila kosong.
+ * Tanggal, hari ini, dan laporan diambil dari data periode yang sedang dibuka (bukan data contoh).
+ * Kolom kiri: foto profil + nama lengkap (tidak terpotong).
  * Klik sel = buka laporan anggota di tanggal itu. Klik judul tanggal = laporan seluruh tim.
  * Keyboard: Tab masuk ke grid, panah untuk pindah sel, Enter untuk membuka.
  */
 export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; onCell: (userId: string, date: string) => void; onDay: (date: string) => void }) {
   const vp = React.useRef<HTMLDivElement>(null);
   const grid = React.useRef<HTMLDivElement>(null);
+  const spv = useSpvData();
+  const WORKDAYS = spv.workdays;
+  const TODAY = spv.today;
+  const REPORTS = spv.rawReports;
   const todayIdx = WORKDAYS.indexOf(TODAY);
   React.useEffect(() => {
     const el = vp.current;
@@ -40,7 +47,7 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
     <ScrollArea horizontal viewportRef={vp} className="w-full">
       <div ref={grid} role="grid" aria-label="Kalender disiplin laporan" onKeyDown={onKeyDown} className="min-w-max pb-3">
         <div role="row" className="flex gap-1.5">
-          <span role="columnheader" className="sticky left-0 z-10 w-[96px] shrink-0 self-stretch bg-[var(--s3-card)] shadow-[8px_0_0_var(--s3-card)]" />
+          <span role="columnheader" className="sticky left-0 z-10 w-[148px] shrink-0 self-stretch bg-[var(--s3-card)] shadow-[8px_0_0_var(--s3-card)]" />
           {WORKDAYS.map((d, c) => {
             const future = d > TODAY;
             return (
@@ -56,7 +63,10 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
         </div>
         {stats.map((s, r) => (
           <div role="row" key={s.profile.id} className="mt-1.5 flex items-center gap-1.5">
-            <span role="rowheader" className="sticky left-0 z-10 flex h-9 w-[96px] shrink-0 items-center truncate bg-[var(--s3-card)] pr-2 text-[13px] font-semibold shadow-[8px_0_0_var(--s3-card)]">{s.profile.nickname}</span>
+            <span role="rowheader" title={s.profile.full_name || s.profile.nickname} className="sticky left-0 z-10 flex min-h-9 w-[148px] shrink-0 items-center gap-2 bg-[var(--s3-card)] pr-2 text-[13px] font-semibold leading-tight shadow-[8px_0_0_var(--s3-card)]">
+              <Avatar name={s.profile.nickname} src={s.profile.avatar_url ?? (s as { avatar?: string | null }).avatar ?? null} size={26} />
+              <span className="min-w-0 whitespace-normal break-words">{s.profile.nickname}</span>
+            </span>
             {WORKDAYS.map((d, c) => {
               const st = s.days[d];
               const rep = REPORTS.find((x) => x.user_id === s.profile.id && x.date === d);

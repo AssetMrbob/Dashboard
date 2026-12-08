@@ -5,6 +5,8 @@ import Link from "next/link";
 import "@/components/spv3/theme.css";
 import { LeaderDashboard } from "@/components/spv3/leader-dashboard";
 import { loadLeaderFixture, loadLeaderLiveDashboard } from "@/lib/leader-loader";
+import { muatRingkasanPerforma } from "@/lib/ringkasan-performa-server";
+import { todayWib } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 import { previewRoleHome } from "@/lib/preview-navigation";
 import type { Profile } from "@/lib/types";
@@ -76,13 +78,17 @@ export default async function LeaderV3Page({
 
     // Jika Leader atau Super Admin, coba muat data aktual read-only
     if (supabaseClient && sp.mode !== "fixture") {
-      const liveResult = await loadLeaderLiveDashboard(supabaseClient, liveUser);
+      const [liveResult, quick] = await Promise.all([
+        loadLeaderLiveDashboard(supabaseClient, liveUser),
+        muatRingkasanPerforma(supabaseClient, todayWib(), { iklan: liveUser.role === "super_admin" || liveUser.team_id === (await supabaseClient.from("teams").select("id").eq("slug", "marketing").maybeSingle<{ id: string }>()).data?.id }),
+      ]);
 
       if (liveResult.success) {
         return (
           <LeaderDashboard
             initialData={liveResult.data}
             initialTheme={initialTheme}
+            quick={quick}
           />
         );
       }

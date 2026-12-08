@@ -227,7 +227,7 @@ export function MemberDetail({ id, tab }: { id: string; tab?: string }) {
   return (
     <Stack>
       <div className="flex flex-wrap items-center gap-4">
-        <Avatar name={s.profile.nickname} size={56} />
+        <Avatar name={s.profile.nickname} src={s.profile.avatar_url} size={56} />
         <div className="min-w-0 flex-1">
           <div className="text-[18px] font-bold">{s.profile.nickname}</div>
           <div className="text-[13px] text-[var(--s3-muted)]">{s.profile.job_title} · Tim {s.teamName} · Anggota</div>

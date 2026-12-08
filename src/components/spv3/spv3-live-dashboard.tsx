@@ -16,8 +16,8 @@ import { Sparkline } from "./sparkline";
 import { SmoothAreaChart, DonutChart } from "./charts";
 import { MetricCard, MemberCard, TeamCompare, InsightPanel } from "./cards";
 import { ReportCalendar, CalendarLegend } from "./report-calendar";
-import { ReportingTimeline } from "./reporting-timeline";
-import { DisciplineComparison } from "./discipline-comparison";
+import { QuickIklan, QuickSosmed } from "./quick-performance";
+import type { RingkasanPerforma } from "@/lib/ringkasan-performa";
 import { OptionSelect } from "./filters";
 import { AppShell } from "./app-shell";
 import type { DashboardSearchItem } from "./dashboard-preview-header";
@@ -30,8 +30,10 @@ import { ReportingSummaryBar } from "./reporting-summary-bar";
 
 function LiveOverview({
   data,
+  quick,
 }: {
   data: SpvDashboardData;
+  quick?: RingkasanPerforma;
 }) {
   const { open } = useDetail();
   const reduce = useReducedMotion();
@@ -66,18 +68,6 @@ function LiveOverview({
       discipline: avg(stats.map((s) => s.discipline)),
     };
   }, [data.summary, filteredStats, team]);
-
-  // Data bar comparison disiplin per anggota
-  const comparisonItems = React.useMemo(() => {
-    return filteredStats.map((s) => ({
-      id: s.id,
-      name: s.nickname,
-      value: s.discipline,
-      sub: s.teamName,
-    }));
-  }, [filteredStats]);
-
-  const benchmarkDiscipline = activeSummary.discipline || 85;
 
   const sectionAnim = reduce ? {} : { variants: fadeUp };
 
@@ -268,34 +258,13 @@ function LiveOverview({
           </Card>
         </motion.div>
 
-        {/* 8. Disiplin vs Benchmark Tim */}
-        <motion.div {...sectionAnim}>
-          <DisciplineComparison
-            items={comparisonItems}
-            benchmark={benchmarkDiscipline}
-            onSelectMember={(id) => open({ kind: "member", id })}
-          />
-        </motion.div>
-
-        {/* 9. Timeline Matriks Pelaporan Anggota */}
-        <motion.div {...sectionAnim}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Timeline Kedisiplinan Laporan (Periode Berjalan)</CardTitle>
-            </CardHeader>
-            <div className="p-5 pt-3">
-              <ReportingTimeline
-                userIds={filteredStats.map((s) => s.id)}
-                membersData={data.members}
-                dates={data.elapsed}
-                reports={data.rawReports}
-                today={data.today}
-                onSelectReport={(userId, date) => open({ kind: "report", userId, date })}
-                onSelectDate={(date) => open({ kind: "day", date })}
-              />
-            </div>
-          </Card>
-        </motion.div>
+        {/* 8. Ringkasan cepat sosmed + iklan (pengganti benchmark & timeline kedisiplinan, permintaan 8 Des) */}
+        {quick ? (
+          <motion.div {...sectionAnim} className="grid gap-4 xl:grid-cols-2">
+            <QuickSosmed data={quick.sosmed} />
+            {quick.iklan ? <QuickIklan data={quick.iklan} /> : null}
+          </motion.div>
+        ) : null}
 
         {/* 10. Kalender + Aktivitas Terbaru */}
         <motion.div {...sectionAnim} className="flex flex-wrap items-stretch gap-4">
@@ -326,7 +295,7 @@ function LiveOverview({
                   const name = m?.nickname ?? "Anggota";
                   return (
                     <li key={i} className="flex gap-3 border-b border-[var(--s3-border)] py-2.5 last:border-0">
-                      <Avatar name={name} size={32} />
+                      <Avatar name={name} src={m?.avatar_url} size={32} />
                       <span className="min-w-0 flex-1 text-[13px] leading-snug">
                         <strong>{name}</strong>{" "}
                         {a.kind === "laporan"
@@ -350,8 +319,9 @@ function LiveOverview({
   );
 }
 
-function LiveShell({ data, role, teamSlug, initialTheme, glassPreview, headerProfile }: {
+function LiveShell({ data, role, teamSlug, initialTheme, glassPreview, headerProfile, quick }: {
   data: SpvDashboardData;
+  quick?: RingkasanPerforma;
   role: Role;
   teamSlug?: string;
   initialTheme: "light" | "dark";
@@ -372,7 +342,7 @@ function LiveShell({ data, role, teamSlug, initialTheme, glassPreview, headerPro
     ...data.activity.map((activity, index) => ({ id: `activity-${index}`, label: activity.title, group: "Aktivitas", onSelect: () => open({ kind: "activity" as const }) })),
   ], [data, open]);
   return <AppShell role={role} teamSlug={teamSlug} activeHref="/" initialTheme={initialTheme} glassPreview={glassPreview} headerProfile={headerProfile} dashboardSearchItems={searchItems}>
-    <LiveOverview data={data} />
+    <LiveOverview data={data} quick={quick} />
     <DetailHost />
   </AppShell>;
 }
@@ -384,8 +354,10 @@ export function Spv3LiveDashboard({
   initialTheme = "light",
   glassPreview,
   headerProfile,
+  quick,
 }: {
   data: SpvDashboardData;
+  quick?: RingkasanPerforma;
   role: Role;
   teamSlug?: string;
   initialTheme?: "light" | "dark";
@@ -418,7 +390,7 @@ export function Spv3LiveDashboard({
             insights: data.insights,
           }}
         >
-          <LiveShell data={data} role={role} teamSlug={teamSlug} initialTheme={initialTheme} glassPreview={glassPreview} headerProfile={headerProfile} />
+          <LiveShell data={data} role={role} teamSlug={teamSlug} initialTheme={initialTheme} glassPreview={glassPreview} headerProfile={headerProfile} quick={quick} />
         </SpvDataProvider>
     </DetailProvider>
   );

@@ -22,6 +22,8 @@ export interface LeaderDashboardData {
   trend: SpvDayPoint[];
   outputSlices: Slice[];
   pending: Todo[];
+  /** To-do periode berjalan anggota tim (untuk rincian To-do hari ini). */
+  rawTodos?: Todo[];
   activity: SpvActivityItem[];
   insights: Insight[];
   isFixture: boolean;

@@ -23,7 +23,7 @@ export function ReportDetail({ userId, date }: { userId: string; date: string })
   if (!m) return null;
   const head = (
     <div className="flex flex-wrap items-center gap-3">
-      <Avatar name={m.nickname} size={44} />
+      <Avatar name={m.nickname} src={m.avatar_url} size={44} />
       <div className="flex-1">
         <div className="text-[16px] font-bold">{m.nickname}</div>
         <div className="text-[13px] text-[var(--s3-muted)]">
@@ -165,7 +165,7 @@ export function ActivityDetail() {
               return (
                 <li key={i} className="flex items-center gap-3 border-b border-[var(--s3-border)] py-2.5 text-[13px] last:border-0">
                   <span className="s3-tnum w-12 shrink-0 text-[var(--s3-muted)]">{hhmm(a.at)}</span>
-                  <Avatar name={nick} size={28} />
+                  <Avatar name={nick} src={m?.avatar_url} size={28} />
                   <span className="min-w-0 flex-1"><strong>{nick}</strong> {a.kind === "laporan" ? "mengirim laporan" : a.kind === "acc" ? (a.meta === "disetujui" ? "mendapat ACC untuk" : "ditolak untuk") : "menyelesaikan"} {a.kind !== "laporan" ? <strong>{a.title}</strong> : null}</span>
                   <Pill tone={a.kind === "laporan" ? (a.meta === "Terlambat" ? "warn" : "brand") : a.kind === "acc" ? (a.meta === "ditolak" ? "bad" : "brand") : "neutral"}>{a.kind === "laporan" ? a.meta : KIND[a.kind]}</Pill>
                 </li>
