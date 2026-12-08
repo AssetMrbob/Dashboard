@@ -64,15 +64,15 @@ export function AbsenView({
   const temuanLeader = catatan.trim();
 
   const teks = React.useMemo(() => {
-    const baris: string[] = [`*ABSEN ${teamName.toUpperCase()}*`, formatLongDate(date), "", `*To-do tim:* ${totalDone} dari ${todos.length} selesai`];
+    const baris: string[] = [`*ABSEN ${teamName.toUpperCase()}*`, formatLongDate(date), "", `*To-do List tim:* ${totalDone} dari ${todos.length} selesai`];
     for (const p of perOrang) {
       const off = absenceOn(absences, p.m.id, date);
-      baris.push(`- ${nama[p.m.id]} (${p.done}/${p.list.length})${off ? ` · ${ABSENCE_LABEL[off.kind]}${off.note ? `: ${off.note}` : ""}` : ""}`);
+      baris.push("", `- ${nama[p.m.id]} (${p.done}/${p.list.length})${off ? ` · ${ABSENCE_LABEL[off.kind]}${off.note ? `: ${off.note}` : ""}` : ""}`);
       for (const t of p.list) baris.push(`   ${t.done ? "✓" : "•"} ${t.title}${t.done ? "" : ` (${statusTodo(t).toLowerCase()})`}`);
     }
     if (projects.length) {
       baris.push("", "*Project:*");
-      for (const p of projects) baris.push(`- ${p.title} · ${p.progress}%${p.deadline ? ` · deadline ${formatLongDate(p.deadline)}` : ""}`);
+      for (const p of projects) baris.push(`- ${p.title} (${p.progress}%)${p.deadline ? ` · deadline ${formatLongDate(p.deadline)}` : ""}`);
     }
     baris.push("", "*Temuan masalah:*");
     if (!temuan.length && !temuanLeader) baris.push("- Tidak ada");
@@ -82,7 +82,7 @@ export function AbsenView({
       baris.push("", "*Sosmed:*");
       for (const s of sosmed) {
         const label = s.platform === "instagram" ? "Instagram followers" : "TikTok likes";
-        baris.push(`- ${label}: ${tanda(s.periode)} periode ini${s.target ? ` dari target ${angka(s.target)}` : ""}${s.hariIni != null ? ` · hari ini ${tanda(s.hariIni)}` : ""}${s.total != null ? ` · total ${angka(s.total)}` : ""}`);
+        baris.push(`- ${label}: ${tanda(s.periode)} periode ini${s.target ? ` dari target ${angka(s.target)}` : ""}`);
       }
     }
     return baris.join("\n");
@@ -213,9 +213,14 @@ export function AbsenView({
           </Section>
         ) : null}
 
+        <Section title="Pratinjau pesan">
+          <pre aria-label="Pratinjau pesan laporan" className="s3-surface m-0 max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-4 py-3 font-sans text-[13px] leading-relaxed">{tampilWa(teks)}</pre>
+          <p className="m-0 mt-2 text-[12px] text-[var(--s3-muted)]">Tampilan seperti di WhatsApp. Tombol Kirim membuka WhatsApp dengan pesan ini; pilih grup tujuan di sana.</p>
+        </Section>
+
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button className="flex-1" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(teks)}`, "_blank", "noopener")}>
-            <Send className="size-4" /> Kirim ke SPV
+            <Send className="size-4" /> Kirim ke grup WhatsApp
           </Button>
           <Button variant="secondary" onClick={salin}><Copy className="size-4" />{copied ? "Tersalin" : "Salin teks"}</Button>
         </div>
@@ -223,6 +228,12 @@ export function AbsenView({
       </div>
     </AppShell>
   );
+}
+
+/** Pratinjau format WhatsApp: *teks* ditampilkan tebal (tanda bintang tidak ikut tampil), sama seperti di WhatsApp. */
+function tampilWa(teks: string): React.ReactNode[] {
+  return teks.split(/(\*[^*\n]+\*)/g).map((bagian, i) =>
+    /^\*[^*\n]+\*$/.test(bagian) ? <strong key={i}>{bagian.slice(1, -1)}</strong> : bagian);
 }
 
 /** Tandai anggota tidak masuk (Sakit/Izin/Cuti) untuk tanggal ini; hanya Leader tim / SPV (dijaga RLS). */

@@ -19,16 +19,44 @@ const schema = z.discriminatedUnion("action", [
 
 const emailValid = (e: string | null | undefined) => !!e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
-async function kirim(to: string, subject: string, text: string) {
+type Isi = { name: string; subject: string; badge: string; tone: "ok" | "info" | "warn" | "bad"; line: string; title: string; note: string; link: string };
+
+async function kirim(to: string, isi: Isi) {
   const password = process.env.GMAIL_APP_PASSWORD;
   if (!password || !emailValid(to)) return false;
   const transporter = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: SENDER, pass: password.replace(/\s/g, "") } });
-  await transporter.sendMail({ from: `Tim Konten Mr.BOB <${SENDER}>`, to: to.trim(), subject, text });
+  await transporter.sendMail({ from: `Tim Konten Mr.BOB <${SENDER}>`, to: to.trim(), subject: isi.subject, text: emailTeks(isi), html: emailHtml(isi) });
   return true;
 }
 
-function isiEmail(title: string, line: string, note: string, link: string) {
-  return `Halo,\n\n${line}\n\nRequest: ${title}${note.trim() ? `\nCatatan tim: ${note.trim()}` : ""}\n\nPantau progres: ${link}\n\nTerima kasih,\nTim Konten Mr.BOB`;
+function emailTeks({ name, title, line, note, link }: Isi) {
+  return `${sapaan(name)}\n\n${line}\n\nRequest: ${title}${note.trim() ? `\nCatatan tim: ${note.trim()}` : ""}\n\nPantau progres: ${link}\n\nTerima kasih,\nTim Konten Mr.BOB`;
+}
+
+/** "Halo Bayu," dari nama depan pemohon; tanpa nama menjadi "Halo,". */
+const sapaan = (name: string) => { const depan = name.trim().split(/\s+/)[0] ?? ""; return depan ? `Halo ${depan},` : "Halo,"; };
+
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const TONE = { ok: ["#E7F6EC", "#1E7A3C"], info: ["#E8F0FE", "#1A56DB"], warn: ["#FFF4E0", "#9A5B00"], bad: ["#FDECEC", "#B42318"] } as const;
+
+/** Email HTML sederhana dengan style inline (aman untuk Gmail, Outlook, dan aplikasi email di HP). */
+function emailHtml({ name, badge, tone, line, title, note, link }: Isi) {
+  const [bg, fg] = TONE[tone];
+  const catatan = note.trim()
+    ? `<tr><td style="padding:0 32px 20px"><div style="background:#F6F7F9;border-radius:10px;padding:14px 16px"><div style="font-size:12px;font-weight:600;color:#6B7280;margin-bottom:4px">Catatan tim</div><div style="font-size:14px;line-height:1.5;color:#111827;white-space:pre-wrap">${esc(note.trim())}</div></div></td></tr>`
+    : "";
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(badge)}</title></head>
+<body style="margin:0;padding:0;background:#F2F3F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2F3F5;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E5E7EB">
+<tr><td style="padding:22px 32px;border-bottom:1px solid #EEF0F3"><span style="font-size:15px;font-weight:700;letter-spacing:.2px">Tim Konten Mr.BOB</span><span style="font-size:13px;color:#6B7280"> · Update request</span></td></tr>
+<tr><td style="padding:26px 32px 8px"><span style="display:inline-block;background:${bg};color:${fg};font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px">${esc(badge)}</span></td></tr>
+<tr><td style="padding:10px 32px 6px;font-size:20px;line-height:1.35;font-weight:700">${esc(title)}</td></tr>
+<tr><td style="padding:6px 32px 20px;font-size:15px;line-height:1.6;color:#374151">${esc(sapaan(name))}<br>${esc(line)}</td></tr>
+${catatan}
+<tr><td style="padding:4px 32px 28px"><a href="${esc(link)}" style="display:inline-block;background:#111827;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:12px 20px;border-radius:10px">Pantau progres request</a></td></tr>
+<tr><td style="padding:16px 32px;background:#FAFAFB;border-top:1px solid #EEF0F3;font-size:12px;line-height:1.5;color:#6B7280">Email ini dikirim otomatis saat ada perubahan pada request kamu. Ada pertanyaan? Balas email ini.</td></tr>
+</table></td></tr></table></body></html>`;
 }
 
 export async function POST(request: NextRequest) {
@@ -45,18 +73,20 @@ export async function POST(request: NextRequest) {
   if (!userData.user) return NextResponse.json({ error: "Masuk dahulu." }, { status: 401 });
   const { data: allowed, error: permissionError } = await db.rpc("can_manage_marketing_requests");
   if (permissionError || !allowed) return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
-  const { data: before, error: readError } = await db.from("marketing_requests").select("id,title,requester_email,status,review_status,updated_at").eq("id", v.id).single();
+  const { data: before, error: readError } = await db.from("marketing_requests").select("id,title,requester_name,requester_email,status,review_status,updated_at").eq("id", v.id).single();
   if (readError || !before) return NextResponse.json({ error: "Request tidak ditemukan." }, { status: 404 });
   if (v.expected && Date.parse(before.updated_at) !== Date.parse(v.expected)) return NextResponse.json({ error: "Request berubah. Muat ulang data." }, { status: 409 });
 
   const link = `${request.nextUrl.origin}/tracking-request?r=${before.id}`;
-  let subject = "", line = "", note = "";
+  let subject = "", line = "", note = "", badge = "";
+  let tone: Isi["tone"] = "info";
   if (v.action === "plan") {
     if (before.status !== "antrian" && before.status !== "dijadwalkan") return NextResponse.json({ error: "Request tidak dapat dijadwalkan." }, { status: 409 });
     const { error } = await db.rpc("plan_marketing_request", { p_request: before.id, p_date: v.date, p_pic: v.pic });
     if (error) return NextResponse.json({ error: "Penjadwalan gagal." }, { status: 400 });
     if (before.status === "dijadwalkan") return NextResponse.json({ ok: true, emailSent: false });
     subject = `Request dijadwalkan: ${before.title}`;
+    badge = "Dijadwalkan"; tone = "info";
     line = `Request kamu sudah dijadwalkan pada ${new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" }).format(new Date(v.date + "T00:00:00+07:00"))}.`;
   } else if (v.action === "status") {
     if (before.status === v.status) return NextResponse.json({ ok: true, emailSent: false, unchanged: true });
@@ -64,6 +94,7 @@ export async function POST(request: NextRequest) {
     if (error || !data) return NextResponse.json({ error: "Status gagal disimpan. Muat ulang data." }, { status: 409 });
     const label = REQUEST_STATUS_LABEL[v.status as RequestStatus];
     subject = `Update request: ${label}`;
+    badge = label; tone = v.status === "selesai" ? "ok" : v.status === "revisi" ? "warn" : "info";
     line = v.status === "selesai" ? "Request kamu sudah selesai dikerjakan." : `Status request kamu sekarang: ${label}.`;
   } else {
     if (before.review_status === v.review && !v.note.trim()) return NextResponse.json({ ok: true, emailSent: false, unchanged: true });
@@ -71,6 +102,7 @@ export async function POST(request: NextRequest) {
     if (error || !data) return NextResponse.json({ error: "Crosscheck gagal disimpan. Muat ulang data." }, { status: 409 });
     const label = REVIEW_STATUS_LABEL[v.review as ReviewStatus];
     subject = `Crosscheck request: ${label}`;
+    badge = label; tone = v.review === "disetujui" ? "ok" : v.review === "perlu_info" ? "warn" : "bad";
     line = v.review === "disetujui" ? "Request kamu lolos crosscheck dan akan segera dijadwalkan."
       : v.review === "perlu_info" ? "Tim membutuhkan informasi tambahan untuk request kamu. Mohon balas email ini atau hubungi tim."
       : "Mohon maaf, request kamu belum dapat kami proses.";
@@ -78,7 +110,7 @@ export async function POST(request: NextRequest) {
   }
 
   let emailSent = false;
-  try { emailSent = await kirim(before.requester_email, subject, isiEmail(before.title, line, note, link)); }
+  try { emailSent = await kirim(before.requester_email, { name: before.requester_name ?? "", subject, badge, tone, line, title: before.title, note, link }); }
   catch (error) { console.error("[request-progress] email gagal", error); }
   return NextResponse.json({ ok: true, emailSent });
 }
