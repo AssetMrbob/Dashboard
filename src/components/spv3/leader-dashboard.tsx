@@ -12,7 +12,7 @@ import { CircularProgress } from "./circular-progress";
 import { Sparkline } from "./sparkline";
 import { SmoothAreaChart, DonutChart } from "./charts";
 import { ReportCalendar, CalendarLegend } from "./report-calendar";
-import { QuickIklan, QuickSosmed } from "./quick-performance";
+import { QuickPerformanceRow } from "./quick-performance";
 import type { RingkasanPerforma } from "@/lib/ringkasan-performa";
 import { OptionSelect } from "./filters";
 import { DetailProvider, useDetail } from "./detail-context";
@@ -244,6 +244,13 @@ function LeaderDashboardInner({
           </Card>
         </motion.section>
 
+        {/* Ringkasan cepat Instagram, TikTok, Iklan: 3 card satu baris, di atas Anggota */}
+        {quick ? (
+          <motion.section {...sectionAnim}>
+            <QuickPerformanceRow sosmed={quick.sosmed} iklan={quick.iklan} />
+          </motion.section>
+        ) : null}
+
         {/* 6. Kartu Kinerja Anggota Tim */}
         <motion.section {...sectionAnim}>
           <Card>
@@ -298,13 +305,6 @@ function LeaderDashboardInner({
           </Card>
         </motion.section>
 
-        {/* 8. Ringkasan cepat sosmed + iklan */}
-        {quick ? (
-          <motion.section {...sectionAnim} className="grid gap-4 xl:grid-cols-2">
-            <QuickSosmed data={quick.sosmed} />
-            {quick.iklan ? <QuickIklan data={quick.iklan} /> : null}
-          </motion.section>
-        ) : null}
 
       </motion.div>
 

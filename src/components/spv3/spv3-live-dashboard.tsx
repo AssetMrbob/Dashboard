@@ -16,7 +16,7 @@ import { Sparkline } from "./sparkline";
 import { SmoothAreaChart, DonutChart } from "./charts";
 import { MetricCard, MemberCard, TeamCompare, InsightPanel } from "./cards";
 import { ReportCalendar, CalendarLegend } from "./report-calendar";
-import { QuickIklan, QuickSosmed } from "./quick-performance";
+import { QuickPerformanceRow } from "./quick-performance";
 import type { RingkasanPerforma } from "@/lib/ringkasan-performa";
 import { OptionSelect } from "./filters";
 import { AppShell } from "./app-shell";
@@ -230,6 +230,13 @@ function LiveOverview({
             onOpen={(id) => open({ kind: "team", id })} />
         </motion.div>
 
+        {/* Ringkasan cepat Instagram, TikTok, Iklan: 3 card satu baris, di atas Anggota (permintaan 8 Des) */}
+        {quick ? (
+          <motion.div {...sectionAnim}>
+            <QuickPerformanceRow sosmed={quick.sosmed} iklan={quick.iklan} />
+          </motion.div>
+        ) : null}
+
         {/* 7. Kartu Anggota */}
         <motion.div {...sectionAnim}>
           <Card>
@@ -257,14 +264,6 @@ function LiveOverview({
             </div>
           </Card>
         </motion.div>
-
-        {/* 8. Ringkasan cepat sosmed + iklan (pengganti benchmark & timeline kedisiplinan, permintaan 8 Des) */}
-        {quick ? (
-          <motion.div {...sectionAnim} className="grid gap-4 xl:grid-cols-2">
-            <QuickSosmed data={quick.sosmed} />
-            {quick.iklan ? <QuickIklan data={quick.iklan} /> : null}
-          </motion.div>
-        ) : null}
 
         {/* 10. Kalender + Aktivitas Terbaru */}
         <motion.div {...sectionAnim} className="flex flex-wrap items-stretch gap-4">
