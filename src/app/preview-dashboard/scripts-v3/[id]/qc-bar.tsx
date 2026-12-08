@@ -10,7 +10,7 @@ const LABEL: Record<NonNullable<NaskahQcInfo["status"]>, string> = {
 };
 
 /** Baris QC di halaman naskah: jumlah revisi otomatis dari riwayat QC + tombol Ajukan QC. */
-export function NaskahQcBar({ qc, qcBase, naskahId }: { qc: NaskahQcInfo; qcBase: string; naskahId: string }) {
+export function NaskahQcBar({ qc, qcBase, naskahId, hideAction = false }: { qc: NaskahQcInfo; qcBase: string; naskahId: string; hideAction?: boolean }) {
   // Sedang direview / perlu revisi: buka pengajuan yang sama (kirim ulang = putaran berikutnya, bukan kartu baru).
   const lanjut = qc.itemId && qc.status !== "acc";
   const href = qcBase + (qcBase.includes("?") ? "&" : "?") + (lanjut ? `item=${qc.itemId}` : `naskah=${naskahId}`);
@@ -21,7 +21,7 @@ export function NaskahQcBar({ qc, qcBase, naskahId }: { qc: NaskahQcInfo; qcBase
         <span className="s3-tnum">Revisi {qc.revisi}×</span>
       </span>
       {qc.status && <span className="inline-flex h-8 items-center rounded-lg bg-[var(--s3-nested)] px-2.5 font-semibold text-[var(--s3-muted)]">{LABEL[qc.status]}</span>}
-      {qc.status !== "menunggu" && (
+      {qc.status !== "menunggu" && !hideAction && (
         <Link href={href} className="s3-focus inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--s3-action)] px-3 font-semibold text-[var(--s3-on-action)]">
           <ShieldCheck className="size-4" aria-hidden />
           {qc.status === "revisi" || qc.status === "ditolak" ? "Ajukan ulang QC" : "Ajukan QC"}

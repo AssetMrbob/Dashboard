@@ -4,7 +4,8 @@ import {todoOperationalEnabled} from "@/lib/todo-operational";
 import {ScriptDocumentPreview} from "../../[id]/preview";
 import type {ContentItem,Person} from "@/lib/content";
 import type {AdScript} from "../workspace";
-import {loadNaskahQc} from "@/lib/naskah-qc";
+import {loadNaskahQc,loadNaskahQcItem} from "@/lib/naskah-qc";
+import {NaskahQcPanel} from "../../[id]/qc-panel";
 import "@/components/spv3/theme.css";
 export const metadata={title:"Naskah Iklan",robots:{index:false,follow:false}};
 export default async function Page({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{tema?:string;mode?:string}>}){
@@ -20,6 +21,7 @@ export default async function Page({params,searchParams}:{params:Promise<{id:str
  const item:ContentItem={...ad,platform:ad.platform==="other"?"instagram":ad.platform,format:null,pic_id:null,pillar:null,script_status:"draft",production_status:null,thumbnail_status:null,content_status:null,revision_count:0,is_idea:false,publish_at:null,post_url:null,talent:"",reference:"",assets:"",thumbnail_url:null,template:"promo_iklan",source:"ad_script"};
  const operational=todoOperationalEnabled(process.env.NODE_ENV,sp.mode);
  const qc=await loadNaskahQc(supabase,id);
+ const qcItem=await loadNaskahQcItem(supabase,qc.itemId,id);
  const qcBase="/preview-dashboard/qc-v3"+(operational?"?mode=operasional"+(sp.tema==="gelap"?"&tema=gelap":""):sp.tema==="gelap"?"?tema=gelap":"");
- return <ScriptDocumentPreview key={`${id}-${operational}`} me={profile} teamSlug={team?.slug} item={item} theme={sp.tema==="gelap"?"dark":"light"} operational={operational} people={people} eligiblePeople={people} ad={{platform:ad.platform}} qc={qc} qcBase={qcBase}/>;
+ return <ScriptDocumentPreview key={`${id}-${operational}`} me={profile} teamSlug={team?.slug} item={item} theme={sp.tema==="gelap"?"dark":"light"} operational={operational} people={people} eligiblePeople={people} ad={{platform:ad.platform}} qc={qc} qcBase={qcBase} qcPanel={qcItem?<NaskahQcPanel me={profile} item={qcItem.item} targetLeaderRole={qcItem.targetLeaderRole} operational={operational}/>:undefined}/>;
 }

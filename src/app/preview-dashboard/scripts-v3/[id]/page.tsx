@@ -6,7 +6,8 @@ import type { ContentItem } from "@/lib/content";
 import { cekError } from "@/lib/query-error";
 import { visibleMembers } from "@/lib/members";
 import { ScriptDocumentPreview } from "./preview";
-import { loadNaskahQc } from "@/lib/naskah-qc";
+import { loadNaskahQc, loadNaskahQcItem } from "@/lib/naskah-qc";
+import { NaskahQcPanel } from "./qc-panel";
 import { fixtureItem, fixtureMembers } from "../fixtures";
 import "@/components/spv3/theme.css";
 
@@ -35,7 +36,8 @@ export default async function ScriptPage({ params, searchParams }: { params: Pro
   const pillarsRes=operational?await supabase.from("content_items").select("pillar").not("pillar","is",null).limit(500):{data:[],error:null};
   const pillars=[...new Set((pillarsRes.data??[]).map(x=>x.pillar as string))].sort();
   const qc=await loadNaskahQc(supabase,data.id);
+  const qcItem=await loadNaskahQcItem(supabase,qc.itemId,data.id);
   const qcBase="/preview-dashboard/qc-v3"+(operational?"?mode=operasional"+(sp.tema==="gelap"?"&tema=gelap":""):sp.tema==="gelap"?"?tema=gelap":"");
   const canDelete=profile.role==="super_admin"||(profile.role==="leader"&&team?.slug==="sosmed");
-  return <ScriptDocumentPreview key={`${data.id}-${operational}`} pillars={pillars} canDelete={canDelete} operational={operational} eligiblePeople={eligiblePeople} me={profile} teamSlug={team?.slug} item={data} people={people} theme={sp.tema === "gelap" ? "dark" : "light"} qc={qc} qcBase={qcBase} />;
+  return <ScriptDocumentPreview key={`${data.id}-${operational}`} pillars={pillars} canDelete={canDelete} operational={operational} eligiblePeople={eligiblePeople} me={profile} teamSlug={team?.slug} item={data} people={people} theme={sp.tema === "gelap" ? "dark" : "light"} qc={qc} qcBase={qcBase} qcPanel={qcItem?<NaskahQcPanel me={profile} item={qcItem.item} targetLeaderRole={qcItem.targetLeaderRole} operational={operational} />:undefined} />;
 }
