@@ -150,6 +150,23 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     setDrafts(old => Object.fromEntries<Draft>(Object.entries(old).map(([id,d]) => [id, canSubmitRow(d) ? { ...d, stage: "diajukan", dirty: false } : d])));
     setMessage("Pengajuan simulasi berhasil. Tidak ada data yang disimpan ke database.");
   };
+  const reopen=async(id:string)=>{
+    if(!writable||!canValidate||busy.current||!period||drafts[id]?.stage!=="valid")return;
+    const original=stored.find(x=>x.indicator_id===id);
+    if(!original?.updated_at||original.status!=="valid")return setMessage("Muat ulang realisasi sebelum koreksi.");
+    if(!await askConfirm({title:"Buka kembali KPI?",message:"Nilai ini tidak lagi berstatus Valid sampai diajukan dan divalidasi ulang. Nilai dan bukti yang lama tetap ada sebagai draft.",confirmLabel:"Buka kembali",danger:true}))return;
+    busy.current=true;setSaving(true);setMessage("");
+    try{
+      const db=createClient();
+      const check=await db.from("periods").select("status").eq("id",period.id).single();
+      if(check.error||check.data?.status!=="berjalan")throw Error("Periode tidak aktif");
+      const r=await db.from("kpi_realisasi").update({status:"draft"}).eq("id",original.id).eq("indicator_id",id).eq("user_id",user.id).eq("status","valid").eq("updated_at",original.updated_at).select().single<Stored>();
+      if(r.error||!r.data)throw r.error??Error("Data berubah");
+      const saved=r.data;setStored(old=>old.map(x=>x.id===saved.id?saved:x));
+      setDrafts(old=>({...old,[id]:{value:String(saved.nilai),proof:saved.bukti_url??"",notes:saved.catatan??"",stage:saved.status,reason:saved.catatan_validasi??"",dirty:false}}));
+      setMessage("KPI dibuka kembali. Koreksi lalu ajukan untuk validasi ulang.");
+    }catch(e){setMessage("KPI belum dibuka kembali. "+pesanError(e));}finally{busy.current=false;setSaving(false);}
+  };
   const validate = async (id: string, stage: "valid" | "ditolak", note = "") => {
     if (!canValidate || drafts[id].stage !== "diajukan" || (stage === "ditolak" && !note.trim())) return;
     if (writable) {
@@ -246,6 +263,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         <div className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="status" className="text-[12px] text-[var(--s3-muted)]">{message || `${submitCount} indikator siap diajukan · ${dirtyCount} perubahan lokal`}</p>{canFill && <Button size="sm" disabled={!submitCount} onClick={submit}>Ajukan validasi</Button>}</div>
       </Card>
       <Dialog open={!!selected} onOpenChange={open=>{if(!open)setDetail(null)}}><DialogContent open={!!selected} size="lg" title={selected?.i.name ?? "Detail indikator"} className="lg:w-[620px]">{selected && <div className="space-y-4">
+        {selected.d.stage==="valid"&&writable&&canValidate&&<Button size="sm" variant="secondary" onClick={()=>void reopen(selected.i.id)}>Buka kembali untuk koreksi</Button>}
         <p className="text-sm text-[var(--s3-muted)]">Kontribusi KPI: {fmt(selected.points)} poin · {selected.usesAuto ? "Nilai otomatis" : "Realisasi"} · {selected.i.rule || "Tidak ada aturan tambahan."}</p>
         {usulan[selected.i.id] && <div className="s3-nested space-y-2 p-3 text-[13px]"><p>{usulan[selected.i.id].info}</p>{editable(selected.i.id) && <Button size="sm" variant="secondary" onClick={()=>change(selected.i.id,{value:String(usulan[selected.i.id].nilai)})}>Gunakan nilai otomatis</Button>}</div>}
         {selected.d.reason && <p className="text-[13px] text-[var(--s3-bad)]">{selected.d.reason}</p>}

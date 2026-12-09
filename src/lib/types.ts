@@ -33,6 +33,7 @@ export interface Todo {
   is_idea: boolean;
   approval: ApprovalStatus;
   approved_by: string | null;
+  work_url?: string | null;
   carried_from: string | null;
   start_time: string | null;
   sort_order: number;

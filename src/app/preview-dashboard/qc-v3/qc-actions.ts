@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getMe } from "@/lib/auth";
 import { pesanError } from "@/lib/errors";
 import { QC_KATEGORI, rapikanUrl } from "@/lib/qc";
-import { loadNaskahQc, naskahFromUrl } from "@/lib/naskah-qc";
+import { naskahFromUrl, naskahPath } from "@/lib/naskah-qc";
 
 // Semua perubahan lewat fungsi database qc_* (lihat 0013_qc_revisi.sql). Fungsi itu yang
 // memeriksa siapa boleh apa dan membuat notifikasi; pengecekan di sini hanya untuk pesan jelas.
@@ -120,7 +120,11 @@ export async function reviewQc(input: unknown): Promise<Result> {
     p_annotations: v.annotations,
   });
   if (error) return { ok: false, message: pesanError(error, "qc.review") };
-  if (v.decision === "revisi") await sinkronRevisiNaskah(supabase, v.item);
+  const linked=await supabase.from("qc_rounds").select("file_url").eq("item_id",v.item).order("submitted_at",{ascending:false}).limit(1).maybeSingle();
+  const naskah=naskahFromUrl(linked.data?.file_url);
+  if(naskah)revalidatePath(naskahPath(naskah.kind,naskah.id));
+  revalidatePath("/preview-dashboard/scripts-v3");
+  revalidatePath("/preview-dashboard/calendar-v3");
   revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: v.decision === "acc" ? "ACC tersimpan." : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
 }
@@ -138,20 +142,3 @@ export async function forwardQc(input: unknown): Promise<Result> {
   return { ok: true, message: "Diteruskan ke SPV. Notifikasi sudah dikirim." };
 }
 
-/**
- * Naskah konten yang diajukan QC lewat halaman naskah: setiap "revisi" menambah kolom
- * content_items.revision_count (dihitung ulang dari riwayat QC, jadi tidak dobel).
- * Best effort: gagal di sini tidak membatalkan keputusan QC yang sudah tersimpan.
- */
-async function sinkronRevisiNaskah(supabase: Awaited<ReturnType<typeof getMe>>["supabase"], item: string) {
-  try {
-    const round = await supabase.from("qc_rounds").select("file_url").eq("item_id", item).limit(1).maybeSingle();
-    const naskah = naskahFromUrl(round.data?.file_url as string | undefined);
-    if (!naskah || naskah.kind !== "konten") return;
-    const info = await loadNaskahQc(supabase, naskah.id);
-    await supabase.from("content_items").update({ revision_count: Math.min(1000, info.revisi) }).eq("id", naskah.id);
-    revalidatePath(`/preview-dashboard/scripts-v3/${naskah.id}`);
-  } catch {
-    // Diabaikan: hitungan tetap tampil dari riwayat QC di halaman naskah.
-  }
-}

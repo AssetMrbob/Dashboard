@@ -10,6 +10,8 @@
 import { TimeField } from "@/components/spv3/time-field";
 import {
   Fragment,
+  createContext,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -43,12 +45,15 @@ import {
   FileText,
   Tag,
 } from "lucide-react";
-import { mergeCategories, saveCategory } from "@/lib/todo-categories";
+import { categoryOptions as makeCategoryOptions, saveCategoryOptions, type CategoryOption } from "@/lib/todo-categories";
+import { NotionSelect } from "@/components/spv3/notion-fields";
+import type { Tone } from "@/components/spv3/content-chips";
 import { parseJam, jamLabel } from "@/lib/todo-jam";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
+import { workLinkKey } from "@/lib/work-link";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { addDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
@@ -73,6 +78,7 @@ export type TodoV3BoardProps = {
   initial: Todo[];
   outputTypes: OutputType[];
   categories: string[];
+  categoryOptions?:CategoryOption[];
   pending: Todo[];
   projects: Project[];
   focusApproval: boolean;
@@ -85,17 +91,24 @@ export type TodoV3BoardProps = {
 // Pure helpers (no hooks — safe to call in render)
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TAGS = [
-  "bg-[var(--s3-brand-4)] text-[var(--s3-action-text)]",
-  "bg-[color-mix(in_srgb,var(--s3-ok)_12%,transparent)] text-[var(--s3-ok)]",
-  "bg-[color-mix(in_srgb,var(--s3-warn)_12%,transparent)] text-[var(--s3-warn)]",
-  "bg-[var(--s3-nested)] text-[var(--s3-muted)] border border-[var(--s3-border)]",
-];
-const tagColor = (s: string) => {
-  let h = 0;
-  for (const c of s) h = ((h * 31 + c.charCodeAt(0)) >>> 0);
-  return TAGS[h % TAGS.length];
-};
+type CategoryRegistry={options:CategoryOption[];canManage:boolean;save:(rows:CategoryOption[])=>Promise<string|null>;notice:(msg:string)=>void};
+const CategoryContext=createContext<CategoryRegistry|null>(null);
+function CategoryPicker({value,onChange,disabled,label="Kategori",emptyLabel}:{value:string|null;onChange:(v:string|null)=>void;disabled?:boolean;label?:string;emptyLabel?:string}){
+  const registry=useContext(CategoryContext);
+  const all=registry?.options??[];
+  const active=all.filter(o=>!o.hidden);
+  const find=(v:string)=>all.find(o=>o.value.toLowerCase()===v.toLowerCase());
+  const current=value?find(value):undefined;
+  const managed=registry?.canManage?{
+    reorder:async(from:string,to:number)=>{const i=active.findIndex(o=>o.value===from);if(i<0)return null;const next=active.filter(o=>o.value!==from);next.splice(Math.max(0,to>i?to-1:to),0,active[i]);return registry.save(next.map((o,position)=>({...o,position})));},
+    color:async(v:string,tone:Tone)=>{const o=find(v);return o?registry.save([{...o,tone}]):null;},
+    rename:async(v:string,label:string)=>{const o=find(v);const n=label.trim();if(!o)return null;if(!n||n.length>60)return "Nama kategori maksimal 60 karakter.";if(active.some(x=>x.value!==o.value&&x.label.toLowerCase()===n.toLowerCase()))return "Nama kategori sudah dipakai.";return registry.save([{...o,label:n}]);},
+    remove:async(v:string)=>{const o=find(v);return o?registry.save([{...o,hidden:true}]):null;},
+    removeMessage:"Kategori dihapus dari pilihan. Tugas dan laporan lama tetap utuh."
+  }:undefined;
+  return <NotionSelect label={label} emptyLabel={emptyLabel} value={value} options={active} selectedOption={current} onChange={onChange} disabled={disabled} managed={managed}
+    onCreate={registry?.canManage?text=>{void(async()=>{const n=text.trim();if(!n||n.length>60){registry.notice("Nama kategori maksimal 60 karakter.");return;}const old=all.find(o=>o.label.toLowerCase()===n.toLowerCase()||o.value.toLowerCase()===n.toLowerCase());const next=old?{...old,hidden:false}:makeCategoryOptions([n])[0];const err=await registry.save([{...next,position:old?.position??(Math.max(-1,...active.map(o=>o.position))+1)}]);if(err)registry.notice(err);else onChange(next.value);})();}:undefined}/>;
+}
 
 const sortTodos = (a: Todo, b: Todo) =>
   Number(a.done) - Number(b.done) ||
@@ -317,8 +330,6 @@ function ViewTabs({ date, tab, onGo }: { date: string; tab: "today" | "tomorrow"
 function SelectionBar({
   count,
   allDone,
-  categories,
-  onAddCategory,
   onDone,
   onCategory,
   onDelete,
@@ -326,8 +337,6 @@ function SelectionBar({
 }: {
   count: number;
   allDone: boolean;
-  categories: string[];
-  onAddCategory: (name: string) => Promise<void>;
   onDone: () => void;
   onCategory: (v: string | null) => void;
   onDelete: () => void;
@@ -346,22 +355,7 @@ function SelectionBar({
         <SquareCheck className="size-4" aria-hidden />
         {allDone ? "Belum selesai" : "Selesai"}
       </button>
-      <CustomDropdown
-        value={null}
-        onChange={onCategory}
-        options={categories.map((c) => ({ value: c, label: c }))}
-        allowCustom
-        customLabelPrefix="Tambah kategori"
-        onRegisterCustom={onAddCategory}
-        clearLabel="Tanpa kategori"
-        size="sm"
-        renderTrigger={() => (
-          <button type="button" className={item}>
-            <Tag className="size-4" aria-hidden />
-            Kategori
-          </button>
-        )}
-      />
+      <div className="min-w-[120px]"><CategoryPicker label="Kategori pilihan" emptyLabel="Kategori" value={null} onChange={onCategory}/></div>
       <button type="button" className={cn(item, "text-[var(--s3-bad)] hover:bg-[color-mix(in_srgb,var(--s3-bad)_10%,transparent)]")} onClick={onDelete} aria-label="Hapus yang dipilih" title="Hapus">
         <Trash2 className="size-4" aria-hidden />
       </button>
@@ -411,6 +405,7 @@ export function TodoV3Board({
   initial,
   outputTypes,
   categories,
+  categoryOptions: initialCategoryOptions,
   pending: initialPending,
   projects: _projects,
   focusApproval,
@@ -428,7 +423,8 @@ export function TodoV3Board({
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [regOutputs, setRegOutputs] = useState<OutputType[]>(outputTypes);
-  const [regCats, setRegCats] = useState<string[]>(categories);
+  const [regCats,setRegCats]=useState<CategoryOption[]>(()=>initialCategoryOptions??makeCategoryOptions(categories));
+  const categoryBusy=useRef(false);
   const [draftOpen, setDraftOpen] = useState(false);
   const [sel, setSel] = useState<Set<string>>(() => new Set());
   const [q, setQ] = useState("");
@@ -455,7 +451,7 @@ export function TodoV3Board({
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
   useEffect(() => { setRegOutputs(outputTypes); }, [outputTypes]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
-  useEffect(() => { setRegCats(categories); }, [categories]);
+  useEffect(() => { setRegCats(initialCategoryOptions??makeCategoryOptions(categories)); }, [categories,initialCategoryOptions]);
 
   useEffect(() => {
     if (!sel.size) return;
@@ -555,7 +551,7 @@ export function TodoV3Board({
   function startDraft() {
     if (!canEdit) { setNotice(writable ? "Kamu tidak bisa menambah to-do anggota ini." : "Aksi tulis tidak tersedia."); return; }
     setSel(new Set());
-    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 768px)").matches) { newMobileRef.current?.focus(); return; }
+    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1280px)").matches) { newMobileRef.current?.focus(); return; }
     setDraftOpen(true);
     requestAnimationFrame(() => newRef.current?.focus());
   }
@@ -593,6 +589,7 @@ export function TodoV3Board({
     finally { busyRef.current = false; }
   }
   async function patch(id: string, changes: Partial<Todo>) {
+    if(changes.work_url&&!workLinkKey(changes.work_url)){setNotice("Link pekerjaan harus berupa URL http atau https yang valid.");return;}
     if (!todosRef.current.some(t => t.id === id && t.user_id === target.id) || !beginWrite(canEdit)) return;
     try {
       const { data, error } = await createClient().from("todos").update(changes).eq("id", id).eq("user_id", target.id).eq("date", date).select().single<Todo>();
@@ -627,14 +624,15 @@ export function TodoV3Board({
   const nameOf = (id: string) =>
     members.find((m) => m.id === id)?.nickname ?? id.slice(0, 8);
 
-  // Kategori baru: langsung tampil di pilihan, lalu disimpan ke database milik user ini.
-  async function addCategory(name: string) {
-    const n = name.trim();
-    if (!n) return;
-    setRegCats((xs) => mergeCategories(xs, [n]));
-    if (!writable) return;
-    const err = await saveCategory(createClient(), n);
-    if (err) setNotice("Kategori dipakai, tapi belum tersimpan untuk lain kali. " + err);
+  async function persistCategories(next:CategoryOption[]){
+    if(!canEdit||me.id!==target.id)return "Hanya pemilik daftar kategori yang dapat mengubahnya.";
+    if(categoryBusy.current)return "Tunggu perubahan kategori sebelumnya.";
+    categoryBusy.current=true;
+    try {
+      if(!fixturePreview){const e=await saveCategoryOptions(createClient(),next);if(e)return e;}
+      setRegCats(old=>{const map=new Map(old.map(o=>[o.value.toLowerCase(),o]));next.forEach(o=>map.set(o.value.toLowerCase(),o));return [...map.values()].sort((a,b)=>a.position-b.position);});
+      return null;
+    } catch(e){return pesanError(e);} finally{categoryBusy.current=false;}
   }
 
   // ── Shared row props factory ──────────────────────────────────────────────
@@ -647,8 +645,6 @@ export function TodoV3Board({
     onPatch: (c) => patch(t.id, c),
     onRemove: () => remove(t.id),
     outputTypes: regOutputs,
-    categories: regCats,
-    onAddCategory: addCategory,
     onNotice: setNotice,
     selected: sel.has(t.id),
     anySelected: sel.size > 0,
@@ -656,7 +652,7 @@ export function TodoV3Board({
   });
 
   return (
-    <div className="space-y-4">
+    <CategoryContext.Provider value={{options:regCats,canManage:canEdit&&me.id===target.id,save:persistCategories,notice:setNotice}}><div className="space-y-4">
       {/* ── Read-only banner ────────────────────────────────────────────── */}
       {!writable && (
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action-text)]">
@@ -723,8 +719,6 @@ export function TodoV3Board({
           <SelectionBar
             count={sel.size}
             allDone={selected.every((t) => t.done)}
-            categories={regCats}
-            onAddCategory={addCategory}
             onDone={() => void bulkPatch({ done: !selected.every((t) => t.done) })}
             onCategory={(v) => void bulkPatch({ category: v })}
             onDelete={() => void bulkRemove()}
@@ -789,7 +783,7 @@ export function TodoV3Board({
       {/* ── Task workspace (Notion-style table) ─────────────────────────── */}
       <div className={cn("transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
         {/* Mobile cards (< md) */}
-        <div className="md:hidden mt-2 space-y-2">
+        <div className="xl:hidden mt-2 space-y-2">
           {sorted.map((t) => <MobileCard key={t.id} {...rowProps(t)} />)}
           {sorted.length === 0 && (
             <EmptyState
@@ -832,9 +826,9 @@ export function TodoV3Board({
         </div>
 
         {/* Desktop: tabel ala Notion (≥ md) */}
-        <div className="hidden md:block">
+        <div className="hidden xl:block min-w-0">
           <div>
-            <table className="s3-notion-table w-full text-sm border-collapse">
+            <table className="s3-notion-table w-full table-fixed text-sm border-collapse">
               <thead>
                 <tr className="group text-[13px] text-[var(--s3-muted)] [&>th:not(:first-child)]:border-b [&>th]:border-[var(--s3-border)] [&>th+th+th]:border-l">
                   <th className="w-8 p-0">
@@ -849,10 +843,11 @@ export function TodoV3Board({
                   </th>
                   <SortTh quiet className="w-10 px-2 py-2 text-left font-medium" label={<><span className="sr-only">Selesai</span><SquareCheck className="size-4" aria-hidden /></>} k="selesai" sort={tabel.sort} onSort={tabel.toggle} />
                   <SortTh quiet className="px-2 py-2 text-left font-medium" label={<><FileText className="size-4" aria-hidden />Tugas</>} k="tugas" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-24 px-2 py-2 text-left font-medium" label={<><Clock className="size-4" aria-hidden />Jam</>} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={<><Tag className="size-4" aria-hidden />Kategori</>} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={<><Layers className="size-4" aria-hidden />Jenis Output</>} k="output" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-28 px-2 py-2 text-left font-medium" label={<><Gauge className="size-4" aria-hidden />Progress</>} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-[9%] px-1 py-2 text-left font-medium" label={<><Clock className="size-4" aria-hidden />Jam</>} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-[15%] px-1 py-2 text-left font-medium" label={<><Tag className="size-4" aria-hidden />Kategori</>} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-[15%] px-1 py-2 text-left font-medium" label={<><Layers className="size-4" aria-hidden />Jenis Output</>} k="output" sort={tabel.sort} onSort={tabel.toggle} />
+                  <th className="w-[23%] px-2 py-2 text-left font-medium">Link pekerjaan</th>
+                  <SortTh quiet className="w-[10%] px-1 py-2 text-left font-medium" label={<><Gauge className="size-4" aria-hidden />Progress</>} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
                 </tr>
               </thead>
               <tbody className="[&>tr>td:not(:first-child)]:border-b [&>tr>td+td+td]:border-l [&>tr>td]:border-[var(--s3-border)]">
@@ -886,7 +881,7 @@ export function TodoV3Board({
                         className={cn(cellInput, "font-semibold placeholder:font-normal placeholder:text-[var(--s3-muted)]/70", adding && "opacity-60")}
                       />
                     </td>
-                    <td /><td /><td /><td />
+                    <td /><td /><td /><td /><td />
                   </tr>
                 )}
 
@@ -894,7 +889,7 @@ export function TodoV3Board({
                 {canEdit && !draftOpen && sorted.length > 0 && (
                   <tr className="[&>td]:!border-b-0">
                     <td />
-                    <td colSpan={6} className="!border-l-0 p-0">
+                    <td colSpan={7} className="!border-l-0 p-0">
                       <button
                         type="button"
                         onClick={startDraft}
@@ -910,7 +905,7 @@ export function TodoV3Board({
                 {sorted.length === 0 && !draftOpen && (
                   <tr className="[&>td]:!border-b-0">
                     <td />
-                    <td colSpan={6} className="!border-l-0 py-6 text-center">
+                    <td colSpan={7} className="!border-l-0 py-6 text-center">
                       {canEdit && !kata ? (
                         <button
                           type="button"
@@ -943,7 +938,7 @@ export function TodoV3Board({
         currentDate={date}
         onSelectDate={(newDate) => goDate(newDate)}
       />
-    </div>
+    </div></CategoryContext.Provider>
   );
 }
 
@@ -960,13 +955,17 @@ type RowProps = {
   onPatch: (c: Partial<Todo>) => void;
   onRemove: () => void;
   outputTypes: OutputType[];
-  categories: string[];
-  onAddCategory: (name: string) => Promise<void>;
   onNotice: (msg: string) => void;
   selected: boolean;
   anySelected: boolean;
   onSelect: () => void;
 };
+
+function WorkLinkField({t,canEdit,onPatch}:Pick<RowProps,"t"|"canEdit"|"onPatch">){
+  const [value,setValue]=useSynced(t.work_url??"");
+  const valid=workLinkKey(value);
+  return <div className="min-w-0 px-1 py-1"><textarea rows={2} value={value} disabled={!canEdit} aria-label="Link pekerjaan" placeholder="tambahkan link pekerjaan agar terhitung di KPI" onChange={e=>setValue(e.target.value)} onBlur={()=>{const next=value.trim()||null;if(next!==(t.work_url??null))onPatch({work_url:next});}} className="block w-full min-w-0 resize-none bg-transparent text-xs leading-4 [overflow-wrap:anywhere] outline-none placeholder:text-[var(--s3-muted)]"/>{valid&&<a href={value.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka link</a>}</div>;
+}
 
 /** Sel Progress: angka biasa (0–100), diketik langsung. "40" atau "40%". */
 function ProgressCell({ t, canEdit, onPatch, onNotice, className }: Pick<RowProps, "t" | "canEdit" | "onPatch" | "onNotice"> & { className?: string }) {
@@ -989,8 +988,8 @@ function ProgressCell({ t, canEdit, onPatch, onNotice, className }: Pick<RowProp
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        if (e.key === "Escape") { setV(String(t.progress)); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
+        if (e.key === "Enter") (e.target as HTMLElement).blur();
+        if (e.key === "Escape") { setV(String(t.progress)); requestAnimationFrame(() => (e.target as HTMLElement).blur()); }
       }}
       className={cn(cellInput, "s3-tnum", className)}
     />
@@ -1016,8 +1015,8 @@ function JamCell({ t, canEdit, onPatch, onNotice }: Pick<RowProps, "t" | "canEdi
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        if (e.key === "Escape") { setV(shown); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
+        if (e.key === "Enter") (e.target as HTMLElement).blur();
+        if (e.key === "Escape") { setV(shown); requestAnimationFrame(() => (e.target as HTMLElement).blur()); }
       }}
       className={cn(cellInput, "s3-tnum")}
     />
@@ -1048,8 +1047,6 @@ function DesktopRow({
   onPatch,
   onRemove,
   outputTypes,
-  categories,
-  onAddCategory,
   onNotice,
   selected,
   anySelected,
@@ -1081,8 +1078,8 @@ function DesktopRow({
 
         {/* Tugas */}
         <td className={cellTd}>
-          <div className="flex items-center gap-1.5 pr-1">
-            <input
+          <div className="flex flex-wrap items-start gap-1 pr-1 min-w-0">
+            <textarea rows={1} ref={el=>{if(el){el.style.height="auto";el.style.height=el.scrollHeight+"px";}}}
               disabled={!canEdit}
               value={title}
               aria-label="Tugas"
@@ -1093,11 +1090,11 @@ function DesktopRow({
                   : setTitle(t.title)
               }
               onKeyDown={(e) =>
-                e.key === "Enter" && (e.target as HTMLInputElement).blur()
+                e.key === "Enter" && (e.target as HTMLElement).blur()
               }
               className={cn(
                 cellInput,
-                "font-semibold min-w-0",
+                "!h-auto min-h-9 resize-none overflow-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-semibold min-w-0",
                 t.done && "text-[var(--s3-muted)] line-through decoration-[var(--s3-muted)]/50"
               )}
             />
@@ -1128,37 +1125,7 @@ function DesktopRow({
 
         {/* Kategori */}
         <td className={cellTd}>
-          <CustomDropdown
-            value={t.category ?? null}
-            onChange={(v) => onPatch({ category: v })}
-            options={categories.map((c) => ({ value: c, label: c }))}
-            allowCustom
-            customLabelPrefix="Tambah kategori"
-            onRegisterCustom={onAddCategory}
-            placeholder="Cari atau buat kategori"
-            disabled={!canEdit}
-            clearLabel="Tanpa kategori"
-            size="sm"
-            renderTrigger={() => (
-              <button
-                type="button"
-                disabled={!canEdit}
-                aria-label={`Kategori: ${t.category ?? "kosong"}`}
-                className="h-9 px-2 w-full text-left outline-none cursor-pointer disabled:cursor-default flex items-center"
-              >
-                {t.category && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold max-w-[140px] truncate",
-                      tagColor(t.category)
-                    )}
-                  >
-                    {t.category}
-                  </span>
-                )}
-              </button>
-            )}
-          />
+          <CategoryPicker value={t.category??null} disabled={!canEdit} onChange={v=>onPatch({category:v})}/>
         </td>
 
         {/* Jenis Output */}
@@ -1193,6 +1160,7 @@ function DesktopRow({
           />
         </td>
 
+        <td className={cellTd}><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></td>
         {/* Progress */}
         <td className={cellTd}>
           <ProgressCell t={t} canEdit={canEdit} onPatch={onPatch} onNotice={onNotice} />
@@ -1204,7 +1172,7 @@ function DesktopRow({
         <tr id={detailId}>
           <td />
           <td />
-          <td colSpan={5} className="!border-l-0 px-2 pb-4 pt-2 bg-[var(--s3-nested)]/40">
+          <td colSpan={6} className="!border-l-0 px-2 pb-4 pt-2 bg-[var(--s3-nested)]/40">
             <div className="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
               <textarea
                 className="w-full px-3 py-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-brand)] resize-none"
@@ -1269,8 +1237,6 @@ function MobileCard({
   onPatch,
   onRemove,
   outputTypes,
-  categories,
-  onAddCategory,
   onNotice,
 }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
@@ -1358,17 +1324,7 @@ function MobileCard({
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
                   Kategori
                 </label>
-                <CustomDropdown
-                  value={t.category ?? null}
-                  onChange={(v) => onPatch({ category: v })}
-                  options={categories.map((c) => ({ value: c, label: c }))}
-                  allowCustom
-                  customLabelPrefix="Tambah kategori"
-                  onRegisterCustom={onAddCategory}
-                  placeholder="Pilih kategori"
-                  disabled={!canEdit}
-                  clearLabel="Tanpa kategori"
-                />
+                <CategoryPicker value={t.category??null} disabled={!canEdit} onChange={v=>onPatch({category:v})}/>
               </div>
               <div>
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
@@ -1388,6 +1344,7 @@ function MobileCard({
                 />
               </div>
             </div>
+            <div><label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">Link pekerjaan</label><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></div>
             <div>
               <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
                 Catatan

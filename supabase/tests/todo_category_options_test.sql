@@ -1,0 +1,20 @@
+\set ON_ERROR_STOP 1
+begin;
+select test.login('Reni');
+set role authenticated;
+select test.check('category-notion: save own option',public.save_todo_category_options('[{"name":"Request","label":"Permintaan","color":"pink","position":0,"hidden":false}]'));
+select test.check('category-notion: raw name stable',(select count(*)=1 from public.todo_categories where user_id=auth.uid() and name='Request' and label='Permintaan' and color='pink'));
+select test.check('category-notion: hide option',public.save_todo_category_options('[{"name":"Request","label":"Permintaan","color":"pink","position":0,"hidden":true}]'));
+select test.check('category-notion: tombstone persisted',(select hidden from public.todo_categories where user_id=auth.uid() and name='Request'));
+reset role;
+select test.login('Ilham');
+set role authenticated;
+select test.check('category-notion: new settings belong to caller',public.save_todo_category_options('[{"name":"Request","label":"Request","color":"blue","position":1,"hidden":false}]'));
+select test.check('category-notion: other user not modified',(select hidden from public.todo_categories where user_id=test.uid('Reni') and name='Request'));
+reset role;
+select test.logout();
+set role anon;
+select test.check('category-notion: anon denied',test.fails('select public.save_todo_category_options(''[]'')'));
+reset role;
+do $$ begin if exists(select 1 from test.results where name like 'category-notion:%' and not ok) then raise exception 'Category QA failed';end if;end $$;
+rollback;

@@ -96,7 +96,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     if(isAd)setActual(prev=>({...prev,title:row.title,content:row.content,updated_at:row.updated_at}));
     else setActual({...row,platform:row.platform as ContentItem["platform"]});
   }});
-  const {save, conflict, busy, error}=versioned;
+  const {save, conflict, busy, error,adoptVersion}=versioned;
   const canEdit = (operational||isAd) ? writable&&!conflict&&!metaBusy : fixture || me.role === "super_admin" || me.role === "leader" || item.created_by === me.id || item.pic_id === me.id;
   const base = `phase09e:${me.id}:${isAd?"ad:":""}${item.id}${operational?":operasional":""}`;
   const [publishAt,setPublishAt]=useState(()=>item.publish_at?new Date(new Date(item.publish_at).getTime()+7*3600000).toISOString().slice(0,16):"");
@@ -228,6 +228,13 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     flushInFlight.current=active;
     return active;
   },[writable,conflict,save,busy,embedded]);
+  // Only adopt the refreshed QC row when no local edits are pending.
+  useEffect(()=>{
+    if(!operational||isAd||Date.parse(item.updated_at)<=Date.parse(actual.updated_at))return;
+    if(pendingDraft.current||metaDirty.current||metaLock.current||busy())return;
+    if(!adoptVersion(item.updated_at))return;
+    setActual(item);setProperties(p=>({...p,status:item.script_status}));
+  },[item,actual.updated_at,operational,isAd,busy,adoptVersion]);
   const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||Boolean(flushInFlight.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
   const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
     if (!canEdit) return;
@@ -453,7 +460,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         {!isAd&&operational&&(()=>{
           const meta=(id:string)=>metadata.find(m=>m.id===id)?.value;
           const mark=()=>{metaDirty.current=true;setMetaTick(t=>t+1);};
-          return <ContentExtras item={item} meId={me.id} pillars={pillars} canDelete={canDelete} backHref={back} persist={patch=>save(patch as Partial<EditorSaveRow>)}>{(x)=><div className="mt-5 text-[14px]">
+          return <ContentExtras item={item} canEdit={canEdit} pillars={pillars} canDelete={canDelete} backHref={back} persist={patch=>save(patch as Partial<EditorSaveRow>)}>{(x)=><div className="mt-5 text-[14px]">
             <div className="grid grid-cols-2 gap-x-6">
               <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Naskah</p><div className="mt-1 min-h-8"><NotionSelect property="script_status" label="Status Naskah" value={properties.status} disabled={!canEdit} onChange={v=>{if(v)persistProperties({...properties,status:v});}} options={properties.statusOptions.map(o=>({value:o.id,label:o.label,tone:o.color}))}/></div></div>
               <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Konten</p><div className="mt-1 min-h-8"><ChipSelect property="content_status" label="Status Konten" value={contentStatus} options={CONTENT_LABEL} tone={contentTone} disabled={!canEdit} onChange={v=>{setContentStatus(v as ContentStatus|null);mark();}}/></div></div>
