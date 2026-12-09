@@ -424,6 +424,7 @@ export function QcDashboardPreview({
                     <tr
                       key={item.id}
                       tabIndex={-1}
+                      data-open-href={!fixture ? naskahHref(item) ?? undefined : undefined}
                       onClick={(event) => {
                         event.currentTarget.focus();
                         openDetail(item.id);
@@ -574,6 +575,7 @@ export function QcDashboardPreview({
               <button
                 key={item.id}
                 type="button"
+                data-open-href={!fixture ? naskahHref(item) ?? undefined : undefined}
                 onClick={() => openDetail(item.id)}
                 className="s3-surface hover:border-[var(--s3-brand-border)] text-left p-5 flex flex-col justify-between gap-3.5 cursor-pointer"
               >

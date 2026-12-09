@@ -467,6 +467,7 @@ export function NaskahDashboard({ me, members, items }: NaskahDashboardProps) {
                 return (
                   <tr
                     key={item.id}
+                    data-open-href={`/naskah/${item.id}`}
                     onClick={() => router.push(`/naskah/${item.id}`)}
                     className="hover:bg-sunken/40 transition-colors cursor-pointer"
                   >

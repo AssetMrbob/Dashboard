@@ -5,7 +5,7 @@ RequestExecutionLevel user
 
 !define APPNAME "Creative Dashboard"
 !define EXENAME "Creative Dashboard.exe"
-!define VERSION "1.2.2"
+!define VERSION "1.3.0"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\CreativeDashboard"
 
 Name "${APPNAME}"
@@ -53,6 +53,9 @@ Section "Pasang"
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
   ; Autostart langsung aktif (aplikasi juga mendaftarkannya sendiri saat pertama dibuka).
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APPNAME}" '"$INSTDIR\${EXENAME}" --hidden'
+  ; Update dari dalam aplikasi menjalankan installer ini dengan /S (tanpa layar): buka aplikasi lagi sesudahnya.
+  IfSilent 0 +2
+    Exec '"$INSTDIR\${EXENAME}"'
 SectionEnd
 
 Section "Uninstall"

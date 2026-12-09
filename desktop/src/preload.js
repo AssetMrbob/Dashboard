@@ -54,6 +54,38 @@ function patchMainWorld() {
   }
 }
 
+/* ---- Tab baru (v1.3.0) ----
+ * Link <a> sudah ditangani Chromium (klik tengah / Cmd/Ctrl+klik → tab baru di proses utama).
+ * Kartu & baris dashboard yang bukan link memakai atribut data-open-href; di sini klik tengah,
+ * Cmd/Ctrl+klik, dan klik kanan pada elemen itu dibelokkan ke tab baru. Ditangkap di fase capture
+ * jendela supaya handler React (buka modal/pindah halaman) tidak ikut jalan. */
+function openHrefOf(target) {
+  const el = target instanceof Element ? target : null;
+  if (!el || el.closest("a[href]")) return null; // link biasa: biarkan Chromium
+  const card = el.closest("[data-open-href]");
+  const href = card && card.getAttribute("data-open-href");
+  return href ? href : null;
+}
+window.addEventListener("mousedown", (e) => { if (e.button === 1 && openHrefOf(e.target)) e.preventDefault(); }, true); // cegah autoscroll Windows
+window.addEventListener("auxclick", (e) => {
+  if (e.button !== 1) return;
+  const href = openHrefOf(e.target);
+  if (!href) return;
+  e.preventDefault(); e.stopPropagation();
+  ipcRenderer.send("tab:open", href, e.shiftKey);
+}, true);
+window.addEventListener("click", (e) => {
+  if (e.button !== 0 || !(process.platform === "darwin" ? e.metaKey : e.ctrlKey)) return;
+  const href = openHrefOf(e.target);
+  if (!href) return;
+  e.preventDefault(); e.stopPropagation();
+  ipcRenderer.send("tab:open", href, e.shiftKey);
+}, true);
+window.addEventListener("contextmenu", (e) => {
+  const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+  ipcRenderer.send("tab:hint", a ? a.href : openHrefOf(e.target) || "");
+}, true);
+
 try {
   // Jalan sebelum skrip halaman (Electron ≥ 35).
   contextBridge.executeInMainWorld({ func: patchMainWorld });

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:">
+<title>Creative Dashboard</title>
+<style>
+  :root { --bg:#eceef1; --tab:#e1e4e8; --tab-hover:#d7dbe0; --active:#ffffff; --text:#1b2430; --muted:#5b6675; --line:#d3d7dd; --brand:#0c819d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#191919; --tab:#232323; --tab-hover:#2c2c2c; --active:#2f2f2f; --text:#e6e6e6; --muted:#9b9b9b; --line:#333; --brand:#2a9fbd; } }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:40px; overflow:hidden; background:var(--bg); color:var(--text); font:12.5px/1 system-ui,-apple-system,"Segoe UI",sans-serif; user-select:none; }
+  #bar { display:flex; align-items:flex-end; height:40px; padding:0 8px; gap:2px; -webkit-app-region:drag; border-bottom:1px solid var(--line); }
+  body.mac #bar { padding-left:84px; }
+  body.mac.fs #bar { padding-left:8px; }
+  #list { display:flex; align-items:flex-end; gap:2px; min-width:0; flex:1 1 auto; overflow:hidden; }
+  .tab { -webkit-app-region:no-drag; position:relative; display:flex; align-items:center; gap:7px; height:32px; padding:0 6px 0 10px; min-width:44px; max-width:220px; flex:1 1 220px;
+         border-radius:8px 8px 0 0; background:var(--tab); color:var(--muted); cursor:default; }
+  .tab:hover { background:var(--tab-hover); }
+  .tab.active { background:var(--active); color:var(--text); }
+  .tab.drag-over { box-shadow: inset 2px 0 0 var(--brand); }
+  .tab img, .tab .dot { width:14px; height:14px; flex:none; border-radius:3px; }
+  .tab .dot { border-radius:50%; background:var(--line); }
+  .tab .spin { width:12px; height:12px; flex:none; border:2px solid var(--line); border-top-color:var(--brand); border-radius:50%; animation:s .8s linear infinite; }
+  @keyframes s { to { transform:rotate(360deg) } }
+  .tab .t { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tab .x { flex:none; width:20px; height:20px; border:0; border-radius:5px; background:transparent; color:var(--muted); font-size:15px; line-height:20px; padding:0; cursor:pointer; visibility:hidden; }
+  .tab:hover .x, .tab.active .x { visibility:visible; }
+  .tab .x:hover { background:var(--tab-hover); color:var(--text); }
+  .only .tab .x { display:none; }
+  button.plus { -webkit-app-region:no-drag; flex:none; width:28px; height:28px; margin:0 0 2px 2px; border:0; border-radius:7px; background:transparent; color:var(--muted); font-size:18px; cursor:pointer; }
+  button.plus:hover { background:var(--tab-hover); color:var(--text); }
+  #upd { -webkit-app-region:no-drag; flex:none; display:none; align-items:center; gap:6px; height:26px; margin:0 0 6px 8px; padding:0 11px; border:0; border-radius:13px;
+         background:var(--brand); color:#fff; font:600 12px system-ui,-apple-system,"Segoe UI",sans-serif; cursor:pointer; white-space:nowrap; }
+  #upd.show { display:inline-flex; }
+  #upd.err { background:#c0392b; }
+  #upd[disabled] { cursor:default; opacity:.9; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <div id="list" role="tablist" aria-label="Tab"></div>
+  <button class="plus" id="new" title="Tab baru (⌘T / Ctrl+T)" aria-label="Tab baru">+</button>
+  <button id="upd" type="button"></button>
+</div>
+<script>
+  const list = document.getElementById("list");
+  const upd = document.getElementById("upd");
+  let dragId = null;
+  document.getElementById("new").onclick = () => tabs.create();
+  // Klik dua kali di area kosong bar: perbesar jendela (seperti judul jendela biasa).
+  tabs.onState((s) => {
+    document.body.classList.toggle("mac", !!s.mac);
+    document.body.classList.toggle("fs", !!s.fullscreen);
+    list.classList.toggle("only", s.tabs.length < 2);
+    list.replaceChildren(...s.tabs.map((t, i) => {
+      const el = document.createElement("div");
+      el.className = "tab" + (t.id === s.active ? " active" : "");
+      el.setAttribute("role", "tab"); el.setAttribute("aria-selected", String(t.id === s.active));
+      el.title = t.title; el.draggable = true;
+      let icon;
+      if (t.loading) { icon = document.createElement("span"); icon.className = "spin"; }
+      else if (t.favicon) { icon = document.createElement("img"); icon.src = t.favicon; icon.alt = ""; icon.onerror = () => icon.replaceWith(Object.assign(document.createElement("span"), { className: "dot" })); }
+      else { icon = document.createElement("span"); icon.className = "dot"; }
+      const label = document.createElement("span"); label.className = "t"; label.textContent = t.title;
+      const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.title = "Tutup tab"; x.setAttribute("aria-label", "Tutup tab " + t.title);
+      x.onclick = (e) => { e.stopPropagation(); tabs.close(t.id); };
+      el.append(icon, label, x);
+      el.onmousedown = (e) => { if (e.button === 0) tabs.activate(t.id); };
+      el.onauxclick = (e) => { if (e.button === 1) { e.preventDefault(); tabs.close(t.id); } }; // klik tengah = tutup tab
+      el.oncontextmenu = (e) => { e.preventDefault(); tabs.menu(t.id); };
+      el.ondragstart = (e) => { dragId = t.id; e.dataTransfer.effectAllowed = "move"; };
+      el.ondragover = (e) => { if (dragId !== null) { e.preventDefault(); el.classList.add("drag-over"); } };
+      el.ondragleave = () => el.classList.remove("drag-over");
+      el.ondrop = (e) => { e.preventDefault(); el.classList.remove("drag-over"); if (dragId !== null && dragId !== t.id) tabs.move(dragId, i); dragId = null; };
+      el.ondragend = () => { dragId = null; };
+      return el;
+    }));
+  });
+  tabs.onUpdate((u) => {
+    upd.classList.toggle("show", u.status !== "idle");
+    upd.classList.toggle("err", u.status === "error");
+    upd.disabled = u.status === "downloading" || u.status === "installing";
+    upd.textContent = u.status === "available" ? `⬇ Update ke v${u.version}`
+      : u.status === "downloading" ? `Mengunduh update… ${u.progress}%`
+      : u.status === "installing" ? "Memasang update…"
+      : u.status === "error" ? "Update gagal · coba lagi" : "";
+    upd.title = u.status === "error" ? u.error : u.status === "available" ? "Unduh & pasang, lalu aplikasi dibuka ulang otomatis" : "";
+  });
+  upd.onclick = () => tabs.install();
+  tabs.ready();
+</script>
+</body>
+</html>

@@ -22,7 +22,7 @@ function group(iso: string, today: string) {
   return diff <= 0 ? "Hari ini" : diff <= 7 ? "7 hari sebelumnya" : diff <= 30 ? "30 hari sebelumnya" : "Sebelumnya";
 }
 
-export function NaskahDocList({ docs, today, onOpen, toolbar = true }: { docs: NaskahDoc[]; today: string; onOpen?: (id: string) => void; /** false: pencarian & filter disediakan halaman. */ toolbar?: boolean }) {
+export function NaskahDocList({ docs, today, onOpen, hrefOf, toolbar = true }: { docs: NaskahDoc[]; today: string; onOpen?: (id: string) => void; /** Alamat halaman naskah: aplikasi desktop memakainya untuk "Buka di tab baru". */ hrefOf?: (id: string) => string | null | undefined; /** false: pencarian & filter disediakan halaman. */ toolbar?: boolean }) {
   const [platform, setPlatform] = useState("Semua");
   const [q, setQ] = useState("");
   const [az, setAz] = useState(false);
@@ -66,7 +66,7 @@ export function NaskahDocList({ docs, today, onOpen, toolbar = true }: { docs: N
             <tbody key={g}>
               <tr><th colSpan={4} className="pb-2 pl-3 pt-5 text-left text-[14px] font-medium">{g}</th></tr>
               {list.map((d) => (
-                <tr key={d.id} onClick={() => onOpen?.(d.id)} className="group cursor-pointer border-b border-[var(--s3-border)] hover:bg-[var(--s3-nested)]">
+                <tr key={d.id} data-open-href={hrefOf?.(d.id) ?? undefined} onClick={() => onOpen?.(d.id)} className="group cursor-pointer border-b border-[var(--s3-border)] hover:bg-[var(--s3-nested)]">
                   <td className="min-w-0 overflow-hidden py-2.5 pl-3">
                     <span className="flex min-w-0 items-center gap-4">
                       <PlatformIcon platform={d.platform} />
