@@ -140,7 +140,7 @@ export async function reviewQc(input: unknown): Promise<Result> {
         const roles = ids.length ? await supabase.from("profiles").select("id,role").in("id", ids) : null;
         final = Boolean(roles?.data?.some((r) => r.role === "super_admin"));
       }
-      if (key && it?.data?.status === "acc" && final) await deleteVideo(key);
+      if (key && it?.data?.status === "acc" && final) await deleteItemVideos(supabase, v.item);
     } catch { /* gagal hapus tidak boleh menggagalkan ACC */ }
   }
   if(naskah)revalidatePath(naskahPath(naskah.kind,naskah.id));
@@ -148,6 +148,14 @@ export async function reviewQc(input: unknown): Promise<Result> {
   revalidatePath("/preview-dashboard/calendar-v3");
   revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: v.decision === "acc" ? "ACC tersimpan." : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
+}
+
+/** Hapus semua video R2 milik karya ini (video dari setiap putaran revisi). Mengembalikan false bila ada yang gagal. */
+async function deleteItemVideos(supabase: Awaited<ReturnType<typeof getMe>>["supabase"], itemId: string): Promise<boolean> {
+  const { data } = await supabase.from("qc_rounds").select("file_url").eq("item_id", itemId);
+  const keys = [...new Set((data ?? []).map((r) => videoKeyFromUrl(r.file_url)).filter((k): k is string => Boolean(k)))];
+  const results = await Promise.all(keys.map((k) => deleteVideo(k)));
+  return results.every(Boolean);
 }
 
 const forwardSchema = z.object({ item: z.string().uuid() });
@@ -182,9 +190,7 @@ export async function finishQc(input: unknown): Promise<Result> {
   const manager = it.team_id ? (await supabase.rpc("can_manage_team", { team: it.team_id })).data === true : false;
   if (!(it.target_leader_id === user.id || admin || manager)) return { ok: false, message: "Hanya leader tujuan yang bisa menyelesaikan karya ini." };
   if (it.creator_id === user.id && !admin) return { ok: false, message: "Tidak bisa menyelesaikan karya sendiri." };
-  const { data: rd } = await supabase.from("qc_rounds").select("file_url").eq("item_id", it.id).eq("layer", 1).order("round_no", { ascending: false }).limit(1).maybeSingle();
-  const key = videoKeyFromUrl(rd?.file_url);
-  if (key && !(await deleteVideo(key))) return { ok: false, message: "Video belum bisa dihapus dari penyimpanan sementara. Coba lagi." };
+  if (!(await deleteItemVideos(supabase, it.id))) return { ok: false, message: "Video belum bisa dihapus dari penyimpanan sementara. Coba lagi." };
   revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: "Selesai. Video sementara sudah dihapus." };
 }

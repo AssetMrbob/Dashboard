@@ -138,7 +138,6 @@ export function QcDashboardPreview({
 
   const [title, setTitle] = useState("");
   const [type, setType] = useState<QcType>("desain");
-  const [format, setFormat] = useState("Request");
   const [leader, setLeader] = useState("");
   const [url, setUrl] = useState("");
   const [video, setVideo] = useState<UploadedVideo | null>(null);
@@ -257,7 +256,7 @@ export function QcDashboardPreview({
     submitBusy.current=true;
     start(async () => {
       try {
-      const input={ title, type, format, leader: leader || defaultLeaderId, url: workUrl, note };
+      const input={ title, type, format: "Request", leader: leader || defaultLeaderId, url: workUrl, note };
       const r = writable ? await mutateQcPreview({action:"submit",input}) : await submitQc(input);
       if (!r.ok) return setFormError(r.message);
       setOpen(false);
@@ -470,9 +469,6 @@ export function QcDashboardPreview({
                               <IconTipe className="size-3 text-[var(--s3-action-text)]" />
                               {item.type}
                             </span>
-                            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] text-[var(--s3-muted)]">
-                              {item.format}
-                            </span>
                           </div>
                         </div>
                       </td>
@@ -615,9 +611,6 @@ export function QcDashboardPreview({
                         <IconTipe className="size-3 text-[var(--s3-action-text)]" />
                         {item.type}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] text-[var(--s3-muted)]">
-                        {item.format}
-                      </span>
                     </div>
                     <span className={clsx("inline-flex rounded-full px-2.5 py-1 border font-semibold text-[10px]", QC_STATUS_CONFIG[item.status].badgeCls)}>
                       {QC_STATUS_CONFIG[item.status].label}
@@ -702,11 +695,7 @@ export function QcDashboardPreview({
               ))}
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Platform / format</label>
-              <Select value={format} onValueChange={setFormat}><SelectTrigger aria-label="Platform / format" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{["Request","Instagram","TikTok","YouTube","Iklan"].map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent></Select>
-            </div>
+          <div className="grid grid-cols-1 gap-3">
             <div>
               <label className="mb-1.5 block text-[13px] font-medium">Kirim kepada *</label>
               <Select value={leader || defaultLeaderId || ""} onValueChange={setLeader}><SelectTrigger aria-label="Kirim kepada" className="w-full"><SelectValue placeholder="Pilih reviewer" /></SelectTrigger><SelectContent>{pilihanLeader.map((l) => <SelectItem key={l.id} value={l.id}>{l.nickname} — {l.job_title}</SelectItem>)}</SelectContent></Select>
