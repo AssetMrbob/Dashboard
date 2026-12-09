@@ -70,7 +70,7 @@ export function buildPost(m: IgMedia, ins: Record<string, number>): PostRow | nu
   if (thumb) row.thumbnail = thumb;
   if (isReel(m) && typeof ins.ig_reels_avg_watch_time === "number") row.watch_seconds = Math.round(ins.ig_reels_avg_watch_time) / 1000;
   if (isReel(m) && typeof ins.ig_reels_video_view_total_time === "number") row.total_watch_seconds = Math.round(ins.ig_reels_video_view_total_time) / 1000;
-  // Skala reels_skip_rate belum diverifikasi live; disimpan mentah di kolom metrics, bukan di skip_rate.
+  // reels_skip_rate = persen (0-100); sudah dicocokkan dengan nilai Metricool pada 4 reel yang sama. Disimpan juga mentah di metrics.
   if (isReel(m) && typeof ins.reels_skip_rate === "number") row.skip_rate_raw = ins.reels_skip_rate;
   return row;
 }
@@ -225,7 +225,7 @@ export async function buildInstagramPayload(cfg: MetaConfig, opts: SyncOptions =
   };
 }
 
-/** Payload untuk fungsi database `ingest_meta_instagram` (tabel shadow meta_*). Tidak memuat gained/lost; null dihilangkan. */
+/** Payload untuk fungsi database `ingest_meta_instagram` (shadow meta_*) dan `meta_promote_instagram` (tabel dashboard). Tidak memuat gained/lost/durasi/completion (tidak ada di API); null dihilangkan. */
 export function toShadowPayload(igId: string, apiVersion: string, r: SyncResult) {
   return {
     ig_id: igId,
@@ -235,6 +235,8 @@ export function toShadowPayload(igId: string, apiVersion: string, r: SyncResult)
       media_id: p.media_id, kind: p.kind, url: p.url, published_at: p.published_at, caption: p.caption,
       views: p.views, reach: p.reach, likes: p.likes, comments: p.comments, shares: p.shares, saves: p.saves,
       avg_watch_seconds: p.watch_seconds, total_watch_seconds: p.total_watch_seconds,
+      skip_rate: typeof p.skip_rate_raw === "number" && p.skip_rate_raw >= 0 && p.skip_rate_raw <= 100 ? p.skip_rate_raw : undefined,
+      thumbnail: p.thumbnail,
       metrics: typeof p.skip_rate_raw === "number" ? { reels_skip_rate_raw: p.skip_rate_raw } : {},
     })),
     accounts: r.payload.accounts.map((a) => ({ date: a.date, views: a.views, reach: a.reach, engaged: a.engaged, followers: a.followers, following: a.following })),

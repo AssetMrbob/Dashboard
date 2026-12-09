@@ -19,7 +19,7 @@ export function MetaSyncPanel() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4">
       <h1 className="text-xl font-semibold">Meta Sync (shadow)</h1>
-      <p className="text-sm opacity-70">Menarik data Instagram dari Meta ke tabel <code>meta_*</code>. Metricool tetap sumber utama; KPI dan data historis tidak berubah. Sinkron otomatis belum aktif.</p>
+      <p className="text-sm opacity-70">Menarik data Instagram dari API Meta ke tabel <code>meta_*</code> dan tabel dashboard (<code>social_*</code>). Sinkron otomatis harian 03:30 WIB. Kolom yang tidak disediakan Meta dibiarkan kosong.</p>
       <div className="flex flex-wrap gap-2">
         <button className={tombol} disabled={sibuk} onClick={() => jalan("Status & konfigurasi", metaStatus)}>1. Cek konfigurasi</button>
         <button className={tombol} disabled={sibuk} onClick={() => jalan("Audit kapabilitas API", metaAudit)}>2. Audit kapabilitas</button>
@@ -27,13 +27,13 @@ export function MetaSyncPanel() {
         <button className={tombol} disabled={sibuk} onClick={() => jalan("Dry-run (tanpa menulis)", () => metaSync(true))}>4. Dry-run</button>
         <button className={tombol} disabled={sibuk} onClick={() => jalan("Samakan hash secret ingestion", metaSyncSecretHash)}>4b. Samakan hash secret</button>
         {yakin ? (
-          <button className={tombol} disabled={sibuk} onClick={() => jalan("Ingestion ke tabel shadow", () => metaSync(false))}>Ya, tulis ke tabel shadow meta_*</button>
+          <button className={tombol} disabled={sibuk} onClick={() => jalan("Sinkron Meta (shadow + dashboard)", () => metaSync(false))}>Ya, tulis data Meta</button>
         ) : (
           <button className={tombol} disabled={sibuk} onClick={() => setYakin(true)}>5. Sinkron ke shadow</button>
         )}
         <button className={tombol} disabled={sibuk} onClick={() => jalan("Perbandingan Meta vs Metricool", metaCompare)}>6. Bandingkan</button>
       </div>
-      {yakin && <p className="text-xs opacity-70">Klik tombol konfirmasi untuk menulis data Meta ke tabel shadow. Data Metricool tidak berubah.</p>}
+      {yakin && <p className="text-xs opacity-70">Klik tombol konfirmasi untuk menulis data Meta ke tabel shadow dan tabel dashboard (angka Instagram yang ada akan diperbarui dengan nilai Meta; kolom tanpa data tidak ditimpa).</p>}
       {hasil && (
         <section>
           <h2 className="mb-1 text-sm font-semibold">{hasil.judul}</h2>

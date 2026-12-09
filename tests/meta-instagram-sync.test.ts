@@ -121,7 +121,14 @@ describe("toShadowPayload", () => {
     const post = (out.posts as Record<string, unknown>[])[0];
     expect(post.reach).toBeUndefined();
     expect(post.metrics).toEqual({ reels_skip_rate_raw: 33 });
+    expect(post.skip_rate).toBe(33);
     expect(JSON.stringify(out)).not.toMatch(/gained|lost|platform/);
+  });
+  it("skip rate di luar 0-100 tidak dipetakan; thumbnail diteruskan", () => {
+    const r = { payload: { posts: [{ platform: "instagram", media_id: "123456", kind: "reel", url: "https://www.instagram.com/reel/AbC/", published_at: "2026-12-05T00:00:00.000Z", caption: "x", skip_rate_raw: 340, thumbnail: "https://scontent.cdninstagram.com/a.jpg" }], accounts: [], audience: [] }, warnings: [], summary: { posts: 1, feed: 0, reel: 1, accounts: 0, audience: 0, from: "a", to: "b" } } as never;
+    const post = (toShadowPayload("178414", "v25.0", r).posts as Record<string, unknown>[])[0];
+    expect(post.skip_rate).toBeUndefined();
+    expect(post.thumbnail).toBe("https://scontent.cdninstagram.com/a.jpg");
   });
 });
 
