@@ -12,6 +12,7 @@ import { visibleMembers } from "@/lib/members";
 import { isLeaderOrAdmin } from "@/lib/auth";
 import { cekError } from "@/lib/query-error";
 import { loadCategoryOptions, type CategoryOption } from "@/lib/todo-categories";
+import { allowsRequestOutput } from "@/lib/request-output-types";
 
 export type TodoV3Data = {
   me: Profile;
@@ -145,7 +146,7 @@ export async function loadTodoV3(
     date: resolvedUserId === profile.id ? date : date, // date stays as requested
     today,
     todos,
-    outputTypes: mergedOutputTypes,
+    outputTypes: mergedOutputTypes.filter(o => allowsRequestOutput(o.name, target)),
     categories,
     categoryOptions:options,
     pending,
