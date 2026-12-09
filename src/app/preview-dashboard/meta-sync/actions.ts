@@ -1,4 +1,5 @@
 "use server";
+import { createHash } from "node:crypto";
 import { getMe } from "@/lib/auth";
 import { graphGet, graphPaged, metaConfigFromEnv } from "@/lib/meta/graph";
 import { runAudit, type AuditResult } from "@/lib/meta/capability-audit.mjs";
@@ -67,4 +68,15 @@ export async function metaCompare() {
   if (posts.error) return { ok: false as const, error: posts.error.message.slice(0, 200) };
   const rows = (posts.data ?? []) as PostCompareRow[];
   return { ok: true as const, ringkasan: summarizeComparison(rows), contohPost: rows.slice(0, 12), harian: daily.data ?? [] };
+}
+
+/** Samakan hash di database dengan META_INGEST_SECRET yang terpasang di server (secret tidak keluar dari server; hanya hash yang disimpan). */
+export async function metaSyncSecretHash(): Promise<{ ok: boolean; error?: string; cocokSebelum?: boolean }> {
+  const me = await superAdmin();
+  if (!me) return DENIED;
+  const secret = process.env.META_INGEST_SECRET;
+  if (!secret || secret.length < 32 || secret === process.env.CRON_SECRET) return { ok: false, error: "META_INGEST_SECRET belum dipasang dengan benar (min. 32 karakter, beda dari CRON_SECRET)." };
+  const hash = createHash("sha256").update(secret, "utf8").digest("hex");
+  const { error } = await me.supabase.rpc("meta_set_ingest_hash", { p_hash: hash });
+  return error ? { ok: false, error: error.message.slice(0, 200) } : { ok: true };
 }
