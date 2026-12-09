@@ -91,6 +91,7 @@ export function QcDashboardPreview({
   const [viewRound, setViewRound] = useState<string | null>(null);
   const [draftAnn, setDraftAnn] = useState<QcAnnotation[]>([]);
   const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
+  const [annotationSelectionVersion,setAnnotationSelectionVersion]=useState(0);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("semua");
   const [typeFilter, setTypeFilter] = useState("semua");
@@ -321,6 +322,7 @@ export function QcDashboardPreview({
                   onChange={setDraftAnn}
                   authorName={me.nickname}
                   activeAnnotationId={selectedAnnId}
+                  selectionVersion={annotationSelectionVersion}
                   onSelectAnnotation={(ann) => setSelectedAnnId(ann ? ann.id : null)}
                 />
               )}
@@ -341,7 +343,7 @@ export function QcDashboardPreview({
                 }
                 annotations={draftAnn}
                 activeAnnotationId={selectedAnnId}
-                onSelectAnnotation={(ann) => setSelectedAnnId(ann ? ann.id : null)}
+                onSelectAnnotation={(ann) => {setSelectedAnnId(ann ? ann.id : null);setAnnotationSelectionVersion(v=>v+1);}}
                 onDeleteAnnotation={(id) => setDraftAnn((prev) => prev.filter((a) => a.id !== id))}
                 onSelectRound={(val) => setViewRound(val)}
                 canResubmit={active.creator_id === me.id || me.role === "super_admin"}

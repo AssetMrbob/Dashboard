@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { naskahFromUrl } from "@/lib/naskah-qc";
+import { annotationTimestamp } from "@/lib/qc-annotation-visibility";
 import { blocksToText } from "@/lib/block-text";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
@@ -202,10 +203,10 @@ export function QcRevisionPanelPreview({
                       {/* Content */}
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          {ann.timestampFormatted && (
+                          {annotationTimestamp(ann) && (
                             <span className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.2 rounded-md text-[10px]">
                               <Clock className="size-2.5" />
-                              {ann.timestampFormatted}
+                              {annotationTimestamp(ann)}
                             </span>
                           )}
                           <span className="text-[10px] font-medium text-[var(--s3-muted)]">

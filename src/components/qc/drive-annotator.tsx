@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import {
   ArrowUp,
   Clock,
   ExternalLink,
-  GripVertical,
   MousePointer,
   MessageSquarePlus,
-  Play,
-  Pause,
   Square,
   Trash2,
   Undo2,
@@ -26,7 +23,7 @@ import {
   type QcAnnotation,
   type QcType,
 } from "@/lib/qc";
-import { annotationVisible } from "@/lib/qc-annotation-visibility";
+import { annotationVisible, capturePlaybackSecond, annotationTimestamp, validAnnotationSecond } from "@/lib/qc-annotation-visibility";
 
 type DraftPin = {
   x: number;
@@ -48,6 +45,7 @@ export function DriveAnnotator({
   onChange,
   authorName,
   activeAnnotationId,
+  selectionVersion=0,
   onSelectAnnotation,
 }: {
   embedUrl: string | null;
@@ -58,6 +56,7 @@ export function DriveAnnotator({
   onChange: (next: QcAnnotation[]) => void;
   authorName: string;
   activeAnnotationId?: string | null;
+  selectionVersion?:number;
   onSelectAnnotation?: (ann: QcAnnotation | null) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -71,7 +70,11 @@ export function DriveAnnotator({
   const [currentTime, setCurrentTime] = useState(0);
   const [manualTimeInput, setManualTimeInput] = useState("00:00");
   const [isEditingTime, setIsEditingTime] = useState(false);
-  const [isIframeTimerRunning, setIsIframeTimerRunning] = useState(false);
+  const pendingSeek=useRef<number|null>(null);
+  const dragTimestamp=useRef<number|null>(null);
+  const [captureError,setCaptureError]=useState("");
+  const [bottomTimestamp,setBottomTimestamp]=useState<number|null>(null);
+  const [bottomManualTime,setBottomManualTime]=useState("");
   const [nativeReady,setNativeReady]=useState(false);
   const [nativeSeeking,setNativeSeeking]=useState(false);
   const [nativePlaying,setNativePlaying]=useState(false);
@@ -79,7 +82,7 @@ export function DriveAnnotator({
   // Draft pin / popover state (Image 3)
   const [draftPin, setDraftPin] = useState<DraftPin | null>(null);
   const [draftText, setDraftText] = useState("");
-  const [draftTimeInput, setDraftTimeInput] = useState("00:00");
+  const [draftTimeInput, setDraftTimeInput] = useState("");
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [dragRect, setDragRect] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
 
@@ -120,53 +123,46 @@ export function DriveAnnotator({
     return ()=>cancelAnimationFrame(frame);
   },[nativeVideo,nativePlaying,isEditingTime]);
 
-  const readNativeTime=(v:HTMLVideoElement)=>{
-    const second=Math.floor(v.currentTime);
+  const readNativeTime=useCallback((v:HTMLVideoElement)=>{
+    const second=capturePlaybackSecond(v);
+    if(second===null)return;
     setCurrentTime(second);
     if(!isEditingTime)setManualTimeInput(formatSeconds(second));
+  },[isEditingTime]);
+
+  const captureNow=()=>{
+    const v=videoRef.current;
+    if(!nativeVideo||!v)return null;
+    const second=capturePlaybackSecond(v);
+    if(second===null){setCaptureError("Video belum siap atau sedang berpindah detik. Coba lagi setelah frame tampil.");return null;}
+    v.pause();
+    readNativeTime(v);setCaptureError("");
+    return second;
   };
-
-  // Iframe timer interval (auto-increments timestamp in sync with playback if in iframe mode)
-  useEffect(() => {
-    if (!embeddedVideo || !isIframeTimerRunning) return;
-    const interval = setInterval(() => {
-      setCurrentTime((prev) => {
-        const next = prev + 1;
-        setManualTimeInput(formatSeconds(next));
-        return next;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [embeddedVideo,isIframeTimerRunning]);
-
-  const seekTo = (seconds: number) => {
-    const target = Math.max(0, seconds);
+  const seekTo=useCallback((seconds:number)=>{
+    if(!validAnnotationSecond(seconds))return;
     const video=videoRef.current;
-    if(nativeVideo&&video){
-      // Do not paint the requested timestamp until the media has really sought.
-      if(!Number.isFinite(video.duration)||video.readyState===0)return;
-      const next=Math.min(target,video.duration);
-      if(Math.abs(video.currentTime-next)>0.001){setNativeSeeking(true);video.currentTime=next;}
-      else readNativeTime(video);
-      return;
-    }
-    setCurrentTime(target);
-    setManualTimeInput(formatSeconds(Math.floor(target)));
+    if(!nativeVideo||!video)return;
+    if(!Number.isFinite(video.duration)||video.readyState===0){pendingSeek.current=seconds;return;}
+    pendingSeek.current=null;
+    video.pause();
+    const next=Math.min(seconds,video.duration);
+    if(Math.abs(video.currentTime-next)>0.001){setNativeSeeking(true);video.currentTime=next;}
+    else readNativeTime(video);
+  },[nativeVideo,readNativeTime]);
+  const adjustTime=(delta:number)=>{
+    const v=videoRef.current;
+    if(nativeVideo&&v)seekTo(Math.max(0,v.currentTime+delta));
   };
-
-  const adjustTime = (delta: number) => {
-    seekTo(currentTime + delta);
-  };
-
-  // When external selects an annotation from sidebar, jump time & highlight pin
-  useEffect(() => {
-    if (activeAnnotationId) {
-      const target = annotations.find((a) => a.id === activeAnnotationId);
-      if (target && target.timestamp !== undefined) {
-        seekTo(target.timestamp);
-      }
-    }
-  }, [activeAnnotationId]);
+  // Only an explicit sidebar selection seeks, including a second click on the same card.
+  const selectedTimestamp=annotations.find(a=>a.id===activeAnnotationId)?.timestamp;
+  const selection=useRef({id:activeAnnotationId,version:selectionVersion});
+  useEffect(()=>{
+    const prev=selection.current;
+    selection.current={id:activeAnnotationId,version:selectionVersion};
+    if(prev.id===activeAnnotationId&&prev.version===selectionVersion)return;
+    if(validAnnotationSecond(selectedTimestamp))seekTo(selectedTimestamp);
+  },[activeAnnotationId,selectionVersion,selectedTimestamp,seekTo]);
 
   const getCoordinates = (e: React.PointerEvent) => {
     if (!containerRef.current) return { x: 50, y: 50 };
@@ -177,7 +173,7 @@ export function DriveAnnotator({
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (!editable || activeMode === "play") return;
+    if (!editable || activeMode === "play" || draftPin) return;
 
     // Never drop pin if clicking interactive elements
     const target = e.target as HTMLElement;
@@ -187,13 +183,15 @@ export function DriveAnnotator({
 
     const pos = getCoordinates(e);
 
-    // Pause timer when clicking to comment
-    setIsIframeTimerRunning(false);
-    if (videoRef.current && !videoRef.current.paused) {
-      videoRef.current.pause();
-    }
+    // Freeze real media time at pointer-down, not when the comment is sent.
+    const captured=isVideo&&nativeVideo?captureNow():null;
+    if(isVideo&&nativeVideo&&captured===null)return;
+    if(isVideo&&!nativeVideo&&!embeddedVideo){setCaptureError("Buka video terlebih dahulu sebelum menambahkan box.");return;}
+    setCaptureError("");
 
     if (activeMode === "rect") {
+      dragTimestamp.current=captured;
+      e.currentTarget.setPointerCapture(e.pointerId);
       setDragStart(pos);
       setDragRect(null);
     } else if (activeMode === "pin") {
@@ -201,10 +199,10 @@ export function DriveAnnotator({
       setDraftPin({
         x: pos.x,
         y: pos.y,
-        timestamp: isVideo ? Math.floor(currentTime) : undefined,
+        timestamp: captured??undefined,
       });
       setDraftText("");
-      setDraftTimeInput(formatSeconds(Math.floor(currentTime)));
+      setDraftTimeInput(captured===null?"":formatSeconds(captured));
     }
   };
 
@@ -227,11 +225,12 @@ export function DriveAnnotator({
           y: dragRect.y,
           width: dragRect.width,
           height: dragRect.height,
-          timestamp: isVideo ? Math.floor(currentTime) : undefined,
+          timestamp: dragTimestamp.current??undefined,
         });
         setDraftText("");
-        setDraftTimeInput(formatSeconds(Math.floor(currentTime)));
+        setDraftTimeInput(dragTimestamp.current===null?"":formatSeconds(dragTimestamp.current));
       }
+      dragTimestamp.current=null;
       setDragStart(null);
       setDragRect(null);
     }
@@ -241,11 +240,9 @@ export function DriveAnnotator({
   const submitDraftPin = () => {
     if (!draftPin || !draftText.trim()) return;
 
-    let finalTimestamp = draftPin.timestamp;
-    if (isVideo && draftTimeInput.trim()) {
-      const parsed = parseWaktu(draftTimeInput);
-      if (parsed !== null) finalTimestamp = parsed;
-    }
+    const finalTimestamp=isVideo?(nativeVideo?draftPin.timestamp:parseWaktu(draftTimeInput)):undefined;
+    if(isVideo&&!validAnnotationSecond(finalTimestamp)){setCaptureError("Isi detik video yang benar (mm:ss).");return;}
+    setCaptureError("");
 
     const newAnnotation: QcAnnotation = {
       id: crypto.randomUUID(),
@@ -256,9 +253,8 @@ export function DriveAnnotator({
       height: draftPin.height,
       text: draftText.trim().slice(0, 500),
       color: activeColor,
-      timestamp: finalTimestamp,
-      timestampFormatted:
-        finalTimestamp !== undefined ? formatSeconds(finalTimestamp) : undefined,
+      timestamp: finalTimestamp??undefined,
+      timestampFormatted: validAnnotationSecond(finalTimestamp)?formatSeconds(finalTimestamp):undefined,
       author: authorName,
       createdAt: new Date().toISOString(),
       resolved: false,
@@ -275,7 +271,9 @@ export function DriveAnnotator({
   // Submit from bottom input bar - FOOTAGE REVISION (NO PIN ON SCREEN)
   const submitBottomInput = () => {
     if (!bottomInput.trim()) return;
-    const ts = isVideo ? Math.floor(currentTime) : undefined;
+    const ts=isVideo?(nativeVideo?(bottomTimestamp??captureNow()):parseWaktu(bottomManualTime)):undefined;
+    if(isVideo&&!validAnnotationSecond(ts)){setCaptureError("Isi detik video yang benar (mm:ss).");return;}
+    setCaptureError("");
     const newAnnotation: QcAnnotation = {
       id: crypto.randomUUID(),
       tool: "comment",
@@ -283,8 +281,8 @@ export function DriveAnnotator({
       y: -1,
       text: bottomInput.trim().slice(0, 500),
       color: activeColor,
-      timestamp: ts,
-      timestampFormatted: ts !== undefined ? formatSeconds(ts) : undefined,
+      timestamp: ts??undefined,
+      timestampFormatted: validAnnotationSecond(ts)?formatSeconds(ts):undefined,
       author: authorName,
       createdAt: new Date().toISOString(),
       resolved: false,
@@ -292,7 +290,7 @@ export function DriveAnnotator({
 
     setHistory((prev) => [...prev, annotations]);
     onChange([...annotations, newAnnotation]);
-    setBottomInput("");
+    setBottomInput("");setBottomTimestamp(null);setBottomManualTime("");
   };
 
   const handleUndo = () => {
@@ -335,6 +333,7 @@ export function DriveAnnotator({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={()=>{dragTimestamp.current=null;setDragStart(null);setDragRect(null);}}
         className={clsx(
           "relative flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden bg-black",
           activeMode !== "play" && editable ? "cursor-crosshair" : "cursor-default"
@@ -358,7 +357,8 @@ export function DriveAnnotator({
             playsInline
             preload="metadata"
             controls={activeMode === "play"}
-            onLoadedMetadata={e=>{setNativeReady(true);readNativeTime(e.currentTarget);}}
+            onLoadedMetadata={e=>{setNativeReady(true);readNativeTime(e.currentTarget);if(pendingSeek.current!==null)seekTo(pendingSeek.current);}}
+            onLoadedData={e=>readNativeTime(e.currentTarget)}
             onTimeUpdate={e=>{if(!e.currentTarget.seeking)readNativeTime(e.currentTarget);}}
             onSeeking={()=>setNativeSeeking(true)}
             onSeeked={e=>{readNativeTime(e.currentTarget);setNativeSeeking(false);}}
@@ -366,7 +366,7 @@ export function DriveAnnotator({
             onPause={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEnded={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEmptied={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);}}
-            onError={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setIsIframeTimerRunning(false);setUseIframeMode(true);}}
+            onError={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;setDraftPin(null);setUseIframeMode(true);}}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (
@@ -440,9 +440,9 @@ export function DriveAnnotator({
                 >
                   {fullIndex}
                 </span>
-                {a.timestampFormatted && (
+                {annotationTimestamp(a) && (
                   <span className="absolute -top-3.5 left-3.5 px-1.5 py-0.5 rounded-full bg-black/80 text-[10px] font-bold text-white shadow border border-white/10">
-                    {a.timestampFormatted}
+                    {annotationTimestamp(a)}
                   </span>
                 )}
               </div>
@@ -467,8 +467,8 @@ export function DriveAnnotator({
                 </div>
                 {/* Active Tooltip Popover */}
                 <div className="absolute left-1/2 -translate-x-1/2 top-8 bg-black/95 backdrop-blur-md text-white text-xs font-medium px-3 py-1.5 rounded-xl shadow-2xl border border-white/20 whitespace-nowrap z-30">
-                  {a.timestampFormatted && (
-                    <span className="text-blue-400 font-bold mr-1.5">[{a.timestampFormatted}]</span>
+                  {annotationTimestamp(a) && (
+                    <span className="text-blue-400 font-bold mr-1.5">[{annotationTimestamp(a)}]</span>
                   )}
                   <span>{a.text}</span>
                 </div>
@@ -490,14 +490,14 @@ export function DriveAnnotator({
           )}
 
           {/* DRAFT PIN & INLINE POPOVER (REFERENSI GAMBAR 3) */}
-          {draftPin && editable && (
+          {draftPin && editable && (!nativeVideo||annotationVisible(draftPin,true,playbackSecond)) && (
             <div
               className="absolute pointer-events-auto z-40 qc-interactive"
               style={{ left: `${draftPin.x}%`, top: `${draftPin.y}%` }}
             >
               {/* Pin marker */}
               <div className="absolute -translate-x-1/2 -translate-y-1/2 size-7 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-2xl border-2 border-white">
-                {annotations.filter((a) => a.x >= 0).length + 1}
+                {annotations.length + 1}
               </div>
 
               {/* Inline Popover with editable timestamp */}
@@ -516,8 +516,10 @@ export function DriveAnnotator({
                     <input
                       type="text"
                       value={draftTimeInput}
+                      readOnly={nativeVideo}
+                      placeholder="mm:ss"
                       onChange={(e) => setDraftTimeInput(e.target.value)}
-                      title="Ubah detik video (mis. 0:10 atau 00:15)"
+                      title={nativeVideo?"Detik frame yang ditandai":"Masukkan detik yang terlihat pada pemutar (mm:ss)"}
                       className="w-11 bg-transparent text-blue-400 font-bold text-center focus:outline-none"
                     />
                   </div>
@@ -573,7 +575,8 @@ export function DriveAnnotator({
         </div>
       </div>
 
-      {embeddedVideo&&<div role="status" className="shrink-0 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">Pemutar embed tidak menyediakan posisi video yang akurat. Penanda di video disembunyikan agar tidak muncul di detik yang salah. Catatan tetap tersedia pada daftar revisi.{videoSrc&&<button type="button" className="ml-2 text-blue-400 hover:underline" onClick={()=>{setIsIframeTimerRunning(false);setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(false);}}>Coba pemutar Auto-Sync</button>}</div>}
+      {embeddedVideo&&<div role="status" className="shrink-0 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">Mode Drive: waktu video tidak dapat dibaca otomatis. Masukkan detik yang terlihat pada pemutar untuk setiap catatan. Box tersimpan hanya tampil di pemutar Auto-Sync.{videoSrc&&<button type="button" className="ml-2 text-blue-400 hover:underline" onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(false);}}>Coba pemutar Auto-Sync</button>}</div>}
+      {captureError&&<p role="alert" className="shrink-0 bg-[#12141a] px-3 py-1 text-xs text-rose-300">{captureError}</p>}
       {/* 2. LOWER SECTION: DEDICATED BOTTOM BAR (DI BAWAH VIDEO, TIDAK BERTUMPUK DI ATAS CONTROLS PLAYER) */}
       {editable && (
         <div className="shrink-0 w-full bg-[#12141a] border-t border-white/10 p-2.5 px-4 z-30 flex flex-col md:flex-row items-center justify-between gap-3 qc-interactive">
@@ -603,7 +606,7 @@ export function DriveAnnotator({
               type="button"
               onClick={() => {
                 setActiveMode("pin");
-                setIsIframeTimerRunning(false);
+                setBottomTimestamp(null);setBottomManualTime("");
               }}
               title="Mode Beri Komentar (Klik pada video untuk menaruh pin komentar)"
               className={clsx(
@@ -622,7 +625,7 @@ export function DriveAnnotator({
               type="button"
               onClick={() => {
                 setActiveMode("rect");
-                setIsIframeTimerRunning(false);
+                setBottomTimestamp(null);setBottomManualTime("");
               }}
               title="Mode Kotak Area"
               className={clsx(
@@ -693,7 +696,7 @@ export function DriveAnnotator({
                 <div className="h-4 w-px bg-white/15 mx-1" />
                 <button
                   type="button"
-                  onClick={()=>{setIsIframeTimerRunning(false);setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(!useIframeMode);}}
+                  onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(!useIframeMode);}}
                   title={useIframeMode ? "Beralih ke Pemutar Auto-Sync" : "Beralih ke Pemutar Google Drive"}
                   className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-blue-400 hover:text-white hover:bg-white/10 flex items-center gap-1 cursor-pointer transition-colors"
                 >
@@ -708,23 +711,7 @@ export function DriveAnnotator({
             {/* Timestamp Sync Pill */}
             {isVideo && (
               <div className="flex items-center gap-1 bg-blue-600/20 border border-blue-500/40 rounded-full px-2 py-0.5 text-blue-400 text-xs shrink-0 select-none">
-                {/* Sync Timer Toggle for Iframe: click to auto-tick along with video */}
-                {embeddedVideo && (
-                  <button
-                    type="button"
-                    onClick={() => setIsIframeTimerRunning(!isIframeTimerRunning)}
-                    title={isIframeTimerRunning ? "Stop penghitung manual" : "Mulai penghitung manual (bukan waktu pemutar embed)"}
-                    className={clsx(
-                      "size-5 rounded-full flex items-center justify-center cursor-pointer transition-colors mr-0.5",
-                      isIframeTimerRunning
-                        ? "bg-amber-500 text-black shadow animate-pulse"
-                        : "bg-blue-600 text-white hover:bg-blue-500"
-                    )}
-                  >
-                    {isIframeTimerRunning ? <Pause className="size-2.5 fill-current" /> : <Play className="size-2.5 fill-current ml-0.2" />}
-                  </button>
-                )}
-
+                {!nativeVideo?<><Clock className="size-3"/><input aria-label="Detik video manual" placeholder="mm:ss" value={bottomManualTime} onChange={e=>setBottomManualTime(e.target.value)} className="w-12 bg-transparent text-white text-center outline-none"/></>:<>
                 <button
                   type="button"
                   onClick={() => adjustTime(-5)}
@@ -753,7 +740,7 @@ export function DriveAnnotator({
                       className="w-12 bg-black/60 text-white text-center rounded border border-blue-400 text-xs px-0.5 focus:outline-none"
                     />
                   ) : (
-                    <span>{currentFormattedTime}</span>
+                    <span>{bottomTimestamp!==null&&bottomInput.trim()?formatSeconds(bottomTimestamp):currentFormattedTime}</span>
                   )}
                 </div>
                 <button
@@ -774,6 +761,7 @@ export function DriveAnnotator({
                     <RotateCcw className="size-2.5" />
                   </button>
                 )}
+                </>}
               </div>
             )}
 
@@ -781,7 +769,8 @@ export function DriveAnnotator({
             <input
               type="text"
               value={bottomInput}
-              onChange={(e) => setBottomInput(e.target.value)}
+              onFocus={()=>{if(isVideo&&nativeVideo&&!bottomInput.trim())setBottomTimestamp(captureNow());}}
+              onChange={(e) => {if(isVideo&&nativeVideo&&!bottomInput.trim()&&e.target.value.trim())setBottomTimestamp(captureNow());setBottomInput(e.target.value);if(!e.target.value.trim())setBottomTimestamp(null);}}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -790,7 +779,7 @@ export function DriveAnnotator({
               }}
               placeholder={
                 isVideo
-                  ? `Tulis revisi footage di detik ${currentFormattedTime}...`
+                  ? nativeVideo?`Tulis revisi footage di detik ${bottomTimestamp!==null?formatSeconds(bottomTimestamp):currentFormattedTime}...`:"Isi detik dan catatan footage..."
                   : "Ketik catatan revisi umum..."
               }
               className="flex-1 bg-transparent border-0 text-white placeholder-gray-400 text-xs sm:text-sm focus:outline-none px-2"

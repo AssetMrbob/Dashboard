@@ -1,4 +1,4 @@
-import type { QcAnnotation } from "@/lib/qc";
+import { formatSeconds, type QcAnnotation } from "@/lib/qc";
 
 type Positioned = Pick<QcAnnotation,"x"|"y"|"timestamp">;
 
@@ -12,4 +12,13 @@ export function annotationVisible(a:Positioned,isVideo:boolean,seconds:number|nu
   return seconds!==null&&Number.isFinite(seconds)&&seconds>=0
     &&typeof a.timestamp==="number"&&Number.isFinite(a.timestamp)&&a.timestamp>=0
     &&Math.floor(seconds)===Math.floor(a.timestamp);
+}
+
+/** Actual media clock only. State, manual counters and pending seeks are not authoritative. */
+export function validAnnotationSecond(value:unknown):value is number{return typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=86400;}
+export function capturePlaybackSecond(media:{currentTime:number;readyState:number;seeking:boolean}|null):number|null{
+ return media&&!media.seeking&&media.readyState>=2&&validAnnotationSecond(media.currentTime)?Math.floor(media.currentTime):null;
+}
+export function annotationTimestamp(a:Pick<QcAnnotation,"timestamp"|"timestampFormatted">):string|null{
+ return validAnnotationSecond(a.timestamp)?formatSeconds(a.timestamp):null;
 }
