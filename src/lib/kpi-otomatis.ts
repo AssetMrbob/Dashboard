@@ -31,7 +31,7 @@ export type ContentItemMetric = {
   shares: number;
   saves: number;
   watch_time_seconds: number;
-  retention_rate_3s: number;
+  retention_rate_3s: number | null;
   engagement_rate: number;
   is_viral: boolean;
   /** Dikecualikan dari KPI oleh Leader Sosmed / SPV (mis. video iklan). */
@@ -65,6 +65,7 @@ const bulat = (n: number) => Math.round(n * 10) / 10;
 
 export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   const nama = ind.name.toLowerCase();
+  const unified = d.start >= "2026-12-08";
   const likesTikTok = /penambahan likes tiktok/.test(nama);
   if (ind.source !== "otomatis" && ind.source !== "semi_otomatis" && !likesTikTok) return null;
   // Indikator per konten memakai rentang konten yang digeser 7 hari (lib/periode-konten).
@@ -145,8 +146,9 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   }
 
   // 6. Konten viral: IG >= 30K, TikTok >= 100K (Cindy, Mario, Zakki, Sulton, Bayu, Dewi)
-  if (/konten viral|winning content/.test(nama)) {
-    const cms = kontenDinilai();
+  if (/konten viral|winning content/.test(nama) || unified && /konten grafis viral/.test(nama)) {
+    const cms = kontenDinilai().filter(c=>!unified||!/grafis/.test(nama)||c.format==="grafis"||c.format==="carousel");
+    if(unified&&!cms.length)return null;
     const viral = cms.filter((c) => c.is_viral);
     return { nilai: viral.length, info: `${viral.length} dari ${cms.length} konten viral${ket}` };
   }
@@ -154,25 +156,38 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   // 7. Konten dengan ER ≥4% / Posting IG dengan ER ≥4% (Cindy, Mario, Dewi, Zakki)
   if (/er ≥4%|er >=4%|er ≥ 4%|er >= 4%/.test(nama)) {
     let cms = kontenDinilai();
-    if (/posting ig|instagram/.test(nama)) {
+    if (/posting ig|instagram/.test(nama) || unified && /\big\b/.test(nama)) {
       cms = cms.filter((c) => c.platform === "instagram");
     }
+    if(unified&&!cms.length)return null;
     const passed = cms.filter((c) => c.engagement_rate >= 4);
-    return { nilai: passed.length, info: `${passed.length} dari ${cms.length} konten memiliki ER ≥ 4%${ket}` };
+    return { nilai: unified&&ind.unit==="%"?bulat(passed.length/cms.length*100):passed.length, info: `${passed.length} dari ${cms.length} konten memiliki ER ≥ 4%${ket}` };
+  }
+
+  if(unified&&/engagement rate rata-rata/.test(nama)){
+    const cms=kontenDinilai().filter(c=>c.platform==="instagram");
+    if(!cms.length)return null;
+    const reach=cms.reduce((s,c)=>s+c.reach,0),views=cms.reduce((s,c)=>s+c.views,0);
+    const basis=reach>0?reach:views;
+    if(!basis)return null;
+    return {nilai:bulat(cms.reduce((s,c)=>s+c.likes+c.comments+c.shares+c.saves,0)/basis*100),info:`ER agregat Instagram dari ${cms.length} konten terukur${ket}`};
   }
 
   // 8. Visual impact (save + share ≥30) (Zakki)
   if (/visual impact|save \+ share/.test(nama)) {
     const cms = kontenDinilai();
+    if(unified&&!cms.length)return null;
     const passed = cms.filter((c) => (c.saves + c.shares) >= 30);
     return { nilai: passed.length, info: `${passed.length} konten dengan save + share ≥ 30${ket}` };
   }
 
   // 9. Hook retention 3 detik ≥30% (Cindy)
   if (/hook retention/.test(nama)) {
-    const cms = kontenDinilai();
-    const passed = cms.filter((c) => c.retention_rate_3s >= 30);
-    return { nilai: passed.length, info: `${passed.length} video dengan hook 3s ≥ 30%${ket}` };
+    const cms = kontenDinilai().filter(c=>!unified||c.format==="reels_video");
+    const measured=cms.filter(c=>c.retention_rate_3s!==null&&Number.isFinite(c.retention_rate_3s));
+    if(unified&&!measured.length)return null;
+    const passed = measured.filter((c) => c.retention_rate_3s! >= 30);
+    return { nilai: passed.length, info: `${passed.length} video dengan hook 3s ≥ 30%${unified?` · ${measured.length}/${cms.length} video terukur`:""}${ket}` };
   }
 
   // 10. Likes TikTok (Mario): jumlah likes pada video yang masuk rentang KPI.

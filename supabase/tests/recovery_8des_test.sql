@@ -64,8 +64,11 @@ select test.check('recovery: anon tetap tidak bisa membaca tabel request langsun
 reset role;
 
 -- ---------- W8: booking publik hapus + pulihkan ----------
+-- Reserve day +4, separate from baseline booking (+2) and concurrent booking (+5).
+-- Both attempts use the same WIB slot; the intentional restore collision remains tested.
+-- Use built-in date arithmetic because anon intentionally cannot execute public.today_wib().
 set role anon;
-select public.create_public_take_booking('0808', 'QA Tamu', 'Studio', 'Take QA', now() + interval '2 day', now() + interval '2 day 1 hour', array['sony']) as bk \gset
+select public.create_public_take_booking('0808', 'QA Tamu', 'Studio', 'Take QA', (((now() at time zone 'Asia/Jakarta')::date+4)::text||'T09:00:00+07:00')::timestamptz, (((now() at time zone 'Asia/Jakarta')::date+4)::text||'T10:00:00+07:00')::timestamptz, array['sony']) as bk \gset
 select test.check('recovery: kode salah tidak bisa menghapus', test.fails(format('select public.delete_public_take_booking(''1111'', %L, ''QA'')', :'bk')));
 select test.check('recovery: nama penghapus wajib', test.fails(format('select public.delete_public_take_booking(''0808'', %L, '' '')', :'bk')));
 select public.delete_public_take_booking('0808', :'bk', 'QA Penghapus');
@@ -97,7 +100,7 @@ select test.check('recovery: tidak bisa dipulihkan dua kali', test.fails(format(
 -- Bentrok: setelah dihapus, slot dipakai booking lain, lalu pemulihan ditolak.
 set role anon;
 select public.delete_public_take_booking('0808', :'bk', 'QA Penghapus');
-select public.create_public_take_booking('0808', 'QA Tamu 2', 'Studio', 'Take QA 2', now() + interval '2 day', now() + interval '2 day 1 hour', array['sony']) as bk2 \gset
+select public.create_public_take_booking('0808', 'QA Tamu 2', 'Studio', 'Take QA 2', (((now() at time zone 'Asia/Jakarta')::date+4)::text||'T09:00:00+07:00')::timestamptz, (((now() at time zone 'Asia/Jakarta')::date+4)::text||'T10:00:00+07:00')::timestamptz, array['sony']) as bk2 \gset
 reset role;
 select test.login('Bayu');
 set role authenticated;

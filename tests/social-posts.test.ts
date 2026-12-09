@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateER } from "@/lib/content";
-import { isVirtualItem, mergeSocialPosts, type SocialPost } from "@/lib/social-posts";
+import { isVirtualItem, mergeSocialPosts, publicationKey, resolveLinkedPosts, type SocialPost } from "@/lib/social-posts";
 
 const post = (over: Partial<SocialPost> = {}): SocialPost => ({
   id: "p1",
@@ -96,3 +96,5 @@ describe("formatDate menerima tanggal+jam (publish_at)", () => {
     expect(formatDate("2026-11-23")).toBe("23 Nov");
   });
 });
+
+describe("canonical KPI linkage",()=>{const item={id:"c",platform:"instagram" as const,format:"reels_video" as const,pic_id:null,publish_at:"2026-12-05",post_url:"https://instagram.com/p/ABC/?x=1"};it("verifies actual identity and rejects missing/stale/duplicate links",()=>{expect(publicationKey(item.post_url)).toBe("ig:ABC");expect(resolveLinkedPosts([item],[post({content_item_id:"c"})]).size).toBe(1);expect(resolveLinkedPosts([item],[post()]).size).toBe(0);expect(resolveLinkedPosts([{...item,post_url:"https://instagram.com/p/XYZ"}],[post({content_item_id:"c"})]).size).toBe(0);expect(resolveLinkedPosts([item,{...item,id:"d"}],[post({content_item_id:"c"})]).size).toBe(0);});});

@@ -7,9 +7,10 @@ import type { ContentMetrics, FollowerMetric, Period, KpiIndicator } from "@/lib
 import { effectiveFollowerTarget, isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import type { ContentItem } from "@/lib/content";
-import { erPostingan, mergeSocialPosts, type SocialPost } from "@/lib/social-posts";
+import { erPostingan, mergeSocialPosts, mergeCanonicalSocialPosts, type SocialPost } from "@/lib/social-posts";
 import { muatDataAkun } from "@/lib/performa-data";
 import { todayWib } from "@/lib/date";
+import { wajibLinkKalender } from "@/lib/kpi-kalender";
 import type { Jaringan } from "@/lib/performa";
 import { PerformaPreview } from "./preview";
 import { redirect } from "next/navigation";
@@ -151,11 +152,9 @@ export default async function SocialPreviewPage({
     apiIds.add(itemId);
   }
 
-  const { items, metrics, postInfo } = mergeSocialPosts(
-    itemsRes.data ?? [],
-    apiMetrics,
-    posts
-  );
+  const { items, metrics, postInfo } = currentPeriod && wajibLinkKalender(currentPeriod.start_date)
+    ? mergeCanonicalSocialPosts(itemsRes.data ?? [], posts)
+    : mergeSocialPosts(itemsRes.data ?? [], apiMetrics, posts);
 
   const inboxData = (inboxRes.data ?? []) as InboxItem[];
 

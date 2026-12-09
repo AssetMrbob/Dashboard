@@ -133,7 +133,7 @@ export function susunHarian({
   const fMap = new Map(followers.filter((f) => f.platform === platform).map((f) => [f.recorded_date, f]));
   const kMap = new Map<string, Konten[]>();
   for (const k of konten) {
-    if (k.dikecualikan) continue;
+    if (k.dikecualikan || k.kpiEligible===false) continue;
     const t = tanggalWib(k.publishAt);
     kMap.set(t, [...(kMap.get(t) ?? []), k]);
   }
@@ -246,7 +246,7 @@ export interface PerFormat {
 export function perFormat(konten: Konten[]): PerFormat[] {
   const map = new Map<string, Konten[]>();
   for (const k of konten) {
-    if (k.dikecualikan || !k.adaMetrik) continue;
+    if (k.dikecualikan || !k.adaMetrik || k.kpiEligible===false) continue;
     map.set(k.format, [...(map.get(k.format) ?? []), k]);
   }
   return [...map.entries()]
@@ -302,7 +302,7 @@ export function buatInsight({
   today: string;
 }): Insight[] {
   const out: Insight[] = [];
-  const dipakai = konten.filter((k) => !k.dikecualikan && k.adaMetrik);
+  const dipakai = konten.filter((k) => !k.dikecualikan && k.adaMetrik && k.kpiEligible!==false);
 
   // 1. Laju follower dibanding target.
   if (platform === "instagram" && followerBersihKpi !== null) {
@@ -409,7 +409,7 @@ export const SLOT_JAM = [
   { label: "18–24", dari: 18, sampai: 24 },
 ];
 
-const dihitung = (konten: Konten[]) => konten.filter((k) => !k.dikecualikan && k.adaMetrik);
+const dihitung = (konten: Konten[]) => konten.filter((k) => !k.dikecualikan && k.adaMetrik && k.kpiEligible!==false);
 
 /** Dasar pembanding: reach bila semua konten punya reach, selain itu views (tidak dicampur). */
 export function dasarKonten(konten: Konten[]): "reach" | "views" {

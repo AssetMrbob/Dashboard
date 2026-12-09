@@ -189,3 +189,5 @@ describe("rentang konten digeser 7 hari (keputusan Owner 25 Nov 2026)", () => {
     expect(r?.nilai).toBe(40);
   });
 });
+
+describe("KPI current period canonical metrics",()=>{const data={...base,start:"2026-12-08",end:"2027-01-04"};const measured={platform:"instagram",format:"reels_video",pic_id:null,publish_at:"2026-12-02T00:00:00Z",views:100,reach:100,likes:5,comments:0,shares:0,saves:0,watch_time_seconds:0,retention_rate_3s:null,engagement_rate:5,is_viral:false};it("uses percentage not count and leaves missing retention unavailable",()=>{const d={...data,contentMetrics:[measured,{...measured,engagement_rate:1}]};expect(usulanOtomatis({...ind("Konten dengan ER ≥4%"),unit:"%"},d)?.nilai).toBe(50);expect(usulanOtomatis(ind("Hook retention 3 detik ≥30%"),d)).toBeNull();expect(usulanOtomatis(ind("Hook retention 3 detik ≥30%"),{...data,contentMetrics:[{...measured,retention_rate_3s:0}]} )?.nilai).toBe(0);});});
