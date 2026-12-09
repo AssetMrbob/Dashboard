@@ -124,13 +124,23 @@ export async function reviewQc(input: unknown): Promise<Result> {
   if (error) return { ok: false, message: pesanError(error, "qc.review") };
   const linked=await supabase.from("qc_rounds").select("file_url").eq("item_id",v.item).order("submitted_at",{ascending:false}).limit(1).maybeSingle();
   const naskah=naskahFromUrl(linked.data?.file_url);
-  // Video R2 hanya perlu selama QC. Dihapus saat ACC final (lapis SPV); ACC Leader belum final
-  // karena link yang sama diteruskan ke SPV. Sisanya dibersihkan aturan lifecycle bucket.
+  // Video R2 hanya perlu selama QC. ACC dianggap final (video dihapus) bila:
+  //  - ACC lapis SPV, atau
+  //  - ACC lapis 1 oleh SPV (super admin) / pada karya yang leader tujuannya SPV: tidak ada yang perlu diteruskan.
+  // ACC lapis 1 oleh leader biasa belum final karena masih bisa diteruskan ke SPV dengan video yang sama;
+  // bila tidak diteruskan, aturan lifecycle bucket yang membersihkannya.
   if (v.decision === "acc") {
     try {
       const key = videoKeyFromUrl(linked.data?.file_url);
-      const it = key ? await supabase.from("qc_items").select("layer,status").eq("id", v.item).maybeSingle() : null;
-      if (key && it?.data?.layer === 2 && it.data.status === "acc") await deleteVideo(key);
+      const it = key ? await supabase.from("qc_items").select("layer,status,target_leader_id").eq("id", v.item).maybeSingle() : null;
+      let final = it?.data?.layer === 2;
+      if (key && it?.data && !final && it.data.layer === 1) {
+        const { data: { user } } = await supabase.auth.getUser();
+        const ids = [user?.id, it.data.target_leader_id].filter((x): x is string => Boolean(x));
+        const roles = ids.length ? await supabase.from("profiles").select("id,role").in("id", ids) : null;
+        final = Boolean(roles?.data?.some((r) => r.role === "super_admin"));
+      }
+      if (key && it?.data?.status === "acc" && final) await deleteVideo(key);
     } catch { /* gagal hapus tidak boleh menggagalkan ACC */ }
   }
   if(naskah)revalidatePath(naskahPath(naskah.kind,naskah.id));
@@ -153,6 +163,31 @@ export async function forwardQc(input: unknown): Promise<Result> {
   return { ok: true, message: "Diteruskan ke SPV. Notifikasi sudah dikirim." };
 }
 
+
+/**
+ * Leader memilih TIDAK meneruskan karya yang sudah ACC ke SPV: ACC dianggap final dan video
+ * sementara di R2 dihapus. Hak akses sama dengan meneruskan ke SPV (leader tujuan, SPV, atau pengelola tim).
+ */
+export async function finishQc(input: unknown): Promise<Result> {
+  const { supabase } = await getMe();
+  const parsed = forwardSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: pesanValidasi(parsed.error) };
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "Sesi login tidak tersedia." };
+  const { data: it } = await supabase.from("qc_items")
+    .select("id,layer,status,forwarded_at,target_leader_id,team_id,creator_id").eq("id", parsed.data.item).maybeSingle();
+  if (!it) return { ok: false, message: "Karya tidak ditemukan." };
+  if (it.layer !== 1 || it.status !== "acc" || it.forwarded_at) return { ok: false, message: "Hanya karya yang sudah ACC leader dan belum diteruskan yang bisa diselesaikan." };
+  const admin = (await supabase.rpc("is_super_admin")).data === true;
+  const manager = it.team_id ? (await supabase.rpc("can_manage_team", { team: it.team_id })).data === true : false;
+  if (!(it.target_leader_id === user.id || admin || manager)) return { ok: false, message: "Hanya leader tujuan yang bisa menyelesaikan karya ini." };
+  if (it.creator_id === user.id && !admin) return { ok: false, message: "Tidak bisa menyelesaikan karya sendiri." };
+  const { data: rd } = await supabase.from("qc_rounds").select("file_url").eq("item_id", it.id).eq("layer", 1).order("round_no", { ascending: false }).limit(1).maybeSingle();
+  const key = videoKeyFromUrl(rd?.file_url);
+  if (key && !(await deleteVideo(key))) return { ok: false, message: "Video belum bisa dihapus dari penyimpanan sementara. Coba lagi." };
+  revalidatePath("/preview-dashboard/qc-v3");
+  return { ok: true, message: "Selesai. Video sementara sudah dihapus." };
+}
 
 /** Direct review is atomic in the database and only accepts the exact saved script version. */
 export async function directReviewScript(input:unknown):Promise<Result>{

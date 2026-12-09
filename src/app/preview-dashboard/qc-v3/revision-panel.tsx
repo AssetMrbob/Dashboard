@@ -9,7 +9,7 @@ import { mutateQcPreview } from "./actions";
 import { directReviewScript } from "./qc-actions";
 import type { ScriptReviewContextValue } from "@/components/spv3/script-review-context";
 import { QcVideoUpload, type UploadedVideo } from "@/components/qc/video-upload";
-import { effectiveWorkUrl } from "@/lib/qc-video-key";
+import { effectiveWorkUrl, videoKeyFromUrl } from "@/lib/qc-video-key";
 import clsx from "clsx";
 import {
   AlertTriangle,
@@ -76,12 +76,14 @@ export function QcRevisionPanelPreview({
 }) {
   const [pending, start] = useTransition();
   const busy=useRef(false);
-  const invoke=(action:"review"|"resubmit"|"forward",input:unknown)=>operational?mutateQcPreview({action,input,version:item.updated_at,round:action==="review"?shownRound?.id:undefined}):previewOnly(input);
+  const invoke=(action:"review"|"resubmit"|"forward"|"finish",input:unknown)=>operational?mutateQcPreview({action,input,version:item.updated_at,round:action==="review"?shownRound?.id:undefined}):previewOnly(input);
   const [error, setError] = useState("");
   const [jenis, setJenis] = useState<"minor" | "major" | "">("");
   const [kategori, setKategori] = useState<string[]>([]);
   const [keterangan, setKeterangan] = useState("");
   // Naskah: link tetap halaman naskah yang sama, jadi tidak perlu ditempel ulang.
+  const [finished, setFinished] = useState(false);
+  const hasTempVideo = !!videoKeyFromUrl(rondeLapis_lastUrl(item));
   const naskahUrl = [...item.rounds].reverse().map((r) => r.file_url).find((u) => !!naskahFromUrl(u)) ?? "";
   const [url, setUrl] = useState(naskahUrl);
   const [video, setVideo] = useState<UploadedVideo | null>(null);
@@ -373,10 +375,13 @@ export function QcRevisionPanelPreview({
             </p>
             {naskahUrl ? <p className="text-[11px] text-[var(--s3-muted)]">Perbaiki langsung di halaman naskah, lalu kirim ulang.</p> : <>
             <p className="text-[11px] text-[var(--s3-muted)]">
-              Setelah tim selesai memperbaiki sesuai catatan di atas, tempelkan link Google Drive / video baru di bawah ini.
+              Setelah tim selesai memperbaiki sesuai catatan di atas, {item.type === "video" ? "unggah video hasil revisi di bawah ini." : "tempelkan link file baru di bawah ini."}
             </p>
+            {item.type === "video" ? (
+              <QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} />
+            ) : (
             <div>
-              <label className="block mb-1.5 text-[12px] font-medium" htmlFor="qc-url">Link File Baru{item.type === "video" ? " (opsional jika video diunggah)" : " *"}</label>
+              <label className="block mb-1.5 text-[12px] font-medium" htmlFor="qc-url">Link File Baru *</label>
               <Input
                 id="qc-url"
                 type="url"
@@ -388,8 +393,8 @@ export function QcRevisionPanelPreview({
                   setError("");
                 }}
               />
-              {item.type === "video" && <div className="mt-3"><QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} /></div>}
             </div>
+            )}
             </>}
             <div>
               <label className="block mb-1.5 text-[12px] font-medium" htmlFor="qc-note">Catatan Tambahan (Opsional)</label>
@@ -407,7 +412,7 @@ export function QcRevisionPanelPreview({
             <button
               type="button"
               disabled={pending || videoBusy}
-              onClick={() => { if (videoBusy) return setError("Tunggu sampai unggahan video selesai."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? effectiveWorkUrl(url, video?.key, window.location.origin) : url, note })); }}
+              onClick={() => { if (videoBusy) return setError("Tunggu sampai unggahan video selesai."); if (item.type === "video" && !video) return setError("Unggah videonya dulu."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? effectiveWorkUrl("", video?.key, window.location.origin) : url, note })); }}
               className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] w-full justify-center h-9"
             >
               <Send className="size-4" />
@@ -417,7 +422,7 @@ export function QcRevisionPanelPreview({
         )}
 
         {/* FORWARD TO SPV */}
-        {canForward && item.status === "acc" && item.layer === 1 && !item.forwarded_at && (
+        {canForward && item.status === "acc" && item.layer === 1 && !item.forwarded_at && !finished && (
           <div className="space-y-2 rounded-2xl border border-[var(--s3-border)] p-3 bg-[var(--s3-nested)]">
             <p className="font-bold text-[var(--s3-text)]">Teruskan ke SPV?</p>
             <p className="text-[var(--s3-muted)] leading-relaxed text-[11px]">
@@ -432,6 +437,14 @@ export function QcRevisionPanelPreview({
             >
               <ArrowUpRight className="size-4" />
               Kirim ke SPV
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => jalankan(async () => { const r = await invoke("finish", { item: item.id }); if (r.ok) setFinished(true); return r; })}
+              className="s3-focus flex items-center gap-2 rounded-xl border border-[var(--s3-border)] w-full justify-center h-9 hover:bg-[var(--s3-soft)]"
+            >
+              {hasTempVideo ? "Tidak, selesai (hapus video sementara)" : "Tidak, selesai"}
             </button>
           </div>
         )}
@@ -498,4 +511,8 @@ export function QcRevisionPanelPreview({
       </div>
     </aside>
   );
+}
+
+function rondeLapis_lastUrl(item: QcItem): string | null {
+  return [...item.rounds].reverse().find((r) => r.layer === 1)?.file_url ?? null;
 }
