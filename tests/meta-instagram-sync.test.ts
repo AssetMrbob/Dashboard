@@ -157,3 +157,12 @@ describe("compare", () => {
     expect(s).toMatchObject({ totalMeta: 3, cocokDenganMetricool: 2, hanyaDiMeta: 1 });
   });
 });
+
+import { followBreakdown } from "@/lib/meta/instagram-sync";
+describe("followBreakdown", () => {
+  it("membaca total dan rincian follow_type apa adanya", () => {
+    const res = { data: [{ name: "follows_and_unfollows", total_value: { value: 9, breakdowns: [{ dimension_keys: ["follow_type"], results: [{ dimension_values: ["follower"], value: 3 }, { dimension_values: ["NON_FOLLOWER"], value: 6 }] }] } }] };
+    expect(followBreakdown(res)).toEqual({ total: 9, FOLLOWER: 3, NON_FOLLOWER: 6 });
+    expect(followBreakdown({})).toEqual({});
+  });
+});

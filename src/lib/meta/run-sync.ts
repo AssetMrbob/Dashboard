@@ -18,7 +18,7 @@ export async function runMetaSync(dry: boolean): Promise<SyncOutcome> {
     const { summary, warnings } = result;
     if (dry) {
       return { ok: true, dry, summary, warnings,
-        contoh: { posts: payload.posts.slice(0, 3).map((p) => ({ ...p, caption: (p.caption ?? "").slice(0, 60) })), accounts: payload.accounts.slice(0, 3) } };
+        contoh: { posts: payload.posts.slice(0, 3).map((p) => ({ ...p, caption: (p.caption ?? "").slice(0, 60) })), accounts: payload.accounts.slice(0, 7) } };
     }
     const secret = process.env.META_INGEST_SECRET, cron = process.env.CRON_SECRET;
     if (!secret || secret.length < 32 || secret === cron) return { ok: false, dry, error: "META_INGEST_SECRET belum dipasang dengan benar (min. 32 karakter, beda dari CRON_SECRET).", summary, warnings };

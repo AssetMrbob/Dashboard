@@ -81,6 +81,7 @@ import {
 import { Angka, Kartu, Pil } from "./ui";
 import { ContentDetail } from "./content-detail";
 import { MetricsManager } from "./metrics-manager";
+import { AmbilDataButton } from "./ambil-data-button";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { InsightList as SharedInsightList, type InsightEntry } from "@/components/spv3/insight-list";
@@ -730,6 +731,7 @@ export function PerformaPreview({
           <SelectTrigger aria-label="Pilih periode" className="w-full sm:w-[200px]"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
           <SelectContent>{periods.map(p=><SelectItem key={p.id} value={p.id}>{formatDate(p.start_date)} – {formatDate(p.end_date, {day:"numeric",month:"short"})}</SelectItem>)}</SelectContent>
         </Select>
+        {ig && (me.role === "super_admin" || (me.role === "leader" && team?.slug === "sosmed")) && <AmbilDataButton />}
         {canEditMetrics && <Button variant="secondary" size="sm" onClick={() => setManageOpen(true)}>Kelola metrik</Button>}
         {kpiMsg && <span role="status" className="text-xs text-[var(--s3-muted)]">{kpiMsg}</span>}
         {canEditMetrics && <MetricsManager open={manageOpen} onOpenChange={setManageOpen} items={platformItems} metricsMap={metricsMap} onSaved={() => startTransition(() => router.refresh())} />}
