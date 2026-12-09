@@ -117,7 +117,7 @@ export function DriveAnnotator({
   const retryRemote=()=>{diagnostics.current?.abort();resetMedia();if(localObject.current){URL.revokeObjectURL(localObject.current);localObject.current=null;}setLocalUrl(null);setStreamIssue("");setRetry(v=>v+1);setUseIframeMode(false);};
   const openLocal=(file:File|undefined)=>{
     if(!file)return;
-    if(!file.type.startsWith("video/")&&!/\\.(mp4|mov|webm|m4v|ogg)$/i.test(file.name)){setStreamIssue("Pilih file video yang sama dengan putaran QC ini.");return;}
+    if(!file.type.startsWith("video/")&&!/\.(mp4|mov|webm|m4v|ogg)$/i.test(file.name)){setStreamIssue("Pilih file video yang sama dengan putaran QC ini.");return;}
     diagnostics.current?.abort();resetMedia();if(localObject.current)URL.revokeObjectURL(localObject.current);
     const url=URL.createObjectURL(file);localObject.current=url;setLocalUrl(url);setStreamIssue("");setUseIframeMode(false);
   };

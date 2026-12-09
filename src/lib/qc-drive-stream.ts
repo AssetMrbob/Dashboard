@@ -33,7 +33,13 @@ export function driveConfirmation(html:string,original:URL):URL|null{
  return url;
 }
 export function streamHeaders(status:number,upstream:Headers):Headers|null{
- const type=upstream.get("content-type")?.split(";")[0].trim().toLowerCase()??"";
+ let type=upstream.get("content-type")?.split(";")[0].trim().toLowerCase()??"";
+ if(type==="application/octet-stream"){
+  // Drive may send a generic binary MIME; infer video MIME only from a known filename suffix.
+  const disposition=upstream.get("content-disposition")??"";
+  const ext=disposition.match(/\.(mp4|m4v|mov|webm|ogg)(?=["';\s]|$)/i)?.[1]?.toLowerCase();
+  if(ext)type=({mp4:"video/mp4",m4v:"video/mp4",mov:"video/quicktime",webm:"video/webm",ogg:"video/ogg"} as Record<string,string>)[ext]??type;
+ }
  if(!type.startsWith("video/")&&type!=="application/octet-stream"&&type!=="application/mp4")return null;
  const range=upstream.get("content-range");
  if(status===206&&(!range||!/^bytes \d+-\d+\/(?:\d+|\*)$/.test(range)))return null;
