@@ -1,16 +1,17 @@
 "use client";
 import "@blocknote/mantine/style.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
-import { Download, MessageSquare } from "lucide-react";
-import { BlockNoteSchema, combineByGroup, defaultInlineContentSpecs, filterSuggestionItems, type PartialBlock } from "@blocknote/core";
+import { Download, MessageSquare, ListChecks } from "lucide-react";
+import { BlockNoteSchema, combineByGroup, defaultBlockSpecs, defaultInlineContentSpecs, filterSuggestionItems, insertOrUpdateBlockForSlashMenu, type PartialBlock } from "@blocknote/core";
 import { getMultiColumnSlashMenuItems, locales as multiColumnLocales, multiColumnDropCursor, withMultiColumn } from "@blocknote/xl-multi-column";
-import { createReactInlineContentSpec, useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems, FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems, type FormattingToolbarProps } from "@blocknote/react";
+import { createReactBlockSpec, createReactInlineContentSpec, useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems, FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems, type FormattingToolbarProps } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { id } from "@/lib/blocknote-id";
 import { uploadKonten } from "@/lib/upload";
 import { resolveStorageUrl } from "@/lib/storage-url";
 import { pesanError } from "@/lib/errors";
+import { EditorTaskList, ProjectTaskContext } from "@/components/spv3/editor-task-list";
 
 const URL_RE = /(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
 type Inline = { type?: string; text?: string; styles?: Record<string, unknown>; href?: string; content?: unknown };
@@ -66,13 +67,16 @@ const inlineImageSpec = createReactInlineContentSpec(
   { render: ({ inlineContent }) => <InlineImage url={inlineContent.props.url} name={inlineContent.props.name} /> },
 );
 /** Skema: blok bawaan + kolom (geser blok ke kiri/kanan blok lain → 2/3 kolom hanya di baris itu) + gambar inline. */
-const schema = withMultiColumn(BlockNoteSchema.create({ inlineContentSpecs: { ...defaultInlineContentSpecs, inlineImage: inlineImageSpec } }));
+const taskListSpec=createReactBlockSpec({type:"taskList",propSchema:{scope:{default:"inline"},tasks:{default:"[]"}},content:"none"} as const,{
+ render:({block,editor})=><EditorTaskList scope={block.props.scope} raw={block.props.tasks} editable={editor.isEditable} onChange={tasks=>editor.updateBlock(block,{props:{tasks}})}/>,
+});
+const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs:{...defaultBlockSpecs,taskList:taskListSpec()}, inlineContentSpecs: { ...defaultInlineContentSpecs, inlineImage: inlineImageSpec } }));
 
 /**
  * Editor blok ala Notion (ketik "/"). Isi disimpan sebagai JSON blok.
  * Dipakai bersama: Target Mingguan (Phase 3) dan Kalender Konten (Phase 4).
  */
-export default function BlockEditor({ initial, onChange, editable = true, userId, allowUpload = true, onSelection, onComment, onReady, useSpvTheme = false }: {
+export default function BlockEditor({ initial, onChange, editable = true, userId, allowUpload = true, onSelection, onComment, onReady, useSpvTheme = false, taskScope }: {
   initial: unknown[];
   onChange?: (blocks: unknown[]) => void;
   editable?: boolean;
@@ -84,8 +88,11 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   onComment?: (anchor: { blockId: string; quote: string; start?: number } | null) => void;
   onReady?: (blocks: unknown[]) => void;
   useSpvTheme?: boolean;
+  taskScope?:"project"|"inline";
 }) {
   const { resolvedTheme } = useTheme();
+  const sharedTasks=useContext(ProjectTaskContext);
+  const scope=taskScope??(sharedTasks?"project":"inline");
   const [spvTheme, setSpvTheme] = useState<"light" | "dark">("light");
   useEffect(() => {
     if (!useSpvTheme) return;
@@ -159,7 +166,7 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
     "Judul 3": ["h3", "heading3", "heading 3"],
     "Daftar poin": ["bullet", "bullets", "poin"],
     "Daftar bernomor": ["number", "numbered", "nomor"],
-    "Daftar centang": ["todo", "checklist", "tugas"],
+    "Daftar centang": ["todo", "checklist", "centang"],
     "Daftar lipat": ["toggle", "lipat"],
     "Kutipan": ["quote", "kutipan"],
     "Garis pemisah": ["divider", "pemisah"],
@@ -252,9 +259,9 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
       <SuggestionMenuController
         triggerCharacter="/"
         getItems={async (query) =>
-          filterSuggestionItems(combineByGroup(getDefaultReactSlashMenuItems(editor), getMultiColumnSlashMenuItems(editor)).filter((i) => !hidden.has(i.title)).map((i) => ({
+          filterSuggestionItems([{title:"Tugas",subtext:"Tugas, subtugas dan progress",aliases:["tugas","task","progress"],group:"Dasar",icon:<ListChecks size={18}/>,onItemClick:()=>insertOrUpdateBlockForSlashMenu(editor,{type:"taskList",props:{scope,tasks:"[]"}})},...combineByGroup(getDefaultReactSlashMenuItems(editor), getMultiColumnSlashMenuItems(editor)).filter((i) => !hidden.has(i.title)).map((i) => ({
             ...i, aliases: [...(i.aliases ?? []), ...(commandAliases[i.title] ?? [])],
-          })), query)
+          }))], query)
         }
       />
       {onComment && <FormattingToolbarController formattingToolbar={commentToolbar} />}

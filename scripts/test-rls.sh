@@ -150,3 +150,7 @@ psql_local -f "$ROOT/supabase/tests/script_revision_tracking_test.sql"
 # QC activity, contextual notification links and immutable submission snapshots.
 psql_local -f "$ROOT/supabase/drafts/qc_activity_context_history.sql"
 psql_local -f "$ROOT/supabase/tests/qc_activity_context_history_test.sql"
+
+# Candidate: canonical project task tree progress and editor task blocks.
+psql_local -f "$ROOT/supabase/drafts/editor_task_progress.sql"
+psql_local -f "$ROOT/supabase/tests/editor_task_progress_test.sql"

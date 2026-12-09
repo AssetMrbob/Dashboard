@@ -114,7 +114,7 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
           {state === "saved" && <><Check className="size-3.5" aria-hidden />Tersimpan</>}
         </span>
       </div>
-      {canEdit && <p className="text-[12px] text-[var(--s3-muted)]">Ketik &quot;/&quot; untuk menambah judul, daftar, gambar, video, atau tautan. Tersimpan otomatis.</p>}
+      {canEdit && <p className="text-[12px] text-[var(--s3-muted)]">Ketik &quot;/&quot; untuk menambah tugas, judul, daftar, gambar, video, atau tautan. Tersimpan otomatis.</p>}
       {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
       <div className="min-h-40 rounded-xl border border-[var(--s3-border)] px-1 py-3">
         {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
