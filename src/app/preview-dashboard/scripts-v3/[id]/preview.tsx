@@ -1,14 +1,15 @@
 "use client";
 import { ShareScriptButton } from "@/components/spv3/share-script";
 
-import { NotionDate, NotionLinkField, NotionSelect } from "@/components/spv3/notion-fields";
+import { NotionDate, NotionLinkField, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import { LinkPreviewLayer } from "@/components/spv3/link-preview";
 import { SelectField, MultiPick } from "@/components/spv3/select-field";
 import dynamic from "next/dynamic";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import Link from "next/link";
 import { ContentExtras } from "./content-extras";
-import { NaskahQcBar } from "./qc-bar";
+import { DetailSummary, DetailSummaryField, DetailProperties, DetailPropertyRow } from "@/components/spv3/detail-header";
+import { NaskahQcBar, QC_STATUS_LABEL } from "./qc-bar";
 import type { NaskahQcInfo } from "@/lib/naskah-qc";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -417,19 +418,25 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         {operational&&!fixture&&<div className="mb-4 flex justify-end"><ShareScriptButton kind={isAd?"ad":"content"} id={item.id} canShare={writable}/></div>}
         {!embedded&&<textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
           className="block h-auto w-full resize-none overflow-hidden break-words rounded-none border-0 !bg-transparent !shadow-none p-0 text-[30px] font-bold leading-tight tracking-tight text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus-visible:outline-none sm:text-[40px]" placeholder="Tanpa judul" />}
-        {!embedded&&qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} hideAction={!!qcPanel&&qc.status!=="acc"} />}
+        {!embedded&&qc&&qcBase&&<NaskahQcBar qc={qc} qcBase={qcBase} naskahId={item.id} hideAction={!!qcPanel&&qc.status!=="acc"} hideStatus={isAd&&!requestDoc} />}
         {operational&&!writable&&<p className="mt-2 text-[12px] text-[var(--s3-warn)]">Anda tidak punya akses untuk mengubah naskah ini.</p>}{conflict&&<div role="alert" className="s3-nested p-3 text-xs">Versi naskah berubah. Salin isi yang belum tersimpan sebelum muat ulang. <Button size="sm" variant="secondary" onClick={reload}>Muat ulang</Button></div>}{error&&<p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
         {/* Naskah iklan: properti di atas isi naskah (platform, PIC, pembuat, terakhir diubah). */}
-        {isAd&&!requestDoc&&<div className="mt-5 text-[14px]">
-          <h2 className="mb-1 text-[14px] font-semibold text-[var(--s3-muted)]">Properties</h2>
-          <dl className="space-y-0.5">
-            <PropRow icon={List} label="Platform"><Select value={adPlatform} disabled={!canEdit} onValueChange={v=>{setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}><SelectTrigger className="h-8 w-40" aria-label="Platform iklan"><SelectValue/></SelectTrigger><SelectContent>{AD_PLATFORMS.map(v=><SelectItem key={v} value={v}>{AD_PLATFORM_LABEL[v]}</SelectItem>)}</SelectContent></Select></PropRow>
-            <PropRow icon={Users} label="PIC"><NotionSelect label="PIC" value={adPic} disabled={!canEdit} onChange={v=>{setAdPic(v);void save({pic_id:v} as unknown as Partial<EditorSaveRow>);}} options={people.map(e=>({value:e.id,label:e.nickname,tone:"gray" as const}))}/></PropRow>
-            <PropRow icon={Pencil} label="Dibuat oleh">{people.find(p=>p.id===item.created_by)?.nickname??"—"}</PropRow>
-            <PropRow icon={CalendarDays} label="Terakhir diubah">{date(actual.updated_at)}</PropRow>
-          </dl>
+        {isAd&&!requestDoc&&<>
+          <DetailSummary>
+            <DetailSummaryField icon={CircleDot} label="Status">
+              <span className="inline-block px-1.5 py-1"><NTag tone={qc?.status==="acc"?"green":qc?.status==="menunggu"?"blue":qc?.status==="revisi"?"orange":qc?.status==="ditolak"?"red":"gray"}>{qc?.status?QC_STATUS_LABEL[qc.status]:"Belum ada QC"}</NTag></span>
+            </DetailSummaryField>
+            <DetailSummaryField icon={List} label="Platform">
+              <NotionSelect label="Platform iklan" value={adPlatform} disabled={!canEdit} onChange={v=>{if(v&&AD_PLATFORMS.includes(v as AdPlatform)&&v!==adPlatform){setAdPlatform(v as AdPlatform);metaDirty.current=true;setMetaTick(t=>t+1);}}} options={AD_PLATFORMS.map(v=>({value:v,label:AD_PLATFORM_LABEL[v],tone:v==="instagram"?"green" as const:v==="tiktok"?"blue" as const:v==="youtube"?"red" as const:"gray" as const}))}/>
+            </DetailSummaryField>
+          </DetailSummary>
+          <DetailProperties>
+            <DetailPropertyRow icon={Users} label="PIC utama"><NotionSelect label="PIC utama" value={adPic} disabled={!canEdit} onChange={v=>{setAdPic(v);void save({pic_id:v} as unknown as Partial<EditorSaveRow>);}} options={people.map(e=>({value:e.id,label:e.nickname,tone:"gray" as const}))}/></DetailPropertyRow>
+            <DetailPropertyRow icon={Pencil} label="Dibuat oleh"><span className="flex items-center gap-2 px-1.5"><Avatar name={person(item.created_by)} src={people.find(p=>p.id===item.created_by)?.avatar_url} size={22}/>{person(item.created_by)}</span></DetailPropertyRow>
+            <DetailPropertyRow icon={CalendarDays} label="Terakhir diubah"><span className="px-1.5">{date(actual.updated_at)}</span></DetailPropertyRow>
+          </DetailProperties>
           {metaNotice&&<p role="status" className="mt-2 text-xs">{metaNotice}</p>}
-        </div>}
+        </>}
         {requestDoc?.info}
         {!isAd&&!operational&&<dl className="mt-4 space-y-0.5 text-[14px]">
           {metadata.filter(m=>!operational||["status","finalVideo","pic","reference","assets"].includes(m.id)).map(({ id, label, icon: Icon, value }) => <div key={id}>
