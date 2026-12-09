@@ -102,6 +102,12 @@ export function AppShell({
     setTheme(theme === "dark" ? "light" : "dark");
   }, [theme,setTheme]);
 
+  /** Alamat tujuan menu; dipakai juga untuk data-open-href ("Buka di tab baru" di aplikasi desktop). */
+  const navHref = React.useCallback(
+    (href: string) => isPreview ? resolvePreviewNavigation(href,{role,pathname,mode:searchParams.get("mode"),fixture:dataFixture,theme,memberId:searchParams.get("u"),teamSlug:searchParams.get("tim")??teamSlug}) : href,
+    [isPreview, pathname, role, searchParams, teamSlug, theme, dataFixture]
+  );
+
   const handleNav = React.useCallback(
     (item: NavItemDef | string) => {
       const label = typeof item === "string" ? item : item.label;
@@ -129,11 +135,11 @@ export function AppShell({
         : item;
       const href = navItem?.href;
       if (!href) return;
-      const destination = isPreview ? resolvePreviewNavigation(href,{role,pathname,mode:searchParams.get("mode"),fixture:dataFixture,theme,memberId:searchParams.get("u"),teamSlug:searchParams.get("tim")??teamSlug}) : href;
+      const destination = navHref(href);
       if(!destination){void askConfirm({title:"Modul belum tersedia",message:"Modul ini belum tersedia dalam mode contoh. Buka dashboard aktual secara terpisah untuk melihat data asli.",confirmLabel:"Mengerti",cancelLabel:"Tutup"});return;}
       router.push(destination);
     },
-    [isPreview, pathname, role, router, searchParams, teamSlug, theme, dataFixture]
+    [role, router, teamSlug, isPreview, navHref]
   );
 
   const navGroups = React.useMemo(() => {
@@ -164,12 +170,13 @@ export function AppShell({
             dark={dark}
             onTheme={toggleTheme}
             onNav={handleNav}
+            hrefOf={(item) => navHref(item.href) || undefined}
             showLogout={showLogout}
             topBarMode={showTopBar}
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {showTopBar ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} profile={headerProfile ?? { name: "Profil", avatar: null }} searchItems={dashboardSearchItems} /> :
+            {showTopBar ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} hrefOf={(href) => navHref(href) || undefined} profile={headerProfile ?? { name: "Profil", avatar: null }} searchItems={dashboardSearchItems} /> :
               showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="w-24 md:hidden" /><div className="flex items-center gap-2"><AppDownload/><V3NotificationBell role={role} theme={theme}/></div></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
@@ -211,7 +218,7 @@ export function AppShell({
               </div>
               {navGroups.map((group) => <div key={group.title} className="mb-5">
                 <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[var(--s3-muted)]">{group.title}</h3>
-                <div className="space-y-1">{group.items.map((item) => <button key={item.href} type="button" onClick={() => { setFocusNavOpen(false); handleNav(item); }}
+                <div className="space-y-1">{group.items.map((item) => <button key={item.href} type="button" data-open-href={navHref(item.href) || undefined} onClick={() => { setFocusNavOpen(false); handleNav(item); }}
                   className={`s3-focus flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold hover:bg-[var(--s3-soft)] ${activeHref === item.href ? "bg-[var(--s3-soft)] text-[var(--s3-action-text)]" : ""}`}>
                   <item.icon className="size-4 shrink-0" aria-hidden />{item.label}
                 </button>)}</div>
@@ -245,6 +252,7 @@ export function AppShell({
                         <button
                           key={it.href}
                           type="button"
+                          data-open-href={navHref(it.href) || undefined}
                           onClick={() => {
                             setMoreOpen(false);
                             handleNav({ label: it.label, href: it.href, icon: it.icon });

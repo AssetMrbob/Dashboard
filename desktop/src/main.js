@@ -7,6 +7,7 @@
  * - Notifikasi dari dashboard dibelokkan ke pop-up melayang (selalu di atas, termasuk di atas
  *   aplikasi layar penuh). Semua notifikasi hilang sendiri setelah 10 detik (v1.2.3).
  * - Autostart: menyala sendiri (tersembunyi di tray) saat komputer dinyalakan.
+ * - v1.3.1: "Buka di tab baru" untuk semua tombol yang membuka halaman (menu, pencarian, notifikasi, kartu).
  * - v1.3.0: tab seperti Notion (klik tengah / klik kanan "Buka di tab baru") dan update langsung dari aplikasi.
  * - v1.2.0: semua pengaturan dikunci aktif (keputusan Owner 8 Des 2026: tidak bisa dimatikan anggota tim).
  */
@@ -254,7 +255,8 @@ function handleShortcut(input) {
 function showContextMenu(tab, params) {
   const wc = tab.view.webContents;
   const hint = linkHints.get(wc.id);
-  const href = params.linkURL || (hint && Date.now() - hint.at < 1500 ? hint.href : "");
+  const fresh = hint && Date.now() - hint.at < 1500;
+  const href = params.linkURL || (fresh ? hint.href : "");
   const items = [];
   if (href && isOwnUrl(href)) {
     items.push(
@@ -265,6 +267,13 @@ function showContextMenu(tab, params) {
     );
   } else if (href) {
     items.push({ label: "Buka di browser", click: () => openExternal(href) }, { label: "Salin link", click: () => clipboard.writeText(href) }, { type: "separator" });
+  } else if (fresh && hint.capture) {
+    // Tombol tanpa alamat tetap: diklik diam-diam di halaman, alamat tujuannya dibuka di tab baru.
+    items.push(
+      { label: "Buka di tab baru", click: () => wc.send("tab:capture", false) },
+      { label: "Buka di tab baru lalu pindah", click: () => wc.send("tab:capture", true) },
+      { type: "separator" },
+    );
   }
   if (params.isEditable) {
     items.push({ role: "undo", label: "Urungkan" }, { role: "redo", label: "Ulangi" }, { type: "separator" },
@@ -281,11 +290,13 @@ function showContextMenu(tab, params) {
   );
   Menu.buildFromTemplate(items).popup({ window: mainWin });
 }
-// Petunjuk link dari preload: kartu/baris dashboard yang bukan <a> tapi punya data-open-href.
-const linkHints = new Map(); // webContents.id → { href, at }
-ipcMain.on("tab:hint", (e, href) => {
+// Petunjuk dari preload: alamat link/kartu (data-open-href), atau tombol yang bisa dicoba dibuka di tab baru.
+const linkHints = new Map(); // webContents.id → { href, capture, at }
+ipcMain.on("tab:hint", (e, href, capture) => {
   if (!tabOf(e.sender)) return;
-  try { linkHints.set(e.sender.id, { href: href ? new URL(String(href), e.sender.getURL()).href : "", at: Date.now() }); } catch { /* abaikan */ }
+  let u = "";
+  try { u = href ? new URL(String(href), e.sender.getURL()).href : ""; } catch { u = ""; }
+  linkHints.set(e.sender.id, { href: u, capture: !!capture, at: Date.now() });
 });
 ipcMain.on("tab:open", (e, href, activate) => {
   const t = tabOf(e.sender);

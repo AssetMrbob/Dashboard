@@ -38,6 +38,7 @@ export function DesktopRail({
   dark,
   onTheme,
   onNav,
+  hrefOf,
   splitSocial = false,
   showLogout = false,
   collapsed = false,
@@ -50,6 +51,8 @@ export function DesktopRail({
   dark: boolean;
   onTheme: () => void;
   onNav?: (item: NavItemDef) => void;
+  /** Alamat tujuan menu untuk "Buka di tab baru" (aplikasi desktop). */
+  hrefOf?: (item: NavItemDef) => string | undefined;
   splitSocial?: boolean;
   showLogout?: boolean;
   collapsed?: boolean;
@@ -114,6 +117,7 @@ export function DesktopRail({
     const Icon = item.icon;
     const button = <button key={item.href} type="button" ref={isActive ? activeRef : undefined}
       aria-label={collapsed ? item.label : undefined} aria-current={isActive ? "page" : undefined}
+      data-open-href={hrefOf?.(item)}
       onClick={() => onNav?.(item)}
       style={{ "--s3-rail-index": Math.min(revealIndex, 16) } as React.CSSProperties}
       className={cn(itemClass, isActive ? "bg-[var(--s3-action)] font-semibold text-[var(--s3-on-action)]" : inactiveClass)}>

@@ -18,14 +18,18 @@ export type DashboardSearchItem = {
   group: string;
   keywords?: string;
   onSelect: () => void;
+  /** Alamat halaman bila hasil ini membuka halaman (untuk "Buka di tab baru"). */
+  href?: string;
 };
 
-export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, profile, searchItems }: {
+export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, hrefOf, profile, searchItems }: {
   role: Role;
   teamSlug?: string;
   theme: "light" | "dark";
   onTheme: () => void;
   onNav: (item: NavItemDef | string) => void;
+  /** Alamat tujuan halaman untuk "Buka di tab baru" (aplikasi desktop). */
+  hrefOf?: (href: string) => string | undefined;
   profile: { name: string; avatar: string | null };
   searchItems: DashboardSearchItem[];
 }) {
@@ -58,12 +62,12 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   }, [role, teamSlug]);
   const results = React.useMemo(() => {
     const all: DashboardSearchItem[] = [
-      ...nav.map((item) => ({ id: `nav-${item.href}`, label: item.label, group: "Halaman", onSelect: () => onNav(item) })),
+      ...nav.map((item) => ({ id: `nav-${item.href}`, label: item.label, group: "Halaman", href: hrefOf?.(item.href), onSelect: () => onNav(item) })),
       ...searchItems,
     ];
     const term = query.trim().toLocaleLowerCase("id-ID");
     return (term ? all.filter((item) => `${item.label} ${item.group} ${item.keywords ?? ""}`.toLocaleLowerCase("id-ID").includes(term)) : all).slice(0, 16);
-  }, [nav, onNav, query, searchItems]);
+  }, [nav, onNav, hrefOf, query, searchItems]);
 
   React.useEffect(() => {
     const term = query.trim();
@@ -124,7 +128,7 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
           <input autoFocus aria-label="Cari seluruh dashboard" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari naskah, isi, project, request…" className="s3-dashboard-search-input h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--s3-muted)]" />
         </label>
         <div className="mt-2 max-h-[min(55dvh,420px)] overflow-y-auto">
-          {results.map((item) => <button key={item.id} type="button" onClick={() => { setSearchOpen(false); item.onSelect(); }} className="s3-focus flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]">
+          {results.map((item) => <button key={item.id} type="button" data-open-href={item.href} onClick={() => { setSearchOpen(false); item.onSelect(); }} className="s3-focus flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]">
             <span className="min-w-0 truncate font-medium">{item.label}</span><span className="shrink-0 text-[11px] text-[var(--s3-muted)]">{item.group}</span>
           </button>)}
           {storedResults.map((item) => <button key={item.id} type="button" onClick={() => openStoredResult(item)} className="s3-focus flex w-full cursor-pointer flex-col gap-1 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]">

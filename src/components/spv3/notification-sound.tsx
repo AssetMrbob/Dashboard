@@ -154,7 +154,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
         return (
           <div key={t.id} role="status" className="pointer-events-auto flex w-full items-start gap-3 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[var(--s3-text)] shadow-lg">
             {t.sender ? <Avatar name={t.sender.name} src={t.sender.avatar} size={36} /> : <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--s3-nested)] text-[var(--s3-action-text)]"><Bell className="size-4" aria-hidden /></span>}
-            <button type="button" disabled={!href} onClick={() => { if (href) { setToasts((x) => x.filter((y) => y.id !== t.id)); router.push(href); } }} className="s3-focus min-w-0 flex-1 rounded-md text-left">
+            <button type="button" disabled={!href} data-open-href={href || undefined} onClick={() => { if (href) { setToasts((x) => x.filter((y) => y.id !== t.id)); router.push(href); } }} className="s3-focus min-w-0 flex-1 rounded-md text-left">
               <strong className="block truncate text-[13px]">{t.sender?.name ?? "Creative Dashboard"}</strong>
               <span className="block text-[13px] leading-5">{t.message ? t.message.charAt(0).toUpperCase() + t.message.slice(1) : t.title}</span>
               {extra ? <span className="mt-0.5 block truncate text-[12px] text-[var(--s3-muted)]">{extra}</span> : null}
