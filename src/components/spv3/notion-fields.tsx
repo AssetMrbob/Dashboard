@@ -114,7 +114,7 @@ export function NotionSelect({ label, value, options: baseOptions, onChange, onC
           <GripVertical className={`size-4 shrink-0 text-[var(--s3-muted)] ${manageable && !q ? "cursor-grab" : "opacity-40"}`} aria-label={manageable ? "Seret untuk mengurutkan" : undefined} />
           <NTag tone={o.tone}>{o.label}</NTag>
           {manageable && <button type="button" aria-label={`Edit opsi ${o.label}`} onClick={(e) => { e.stopPropagation(); setEditing(o.value); setNameDraft(o.label); setErr(""); }}
-            className="ml-auto grid size-6 shrink-0 place-items-center rounded-[4px] text-[var(--s3-muted)] opacity-0 hover:bg-[color-mix(in_srgb,var(--s3-text)_10%,transparent)] focus-visible:opacity-100 group-hover:opacity-100"><MoreHorizontal className="size-4" /></button>}
+            className={`ml-auto grid size-6 shrink-0 place-items-center rounded-[4px] text-[var(--s3-muted)] hover:bg-[color-mix(in_srgb,var(--s3-text)_10%,transparent)] ${managed?"opacity-100":"opacity-0 focus-visible:opacity-100 group-hover:opacity-100"}`}><MoreHorizontal className="size-4" /></button>}
         </div>)}
         {canCreate && <button type="button" onClick={create} className="flex w-full items-center gap-2 rounded-[4px] px-2 py-[5px] text-left text-[14px] hover:bg-[var(--s3-soft)]">
           <span className="text-[var(--s3-muted)]">Create</span><NTag tone={createTone}>{q.trim()}</NTag></button>}

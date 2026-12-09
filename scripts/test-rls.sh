@@ -133,3 +133,6 @@ psql_local -f "$ROOT/supabase/drafts/todo_work_links.sql"
 # QC review -> Naskah status and revision count, in the same transaction.
 psql_local -f "$ROOT/supabase/drafts/qc_naskah_single_source.sql"
 psql_local -f "$ROOT/supabase/tests/qc_naskah_single_source_test.sql"
+
+# Shared IG fallback target, active/future periods only.
+psql_local -f "$ROOT/supabase/drafts/kpi_shared_ig_target.sql"
