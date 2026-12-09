@@ -34,12 +34,12 @@ create trigger a01_task_tree_lock before insert or update or delete on public.pr
 -- Each sibling has equal weight; a parent derives its value recursively.
 -- Do not round intermediate levels.
 create or replace function editor_task_private.task_value(p_project uuid,p_task uuid) returns numeric
-language sql stable security definer set search_path='' as $$
+language sql volatile security definer set search_path='' as $$
  select coalesce((select avg(editor_task_private.task_value(p_project,c.id)) from public.project_tasks c where c.project_id=p_project and c.parent_id=p_task),
    (select t.progress::numeric from public.project_tasks t where t.project_id=p_project and t.id=p_task))
 $$;
 create or replace function editor_task_private.project_value(p_project uuid) returns integer
-language sql stable security definer set search_path='' as $$
+language sql volatile security definer set search_path='' as $$
  select round(avg(editor_task_private.task_value(p_project,t.id)))::integer from public.project_tasks t where t.project_id=p_project and t.parent_id is null
 $$;
 

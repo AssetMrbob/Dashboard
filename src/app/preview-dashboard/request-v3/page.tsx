@@ -22,7 +22,7 @@ export default async function RequestPage({ searchParams }: { searchParams: Prom
     supabase.from("marketing_request_tracking").select("*").order("created_at", { ascending: false }).returns<RequestTracking[]>(),
     isMarketing ? supabase.from("marketing_requests").select("*").order("created_at", { ascending: false }).returns<MarketingRequest[]>() : Promise.resolve({ data: [], error: null }),
     isMarketing && marketing ? supabase.from("profiles").select("*").eq("team_id", marketing.id).eq("active", true).order("nickname").returns<Profile[]>() : Promise.resolve({ data: [], error: null }),
-    supabase.from("projects").select("request_id,progress").not("request_id","is",null).returns<{request_id:string;progress:number}[]>(),
+    supabase.from("projects").select("request_id,progress,project_tasks!inner(id)").not("request_id","is",null).returns<{request_id:string;progress:number}[]>(),
   ]);
   cekError(trackingRes.error, "tracking request");
   cekError(requestsRes.error, "request marketing");
