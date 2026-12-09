@@ -111,8 +111,9 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   useEffect(() => { const el = titleRef.current; if (!el) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; }, [title]);
   const [blocks, setBlocks] = useState<unknown[]>(Array.isArray(item.content) ? item.content : []);
   const [comments, setComments] = useState<Comment[]>([]);
-  const [anchor, setAnchor] = useState<Anchor | null>(null);
-  const [selectedBlock, setSelectedBlock] = useState("");
+  // Capture the quote when Comment is invoked, not when the editor selection changes.
+  const [activeAnchor, setAnchor] = useState<Anchor | null>(null);
+  const composerInputRef = useRef<HTMLTextAreaElement>(null);
   const [commentText, setCommentText] = useState("");
   const [reply, setReply] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState(false);
@@ -264,14 +265,12 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     }
   }, [base, operational,isAd]);
   const persistComments = (next: Comment[]) => { setComments(next); try { localStorage.setItem(`${base}:comments`, JSON.stringify(next)); } catch { /* status lokal tetap terlihat */ } };
-  const blockOptions = useMemo(() => blocks.flatMap((raw, index) => {
-    if (!raw || typeof raw !== "object") return [];
-    const b = raw as { id?: string; content?: unknown };
-    if (!b.id) return [];
-    const preview = blocksToText([b]).slice(0, 70) || `Blok ${index + 1}`;
-    return [{ id: b.id, label: preview }];
-  }), [blocks]);
-  const activeAnchor = useMemo(() => anchor ?? (selectedBlock ? { blockId: selectedBlock, quote: blockOptions.find((b) => b.id === selectedBlock)?.label ?? "" } : null), [anchor, blockOptions, selectedBlock]);
+  useEffect(() => {
+    if (!composerOpen || !activeAnchor) return;
+    // Focus after the editor's pointer/toolbar event and the composer layout commit.
+    const frame = requestAnimationFrame(() => composerInputRef.current?.focus({preventScroll: true}));
+    return () => cancelAnimationFrame(frame);
+  }, [composerOpen, activeAnchor]);
   useEffect(() => {
     const root = documentRef.current;
     if (!root || !ready) return;
@@ -286,12 +285,15 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
       ].map((entry) => {
         const block = root.querySelector<HTMLElement>(`[data-id="${CSS.escape(entry.blockId)}"]`);
         const range = block ? rangeForQuote(block, entry.quote, entry.start) : null;
-        if (range && entry.id !== "composer") ranges.push(range);
+        if (range) ranges.push(range);
         return { id: entry.id, top: Math.max(0, (range?.getBoundingClientRect().top ?? block?.getBoundingClientRect().top ?? rootTop) - rootTop) };
       }).sort((a, b) => a.top - b.top);
       if (registry && typeof Highlight !== "undefined") registry.set("script-comment", new Highlight(...ranges));
       root.querySelectorAll("[data-script-commented]").forEach((node) => node.removeAttribute("data-script-commented"));
-      if (!registry) comments.forEach((comment) => root.querySelector<HTMLElement>(`[data-id="${CSS.escape(comment.blockId)}"]`)?.setAttribute("data-script-commented", "true"));
+      if (!registry) {
+        const anchors = composerOpen && activeAnchor ? [...comments, activeAnchor] : comments;
+        anchors.forEach((comment) => root.querySelector<HTMLElement>(`[data-id="${CSS.escape(comment.blockId)}"]`)?.setAttribute("data-script-commented", "true"));
+      }
       let bottom = 0;
       const next: Record<string, number> = {};
       for (const entry of entries) {
@@ -500,27 +502,25 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         {commentError&&<p role="alert" className="text-xs text-[var(--s3-bad)]">{commentError} <button type="button" className="underline" onClick={()=>void refreshComments()}>Muat ulang</button></p>}
         <p className="mt-3 text-[11px] text-[var(--s3-muted)]">{saveState}{!liveComments&&" · Metadata & diskusi hanya lokal."}</p>
         <div className="mt-7">{ready && <BlockEditor key={editorKey} initial={blocks} userId={me.id} editable={canEdit} allowUpload={writable && !fixture} useSpvTheme
-          onSelection={setAnchor} onComment={canComment?(selected) => { if (selected) { setAnchor(selected); setSelectedBlock(""); setComposerOpen(true); } }:undefined}
+          onComment={canComment?(selected) => { if (selected) { setAnchor(selected); setComposerOpen(true); } }:undefined}
           onReady={editorReady} onChange={(next) => { setBlocks(next); saveDraft(title, next); }} />}</div>
         </div>
       </article>
       {(comments.length > 0 || composerOpen) && <aside className={`script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 ${embedded?"!h-auto !max-w-none":"2xl:w-full 2xl:max-w-[320px]"}`}
         style={{ "--script-comment-rail-height": `${railHeight + 24}px` } as CSSProperties} aria-label="Komentar naskah">
         {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Komentar hanya tersimpan di browser ini.</p>}
-        {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card s3-nested mb-3 p-3 text-[12px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions.composer ?? 0 }}>
-          <div className="flex items-center justify-between gap-2"><strong>{liveComments?"Komentar":"Komentar lokal"}</strong><button type="button" onClick={() => setComposerOpen(false)} className="text-[var(--s3-muted)]">Tutup</button></div>
-          <p className="mt-2 text-[var(--s3-muted)]">Pilih teks di editor atau satu blok.</p>
-          <Select value={selectedBlock || "__none__"} onValueChange={(value) => { setSelectedBlock(value === "__none__" ? "" : value); setAnchor(null); }}><SelectTrigger aria-label="Pilih blok komentar" className="mt-2 h-9 w-full min-w-0 rounded-lg px-2 text-[12px] font-medium"><SelectValue /></SelectTrigger><SelectContent className="max-w-[min(320px,85vw)]"><SelectItem value="__none__">Pilih blok…</SelectItem>{blockOptions.map((block) => <SelectItem key={block.id} value={block.id}><span className="line-clamp-2 break-words">{block.label}</span></SelectItem>)}</SelectContent></Select>
-          {activeAnchor && <blockquote className="mt-2 line-clamp-3 border-l-2 border-[var(--s3-warn)] pl-2 text-[var(--s3-text)]">“{activeAnchor.quote}”</blockquote>}
-          <textarea aria-label="Tulis komentar" value={commentText} onChange={(event) => setCommentText(event.target.value)} rows={3} placeholder="Bagian yang perlu diperbaiki…" className="s3-focus mt-2 w-full resize-y rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-[12px]" />
-          {liveComments&&<label className="my-2 block text-xs">Mention<MultiPick value={mentions} onChange={setMentions} options={eligiblePeople.filter(p=>p.id!==me.id).map(p=>({value:p.id,label:p.nickname}))}/></label>}
-          <Button size="sm" onClick={()=>void addComment()} disabled={commentBusy||!activeAnchor || !commentText.trim()}>{liveComments?"Kirim komentar":"Simpan komentar lokal"}</Button>
+        {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions.composer ?? 0 }}>
+          <div className="flex items-center justify-between gap-2"><strong className="text-[13px]">{liveComments?"Komentar":"Komentar lokal"}</strong><button type="button" aria-label="Tutup komentar" onClick={() => setComposerOpen(false)} className="s3-focus grid size-6 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"><X className="size-3.5"/></button></div>
+          {activeAnchor && <blockquote className="mt-2 line-clamp-3 break-words border-l-2 border-[var(--s3-action)] pl-2 text-[var(--s3-muted)]">“{activeAnchor.quote}”</blockquote>}
+          <textarea ref={composerInputRef} aria-label="Tulis komentar" value={commentText} onChange={(event) => setCommentText(event.target.value)} rows={3} placeholder="Tulis komentar…" className="script-comment-input mt-2 w-full min-w-0 resize-y rounded-md p-1.5 text-[13px] leading-relaxed outline-none" />
+          {liveComments&&<div className="mt-2 space-y-1.5"><span className="text-[11px] text-[var(--s3-muted)]">Mention</span><MultiPick value={mentions} onChange={setMentions} options={eligiblePeople.filter(p=>p.id!==me.id).map(p=>({value:p.id,label:p.nickname}))}/></div>}
+          <div className="mt-3 flex justify-end"><Button size="sm" onClick={()=>void addComment()} disabled={commentBusy||!activeAnchor || !commentText.trim()}>{liveComments?"Kirim komentar":"Simpan komentar lokal"}</Button></div>
         </div>}
         {comments.map((comment) => <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }}
-          className={`script-comment-card s3-nested mb-3 p-3 text-[12px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions[comment.id] ?? 0 }}>
-          <div className="flex items-start justify-between gap-2"><strong>{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div>
+          className={`script-comment-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions[comment.id] ?? 0 }}>
+          <div className="flex items-start gap-2"><Avatar name={comment.author} src={people.find(p=>p.id===comment.authorId)?.avatar_url} size={24}/><div className="min-w-0 flex-1"><strong className="block break-words">{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div></div>
           <button type="button" onClick={() => document.querySelector(`[data-id="${CSS.escape(comment.blockId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            className="mt-2 block max-w-full truncate text-left font-medium text-[var(--s3-warn)]">“{comment.quote}”</button>
+            className="mt-2 block w-full line-clamp-2 break-words border-l-2 border-[var(--s3-action)] pl-2 text-left text-[12px] text-[var(--s3-muted)]">“{comment.quote}”</button>
           <p className="mt-2 whitespace-pre-wrap text-[var(--s3-text)]">{comment.text}</p>
           {(comment.replies ?? []).map((entry) => <div key={entry.id} className="mt-2 border-l-2 border-[var(--s3-brand)] pl-2"><strong>{entry.author}</strong><p className="whitespace-pre-wrap">{entry.text}</p></div>)}
           {threadActions(comment)}
