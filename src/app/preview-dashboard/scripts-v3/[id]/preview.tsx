@@ -453,7 +453,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         {!isAd&&operational&&(()=>{
           const meta=(id:string)=>metadata.find(m=>m.id===id)?.value;
           const mark=()=>{metaDirty.current=true;setMetaTick(t=>t+1);};
-          return <ContentExtras item={item} meId={me.id} pillars={pillars} canDelete={canDelete} backHref={back} persist={patch=>save(patch as Partial<EditorSaveRow>)}>{(x)=><div className="mt-5 text-[14px]">
+          return <ContentExtras item={item} canEdit={canEdit} pillars={pillars} canDelete={canDelete} backHref={back} persist={patch=>save(patch as Partial<EditorSaveRow>)}>{(x)=><div className="mt-5 text-[14px]">
             <div className="grid grid-cols-2 gap-x-6">
               <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Naskah</p><div className="mt-1 min-h-8"><NotionSelect property="script_status" label="Status Naskah" value={properties.status} disabled={!canEdit} onChange={v=>{if(v)persistProperties({...properties,status:v});}} options={properties.statusOptions.map(o=>({value:o.id,label:o.label,tone:o.color}))}/></div></div>
               <div><p className="flex items-center gap-2 text-[14px] font-semibold text-[var(--s3-muted)]"><CircleDot className="size-4" aria-hidden />Status Konten</p><div className="mt-1 min-h-8"><ChipSelect property="content_status" label="Status Konten" value={contentStatus} options={CONTENT_LABEL} tone={contentTone} disabled={!canEdit} onChange={v=>{setContentStatus(v as ContentStatus|null);mark();}}/></div></div>

@@ -24,10 +24,10 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
   // Angka usulan otomatis dari To-do, Project, Laporan Harian, dan Performa Konten.
   const usulan: Record<string, Usulan> = {};
   let timeline: TimelinePoint[] = [];
-  if (period && (indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name))) {
+  if (period && (wajibLinkKalender(period.start_date)?indicators.length>0:(indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name)))) {
     const rk = rentangKonten(period.start_date, period.end_date); // konten digeser 7 hari
     const [t, pr, lp, ot, ci, cm, fm, qc, sp, inbox] = await Promise.all([
-      supabase.from("todos").select("done,done_at,deadline,date,output_type,category,is_idea,approval")
+      supabase.from("todos").select("done,done_at,deadline,date,output_type,category,is_idea,approval,work_url")
         .eq("user_id", user.id)
         .or(`and(date.gte.${period.start_date},date.lte.${period.end_date}),and(done_at.gte.${period.start_date}T00:00:00+07:00,done_at.lte.${period.end_date}T23:59:59+07:00)`)
         .limit(5000),
@@ -111,7 +111,9 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
         return {platform:post.platform,format:item.format,pic_id:item.pic_id,publish_at:post.published_at,observedAt:post.fetched_at,views:Number(post.views),viewsAvailable:post.views!=null&&Number.isFinite(Number(post.views))&&Number(post.views)>=0,reach:Number(post.reach),likes:Number(post.likes),comments:Number(post.comments),shares:Number(post.shares),saves:Number(post.saves),watch_time_seconds:v.watchSeconds??0,retention_rate_3s:v.hookRate,engagement_rate:erPostingan(post),is_viral:Boolean(post.is_viral),kecualikan_kpi:Boolean(post.kecualikan_kpi)};
       });
     }
+    const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime/i.test(i.name))?await supabase.from("marketing_requests").select("status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
     const data = {
+      requests:req&&!req.error?req.data??[]:undefined,
       start: period.start_date, end: period.end_date,
       todos: t.data ?? [], projects: pr.data ?? [],
       laporanTanggal: (lp.data ?? []).map((x: { date: string }) => x.date),

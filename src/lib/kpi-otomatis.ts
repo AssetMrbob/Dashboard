@@ -2,6 +2,7 @@ import { ketepatanWaktu } from "@/lib/skor";
 import { hitungNilaiRevisi, labelNilaiRevisi, tallyDariItems, type QcItem } from "@/lib/qc";
 import { rentangKonten } from "@/lib/periode-konten";
 import { formatDate } from "@/lib/date";
+import { workLinkKey } from "@/lib/work-link";
 
 /**
  * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, Laporan Harian,
@@ -13,7 +14,7 @@ export type Usulan = { nilai: number; info: string };
 type Indikator = { id: string; name: string; source: string; unit?: string };
 type TodoMini = {
   done: boolean; done_at: string | null; deadline: string | null; date: string;
-  output_type: string | null; category: string | null; is_idea: boolean; approval: string;
+  output_type: string | null; category: string | null; is_idea: boolean; approval: string; work_url?:string|null;
 };
 type ProjectMini = { status: string; deadline: string | null; completed_at: string | null; archived: boolean };
 
@@ -49,6 +50,7 @@ export type Data = {
   start: string; end: string; // periode, YYYY-MM-DD
   todos: TodoMini[];
   projects: ProjectMini[];
+  requests?: {status:string;review_status:string;requested_deadline:string|null;completed_at:string|null}[];
   laporanTanggal: string[];
   outputTypes: string[];
   contentMetrics?: ContentItemMetric[];
@@ -67,7 +69,7 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   const nama = ind.name.toLowerCase();
   const unified = d.start >= "2026-12-08";
   const likesTikTok = /penambahan likes tiktok/.test(nama);
-  if (ind.source !== "otomatis" && ind.source !== "semi_otomatis" && !likesTikTok) return null;
+  if (!unified && ind.source !== "otomatis" && ind.source !== "semi_otomatis" && !likesTikTok) return null;
   // Indikator per konten memakai rentang konten yang digeser 7 hari (lib/periode-konten).
   const rk = rentangKonten(d.start, d.end);
   const kontenDinilai = () => (d.contentMetrics ?? []).filter((c) =>
@@ -122,6 +124,7 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
 
   // 3. Request selesai ontime: to-do kategori Request yang jatuh tempo di periode.
   if (/request selesai ontime/.test(nama)) {
+    if(unified){if(!d.requests)return null;const due=d.requests.filter(r=>r.review_status==="disetujui"&&r.requested_deadline&&dalam(r.requested_deadline,d.start,d.end));if(!due.length)return null;const ontime=due.filter(r=>r.status==="selesai"&&r.completed_at&&wib(r.completed_at)<=r.requested_deadline!).length;return {nilai:bulat(ontime/due.length*100),info:`${ontime}/${due.length} Request induk selesai tepat waktu`};}
     const req = d.todos.filter((t) => (t.category ?? "").toLowerCase() === "request" && t.deadline && dalam(t.deadline, d.start, d.end));
     if (!req.length) return null;
     const ontime = req.filter((t) => t.done && t.done_at && wib(t.done_at) <= t.deadline!).length;
@@ -130,7 +133,8 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
 
   // 4. Ide / trend baru: to-do bertanda ide di periode.
   if (/^ide\b/.test(nama) && /trend/.test(nama)) {
-    const n = d.todos.filter((t) => t.is_idea && dalam(t.date, d.start, d.end)).length;
+    const ideas=d.todos.filter((t) => t.is_idea && dalam(t.date, d.start, d.end));
+    const n=unified?new Set(ideas.map(t=>workLinkKey(t.work_url)).filter(Boolean)).size:ideas.length;
     return { nilai: n, info: `${n} to-do bertanda ide di periode ini` };
   }
 
@@ -140,9 +144,10 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
       .filter((o) => nama.includes(o.toLowerCase()))
       .sort((a, b) => b.length - a.length)[0];
     if (!jenis) return null;
-    const n = d.todos.filter((t) => t.done && t.output_type?.toLowerCase() === jenis.toLowerCase()
-      && t.approval === "disetujui" && t.done_at && dalam(wib(t.done_at), d.start, d.end)).length;
-    return { nilai: n, info: `${n} to-do "${jenis}" selesai dan disetujui leader` };
+    const rows=d.todos.filter((t) => t.done && t.output_type?.toLowerCase() === jenis.toLowerCase()
+      && t.approval === "disetujui" && t.done_at && dalam(wib(t.done_at), d.start, d.end));
+    const n=unified?new Set(rows.map(t=>workLinkKey(t.work_url)).filter(Boolean)).size:rows.length;
+    return { nilai: n, info: `${n} ${unified?"link pekerjaan unik":"to-do"} "${jenis}" selesai dan disetujui leader` };
   }
 
   // 6. Konten viral: IG >= 30K, TikTok >= 100K (Cindy, Mario, Zakki, Sulton, Bayu, Dewi)

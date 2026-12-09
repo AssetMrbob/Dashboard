@@ -126,3 +126,6 @@ echo "PASS: Request deletion in all statuses."
 # Personal Notion category preferences; no existing data is removed.
 psql_local -f "$ROOT/supabase/drafts/todo_category_options.sql"
 psql_local -f "$ROOT/supabase/tests/todo_category_options_test.sql"
+
+# Work link metadata: existing rows are retained and legacy KPI periods unchanged.
+psql_local -f "$ROOT/supabase/drafts/todo_work_links.sql"

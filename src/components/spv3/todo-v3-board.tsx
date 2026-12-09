@@ -53,6 +53,7 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
+import { workLinkKey } from "@/lib/work-link";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { addDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
@@ -550,7 +551,7 @@ export function TodoV3Board({
   function startDraft() {
     if (!canEdit) { setNotice(writable ? "Kamu tidak bisa menambah to-do anggota ini." : "Aksi tulis tidak tersedia."); return; }
     setSel(new Set());
-    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 768px)").matches) { newMobileRef.current?.focus(); return; }
+    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1280px)").matches) { newMobileRef.current?.focus(); return; }
     setDraftOpen(true);
     requestAnimationFrame(() => newRef.current?.focus());
   }
@@ -588,6 +589,7 @@ export function TodoV3Board({
     finally { busyRef.current = false; }
   }
   async function patch(id: string, changes: Partial<Todo>) {
+    if(changes.work_url&&!workLinkKey(changes.work_url)){setNotice("Link pekerjaan harus berupa URL http atau https yang valid.");return;}
     if (!todosRef.current.some(t => t.id === id && t.user_id === target.id) || !beginWrite(canEdit)) return;
     try {
       const { data, error } = await createClient().from("todos").update(changes).eq("id", id).eq("user_id", target.id).eq("date", date).select().single<Todo>();
@@ -781,7 +783,7 @@ export function TodoV3Board({
       {/* ── Task workspace (Notion-style table) ─────────────────────────── */}
       <div className={cn("transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
         {/* Mobile cards (< md) */}
-        <div className="md:hidden mt-2 space-y-2">
+        <div className="xl:hidden mt-2 space-y-2">
           {sorted.map((t) => <MobileCard key={t.id} {...rowProps(t)} />)}
           {sorted.length === 0 && (
             <EmptyState
@@ -824,9 +826,9 @@ export function TodoV3Board({
         </div>
 
         {/* Desktop: tabel ala Notion (≥ md) */}
-        <div className="hidden md:block">
+        <div className="hidden xl:block min-w-0">
           <div>
-            <table className="s3-notion-table w-full text-sm border-collapse">
+            <table className="s3-notion-table w-full table-fixed text-sm border-collapse">
               <thead>
                 <tr className="group text-[13px] text-[var(--s3-muted)] [&>th:not(:first-child)]:border-b [&>th]:border-[var(--s3-border)] [&>th+th+th]:border-l">
                   <th className="w-8 p-0">
@@ -841,10 +843,11 @@ export function TodoV3Board({
                   </th>
                   <SortTh quiet className="w-10 px-2 py-2 text-left font-medium" label={<><span className="sr-only">Selesai</span><SquareCheck className="size-4" aria-hidden /></>} k="selesai" sort={tabel.sort} onSort={tabel.toggle} />
                   <SortTh quiet className="px-2 py-2 text-left font-medium" label={<><FileText className="size-4" aria-hidden />Tugas</>} k="tugas" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-24 px-2 py-2 text-left font-medium" label={<><Clock className="size-4" aria-hidden />Jam</>} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={<><Tag className="size-4" aria-hidden />Kategori</>} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-40 px-2 py-2 text-left font-medium" label={<><Layers className="size-4" aria-hidden />Jenis Output</>} k="output" sort={tabel.sort} onSort={tabel.toggle} />
-                  <SortTh quiet className="w-28 px-2 py-2 text-left font-medium" label={<><Gauge className="size-4" aria-hidden />Progress</>} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-[9%] px-1 py-2 text-left font-medium" label={<><Clock className="size-4" aria-hidden />Jam</>} k="jam" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-[15%] px-1 py-2 text-left font-medium" label={<><Tag className="size-4" aria-hidden />Kategori</>} k="kategori" sort={tabel.sort} onSort={tabel.toggle} />
+                  <SortTh quiet className="w-[15%] px-1 py-2 text-left font-medium" label={<><Layers className="size-4" aria-hidden />Jenis Output</>} k="output" sort={tabel.sort} onSort={tabel.toggle} />
+                  <th className="w-[23%] px-2 py-2 text-left font-medium">Link pekerjaan</th>
+                  <SortTh quiet className="w-[10%] px-1 py-2 text-left font-medium" label={<><Gauge className="size-4" aria-hidden />Progress</>} k="progress" sort={tabel.sort} onSort={tabel.toggle} />
                 </tr>
               </thead>
               <tbody className="[&>tr>td:not(:first-child)]:border-b [&>tr>td+td+td]:border-l [&>tr>td]:border-[var(--s3-border)]">
@@ -878,7 +881,7 @@ export function TodoV3Board({
                         className={cn(cellInput, "font-semibold placeholder:font-normal placeholder:text-[var(--s3-muted)]/70", adding && "opacity-60")}
                       />
                     </td>
-                    <td /><td /><td /><td />
+                    <td /><td /><td /><td /><td />
                   </tr>
                 )}
 
@@ -886,7 +889,7 @@ export function TodoV3Board({
                 {canEdit && !draftOpen && sorted.length > 0 && (
                   <tr className="[&>td]:!border-b-0">
                     <td />
-                    <td colSpan={6} className="!border-l-0 p-0">
+                    <td colSpan={7} className="!border-l-0 p-0">
                       <button
                         type="button"
                         onClick={startDraft}
@@ -902,7 +905,7 @@ export function TodoV3Board({
                 {sorted.length === 0 && !draftOpen && (
                   <tr className="[&>td]:!border-b-0">
                     <td />
-                    <td colSpan={6} className="!border-l-0 py-6 text-center">
+                    <td colSpan={7} className="!border-l-0 py-6 text-center">
                       {canEdit && !kata ? (
                         <button
                           type="button"
@@ -958,6 +961,12 @@ type RowProps = {
   onSelect: () => void;
 };
 
+function WorkLinkField({t,canEdit,onPatch}:Pick<RowProps,"t"|"canEdit"|"onPatch">){
+  const [value,setValue]=useSynced(t.work_url??"");
+  const valid=workLinkKey(value);
+  return <div className="min-w-0 px-1 py-1"><textarea rows={2} value={value} disabled={!canEdit} aria-label="Link pekerjaan" placeholder="tambahkan link pekerjaan agar terhitung di KPI" onChange={e=>setValue(e.target.value)} onBlur={()=>{const next=value.trim()||null;if(next!==(t.work_url??null))onPatch({work_url:next});}} className="block w-full min-w-0 resize-none bg-transparent text-xs leading-4 [overflow-wrap:anywhere] outline-none placeholder:text-[var(--s3-muted)]"/>{valid&&<a href={value.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka link</a>}</div>;
+}
+
 /** Sel Progress: angka biasa (0–100), diketik langsung. "40" atau "40%". */
 function ProgressCell({ t, canEdit, onPatch, onNotice, className }: Pick<RowProps, "t" | "canEdit" | "onPatch" | "onNotice"> & { className?: string }) {
   const shown = `${t.progress}%`;
@@ -979,8 +988,8 @@ function ProgressCell({ t, canEdit, onPatch, onNotice, className }: Pick<RowProp
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        if (e.key === "Escape") { setV(String(t.progress)); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
+        if (e.key === "Enter") (e.target as HTMLElement).blur();
+        if (e.key === "Escape") { setV(String(t.progress)); requestAnimationFrame(() => (e.target as HTMLElement).blur()); }
       }}
       className={cn(cellInput, "s3-tnum", className)}
     />
@@ -1006,8 +1015,8 @@ function JamCell({ t, canEdit, onPatch, onNotice }: Pick<RowProps, "t" | "canEdi
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        if (e.key === "Escape") { setV(shown); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
+        if (e.key === "Enter") (e.target as HTMLElement).blur();
+        if (e.key === "Escape") { setV(shown); requestAnimationFrame(() => (e.target as HTMLElement).blur()); }
       }}
       className={cn(cellInput, "s3-tnum")}
     />
@@ -1069,8 +1078,8 @@ function DesktopRow({
 
         {/* Tugas */}
         <td className={cellTd}>
-          <div className="flex items-center gap-1.5 pr-1">
-            <input
+          <div className="flex flex-wrap items-start gap-1 pr-1 min-w-0">
+            <textarea rows={1} ref={el=>{if(el){el.style.height="auto";el.style.height=el.scrollHeight+"px";}}}
               disabled={!canEdit}
               value={title}
               aria-label="Tugas"
@@ -1081,11 +1090,11 @@ function DesktopRow({
                   : setTitle(t.title)
               }
               onKeyDown={(e) =>
-                e.key === "Enter" && (e.target as HTMLInputElement).blur()
+                e.key === "Enter" && (e.target as HTMLElement).blur()
               }
               className={cn(
                 cellInput,
-                "font-semibold min-w-0",
+                "!h-auto min-h-9 resize-none overflow-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-semibold min-w-0",
                 t.done && "text-[var(--s3-muted)] line-through decoration-[var(--s3-muted)]/50"
               )}
             />
@@ -1151,6 +1160,7 @@ function DesktopRow({
           />
         </td>
 
+        <td className={cellTd}><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></td>
         {/* Progress */}
         <td className={cellTd}>
           <ProgressCell t={t} canEdit={canEdit} onPatch={onPatch} onNotice={onNotice} />
@@ -1162,7 +1172,7 @@ function DesktopRow({
         <tr id={detailId}>
           <td />
           <td />
-          <td colSpan={5} className="!border-l-0 px-2 pb-4 pt-2 bg-[var(--s3-nested)]/40">
+          <td colSpan={6} className="!border-l-0 px-2 pb-4 pt-2 bg-[var(--s3-nested)]/40">
             <div className="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
               <textarea
                 className="w-full px-3 py-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-brand)] resize-none"
@@ -1334,6 +1344,7 @@ function MobileCard({
                 />
               </div>
             </div>
+            <div><label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">Link pekerjaan</label><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></div>
             <div>
               <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
                 Catatan
