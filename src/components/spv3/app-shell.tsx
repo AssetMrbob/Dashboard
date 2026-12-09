@@ -16,6 +16,7 @@ import { V3NotificationBell } from "./notification-center";
 import { BrandLogo } from "@/components/brand-logo";
 import { AppDownload } from "@/components/app-download";
 import { DashboardPreviewHeader, type DashboardSearchItem } from "./dashboard-preview-header";
+import { ProjectReminder } from "./project-reminder";
 
 type ShellTheme = "light" | "dark";
 const AppShellThemeContext = React.createContext<{ theme: ShellTheme; setTheme: (theme: ShellTheme) => void } | null>(null);
@@ -176,8 +177,8 @@ export function AppShell({
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {showTopBar ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} hrefOf={(href) => navHref(href) || undefined} profile={headerProfile ?? { name: "Profil", avatar: null }} searchItems={dashboardSearchItems} /> :
-              showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="w-24 md:hidden" /><div className="flex items-center gap-2"><AppDownload/><V3NotificationBell role={role} theme={theme}/></div></div>}
+            {showTopBar ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} hrefOf={(href) => navHref(href) || undefined} profile={headerProfile ?? { name: "Profil", avatar: null }} searchItems={dashboardSearchItems} reminder={actualMode?<ProjectReminder theme={theme}/>:undefined} /> :
+              showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="w-24 md:hidden" /><div className="flex items-center gap-2"><AppDownload/>{actualMode&&<ProjectReminder theme={theme}/>}<V3NotificationBell role={role} theme={theme}/></div></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>
         </div>
