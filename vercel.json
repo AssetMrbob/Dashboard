@@ -1,3 +1,0 @@
-{
-  "crons": [{ "path": "/api/cron/meta-instagram", "schedule": "0 0 * * *" }]
-}

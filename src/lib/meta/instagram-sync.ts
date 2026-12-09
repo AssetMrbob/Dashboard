@@ -1,6 +1,6 @@
 import { graphGet, graphPaged, MetaApiError, type Fetch, type MetaConfig } from "./graph";
 
-/** Menarik data Instagram dari Graph API dan memetakannya ke payload `ingest_metricool` (format sama dengan Metricool). */
+/** Menarik data Instagram dari Graph API (read only) dan memetakannya ke payload shadow `ingest_meta_instagram` (tabel meta_*; tidak menyentuh data Metricool). Nilai yang tidak tersedia dikirim sebagai null/dihilangkan, bukan 0. */
 
 export type IgMedia = {
   id: string;
@@ -19,9 +19,9 @@ type InsightRow = { name: string; values?: { value?: number }[]; total_value?: {
 export type InsightsResponse = { data?: InsightRow[] };
 
 export type PostRow = {
-  platform: "instagram"; kind: "feed" | "reel"; url: string; published_at: string; caption: string;
-  views: number; reach: number; likes: number; comments: number; shares: number; saves: number;
-  thumbnail?: string; watch_seconds?: number;
+  platform: "instagram"; media_id?: string; kind: "feed" | "reel"; url: string; published_at: string; caption: string;
+  views?: number; reach?: number; likes?: number; comments?: number; shares?: number; saves?: number;
+  thumbnail?: string; watch_seconds?: number; total_watch_seconds?: number; skip_rate_raw?: number;
 };
 export type AccountRow = { platform: "instagram"; date: string; followers?: number; following?: number; views?: number; reach?: number; engaged?: number };
 export type AudienceRow = { platform: "instagram"; dimension: "age_gender" | "country" | "hashtag"; label: string; sub_label?: string; value: number; likes?: number; views?: number };
@@ -45,7 +45,8 @@ export function parseInsights(res: InsightsResponse): Record<string, number> {
 }
 
 const isReel = (m: IgMedia) => m.media_product_type === "REELS";
-const num = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+// Hanya angka nyata yang dikirim; metrik yang tidak dikembalikan Meta tetap undefined (jadi NULL di database), tidak pernah dianggap 0.
+const num = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
 
 export function buildPost(m: IgMedia, ins: Record<string, number>): PostRow | null {
   if (!m.permalink || !m.timestamp) return null;
@@ -53,6 +54,7 @@ export function buildPost(m: IgMedia, ins: Record<string, number>): PostRow | nu
   if (Number.isNaN(t.getTime())) return null;
   const row: PostRow = {
     platform: "instagram",
+    media_id: m.id,
     kind: isReel(m) ? "reel" : "feed",
     url: m.permalink,
     published_at: t.toISOString(),
@@ -67,6 +69,9 @@ export function buildPost(m: IgMedia, ins: Record<string, number>): PostRow | nu
   const thumb = m.thumbnail_url ?? m.media_url;
   if (thumb) row.thumbnail = thumb;
   if (isReel(m) && typeof ins.ig_reels_avg_watch_time === "number") row.watch_seconds = Math.round(ins.ig_reels_avg_watch_time) / 1000;
+  if (isReel(m) && typeof ins.ig_reels_video_view_total_time === "number") row.total_watch_seconds = Math.round(ins.ig_reels_video_view_total_time) / 1000;
+  // Skala reels_skip_rate belum diverifikasi live; disimpan mentah di kolom metrics, bukan di skip_rate.
+  if (isReel(m) && typeof ins.reels_skip_rate === "number") row.skip_rate_raw = ins.reels_skip_rate;
   return row;
 }
 
@@ -76,7 +81,7 @@ export function hashtagRows(posts: PostRow[], limit = 30): AudienceRow[] {
     const tags = new Set([...p.caption.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((x) => `#${x[1].toLowerCase()}`));
     for (const tag of tags) {
       const cur = acc.get(tag) ?? { n: 0, likes: 0, views: 0 };
-      cur.n += 1; cur.likes += p.likes; cur.views += p.views;
+      cur.n += 1; cur.likes += p.likes ?? 0; cur.views += p.views ?? 0;
       acc.set(tag, cur);
     }
   }
@@ -127,7 +132,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R
 const ignorable = (e: unknown) => e instanceof MetaApiError && e.code === 100;
 
 async function mediaInsights(cfg: MetaConfig, m: IgMedia, f: Fetch): Promise<Record<string, number>> {
-  const metrics = ["views", "reach", "likes", "comments", "shares", "saved", ...(isReel(m) ? ["ig_reels_avg_watch_time"] : [])];
+  const metrics = ["views", "reach", "likes", "comments", "shares", "saved", ...(isReel(m) ? ["ig_reels_avg_watch_time", "ig_reels_video_view_total_time", "reels_skip_rate"] : [])];
   try {
     return parseInsights(await graphGet<InsightsResponse>(cfg, `${m.id}/insights`, { metric: metrics.join(",") }, f));
   } catch (e) {
@@ -217,5 +222,22 @@ export async function buildInstagramPayload(cfg: MetaConfig, opts: SyncOptions =
       posts: posts.length, feed: posts.filter((p) => p.kind === "feed").length, reel: posts.filter((p) => p.kind === "reel").length,
       accounts: accounts.length, audience: audience.length, from, to: today,
     },
+  };
+}
+
+/** Payload untuk fungsi database `ingest_meta_instagram` (tabel shadow meta_*). Tidak memuat gained/lost; null dihilangkan. */
+export function toShadowPayload(igId: string, apiVersion: string, r: SyncResult) {
+  return {
+    ig_id: igId,
+    api_version: apiVersion,
+    warnings: r.warnings.slice(0, 50),
+    posts: r.payload.posts.filter((p) => p.media_id).map((p) => ({
+      media_id: p.media_id, kind: p.kind, url: p.url, published_at: p.published_at, caption: p.caption,
+      views: p.views, reach: p.reach, likes: p.likes, comments: p.comments, shares: p.shares, saves: p.saves,
+      avg_watch_seconds: p.watch_seconds, total_watch_seconds: p.total_watch_seconds,
+      metrics: typeof p.skip_rate_raw === "number" ? { reels_skip_rate_raw: p.skip_rate_raw } : {},
+    })),
+    accounts: r.payload.accounts.map((a) => ({ date: a.date, views: a.views, reach: a.reach, engaged: a.engaged, followers: a.followers, following: a.following })),
+    audience: r.payload.audience.map((a) => ({ dimension: a.dimension, label: a.label, sub_label: a.sub_label, value: a.value, likes: a.likes, views: a.views })),
   };
 }

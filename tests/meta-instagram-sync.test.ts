@@ -50,7 +50,7 @@ describe("pemetaan", () => {
   it("buildPost: kind, saves, watch time (ms ke detik), nilai negatif jadi 0", () => {
     const p = buildPost({ id: "1", media_product_type: "REELS", permalink: "https://www.instagram.com/reel/AbC/", timestamp: "2026-12-05T11:50:06+0000", caption: "hai #A", like_count: 3 },
       { views: 100, reach: 50, saved: 4, shares: 2, ig_reels_avg_watch_time: 6320, comments: -1 })!;
-    expect(p).toMatchObject({ kind: "reel", views: 100, reach: 50, saves: 4, shares: 2, likes: 3, comments: 0, watch_seconds: 6.32, published_at: "2026-12-05T11:50:06.000Z" });
+    expect(p).toMatchObject({ kind: "reel", views: 100, reach: 50, saves: 4, shares: 2, likes: 3, watch_seconds: 6.32, published_at: "2026-12-05T11:50:06.000Z" });
     expect(buildPost({ id: "2", timestamp: "2026-12-05T00:00:00+0000" }, {})).toBeNull();
   });
   it("hashtag: unik per postingan, urut views", () => {
@@ -109,5 +109,18 @@ describe("buildInstagramPayload", () => {
       return json({ error: { message: "Error validating access token", code: 190 } }, 401);
     }) as unknown as typeof fetch;
     await expect(buildInstagramPayload(cfg, { now, fetchImpl: f })).rejects.toThrow(/Semua insight media gagal/);
+  });
+});
+
+import { toShadowPayload } from "@/lib/meta/instagram-sync";
+describe("toShadowPayload", () => {
+  it("menghilangkan platform, tidak mengirim 0 untuk metrik kosong, tanpa gained/lost", () => {
+    const r = { payload: { posts: [{ platform: "instagram", media_id: "123456", kind: "reel", url: "https://www.instagram.com/reel/AbC/", published_at: "2026-12-05T00:00:00.000Z", caption: "x", views: 5, skip_rate_raw: 33 }], accounts: [{ platform: "instagram", date: "2026-12-09", reach: 3 }], audience: [] }, warnings: [], summary: { posts: 1, feed: 0, reel: 1, accounts: 1, audience: 0, from: "a", to: "b" } } as never;
+    const out = toShadowPayload("178414", "v25.0", r) as Record<string, unknown>;
+    expect(out.ig_id).toBe("178414");
+    const post = (out.posts as Record<string, unknown>[])[0];
+    expect(post.reach).toBeUndefined();
+    expect(post.metrics).toEqual({ reels_skip_rate_raw: 33 });
+    expect(JSON.stringify(out)).not.toMatch(/gained|lost|platform/);
   });
 });
