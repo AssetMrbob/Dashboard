@@ -71,6 +71,10 @@ export function DriveAnnotator({
   const [manualTimeInput, setManualTimeInput] = useState("00:00");
   const [isEditingTime, setIsEditingTime] = useState(false);
   const pendingSeek=useRef<number|null>(null);
+  // Gangguan sesaat dari Google Drive tidak langsung melempar ke Mode Drive:
+  // pemutar Auto-Sync dicoba ulang dulu (maks. 2x) dan lanjut di detik terakhir.
+  const [srcNonce,setSrcNonce]=useState(0);
+  const nativeFailures=useRef(0);
   const dragTimestamp=useRef<number|null>(null);
   const [captureError,setCaptureError]=useState("");
   const [bottomTimestamp,setBottomTimestamp]=useState<number|null>(null);
@@ -98,7 +102,7 @@ export function DriveAnnotator({
   const videoSrc = directVideo
     ? fileUrl
     : driveId
-    ? `/api/qc/stream-video?url=${encodeURIComponent(fileUrl)}`
+    ? `/api/qc/stream-video?url=${encodeURIComponent(fileUrl)}${srcNonce?`&r=${srcNonce}`:""}`
     : null;
   const [useIframeMode, setUseIframeMode] = useState(false);
   const nativeVideo=Boolean(isVideo&&videoSrc&&!useIframeMode);
@@ -366,7 +370,7 @@ export function DriveAnnotator({
             onPause={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEnded={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEmptied={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);}}
-            onError={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;setDraftPin(null);setUseIframeMode(true);}}
+            onError={e=>{const t=e.currentTarget.currentTime;if(nativeFailures.current<2){nativeFailures.current+=1;setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setSrcNonce(v=>v+1);return;}setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;setDraftPin(null);setUseIframeMode(true);}}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (
@@ -575,7 +579,7 @@ export function DriveAnnotator({
         </div>
       </div>
 
-      {embeddedVideo&&<div role="status" className="shrink-0 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">Mode Drive: waktu video tidak dapat dibaca otomatis. Masukkan detik yang terlihat pada pemutar untuk setiap catatan. Box tersimpan hanya tampil di pemutar Auto-Sync.{videoSrc&&<button type="button" className="ml-2 text-blue-400 hover:underline" onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(false);}}>Coba pemutar Auto-Sync</button>}</div>}
+      {embeddedVideo&&<div role="status" className="shrink-0 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">Mode Drive: waktu video tidak dapat dibaca otomatis. Masukkan detik yang terlihat pada pemutar untuk setiap catatan. Box tersimpan hanya tampil di pemutar Auto-Sync.{videoSrc&&<button type="button" className="ml-2 text-blue-400 hover:underline" onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);nativeFailures.current=0;setSrcNonce(v=>v+1);setUseIframeMode(false);}}>Coba pemutar Auto-Sync</button>}</div>}
       {captureError&&<p role="alert" className="shrink-0 bg-[#12141a] px-3 py-1 text-xs text-rose-300">{captureError}</p>}
       {/* 2. LOWER SECTION: DEDICATED BOTTOM BAR (DI BAWAH VIDEO, TIDAK BERTUMPUK DI ATAS CONTROLS PLAYER) */}
       {editable && (
@@ -696,7 +700,7 @@ export function DriveAnnotator({
                 <div className="h-4 w-px bg-white/15 mx-1" />
                 <button
                   type="button"
-                  onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(!useIframeMode);}}
+                  onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);if(useIframeMode){nativeFailures.current=0;setSrcNonce(v=>v+1);}setUseIframeMode(!useIframeMode);}}
                   title={useIframeMode ? "Beralih ke Pemutar Auto-Sync" : "Beralih ke Pemutar Google Drive"}
                   className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-blue-400 hover:text-white hover:bg-white/10 flex items-center gap-1 cursor-pointer transition-colors"
                 >
