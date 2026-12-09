@@ -709,3 +709,32 @@ textarea.s3-todo-inline-editor:focus-visible {
   outline-offset: -1px;
 }
 .s3-notion-table textarea.s3-todo-inline-editor:focus-visible { outline: none; }
+
+/* Inline script comments: compact, neutral document panels rather than glass cards. */
+.script-document .script-comment-card {
+  background: var(--s3-card);
+  border: 1px solid var(--s3-border);
+  border-radius: 10px;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.script-document .script-comment-card .script-comment-input {
+  background: transparent !important;
+  border: 1px solid var(--s3-border);
+  box-shadow: none !important;
+  color: var(--s3-text);
+}
+.script-document .script-comment-card .script-comment-input:focus-visible {
+  border-color: var(--s3-action);
+  outline: 1px solid var(--s3-action);
+  outline-offset: -1px;
+}
+.script-document .script-comment-card input[aria-label^="Balas komentar"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.script-document .script-comment-card [role="group"] button {
+  min-height: 25px;
+  font-size: 11px;
+  padding-inline: 8px;
+}
