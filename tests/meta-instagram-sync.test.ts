@@ -124,3 +124,29 @@ describe("toShadowPayload", () => {
     expect(JSON.stringify(out)).not.toMatch(/gained|lost|platform/);
   });
 });
+
+import { checkAccountMapping, postKeyFromPermalink, summarizeComparison } from "@/lib/meta/compare";
+describe("compare", () => {
+  it("kunci dari permalink sama dengan social_post_key", () => {
+    expect(postKeyFromPermalink("https://www.instagram.com/reel/AbC_d-1/?igsh=x")).toBe("ig:AbC_d-1");
+    expect(postKeyFromPermalink("https://www.instagram.com/p/Zz9/")).toBe("ig:Zz9");
+    expect(postKeyFromPermalink("https://example.com/x")).toBeNull();
+  });
+  it("pemetaan akun: butuh postingan sama dan pengikut berdekatan", () => {
+    const ok = checkAccountMapping(["ig:a", "ig:b"], new Set(["ig:b"]), 1000, 1050);
+    expect(ok.ok).toBe(true);
+    expect(checkAccountMapping(["ig:a"], new Set(["ig:z"]), 1000, 1000).ok).toBe(false);
+    expect(checkAccountMapping(["ig:a"], new Set(["ig:a"]), 1000, 2000).ok).toBe(false);
+  });
+  it("ringkasan perbandingan membedakan sama persis, selisih, dan tidak tersedia", () => {
+    const s = summarizeComparison([
+      { hanya_di_meta: false, metricool_views: 100, meta_views: 100, metricool_reach: 50, meta_reach: null },
+      { hanya_di_meta: false, metricool_views: 100, meta_views: 110, metricool_reach: null, meta_reach: null },
+      { hanya_di_meta: true, metricool_views: null, meta_views: 5 },
+    ]);
+    const v = s.perMetric.find((m) => m.metric === "views")!;
+    expect(v).toMatchObject({ dibandingkan: 2, samaPersis: 1, selisihRataRata: 5 });
+    expect(s.perMetric.find((m) => m.metric === "reach")).toMatchObject({ hanyaMetricool: 1, kosongDiKeduanya: 1 });
+    expect(s).toMatchObject({ totalMeta: 3, cocokDenganMetricool: 2, hanyaDiMeta: 1 });
+  });
+});
