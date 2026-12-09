@@ -23,7 +23,8 @@ function contentSecurityPolicy() {
     // https: untuk gambar pratinjau link (thumbnail situs, Pinterest) di naskah.
     "img-src": ["'self'", "data:", "blob:", "https:", sb.http],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", sb.http, sb.ws, ...(isDev ? ["ws:"] : [])],
+    // R2: browser mengunggah video QC langsung ke bucket (link bertanda tangan dari /api/qc/video-upload).
+    "connect-src": ["'self'", sb.http, sb.ws, "https://*.r2.cloudflarestorage.com", ...(isDev ? ["ws:"] : [])],
     // Video QC: stream Drive lewat /api/qc/stream-video (self) atau link file video langsung (.mp4/.webm/.mov) dari host https mana pun.
     "media-src": ["'self'", "blob:", "https:"],
     // Pratinjau QC yang disematkan: Google Drive (/file/d/ID/preview), YouTube (/embed/ID), share publik

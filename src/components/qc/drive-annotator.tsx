@@ -24,6 +24,7 @@ import {
   type QcType,
 } from "@/lib/qc";
 import { DRIVE_API_KEY, driveApiMediaUrl } from "@/lib/qc-drive-api";
+import { videoKeyFromUrl } from "@/lib/qc-video-key";
 import { annotationVisible, capturePlaybackSecond, annotationTimestamp, validAnnotationSecond } from "@/lib/qc-annotation-visibility";
 
 type DraftPin = {
@@ -103,9 +104,27 @@ export function DriveAnnotator({
   // Utama: browser memutar langsung dari Google Drive API (Range didukung,
   // tanpa halaman peringatan virus, tanpa lewat server/kuota Vercel).
   // Cadangan: proxy /api/qc/stream-video.
+  // Paling utama: video yang diunggah ke Cloudflare R2 (link `qcv` di link karya).
+  // Urutan cadangan bila gagal: Drive API → proxy server → pratinjau Drive.
+  const r2Key=videoKeyFromUrl(fileUrl);
+  const [r2Url,setR2Url]=useState<string|null>(null);
+  const [r2State,setR2State]=useState<"loading"|"ready"|"failed">(r2Key&&isVideo?"loading":"failed");
+  useEffect(()=>{
+    if(!r2Key||!isVideo)return;
+    let gone=false;
+    fetch(`/api/qc/video-url?url=${encodeURIComponent(fileUrl)}`,{cache:"no-store"})
+      .then(r=>r.ok?r.json():Promise.reject(new Error("r2")))
+      .then((j:{url?:string})=>{if(gone)return;if(j.url){setR2Url(j.url);setR2State("ready");}else setR2State("failed");})
+      .catch(()=>{if(!gone)setR2State("failed");});
+    return()=>{gone=true;};
+  },[fileUrl,r2Key,isVideo]);
+  const usingR2=Boolean(r2Url&&r2State==="ready");
+  const r2Pending=Boolean(r2Key&&isVideo&&r2State==="loading");
   const [driveApiFailed,setDriveApiFailed]=useState(false);
   const usingDriveApi=Boolean(driveId&&!directVideo&&DRIVE_API_KEY&&!driveApiFailed);
-  const videoSrc = directVideo
+  const videoSrc = usingR2
+    ? r2Url
+    : directVideo
     ? fileUrl
     : driveId
     ? usingDriveApi
@@ -362,7 +381,9 @@ export function DriveAnnotator({
         )}
 
         {/* MEDIA: Direct Video / Image / Embed Iframe */}
-        {isVideo && videoSrc && !useIframeMode ? (
+        {r2Pending ? (
+          <div className="flex items-center justify-center p-8 text-xs text-gray-300 z-10 qc-interactive">Memuat video…</div>
+        ) : isVideo && videoSrc && !useIframeMode ? (
           <video
             ref={videoRef}
             src={videoSrc}
@@ -378,7 +399,7 @@ export function DriveAnnotator({
             onPause={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEnded={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEmptied={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);}}
-            onError={e=>{const t=e.currentTarget.currentTime;if(usingDriveApi){setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setDriveApiFailed(true);return;}if(nativeFailures.current<2){nativeFailures.current+=1;setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setSrcNonce(v=>v+1);return;}setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;setDraftPin(null);setUseIframeMode(true);}}
+            onError={e=>{const t=e.currentTarget.currentTime;if(usingR2){setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setR2State("failed");return;}if(usingDriveApi){setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setDriveApiFailed(true);return;}if(nativeFailures.current<2){nativeFailures.current+=1;setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setSrcNonce(v=>v+1);return;}setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;setDraftPin(null);setUseIframeMode(true);}}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (
