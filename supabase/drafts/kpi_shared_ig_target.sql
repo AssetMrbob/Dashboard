@@ -14,6 +14,7 @@ begin
  select i.target into existing from public.kpi_indicators i where i.period_id=new.period_id and i.id<>new.id and kpi_shared_private.is_ig_follower(i.name,i.unit::text,i.direction::text) order by i.id limit 1;
  if existing is null then return new;end if;
  if tg_op='INSERT' then new.target:=existing;return new;end if;
+ if not kpi_shared_private.is_ig_follower(old.name,old.unit::text,old.direction::text) or old.period_id is distinct from new.period_id then new.target:=existing;return new;end if;
  if new.target is distinct from old.target and new.target is distinct from existing and auth.uid() is not null and not public.is_super_admin() then
   raise exception 'Target follower IG bersama hanya dapat diubah SPV' using errcode='42501';
  end if;
@@ -29,7 +30,7 @@ begin
  return new;
 end $$;
 revoke all on function kpi_shared_private.is_ig_follower(text,text,text), kpi_shared_private.sync_ig_follower_target(),kpi_shared_private.propagate_ig_follower_target() from public,anon,authenticated;
--- Existing fallback 990 is the agreed current common value held by Mario and Bayu.
+-- Existing fallback 990 is retained because Mario and Bayu already use it.
 update public.kpi_indicators i set target=990 from public.periods p where p.id=i.period_id and p.start_date='2026-12-08' and p.status::text='berjalan' and kpi_shared_private.is_ig_follower(i.name,i.unit::text,i.direction::text) and i.target is distinct from 990;
 drop trigger if exists kpi_shared_ig_guard on public.kpi_indicators;
 create trigger kpi_shared_ig_guard before insert or update on public.kpi_indicators for each row execute function kpi_shared_private.sync_ig_follower_target();

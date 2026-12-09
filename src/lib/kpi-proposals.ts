@@ -9,11 +9,13 @@ import { buildKpiTimeline,type TimelinePoint } from "@/lib/kpi-preview-timeline"
 import { todayWib } from "@/lib/date";
 import { videoRetention } from "@/lib/video-retention";
 
+type CalendarRow=CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number];
+const calendarFields="id,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea";
 /** All calendar identities, including planned dates outside the measurement window. */
 async function allCalendarPublications(supabase:SupabaseClient){
-  const data:(CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number])[]=[];
+  const data:CalendarRow[]=[];
   for(let offset=0;;offset+=500){
-    const r=await supabase.from("content_items").select("id,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea").order("id").range(offset,offset+499).returns<typeof data>();
+    const r=await supabase.from("content_items").select(calendarFields).order("id").range(offset,offset+499).returns<CalendarRow[]>();
     if(r.error)return {data:[],error:r.error};
     data.push(...(r.data??[]));if(!r.data||r.data.length<500)break;
   }
@@ -34,9 +36,9 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
       supabase.from("projects").select("status,deadline,completed_at,archived").eq("user_id", user.id).limit(2000),
       supabase.from("daily_reports").select("date").eq("user_id", user.id).gte("date", period.start_date).lte("date", period.end_date),
       user.team_id ? supabase.from("output_types").select("name").eq("team_id", user.team_id) : Promise.resolve({ data: [], error: null }),
-      wajibLinkKalender(period.start_date) ? allCalendarPublications(supabase) : supabase.from("content_items").select("id,platform,format,pic_id,publish_at,post_url")
+      wajibLinkKalender(period.start_date) ? allCalendarPublications(supabase) : supabase.from("content_items").select(calendarFields)
         .gte("publish_at", `${rk.start}T00:00:00+07:00`)
-        .lte("publish_at", `${rk.end}T23:59:59+07:00`),
+        .lte("publish_at", `${rk.end}T23:59:59+07:00`).returns<CalendarRow[]>(),
       supabase.from("content_metrics").select("*"),
       supabase.from("follower_metrics").select("*").gte("recorded_date", period.start_date).lte("recorded_date", period.end_date),
       supabase.from("qc_items").select("jenis,acc_at").eq("creator_id", user.id)
@@ -115,7 +117,7 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
     const data = {
       requests:req&&!req.error?req.data??[]:undefined,
       userId:user.id,
-      calendar:wajibLinkKalender(period.start_date)?(ci.data??[]) as NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>:undefined,
+      calendar:wajibLinkKalender(period.start_date)?ci.data??[]:undefined,
       start: period.start_date, end: period.end_date,
       todos: t.data ?? [], projects: pr.data ?? [],
       laporanTanggal: (lp.data ?? []).map((x: { date: string }) => x.date),
