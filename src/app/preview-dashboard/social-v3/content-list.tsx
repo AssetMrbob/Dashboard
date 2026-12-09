@@ -43,6 +43,7 @@ export interface BarisKonten {
     sumber: string;
   } | null;
   dikecualikan: boolean;
+  kpiEligible?: boolean;
 }
 
 export interface Kolom {
@@ -249,7 +250,7 @@ export function DaftarKonten({
                         <ContentSourceLink url={b.url}/>
                         <span>{b.m?.sumber?.toUpperCase()??"—"}</span>{b.pillar&&<span title="Content pillar">{b.pillar}</span>}{b.publicationStatus&&<span>{b.publicationStatus}</span>}{b.talent&&<span title="Talent">Talent: {b.talent}</span>}
                         {b.m?.viral&&<span className="inline-flex items-center gap-0.5 font-medium text-[var(--s3-warn)]"><Flame className="size-3"/>Viral</span>}
-                        {b.dikecualikan&&<span className="font-medium text-[var(--s3-warn)]">Di luar KPI</span>}
+                        {b.dikecualikan&&<span className="font-medium text-[var(--s3-warn)]">Di luar KPI</span>}{!b.dikecualikan&&b.kpiEligible===false&&<span className="font-medium text-[var(--s3-warn)]">Belum terhubung ke Kalender</span>}
                       </div>
                     </div>
                   </div>

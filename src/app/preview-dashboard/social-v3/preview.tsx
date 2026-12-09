@@ -67,6 +67,7 @@ import {
   type SocialDaily,
 } from "@/lib/performa";
 import { rentangKonten } from "@/lib/periode-konten";
+import { wajibLinkKalender } from "@/lib/kpi-kalender";
 import type { PostInfo } from "@/lib/social-posts";
 import { videoRetention } from "@/lib/video-retention";
 import type { InboxItem } from "@/components/performa-clean/types";
@@ -271,6 +272,7 @@ export function PerformaPreview({
   );
 
   const ig = platform === "instagram";
+  const linkedRequired=!!selectedPeriod&&wajibLinkKalender(selectedPeriod.start_date);
   const targetFollower = selectedPeriod?.id === currentPeriod?.id ? (followerTarget ?? 0) : 0;
   const targetLikes = 100000;
 
@@ -294,7 +296,7 @@ export function PerformaPreview({
   const kontenList: Konten[] = useMemo(() => {
     return platformItems.flatMap((item) => {
       const m = metricsMap.get(item.id);
-      const adaMetrik = Boolean(m && m.views > 0);
+      const adaMetrik = Boolean(m && (linkedRequired ? Number.isFinite(Number(m.views))&&m.views>=0 : m.views > 0));
       if (!item.publish_at || (!adaMetrik && item.content_status !== "published")) return [];
       return [
         {
@@ -315,6 +317,7 @@ export function PerformaPreview({
           ...videoRetention(item.format==="reels_video",ig,postInfo[item.id],m),
           dikecualikan: Boolean(postInfo[item.id]?.kecualikan),
           adaMetrik,
+          kpiEligible: !linkedRequired||postInfo[item.id]?.linked===true,
           pic: item.pic_id ? memberMap.get(item.pic_id)?.nickname ?? null : null,
         pillar: item.pillar,
         talent: item.talent || null,
@@ -322,10 +325,10 @@ export function PerformaPreview({
         },
       ];
     });
-  }, [platformItems, metricsMap, postInfo, memberMap]);
+  }, [platformItems, metricsMap, postInfo, memberMap, linkedRequired]);
 
   const dipakai = useMemo(
-    () => kontenList.filter((k) => !k.dikecualikan && k.adaMetrik),
+    () => kontenList.filter((k) => !k.dikecualikan && k.adaMetrik && k.kpiEligible!==false),
     [kontenList]
   );
   const urutTerbit = useMemo(
@@ -552,9 +555,10 @@ export function PerformaPreview({
             }
           : null,
         dikecualikan: Boolean(postInfo[item.id]?.kecualikan),
+        kpiEligible: !linkedRequired||postInfo[item.id]?.linked===true,
       };
     });
-  }, [platformItems, metricsMap, postInfo, memberMap, ig]);
+  }, [platformItems, metricsMap, postInfo, memberMap, ig, linkedRequired]);
 
   function switchPlatform(p: Jaringan) {
     const params = new URLSearchParams(window.location.search);

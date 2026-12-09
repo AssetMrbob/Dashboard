@@ -41,6 +41,7 @@ export type PostInfo = {
   thumb: string | null;
   watchSeconds: number | null;
   skipRate: number | null;
+  linked?: boolean;
 };
 
 const angkaAtauNull = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v));
@@ -87,6 +88,7 @@ export function mergeSocialPosts(
       thumb: p.thumbnail_url ?? null,
       watchSeconds: angkaAtauNull(p.avg_watch_seconds),
       skipRate: angkaAtauNull(p.skip_rate),
+      linked: Boolean(p.content_item_id),
     };
     if (p.content_item_id) { postInfo[p.content_item_id] = info; continue; } // sudah tampil lewat Kalender Konten
     const id = VIRTUAL_PREFIX + p.id;
@@ -143,4 +145,38 @@ export function mergeSocialPosts(
     (b.publish_at ?? "").localeCompare(a.publish_at ?? "")
   );
   return { items: all, metrics: [...metrics, ...extraMetrics], postInfo };
+}
+
+/** Canonical identity follows public.social_post_key. Never link by title or date. */
+export function publicationKey(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const ig = url.match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:p|reels?|tv)\/([A-Za-z0-9_-]+)(?:[/?#]|$)/i);
+  if (ig) return "ig:" + ig[1];
+  const tt = url.match(/^https?:\/\/(?:www\.|m\.)?tiktok\.com\/.*\/video\/([0-9]+)(?:[/?#]|$)/i);
+  return tt ? "tt:" + tt[1] : null;
+}
+export type CalendarPublication = Pick<ContentItem,"id"|"platform"|"format"|"pic_id"|"publish_at"|"post_url">;
+export function resolveLinkedPosts<T extends CalendarPublication>(items: T[], posts: SocialPost[]) {
+  const byId = new Map(items.map(i=>[i.id,i]));
+  const keys = new Map<string,number>();
+  for(const i of items){const key=publicationKey(i.post_url);if(key)keys.set(key,(keys.get(key)??0)+1);}
+  const counts=new Map<string,number>();
+  for(const p of posts)if(p.content_item_id)counts.set(p.content_item_id,(counts.get(p.content_item_id)??0)+1);
+  const linked=new Map<string,{item:T;post:SocialPost}>();
+  for(const p of posts){
+    const item=p.content_item_id?byId.get(p.content_item_id):undefined;
+    const key=publicationKey(p.post_url);
+    if(item&&key&&item.platform===p.platform&&publicationKey(item.post_url)===key&&keys.get(key)===1&&counts.get(item.id)===1)linked.set(item.id,{item,post:p});
+  }
+  return linked;
+}
+export function metricFromPost(p:SocialPost,id:string,teamId:string|null=null):ContentMetrics {
+  return {id:p.id,content_item_id:id,team_id:teamId,views:p.views,reach:p.reach,likes:p.likes,comments:p.comments,shares:p.shares,saves:p.saves,watch_time_seconds:0,retention_rate_3s:0,engagement_rate:erPostingan(p),is_viral:p.is_viral,sumber:"api",fetched_at:p.fetched_at,created_at:p.fetched_at,updated_at:p.fetched_at};
+}
+/** New-period resolver: Metricool is authoritative, actual publication date replaces planned date in read model only. */
+export function mergeCanonicalSocialPosts(items:ContentItem[],posts:SocialPost[]){
+  const linked=resolveLinkedPosts(items,posts);
+  const ids=new Set([...linked.values()].map(x=>x.post.id));
+  const safePosts=posts.map(p=>ids.has(p.id)?p:{...p,content_item_id:null});
+  return mergeSocialPosts(items.map(i=>{const p=linked.get(i.id)?.post;return p?{...i,publish_at:p.published_at}:i;}),[...linked.values()].map(({item,post})=>metricFromPost(post,item.id,item.team_id)),safePosts);
 }
