@@ -9,7 +9,7 @@ import { mutateQcPreview } from "./actions";
 import { directReviewScript } from "./qc-actions";
 import type { ScriptReviewContextValue } from "@/components/spv3/script-review-context";
 import { QcVideoUpload, type UploadedVideo } from "@/components/qc/video-upload";
-import { withVideoKey } from "@/lib/qc-video-key";
+import { effectiveWorkUrl } from "@/lib/qc-video-key";
 import clsx from "clsx";
 import {
   AlertTriangle,
@@ -376,7 +376,7 @@ export function QcRevisionPanelPreview({
               Setelah tim selesai memperbaiki sesuai catatan di atas, tempelkan link Google Drive / video baru di bawah ini.
             </p>
             <div>
-              <label className="block mb-1.5 text-[12px] font-medium" htmlFor="qc-url">Link File Baru *</label>
+              <label className="block mb-1.5 text-[12px] font-medium" htmlFor="qc-url">Link File Baru{item.type === "video" ? " (opsional jika video diunggah)" : " *"}</label>
               <Input
                 id="qc-url"
                 type="url"
@@ -407,7 +407,7 @@ export function QcRevisionPanelPreview({
             <button
               type="button"
               disabled={pending || videoBusy}
-              onClick={() => { if (videoBusy) return setError("Tunggu sampai unggahan video selesai."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? withVideoKey(url, video?.key) : url, note })); }}
+              onClick={() => { if (videoBusy) return setError("Tunggu sampai unggahan video selesai."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? effectiveWorkUrl(url, video?.key, window.location.origin) : url, note })); }}
               className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] w-full justify-center h-9"
             >
               <Send className="size-4" />

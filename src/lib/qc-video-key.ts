@@ -52,3 +52,19 @@ export function videoKeyFromUrl(url: string | null | undefined): string | null {
     return null;
   }
 }
+
+/**
+ * Link karya yang dipakai bila editor hanya mengunggah video (tanpa link Drive):
+ * halaman QC itu sendiri + referensi R2. Setelah video R2 dihapus, link ini tidak
+ * mengarah ke file apa pun, jadi arsip final tetap harus disimpan editor di Drive.
+ */
+export function videoOnlyUrl(origin: string, key: string): string {
+  return withVideoKey(`${origin}/preview-dashboard/qc-v3`, key);
+}
+
+/** Link karya efektif: link yang diisi, atau link khusus-video bila link kosong tapi video sudah diunggah. */
+export function effectiveWorkUrl(url: string, key: string | null | undefined, origin: string): string {
+  const u = url.trim();
+  if (u) return withVideoKey(u, key);
+  return key ? videoOnlyUrl(origin, key) : "";
+}
