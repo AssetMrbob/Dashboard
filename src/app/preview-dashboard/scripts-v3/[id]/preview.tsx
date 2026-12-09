@@ -96,7 +96,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     if(isAd)setActual(prev=>({...prev,title:row.title,content:row.content,updated_at:row.updated_at}));
     else setActual({...row,platform:row.platform as ContentItem["platform"]});
   }});
-  const {save, conflict, busy, error}=versioned;
+  const {save, conflict, busy, error,adoptVersion}=versioned;
   const canEdit = (operational||isAd) ? writable&&!conflict&&!metaBusy : fixture || me.role === "super_admin" || me.role === "leader" || item.created_by === me.id || item.pic_id === me.id;
   const base = `phase09e:${me.id}:${isAd?"ad:":""}${item.id}${operational?":operasional":""}`;
   const [publishAt,setPublishAt]=useState(()=>item.publish_at?new Date(new Date(item.publish_at).getTime()+7*3600000).toISOString().slice(0,16):"");
@@ -228,6 +228,13 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     flushInFlight.current=active;
     return active;
   },[writable,conflict,save,busy,embedded]);
+  // Only adopt the refreshed QC row when no local edits are pending.
+  useEffect(()=>{
+    if(!operational||isAd||Date.parse(item.updated_at)<=Date.parse(actual.updated_at))return;
+    if(pendingDraft.current||metaDirty.current||metaLock.current||busy())return;
+    if(!adoptVersion(item.updated_at))return;
+    setActual(item);setProperties(p=>({...p,status:item.script_status}));
+  },[item,actual.updated_at,operational,isAd,busy,adoptVersion]);
   const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||Boolean(flushInFlight.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
   const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
     if (!canEdit) return;

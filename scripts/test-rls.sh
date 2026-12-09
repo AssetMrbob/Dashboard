@@ -129,3 +129,7 @@ psql_local -f "$ROOT/supabase/tests/todo_category_options_test.sql"
 
 # Work link metadata: existing rows are retained and legacy KPI periods unchanged.
 psql_local -f "$ROOT/supabase/drafts/todo_work_links.sql"
+
+# QC review -> Naskah status and revision count, in the same transaction.
+psql_local -f "$ROOT/supabase/drafts/qc_naskah_single_source.sql"
+psql_local -f "$ROOT/supabase/tests/qc_naskah_single_source_test.sql"
