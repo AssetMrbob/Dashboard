@@ -18,14 +18,15 @@ export default async function RequestPage({ searchParams }: { searchParams: Prom
   const canManage = profile.role === "super_admin" || (profile.role === "leader" && team?.slug === "marketing");
   // Tim Marketing: link ?r=<id> (mis. dari notifikasi) membuka halaman dokumen request. ?kelola=1 membuka dialog crosscheck.
   if (isMarketing && sp.r && /^[0-9a-f-]{36}$/i.test(sp.r) && !sp.kelola) redirect(`/preview-dashboard/request-v3/${sp.r}${sp.tema === "gelap" ? "?tema=gelap" : ""}`);
-  const [trackingRes, requestsRes, membersRes] = await Promise.all([
+  const [trackingRes, requestsRes, membersRes, progressRes] = await Promise.all([
     supabase.from("marketing_request_tracking").select("*").order("created_at", { ascending: false }).returns<RequestTracking[]>(),
     isMarketing ? supabase.from("marketing_requests").select("*").order("created_at", { ascending: false }).returns<MarketingRequest[]>() : Promise.resolve({ data: [], error: null }),
     isMarketing && marketing ? supabase.from("profiles").select("*").eq("team_id", marketing.id).eq("active", true).order("nickname").returns<Profile[]>() : Promise.resolve({ data: [], error: null }),
+    supabase.from("projects").select("request_id,progress").not("request_id","is",null).returns<{request_id:string;progress:number}[]>(),
   ]);
   cekError(trackingRes.error, "tracking request");
   cekError(requestsRes.error, "request marketing");
   cekError(membersRes.error, "PIC marketing");
   return <RequestPreview key={`${profile.id}-${sp.mode}`} operational={canManage && todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} initialTheme={sp.tema === "gelap" ? "dark" : "light"} isMarketing={isMarketing} canManage={canManage} initialRequestId={sp.r ?? null}
-    today={todayWib()} requests={requestsRes.data ?? []} tracking={trackingRes.data ?? []} members={membersRes.data ?? []} />;
+    today={todayWib()} projectProgress={Object.fromEntries((progressRes.data??[]).map(p=>[p.request_id,p.progress]))} requests={requestsRes.data ?? []} tracking={trackingRes.data ?? []} members={membersRes.data ?? []} />;
 }

@@ -92,7 +92,7 @@ export default async function RequestDocPage({params,searchParams}:{params:Promi
       supabase.from("marketing_request_tracking").select("*").order("created_at",{ascending:false}).returns<RequestTracking[]>(),
       marketing?supabase.from("profiles").select("*").eq("team_id",marketing.id).eq("active",true).order("nickname").returns<Profile[]>():Promise.resolve({data:[],error:null}),
     ]);
-    background=requests.error||tracking.error||members.error?<p className="p-5 text-sm">Daftar request belum dapat dimuat.</p>:<RequestPreview embedded me={profile} teamSlug={team?.slug} isMarketing canManage={canManage} operational={canManage&&operational} initialRequestId={null} today={todayWib()} requests={requests.data??[]} tracking={tracking.data??[]} members={members.data??[]} initialTheme={theme}/>;
+    background=requests.error||tracking.error||members.error?<p className="p-5 text-sm">Daftar request belum dapat dimuat.</p>:<RequestPreview embedded me={profile} teamSlug={team?.slug} isMarketing canManage={canManage} operational={canManage&&operational} initialRequestId={null} today={todayWib()} projectProgress={Object.fromEntries(data.projects.flatMap(p=>p.request_id?[[p.request_id,p.progress]]:[]))} requests={requests.data??[]} tracking={tracking.data??[]} members={members.data??[]} initialTheme={theme}/>;
   }
   const tone=({waiting:"gray",progress:"blue",revision:"orange",dealdone:"green",canceled:"red"} as const)[stage??"waiting"];
   return <AppShell role={profile.role} teamSlug={team?.slug} activeHref={fromProject?"/project":"/request"} initialTheme={theme}>{background}

@@ -7,6 +7,8 @@ import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid
 import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import type { Tone } from "@/components/spv3/content-chips";
 import { ProjectDocument } from "@/components/spv3/project-doc";
+import { CompactTaskGrid, ProjectTaskContext, type TaskControls } from "@/components/spv3/editor-task-list";
+import { fromProjectTasks, totalTaskProgress, taskValue } from "@/lib/editor-tasks";
 import { DetailSummary, DetailSummaryField, DetailProperties, DetailPropertyRow as PropRow } from "@/components/spv3/detail-header";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
@@ -32,6 +34,7 @@ type View = "board" | "table" | "archive";
 type Props = { me: Profile; members: Profile[]; teams: Team[]; initial: Project[]; initialTasks: ProjectTask[]; initialRoster: ProjectRosterRow[]; today: string; operational: boolean;
   /** Project yang langsung dibuka (dari tautan notifikasi ?p=). */
   initialOpen?: string | null;
+  fullProjectPage?:boolean;
   /** Supplied only by canonical Request route. Regular project rendering is unchanged. */
   requestDetail?: { id: string; closeHref: string; fullHref: string; fullPage: boolean; hideBoard: boolean; info: React.ReactNode; document: React.ReactNode; qc: React.ReactNode; canDelete: boolean; canEditMetadata: boolean; updatedAt: string | null; statusLabel?: string };
 };
@@ -41,7 +44,7 @@ function Bar({ value }: { value: number }) {
 }
 
 /** Project & tugas mingguan lintas divisi, tampil di bawah To-do (REV-005/006). Hak akses ditegakkan RLS/RPC; UI hanya menyembunyikan aksi. */
-export function ProjectSection({ me, members, teams, initial, initialTasks, initialRoster, today, operational, initialOpen = null, requestDetail }: Props) {
+export function ProjectSection({ me, members, teams, initial, initialTasks, initialRoster, today, operational, initialOpen = null, requestDetail, fullProjectPage=false }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const busy = useRef(false);
@@ -86,7 +89,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const selected = projects.find((p) => p.id === detail);
   const linkedHref = (id: string) => { const q=new URLSearchParams(window.location.search); q.delete("p"); q.set("asal","project"); return `/preview-dashboard/request-v3/${id}?${q}`; };
   function openProject(p: Project) { if(p.request_id && !requestDetail) router.push(linkedHref(p.request_id)); else setDetail(p.id); }
-  function closeProject() { if(requestDetail) router.push(requestDetail.closeHref); else setDetail(null); }
+  function closeProject() { if(requestDetail) router.push(requestDetail.closeHref); else if(fullProjectPage)router.push("/preview-dashboard/project-v3"+window.location.search);else setDetail(null); }
   const doneUnarchived = live.filter((p) => p.status === "selesai" && canArchive(p));
 
   async function run<T>(fn: () => Promise<T>, okMsg: string, failMsg: string) {
@@ -171,25 +174,30 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       setTasks((old) => old.map((t) => (t.project_id === p.id && t.pic_id === r.user_id ? { ...t, pic_id: null } : t))); await refreshRoster();
     }, "Anggota dilepas.", "Anggota belum dilepas.");
   }
+  async function refreshTaskProject(id:string){
+    const [a,b]=await Promise.all([supabase.from("project_tasks").select(PROJECT_TASK_FIELDS).eq("project_id",id).returns<ProjectTask[]>(),supabase.from("projects").select(PROJECT_FIELDS).eq("id",id).single<Project>()]);
+    if(a.error||b.error||!b.data)throw a.error??b.error??Error("Data project belum dimuat ulang.");
+    setTasks(old=>[...old.filter(t=>t.project_id!==id),...(a.data??[])]);onDocSaved(b.data);
+  }
   async function addTask(p: Project, parent: ProjectTask | null, title: string, pic: string, due: string) {
     const t = title.trim();
     if (!t) return setMessage("Judul tugas wajib diisi.");
     await run(async () => {
       const r = await supabase.from("project_tasks").insert({ project_id: p.id, parent_id: parent?.id ?? null, title: t, pic_id: pic || null, deadline: due || null, sort_order: tasks.filter((x) => x.project_id === p.id).length }).select(PROJECT_TASK_FIELDS).single<ProjectTask>();
       if (r.error || !r.data) throw r.error ?? new Error("Tugas tidak dikembalikan.");
-      const saved = r.data; setTasks((old) => [...old, saved]); if (!parent) setTaskForm({ title: "", pic: taskForm.pic, deadline: "" });
+      await refreshTaskProject(p.id); if (!parent) setTaskForm({ title: "", pic: taskForm.pic, deadline: "" });
     }, parent ? "Subtugas ditambahkan." : "Tugas ditambahkan.", "Tugas belum tersimpan.");
   }
-  async function patchTask(t: ProjectTask, patch: Partial<Pick<ProjectTask, "status" | "progress" | "pic_id" | "deadline">>) {
+  async function patchTask(t: ProjectTask, patch: Partial<Pick<ProjectTask, "status" | "progress" | "pic_id" | "deadline" | "title" | "sort_order">>) {
     await run(async () => {
       const r = await supabase.from("project_tasks").update(patch).eq("id", t.id).eq("updated_at", t.updated_at).select(PROJECT_TASK_FIELDS).single<ProjectTask>();
       if (r.error || !r.data) throw r.error ?? new Error("Tugas berubah atau tidak dapat diakses.");
-      const saved = r.data; setTasks((old) => old.map((x) => (x.id === t.id ? saved : x)));
+      await refreshTaskProject(t.project_id);
     }, "Tugas diperbarui.", "Tugas belum tersimpan.");
   }
   async function deleteTask(t: ProjectTask) {
     if (!(await confirm({ title: "Hapus tugas?", message: `"${t.title}" dan subtugasnya akan dihapus.`, confirmLabel: "Hapus", danger: true }))) return;
-    await run(async () => { const r = await supabase.from("project_tasks").delete().eq("id", t.id); if (r.error) throw r.error; setTasks((old) => old.filter((x) => x.id !== t.id && x.parent_id !== t.id)); }, "Tugas dihapus.", "Tugas belum terhapus.");
+    await run(async () => { const r = await supabase.from("project_tasks").delete().eq("id", t.id); if (r.error) throw r.error; await refreshTaskProject(t.project_id); }, "Tugas dihapus.", "Tugas belum terhapus.");
   }
   const dueNote = (p: Project) => { if (!p.deadline || p.status === "selesai") return null; const n = diffDays(today, p.deadline); return n < 0 ? <span className="text-[11px] text-[var(--s3-bad)]">Terlambat {-n} hari</span> : n <= 2 ? <span className="text-[11px] text-[var(--s3-warn)]">{n === 0 ? "Hari ini" : `${n} hari lagi`}</span> : null; };
 
@@ -199,16 +207,16 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const picOptions = (p: Project) => rosterOf(p.id).filter((r) => me.role === "super_admin" || r.user_id === me.id || members.some((m) => m.id === r.user_id && m.team_id === me.team_id));
   const candidates = (p: Project) => members.filter((m) => m.active && !rosterOf(p.id).some((r) => r.user_id === m.id));
 
-  const renderTask = (p: Project, t: ProjectTask, sub = false) => {
+  const renderTask = (p: Project, t: ProjectTask, sub = false, node?:ReturnType<typeof fromProjectTasks>[number]) => {
     const mine = t.pic_id === me.id; const manage = canManage(p); const editable = manage || mine; const full = manage || (p.user_id === me.id && mine);
     return <div key={t.id} className={`space-y-2 rounded-xl border border-[var(--s3-border)] p-3 ${sub ? "ml-5 bg-[var(--s3-nested)]" : "bg-[var(--s3-card)]"}`}>
       <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1 text-[13px]">{t.title}</strong>
         {full && writable && <Button variant="ghost" size="sm" className="size-8 px-0" aria-label={`Hapus ${t.title}`} onClick={() => deleteTask(t)}><Trash2 className="size-4" /></Button>}</div>
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] ${muted}`}><span>PIC: {nick(t.pic_id)}</span><span>Deadline: {t.deadline ? formatDate(t.deadline) : "—"}</span>{t.week_start && <span>Minggu {formatDate(t.week_start)}</span>}</div>
-      <Bar value={t.progress} />
+      <Bar value={node?Math.round(taskValue(node)):t.progress} />
       {editable && writable && <div className="grid gap-2 sm:grid-cols-3">
-        <Select value={t.status} disabled={saving} onValueChange={(v) => patchTask(t, { status: v as ProjectStatus })}><SelectTrigger aria-label={`Status ${t.title}`}><SelectValue /></SelectTrigger><SelectContent>{COLUMNS.map((c) => <SelectItem key={c} value={c}>{STATUS_LABEL[c]}</SelectItem>)}</SelectContent></Select>
-        <Select value={String(Math.round(t.progress / 25) * 25)} disabled={saving} onValueChange={(v) => patchTask(t, { progress: Number(v) })}><SelectTrigger aria-label={`Progres ${t.title}`}><SelectValue /></SelectTrigger><SelectContent>{[0, 25, 50, 75, 100].map((n) => <SelectItem key={n} value={String(n)}>{n}%</SelectItem>)}</SelectContent></Select>
+        <Select value={node?.children.length?(taskValue(node)===100?"selesai":taskValue(node)>0?"berjalan":"belum_mulai"):t.status} disabled={saving||!!node?.children.length} onValueChange={(v) => patchTask(t, { status: v as ProjectStatus })}><SelectTrigger aria-label={`Status ${t.title}`}><SelectValue /></SelectTrigger><SelectContent>{COLUMNS.map((c) => <SelectItem key={c} value={c}>{STATUS_LABEL[c]}</SelectItem>)}</SelectContent></Select>
+        <Select value={String(Math.round((node?taskValue(node):t.progress) / 25) * 25)} disabled={saving||!!node?.children.length} onValueChange={(v) => patchTask(t, { progress: Number(v) })}><SelectTrigger aria-label={`Progres ${t.title}`}><SelectValue /></SelectTrigger><SelectContent>{[0, 25, 50, 75, 100].map((n) => <SelectItem key={n} value={String(n)}>{n}%</SelectItem>)}</SelectContent></Select>
         {full && <DateField ariaLabel={`Deadline ${t.title}`} value={t.deadline ?? ""} disabled={saving} onChange={(v) => patchTask(t, { deadline: v || null })} />}
       </div>}
     </div>;
@@ -219,7 +227,12 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const detailBody = selected && (() => {
       const p = selected; const manage = canManage(p); const ts = tasks.filter((t) => t.project_id === p.id); const top = ts.filter((t) => !t.parent_id);
       const editProps = (manage || p.user_id === me.id) && writable && !p.request_id;
-      const doneTop = top.filter((t) => t.status === "selesai").length;
+      const nodes=fromProjectTasks(ts);const doneTop=nodes.filter(t=>taskValue(t)===100).length;
+      const taskById=(id:string)=>ts.find(t=>t.id===id);
+      const canStructure=manage||p.user_id===me.id;
+      const model:TaskControls={nodes,busy:saving,error:message,canAdd:()=>writable&&canStructure,canEdit:id=>writable&&(manage||taskById(id)?.pic_id===me.id),canRename:id=>writable&&(manage||(p.user_id===me.id&&taskById(id)?.pic_id===me.id)),canDelete:id=>writable&&(manage||(p.user_id===me.id&&taskById(id)?.pic_id===me.id)),add:(parent,title)=>{const par=parent?taskById(parent)??null:null;void addTask(p,par,title,manage?(p.team_id===me.team_id||me.role==="super_admin"?p.user_id:""):me.id,"");},patch:(id,patch)=>{const t=taskById(id);if(t)void patchTask(t,patch);},remove:id=>{const t=taskById(id);if(t)void deleteTask(t);}};
+      const computedProgress=totalTaskProgress(nodes)??p.progress;
+      const renderTaskTree=(list:typeof nodes,depth=0):React.ReactNode=>list.map(node=>{const t=taskById(node.id);return t?<div key={t.id} className="space-y-2">{renderTask(p,t,depth>0,node)}{renderTaskTree(node.children,depth+1)}</div>:null;});
       const sisa = p.deadline ? diffDays(today, p.deadline) : null;
       const countdown = p.status === "selesai" ? <span className="text-[var(--s3-ok)]">Selesai</span>
         : sisa === null ? <span className={muted}>Empty</span>
@@ -250,29 +263,30 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
             {me.role === "leader" && manage && <p className={`text-[11px] ${muted}`}>Leader hanya dapat menambah anggota timnya sendiri; lintas divisi diatur SPV.</p>}
           </div></PropRow>
           <PropRow icon={Hourglass} label="Countdown"><span className="px-1.5">{countdown}</span></PropRow>
-          <PropRow icon={TrendingUp} label="Progress"><div className="w-full max-w-[280px] px-1.5"><Bar value={p.progress} /></div></PropRow>
+          <PropRow icon={TrendingUp} label="Progress"><div className="w-full max-w-[280px] px-1.5"><Bar value={computedProgress} /></div></PropRow>
           <PropRow icon={ListChecks} label="Tugas selesai"><span className="s3-tnum px-1.5">{doneTop}/{top.length}</span></PropRow>
           <PropRow icon={Archive} label="Arsip"><label className="flex h-8 items-center px-1.5"><input type="checkbox" aria-label="Arsipkan project" className="size-4 cursor-pointer accent-[var(--s3-action)] disabled:cursor-default" checked={p.archived} disabled={!canArchive(p) || !writable || saving} onChange={() => archiveOne(p, !p.archived)} /></label></PropRow>
         </DetailProperties>
         {requestDetail?.info}
         {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />{p.request_id?"Hapus request & project":"Hapus project"}</Button></div>}
 
-        {/* Tugas mingguan */}
-        <section className="mt-8 space-y-2 border-b-2 border-[var(--s3-line)] pb-6" aria-label="Tugas mingguan"><h2 className={`mb-1 text-[14px] font-medium ${muted}`}>Tugas mingguan</h2>
+        <section className="mt-8" aria-label="Tugas project"><CompactTaskGrid model={model}/>        {/* Tugas mingguan */}
+        <details className="mt-3 space-y-2" aria-label="Pengaturan tugas"><summary className={`cursor-pointer text-xs ${muted}`}>Pengaturan tugas · PIC & deadline</summary>
           {top.length === 0 && <p className={`text-[13px] ${muted}`}>Belum ada tugas.</p>}
-          {top.map((t) => <div key={t.id} className="space-y-2">{renderTask(p, t)}{ts.filter((s) => s.parent_id === t.id).map((s) => renderTask(p, s, true))}
-            {(manage || p.user_id === me.id) && writable && <SubtaskAdd disabled={saving} onAdd={(title) => addTask(p, t, title, t.pic_id ?? "", "")} />}</div>)}
+          {renderTaskTree(nodes)}
           {(manage || p.user_id === me.id) && writable && <div className="grid gap-2 sm:grid-cols-[1fr_160px_150px_auto]">
             <Input aria-label="Judul tugas" placeholder="+ Tugas baru" value={taskForm.title} onChange={(e) => setTaskForm((f) => ({ ...f, title: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter" && taskForm.title.trim()) { e.preventDefault(); void addTask(p, null, taskForm.title, taskForm.pic, taskForm.deadline); } }} />
             <Select value={taskForm.pic || undefined} onValueChange={(v) => setTaskForm((f) => ({ ...f, pic: v }))}><SelectTrigger aria-label="PIC tugas"><SelectValue placeholder="PIC" /></SelectTrigger><SelectContent>{(manage ? picOptions(p) : rosterOf(p.id).filter((r) => r.user_id === me.id)).map((r) => <SelectItem key={r.user_id} value={r.user_id}>{r.nickname}</SelectItem>)}</SelectContent></Select>
             <DateField ariaLabel="Deadline tugas" value={taskForm.deadline} onChange={(v) => setTaskForm((f) => ({ ...f, deadline: v }))} />
             <Button size="sm" disabled={saving || !taskForm.title.trim()} onClick={() => addTask(p, null, taskForm.title, taskForm.pic, taskForm.deadline)}>Tambah</Button></div>}
-        </section>
+        </details>
+
+</section>
 
         {message && <p role="status" className={`mt-3 text-[11px] ${muted}`}>{message}</p>}
 
         {/* Isi bebas ala naskah/Notion: tulis apa pun, gambar, video, link */}
-        {p.request_id ? (requestDetail?.document ?? <Link href={`/preview-dashboard/request-v3/${p.request_id}`}>Buka detail request & project</Link>) : <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />}
+        <ProjectTaskContext.Provider value={model}>{p.request_id ? (requestDetail?.document ?? <Link href={`/preview-dashboard/request-v3/${p.request_id}`}>Buka detail request & project</Link>) : <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />}</ProjectTaskContext.Provider>
 
       </div>; })();
   return <section id="project" aria-label="Project" className="space-y-3 scroll-mt-20">
@@ -321,11 +335,6 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       <Button type="submit" disabled={saving}>{saving ? "Menyimpan…" : "Buat project"}</Button></form></DialogContent></Dialog>
     {confirmDialog}
   </section>;
-}
-
-function SubtaskAdd({ onAdd, disabled }: { onAdd: (title: string) => void; disabled: boolean }) {
-  const [v, setV] = useState("");
-  return <div className="ml-5 flex gap-2"><Input aria-label="Subtugas baru" placeholder="Tambah subtugas" value={v} onChange={(e) => setV(e.target.value)} /><Button size="sm" variant="secondary" disabled={disabled || !v.trim()} onClick={() => { onAdd(v); setV(""); }}>Tambah</Button></div>;
 }
 
 /** Baris properti ala Notion: ikon + nama di kiri, nilai di kanan (sama dengan halaman naskah). */

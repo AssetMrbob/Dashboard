@@ -1,3 +1,4 @@
+import { parseTaskNodes, taskLines } from "@/lib/editor-tasks";
 /** Convert stored BlockNote JSON into complete plain text for the copy action. */
 export function blocksToText(blocks: unknown[]): string {
   const inline = (value: unknown): string => {
@@ -13,7 +14,8 @@ export function blocksToText(blocks: unknown[]): string {
     if (!Array.isArray(value)) return [];
     return value.flatMap((raw) => {
       if (!raw || typeof raw !== "object") return [];
-      const b = raw as { type?: string; content?: unknown; children?: unknown; props?: { url?: string } };
+      const b = raw as { type?: string; content?: unknown; children?: unknown; props?: { url?: string; scope?:string;tasks?:string } };
+      if(b.type==="taskList")return b.props?.scope==="project"?["[Tugas Project]",...walk(b.children)]:[...taskLines(parseTaskNodes(b.props?.tasks??"[]")),...walk(b.children)];
       const body = inline(b.content);
       const line = b.type === "divider" ? "---" : b.type === "image" ? `[Gambar] ${b.props?.url ?? ""}` : b.type === "checkListItem" ? `- [ ] ${body}` : b.type === "bulletListItem" ? `- ${body}` : b.type === "numberedListItem" ? `1. ${body}` : b.type === "heading" ? `# ${body}` : body;
       const table = b.content && typeof b.content === "object" && !Array.isArray(b.content)

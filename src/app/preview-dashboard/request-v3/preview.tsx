@@ -49,7 +49,7 @@ function Summary({rows,active,onSelect}:{rows:RequestTracking[];active:string;on
   })}</>;
 }
 
-type Props={me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean;operational?:boolean;embedded?:boolean};
+type Props={projectProgress?:Record<string,number>;me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean;operational?:boolean;embedded?:boolean};
 export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequestId,today,requests:initialRequests,tracking:initialTracking,members,initialTheme,publicView=false,operational=false,embedded=false}:Props){
   const writable=canOperateRequest(operational,publicView,canManage,!!me);
   const router=useRouter();
