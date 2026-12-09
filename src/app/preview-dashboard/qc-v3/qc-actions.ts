@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getMe } from "@/lib/auth";
+import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { pesanError } from "@/lib/errors";
 import { QC_KATEGORI, rapikanUrl } from "@/lib/qc";
 import { naskahFromUrl, naskahPath } from "@/lib/naskah-qc";
@@ -145,6 +146,7 @@ export async function forwardQc(input: unknown): Promise<Result> {
 
 /** Direct review is atomic in the database and only accepts the exact saved script version. */
 export async function directReviewScript(input:unknown):Promise<Result>{
+ if(!todoOperationalEnabled(process.env.NODE_ENV,"operasional"))return {ok:false,message:"Mode operasional tidak aktif."};
  const parsed=reviewSchema.extend({version:z.string().datetime({offset:true}),document:z.object({id:z.string().uuid(),kind:z.enum(["ad","content"]),version:z.string().datetime({offset:true})})}).safeParse(input);
  if(!parsed.success)return {ok:false,message:pesanValidasi(parsed.error)};
  const v=parsed.data;

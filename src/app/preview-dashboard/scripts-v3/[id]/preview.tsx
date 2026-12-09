@@ -557,8 +557,9 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         {visibleComments.map((comment) => <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }}
           className={`script-comment-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions[comment.id] ?? 0 }}>
           <div className="flex items-start gap-2"><Avatar name={comment.author} src={avatarFor(comment.authorId)} size={24}/><div className="min-w-0 flex-1"><strong className="block break-words">{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div></div>
-          <button type="button" onClick={() => document.querySelector(`[data-id="${CSS.escape(comment.blockId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+          <button type="button" disabled={!revisionBlocks(blocks,comment.blockId,undefined).length} onClick={()=>jumpToRevision(comment)}
             className="mt-2 block w-full line-clamp-2 break-words border-l-2 border-[var(--s3-action)] pl-2 text-left text-[12px] text-[var(--s3-muted)]">“{comment.quote}”</button>
+          {!revisionBlocks(blocks,comment.blockId,undefined).length&&<p className="mt-1 text-xs text-[var(--s3-muted)]">Blok telah dihapus.</p>}
           <p className="mt-2 whitespace-pre-wrap text-[var(--s3-text)]">{comment.text}</p>
           {(comment.replies ?? []).map((entry) => <div key={entry.id} className="mt-2 flex items-start gap-2 border-l-2 border-[var(--s3-brand)] pl-2"><Avatar name={entry.author} src={avatarFor(entry.authorId)} size={20}/><div className="min-w-0"><strong>{entry.author}</strong><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
           <p className="mt-2 text-xs font-medium text-[var(--s3-muted)]">{comment.resolved?"Selesai":comment.revisionReady?"Menunggu review":"Belum direvisi"}</p>

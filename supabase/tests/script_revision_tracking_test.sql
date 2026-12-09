@@ -29,5 +29,37 @@ select public.qc_review_script_revision(:'qid',:'qv',:'cid','content',:'dv','acc
 select test.check('tracking: direct ACC retains revision count and creates next round',(select status='acc' and total_revisi=1 from public.qc_items where id=:'qid') and (select count(*)=2 from public.qc_rounds where item_id=:'qid'));
 select test.check('tracking: direct ACC syncs content',(select script_status='naskah_acc' and revision_count=1 from public.content_items where id=:'cid'));
 reset role;
-do $$ begin if exists(select 1 from test.results where name like 'tracking:%' and not ok) then raise exception 'Revision tracking QA failed';end if;end $$;
+-- Advertising uses the same revision lifecycle, including deleted anchors and stale submissions.
+select test.login('Reni');
+set role authenticated;
+insert into public.ad_scripts(team_id,title,platform,content) values(public.my_team_id(),'QA tracking ad','instagram','[{"id":"ad-a","type":"paragraph","content":[{"type":"text","text":"Old ad text"}]},{"id":"ad-b","type":"paragraph","content":[{"type":"text","text":"Remaining"}]}]') returning id as aid \gset
+select public.qc_submit('QA tracking ad','naskah','video',test.uid('Ilham'),'https://creative.lkbimrbob.com/preview-dashboard/scripts-v3/ads/'||:'aid','') as aqid \gset
+reset role;
+select test.login('Ilham');
+set role authenticated;
+insert into public.ad_script_comments(script_id,block_id,quote,body) values(:'aid','ad-a','Old ad text','Delete this paragraph') returning id as acm \gset
+select test.check('tracking: ad snapshot saved',(select revision_before->0->'content'->0->>'text'='Old ad text' from public.ad_script_comments where id=:'acm'));
+select public.qc_review(:'aqid','revisi','major','{}','QA ad revise','[]'::jsonb);
+reset role;
+select test.login('Reni');
+set role authenticated;
+update public.ad_scripts set content='[{"id":"ad-b","type":"paragraph","content":[{"type":"text","text":"Remaining"}]}]' where id=:'aid';
+update public.ad_script_comments set revision_ready=true where id=:'acm';
+select test.check('tracking: deleted ad anchor is empty, not reattached',(select revision_ready and revision_after='[]'::jsonb from public.ad_script_comments where id=:'acm'));
+select updated_at as adv from public.ad_scripts where id=:'aid' \gset
+select updated_at as aqv from public.qc_items where id=:'aqid' \gset
+reset role;
+select test.login('Dewi');
+set role authenticated;
+select test.check('tracking: cross-team leader direct review denied',test.fails(format('select public.qc_review_script_revision(%L,%L,%L,%L,%L,%L,null,%L,%L)',:'aqid',:'aqv',:'aid','ad',:'adv','acc','{}','')));
+reset role;
+select test.login('Ilham');
+set role authenticated;
+select test.check('tracking: stale ad version denied',test.fails(format('select public.qc_review_script_revision(%L,%L,%L,%L,%L,%L,null,%L,%L)',:'aqid',:'aqv',:'aid','ad','2000-01-01T00:00:00Z','acc','{}','')));
+update public.ad_script_comments set resolved=true where id=:'acm';
+select test.check('tracking: deleted ad block approval saved',(select resolved and revision_after='[]'::jsonb from public.ad_script_comments where id=:'acm'));
+select public.qc_review_script_revision(:'aqid',:'aqv',:'aid','ad',:'adv','acc',null,'{}','');
+select test.check('tracking: direct ad ACC preserves major score',(select status='acc' and total_revisi=1 and jenis='major' from public.qc_items where id=:'aqid'));
+reset role;
+do $ begin if exists(select 1 from test.results where name like 'tracking:%' and not ok) then raise exception 'Revision tracking QA failed';end if;end $$;
 rollback;

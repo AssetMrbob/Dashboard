@@ -76,7 +76,7 @@ begin
    cur:=script_revision_private.slice_for(doc,new.block_id,old.revision_next_id,old.revision_before is not null);
    new.revision_after:=cur;new.revision_by:=auth.uid();new.revision_at:=now();
    new.revision_history:=old.revision_history||jsonb_build_array(jsonb_build_object('at',now(),'by',auth.uid(),'after',cur,'event','submitted'));
-   if old.author_id<>auth.uid() then insert into public.notifications(user_id,kind,title,body,link) values(old.author_id,'konten','Revisi naskah siap diperiksa','Buka komentar untuk melihat hasil perubahan.', '/qc');end if;
+   if old.author_id<>auth.uid() then insert into public.notifications(user_id,kind,title,body,link) values(old.author_id,'konten','Revisi naskah siap diperiksa','Buka komentar untuk melihat hasil perubahan.', case when tg_table_name='ad_script_comments' then '/naskah/ads/' else '/naskah/' end||doc_id::text);end if;
   elsif not reviewer then raise exception 'Hanya reviewer dapat meminta perbaikan lagi' using errcode='42501';
   end if;
  end if;
