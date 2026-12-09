@@ -115,6 +115,7 @@ echo "PASS: recovery 8 Des (notifikasi project, tracking email, hapus/pulihkan b
 psql_local -f "$ROOT/supabase/tests/youtube_marketing_test.sql"
 echo "PASS: naskah YouTube untuk tim Marketing (RLS konten, komentar, bagikan, PIC)."
 psql_local -f "$ROOT/supabase/tests/meta_ingest_test.sql"
+psql_local -f "$ROOT/supabase/tests/meta_promote_test.sql"
 echo "PASS: ingestion Meta (anon tanpa EXECUTE, akun ingestion khusus, secret, in_scope)."
 
 # Request-only candidate: execute after existing tests without altering their expectations.

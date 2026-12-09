@@ -5,11 +5,11 @@ import { buildInstagramPayload, toShadowPayload } from "./instagram-sync";
 
 export type SyncOutcome = {
   ok: boolean; dry: boolean; error?: string;
-  summary?: unknown; warnings?: string[]; ingest?: unknown;
+  summary?: unknown; warnings?: string[]; ingest?: unknown; promote?: unknown;
   contoh?: { posts: unknown[]; accounts: unknown[] };
 };
 
-/** Tarik data Instagram dari Meta lalu (kecuali dry) tulis ke tabel shadow meta_* lewat akun ingestion khusus. Tidak pernah mengembalikan secret. */
+/** Tarik data Instagram dari Meta lalu (kecuali dry) tulis ke tabel shadow meta_* dan salin ke tabel dashboard (social_*) lewat akun ingestion khusus. Tidak pernah mengembalikan secret. */
 export async function runMetaSync(dry: boolean): Promise<SyncOutcome> {
   try {
     const cfg = metaConfigFromEnv();
@@ -30,7 +30,10 @@ export async function runMetaSync(dry: boolean): Promise<SyncOutcome> {
     if (login.error) return { ok: false, dry, error: "Login akun ingestion gagal.", summary, warnings };
     const { data, error } = await db.rpc("ingest_meta_instagram", { p_secret: secret, payload });
     if (error) return { ok: false, dry, error: `Simpan ke database gagal: ${error.message.slice(0, 200)}`, summary, warnings };
-    return { ok: true, dry, summary, warnings, ingest: data };
+    // Salin ke tabel yang dibaca dashboard (menggantikan penarikan Metricool). Jika gagal, data shadow tetap tersimpan.
+    const prom = await db.rpc("meta_promote_instagram", { p_secret: secret, payload });
+    if (prom.error) return { ok: false, dry, error: `Salin ke tabel dashboard gagal: ${prom.error.message.slice(0, 200)}`, summary, warnings, ingest: data };
+    return { ok: true, dry, summary, warnings, ingest: data, promote: prom.data };
   } catch (e) {
     return { ok: false, dry, error: (e as Error).message.slice(0, 300) };
   }
