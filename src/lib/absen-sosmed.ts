@@ -29,7 +29,7 @@ const urutTurun = (a: CatatanAkun, b: CatatanAkun) => (a.recorded_date < b.recor
 
 /** Pertumbuhan bersih satu catatan followers. Catatan Metricool bernilai 0 dihitung dari selisih total. */
 function netFollower(r: CatatanAkun, prev: CatatanAkun | undefined): number | null {
-  const kosongMetricool = r.net_growth === 0 && r.catatan === "Metricool";
+  const kosongMetricool = r.net_growth === 0 && (r.catatan === "Metricool" || r.catatan === "Meta");
   if (r.net_growth != null && !kosongMetricool) return r.net_growth;
   return prev ? r.followers_count - prev.followers_count : null;
 }

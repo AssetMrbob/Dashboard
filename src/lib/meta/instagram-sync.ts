@@ -23,7 +23,7 @@ export type PostRow = {
   views?: number; reach?: number; likes?: number; comments?: number; shares?: number; saves?: number;
   thumbnail?: string; watch_seconds?: number; total_watch_seconds?: number; skip_rate_raw?: number;
 };
-export type AccountRow = { platform: "instagram"; date: string; followers?: number; following?: number; views?: number; reach?: number; engaged?: number };
+export type AccountRow = { platform: "instagram"; date: string; followers?: number; following?: number; views?: number; reach?: number; engaged?: number; stories?: number; follows?: Record<string, number> };
 export type AudienceRow = { platform: "instagram"; dimension: "age_gender" | "country" | "hashtag"; label: string; sub_label?: string; value: number; likes?: number; views?: number };
 export type IngestPayload = { posts: PostRow[]; accounts: AccountRow[]; audience: AudienceRow[] };
 
@@ -89,6 +89,17 @@ export function hashtagRows(posts: PostRow[], limit = 30): AudienceRow[] {
     .sort((a, b) => b[1].views - a[1].views || b[1].n - a[1].n)
     .slice(0, limit)
     .map(([label, v]) => ({ platform: "instagram", dimension: "hashtag", label, value: v.n, likes: v.likes, views: v.views }));
+}
+
+export function followBreakdown(res: InsightsResponse): Record<string, number> {
+  const out: Record<string, number> = {};
+  const total = res.data?.[0]?.total_value?.value;
+  if (typeof total === "number") out.total = total;
+  for (const r of res.data?.[0]?.total_value?.breakdowns?.[0]?.results ?? []) {
+    const k = (r.dimension_values?.[0] ?? "").toUpperCase();
+    if (k && typeof r.value === "number") out[k] = r.value;
+  }
+  return out;
 }
 
 function results(res: InsightsResponse): { keys: string[]; rows: { dimension_values: string[]; value: number }[] } {
@@ -158,7 +169,7 @@ export async function buildInstagramPayload(cfg: MetaConfig, opts: SyncOptions =
   const f = opts.fetchImpl ?? fetch;
   const now = opts.now ?? new Date();
   const today = jakartaDate(now);
-  const windowDays = opts.windowDays ?? 16;
+  const windowDays = opts.windowDays ?? 21;
   const dailyDays = opts.dailyDays ?? 7;
   const from = addDays(today, -windowDays);
   const cutoff = Date.parse(`${from}T00:00:00+07:00`);
@@ -171,7 +182,7 @@ export async function buildInstagramPayload(cfg: MetaConfig, opts: SyncOptions =
     { maxPages: 6, stop: (page) => page.length > 0 && Date.parse(page[page.length - 1].timestamp ?? "") < cutoff }, f,
   );
   const inWindow = media.filter((m) => m.media_product_type !== "STORY" && Date.parse(m.timestamp ?? "") >= cutoff).slice(0, 400);
-  const built = await mapLimit(inWindow, 4, async (m) => {
+  const built = await mapLimit(inWindow, 6, async (m) => {
     try {
       const ins = await mediaInsights(cfg, m, f);
       // Tanpa insight sama sekali: lewati, jangan menimpa angka lama di database dengan nol.
@@ -192,7 +203,15 @@ export async function buildInstagramPayload(cfg: MetaConfig, opts: SyncOptions =
         metric: "reach,views,accounts_engaged", period: "day", metric_type: "total_value",
         since, until: date === today ? Math.floor(now.getTime() / 1000) : until,
       }, f));
-      accounts.push({ platform: "instagram", date, views: num(ins.views), reach: num(ins.reach), engaged: num(ins.accounts_engaged) });
+      const row: AccountRow = { platform: "instagram", date, views: num(ins.views), reach: num(ins.reach), engaged: num(ins.accounts_engaged) };
+      accounts.push(row);
+      // Follow/unfollow per hari (mentah per follow_type; arti nilainya diverifikasi dulu sebelum dipetakan ke gained/lost).
+      try {
+        row.follows = followBreakdown(await graphGet<InsightsResponse>(cfg, `${cfg.igId}/insights`, {
+          metric: "follows_and_unfollows", period: "day", metric_type: "total_value", breakdown: "follow_type",
+          since, until: date === today ? Math.floor(now.getTime() / 1000) : until,
+        }, f));
+      } catch (e2) { warnings.push(`follow ${date}: ${(e2 as Error).message}`); }
     } catch (e) { warnings.push(`akun ${date}: ${(e as Error).message}`); }
   }
   try {
@@ -203,6 +222,14 @@ export async function buildInstagramPayload(cfg: MetaConfig, opts: SyncOptions =
       if (typeof me.follows_count === "number") row.following = me.follows_count;
     }
   } catch (e) { warnings.push(`jumlah pengikut: ${(e as Error).message}`); }
+
+  // 2b) Jumlah story hari ini: story aktif 24 jam, jadi semua story hari ini masih terbaca saat sinkron akhir hari. Hari sebelumnya tidak ditimpa (sebagian sudah kedaluwarsa).
+  try {
+    const stories = await graphPaged<{ id: string; timestamp?: string }>(cfg, `${cfg.igId}/stories`, { fields: "id,timestamp", limit: 100 }, { maxPages: 3 }, f);
+    const hariIni = stories.filter((x) => x.timestamp && jakartaDate(new Date(x.timestamp)) === today).length;
+    const row = accounts.find((a) => a.date === today) ?? (accounts[accounts.push({ platform: "instagram", date: today }) - 1]);
+    row.stories = hariIni;
+  } catch (e) { warnings.push(`stories: ${(e as Error).message}`); }
 
   // 3) Audiens: umur+gender dan negara dari Meta; hashtag dihitung dari caption postingan di atas.
   const audience: AudienceRow[] = [];
@@ -239,7 +266,7 @@ export function toShadowPayload(igId: string, apiVersion: string, r: SyncResult)
       thumbnail: p.thumbnail,
       metrics: typeof p.skip_rate_raw === "number" ? { reels_skip_rate_raw: p.skip_rate_raw } : {},
     })),
-    accounts: r.payload.accounts.map((a) => ({ date: a.date, views: a.views, reach: a.reach, engaged: a.engaged, followers: a.followers, following: a.following })),
+    accounts: r.payload.accounts.map((a) => ({ date: a.date, views: a.views, reach: a.reach, engaged: a.engaged, followers: a.followers, following: a.following, follows: a.follows, stories: a.stories })),
     audience: r.payload.audience.map((a) => ({ dimension: a.dimension, label: a.label, sub_label: a.sub_label, value: a.value, likes: a.likes, views: a.views })),
   };
 }

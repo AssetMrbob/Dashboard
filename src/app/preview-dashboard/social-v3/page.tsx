@@ -1,4 +1,7 @@
 import { getMe } from "@/lib/auth";
+
+// Tombol "Ambil data" menjalankan sinkron Meta lewat server action pada rute ini.
+export const maxDuration = 60;
 import { previewRoleHome } from "@/lib/preview-navigation";
 import { deepInsightLocalEnabled } from "@/lib/deep-insight-local";
 import { visibleMembers } from "@/lib/members";

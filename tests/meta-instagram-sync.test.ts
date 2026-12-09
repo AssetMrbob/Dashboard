@@ -88,15 +88,18 @@ describe("buildInstagramPayload", () => {
       }
       return json({ data: [{ name: "reach", total_value: { value: 11 } }, { name: "views", total_value: { value: 22 } }, { name: "accounts_engaged", total_value: { value: 3 } }] });
     }
+    if (p === "1789/stories") return json({ data: [{ id: "s1", timestamp: "2026-12-09T01:00:00+0000" }, { id: "s2", timestamp: "2026-12-09T05:00:00+0000" }, { id: "s0", timestamp: "2026-12-08T01:00:00+0000" }] });
     if (p === "1789") return json({ followers_count: 12345, follows_count: 99 });
     return json({ error: { message: "tak dikenal " + p } }, 404);
   }) as unknown as typeof fetch;
 
   it("menyusun payload yang cocok dengan ingest_metricool", async () => {
     const r = await buildInstagramPayload(cfg, { now, fetchImpl: fakeFetch });
-    expect(r.summary).toMatchObject({ posts: 1, reel: 1, feed: 0, from: "2026-11-23", to: "2026-12-09" });
+    expect(r.summary).toMatchObject({ posts: 1, reel: 1, feed: 0, from: "2026-11-18", to: "2026-12-09" });
     expect(r.payload.posts.find((x) => x.kind === "reel")).toMatchObject({ views: 200, reach: 90, watch_seconds: 5 });
     expect(r.payload.accounts).toHaveLength(7);
+    expect(r.payload.accounts.find((a) => a.date === "2026-12-09")?.stories).toBe(2);
+    expect(r.payload.accounts.find((a) => a.date === "2026-12-08")?.stories).toBeUndefined();
     expect(r.payload.accounts.find((a) => a.date === "2026-12-09")).toMatchObject({ followers: 12345, following: 99, views: 22, reach: 11, engaged: 3 });
     expect(r.payload.accounts.every((a) => !("gained" in a) && !("lost" in a))).toBe(true);
     expect(r.payload.audience.map((a) => a.dimension).sort()).toEqual(["age_gender", "country", "hashtag"]);
@@ -155,5 +158,14 @@ describe("compare", () => {
     expect(v).toMatchObject({ dibandingkan: 2, samaPersis: 1, selisihRataRata: 5 });
     expect(s.perMetric.find((m) => m.metric === "reach")).toMatchObject({ hanyaMetricool: 1, kosongDiKeduanya: 1 });
     expect(s).toMatchObject({ totalMeta: 3, cocokDenganMetricool: 2, hanyaDiMeta: 1 });
+  });
+});
+
+import { followBreakdown } from "@/lib/meta/instagram-sync";
+describe("followBreakdown", () => {
+  it("membaca total dan rincian follow_type apa adanya", () => {
+    const res = { data: [{ name: "follows_and_unfollows", total_value: { value: 9, breakdowns: [{ dimension_keys: ["follow_type"], results: [{ dimension_values: ["follower"], value: 3 }, { dimension_values: ["NON_FOLLOWER"], value: 6 }] }] } }] };
+    expect(followBreakdown(res)).toEqual({ total: 9, FOLLOWER: 3, NON_FOLLOWER: 6 });
+    expect(followBreakdown({})).toEqual({});
   });
 });

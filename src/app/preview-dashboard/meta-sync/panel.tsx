@@ -19,7 +19,7 @@ export function MetaSyncPanel() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4">
       <h1 className="text-xl font-semibold">Meta Sync (shadow)</h1>
-      <p className="text-sm opacity-70">Menarik data Instagram dari API Meta ke tabel <code>meta_*</code> dan tabel dashboard (<code>social_*</code>). Sinkron otomatis harian 03:30 WIB. Kolom yang tidak disediakan Meta dibiarkan kosong.</p>
+      <p className="text-sm opacity-70">Menarik data Instagram dari API Meta ke tabel <code>meta_*</code> dan tabel dashboard (<code>social_*</code>). Sinkron otomatis harian 23:55 WIB. Kolom yang tidak disediakan Meta dibiarkan kosong.</p>
       <div className="flex flex-wrap gap-2">
         <button className={tombol} disabled={sibuk} onClick={() => jalan("Status & konfigurasi", metaStatus)}>1. Cek konfigurasi</button>
         <button className={tombol} disabled={sibuk} onClick={() => jalan("Audit kapabilitas API", metaAudit)}>2. Audit kapabilitas</button>
