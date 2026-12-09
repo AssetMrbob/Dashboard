@@ -122,3 +122,7 @@ echo "PASS: Request / Project single source candidate."
 psql_local -f "$ROOT/supabase/drafts/request_delete_all_statuses.sql"
 psql_local -f "$ROOT/supabase/tests/request_delete_all_statuses_test.sql"
 echo "PASS: Request deletion in all statuses."
+
+# Personal Notion category preferences; no existing data is removed.
+psql_local -f "$ROOT/supabase/drafts/todo_category_options.sql"
+psql_local -f "$ROOT/supabase/tests/todo_category_options_test.sql"

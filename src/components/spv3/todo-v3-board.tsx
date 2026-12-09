@@ -10,6 +10,8 @@
 import { TimeField } from "@/components/spv3/time-field";
 import {
   Fragment,
+  createContext,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -43,7 +45,9 @@ import {
   FileText,
   Tag,
 } from "lucide-react";
-import { mergeCategories, saveCategory } from "@/lib/todo-categories";
+import { categoryOptions as makeCategoryOptions, saveCategoryOptions, type CategoryOption } from "@/lib/todo-categories";
+import { NotionSelect } from "@/components/spv3/notion-fields";
+import type { Tone } from "@/components/spv3/content-chips";
 import { parseJam, jamLabel } from "@/lib/todo-jam";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -73,6 +77,7 @@ export type TodoV3BoardProps = {
   initial: Todo[];
   outputTypes: OutputType[];
   categories: string[];
+  categoryOptions?:CategoryOption[];
   pending: Todo[];
   projects: Project[];
   focusApproval: boolean;
@@ -85,17 +90,24 @@ export type TodoV3BoardProps = {
 // Pure helpers (no hooks — safe to call in render)
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TAGS = [
-  "bg-[var(--s3-brand-4)] text-[var(--s3-action-text)]",
-  "bg-[color-mix(in_srgb,var(--s3-ok)_12%,transparent)] text-[var(--s3-ok)]",
-  "bg-[color-mix(in_srgb,var(--s3-warn)_12%,transparent)] text-[var(--s3-warn)]",
-  "bg-[var(--s3-nested)] text-[var(--s3-muted)] border border-[var(--s3-border)]",
-];
-const tagColor = (s: string) => {
-  let h = 0;
-  for (const c of s) h = ((h * 31 + c.charCodeAt(0)) >>> 0);
-  return TAGS[h % TAGS.length];
-};
+type CategoryRegistry={options:CategoryOption[];canManage:boolean;save:(rows:CategoryOption[])=>Promise<string|null>;notice:(msg:string)=>void};
+const CategoryContext=createContext<CategoryRegistry|null>(null);
+function CategoryPicker({value,onChange,disabled,label="Kategori",emptyLabel}:{value:string|null;onChange:(v:string|null)=>void;disabled?:boolean;label?:string;emptyLabel?:string}){
+  const registry=useContext(CategoryContext);
+  const all=registry?.options??[];
+  const active=all.filter(o=>!o.hidden);
+  const find=(v:string)=>all.find(o=>o.value.toLowerCase()===v.toLowerCase());
+  const current=value?find(value):undefined;
+  const managed=registry?.canManage?{
+    reorder:async(from:string,to:number)=>{const i=active.findIndex(o=>o.value===from);if(i<0)return null;const next=active.filter(o=>o.value!==from);next.splice(Math.max(0,to>i?to-1:to),0,active[i]);return registry.save(next.map((o,position)=>({...o,position})));},
+    color:async(v:string,tone:Tone)=>{const o=find(v);return o?registry.save([{...o,tone}]):null;},
+    rename:async(v:string,label:string)=>{const o=find(v);const n=label.trim();if(!o)return null;if(!n||n.length>60)return "Nama kategori maksimal 60 karakter.";if(active.some(x=>x.value!==o.value&&x.label.toLowerCase()===n.toLowerCase()))return "Nama kategori sudah dipakai.";return registry.save([{...o,label:n}]);},
+    remove:async(v:string)=>{const o=find(v);return o?registry.save([{...o,hidden:true}]):null;},
+    removeMessage:"Kategori dihapus dari pilihan. Tugas dan laporan lama tetap utuh."
+  }:undefined;
+  return <NotionSelect label={label} emptyLabel={emptyLabel} value={value} options={active} selectedOption={current} onChange={onChange} disabled={disabled} managed={managed}
+    onCreate={registry?.canManage?text=>{void(async()=>{const n=text.trim();if(!n||n.length>60){registry.notice("Nama kategori maksimal 60 karakter.");return;}const old=all.find(o=>o.label.toLowerCase()===n.toLowerCase()||o.value.toLowerCase()===n.toLowerCase());const next=old?{...old,hidden:false}:makeCategoryOptions([n])[0];const err=await registry.save([{...next,position:old?.position??(Math.max(-1,...active.map(o=>o.position))+1)}]);if(err)registry.notice(err);else onChange(next.value);})();}:undefined}/>;
+}
 
 const sortTodos = (a: Todo, b: Todo) =>
   Number(a.done) - Number(b.done) ||
@@ -317,8 +329,6 @@ function ViewTabs({ date, tab, onGo }: { date: string; tab: "today" | "tomorrow"
 function SelectionBar({
   count,
   allDone,
-  categories,
-  onAddCategory,
   onDone,
   onCategory,
   onDelete,
@@ -326,8 +336,6 @@ function SelectionBar({
 }: {
   count: number;
   allDone: boolean;
-  categories: string[];
-  onAddCategory: (name: string) => Promise<void>;
   onDone: () => void;
   onCategory: (v: string | null) => void;
   onDelete: () => void;
@@ -346,22 +354,7 @@ function SelectionBar({
         <SquareCheck className="size-4" aria-hidden />
         {allDone ? "Belum selesai" : "Selesai"}
       </button>
-      <CustomDropdown
-        value={null}
-        onChange={onCategory}
-        options={categories.map((c) => ({ value: c, label: c }))}
-        allowCustom
-        customLabelPrefix="Tambah kategori"
-        onRegisterCustom={onAddCategory}
-        clearLabel="Tanpa kategori"
-        size="sm"
-        renderTrigger={() => (
-          <button type="button" className={item}>
-            <Tag className="size-4" aria-hidden />
-            Kategori
-          </button>
-        )}
-      />
+      <div className="min-w-[120px]"><CategoryPicker label="Kategori pilihan" emptyLabel="Kategori" value={null} onChange={onCategory}/></div>
       <button type="button" className={cn(item, "text-[var(--s3-bad)] hover:bg-[color-mix(in_srgb,var(--s3-bad)_10%,transparent)]")} onClick={onDelete} aria-label="Hapus yang dipilih" title="Hapus">
         <Trash2 className="size-4" aria-hidden />
       </button>
@@ -411,6 +404,7 @@ export function TodoV3Board({
   initial,
   outputTypes,
   categories,
+  categoryOptions: initialCategoryOptions,
   pending: initialPending,
   projects: _projects,
   focusApproval,
@@ -428,7 +422,8 @@ export function TodoV3Board({
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [regOutputs, setRegOutputs] = useState<OutputType[]>(outputTypes);
-  const [regCats, setRegCats] = useState<string[]>(categories);
+  const [regCats,setRegCats]=useState<CategoryOption[]>(()=>initialCategoryOptions??makeCategoryOptions(categories));
+  const categoryBusy=useRef(false);
   const [draftOpen, setDraftOpen] = useState(false);
   const [sel, setSel] = useState<Set<string>>(() => new Set());
   const [q, setQ] = useState("");
@@ -455,7 +450,7 @@ export function TodoV3Board({
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
   useEffect(() => { setRegOutputs(outputTypes); }, [outputTypes]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
-  useEffect(() => { setRegCats(categories); }, [categories]);
+  useEffect(() => { setRegCats(initialCategoryOptions??makeCategoryOptions(categories)); }, [categories,initialCategoryOptions]);
 
   useEffect(() => {
     if (!sel.size) return;
@@ -627,14 +622,15 @@ export function TodoV3Board({
   const nameOf = (id: string) =>
     members.find((m) => m.id === id)?.nickname ?? id.slice(0, 8);
 
-  // Kategori baru: langsung tampil di pilihan, lalu disimpan ke database milik user ini.
-  async function addCategory(name: string) {
-    const n = name.trim();
-    if (!n) return;
-    setRegCats((xs) => mergeCategories(xs, [n]));
-    if (!writable) return;
-    const err = await saveCategory(createClient(), n);
-    if (err) setNotice("Kategori dipakai, tapi belum tersimpan untuk lain kali. " + err);
+  async function persistCategories(next:CategoryOption[]){
+    if(!canEdit||me.id!==target.id)return "Hanya pemilik daftar kategori yang dapat mengubahnya.";
+    if(categoryBusy.current)return "Tunggu perubahan kategori sebelumnya.";
+    categoryBusy.current=true;
+    try {
+      if(!fixturePreview){const e=await saveCategoryOptions(createClient(),next);if(e)return e;}
+      setRegCats(old=>{const map=new Map(old.map(o=>[o.value.toLowerCase(),o]));next.forEach(o=>map.set(o.value.toLowerCase(),o));return [...map.values()].sort((a,b)=>a.position-b.position);});
+      return null;
+    } catch(e){return pesanError(e);} finally{categoryBusy.current=false;}
   }
 
   // ── Shared row props factory ──────────────────────────────────────────────
@@ -647,8 +643,6 @@ export function TodoV3Board({
     onPatch: (c) => patch(t.id, c),
     onRemove: () => remove(t.id),
     outputTypes: regOutputs,
-    categories: regCats,
-    onAddCategory: addCategory,
     onNotice: setNotice,
     selected: sel.has(t.id),
     anySelected: sel.size > 0,
@@ -656,7 +650,7 @@ export function TodoV3Board({
   });
 
   return (
-    <div className="space-y-4">
+    <CategoryContext.Provider value={{options:regCats,canManage:canEdit&&me.id===target.id,save:persistCategories,notice:setNotice}}><div className="space-y-4">
       {/* ── Read-only banner ────────────────────────────────────────────── */}
       {!writable && (
         <div className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action-text)]">
@@ -723,8 +717,6 @@ export function TodoV3Board({
           <SelectionBar
             count={sel.size}
             allDone={selected.every((t) => t.done)}
-            categories={regCats}
-            onAddCategory={addCategory}
             onDone={() => void bulkPatch({ done: !selected.every((t) => t.done) })}
             onCategory={(v) => void bulkPatch({ category: v })}
             onDelete={() => void bulkRemove()}
@@ -943,7 +935,7 @@ export function TodoV3Board({
         currentDate={date}
         onSelectDate={(newDate) => goDate(newDate)}
       />
-    </div>
+    </div></CategoryContext.Provider>
   );
 }
 
@@ -960,8 +952,6 @@ type RowProps = {
   onPatch: (c: Partial<Todo>) => void;
   onRemove: () => void;
   outputTypes: OutputType[];
-  categories: string[];
-  onAddCategory: (name: string) => Promise<void>;
   onNotice: (msg: string) => void;
   selected: boolean;
   anySelected: boolean;
@@ -1048,8 +1038,6 @@ function DesktopRow({
   onPatch,
   onRemove,
   outputTypes,
-  categories,
-  onAddCategory,
   onNotice,
   selected,
   anySelected,
@@ -1128,37 +1116,7 @@ function DesktopRow({
 
         {/* Kategori */}
         <td className={cellTd}>
-          <CustomDropdown
-            value={t.category ?? null}
-            onChange={(v) => onPatch({ category: v })}
-            options={categories.map((c) => ({ value: c, label: c }))}
-            allowCustom
-            customLabelPrefix="Tambah kategori"
-            onRegisterCustom={onAddCategory}
-            placeholder="Cari atau buat kategori"
-            disabled={!canEdit}
-            clearLabel="Tanpa kategori"
-            size="sm"
-            renderTrigger={() => (
-              <button
-                type="button"
-                disabled={!canEdit}
-                aria-label={`Kategori: ${t.category ?? "kosong"}`}
-                className="h-9 px-2 w-full text-left outline-none cursor-pointer disabled:cursor-default flex items-center"
-              >
-                {t.category && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center h-6 px-2 rounded-md text-xs font-semibold max-w-[140px] truncate",
-                      tagColor(t.category)
-                    )}
-                  >
-                    {t.category}
-                  </span>
-                )}
-              </button>
-            )}
-          />
+          <CategoryPicker value={t.category??null} disabled={!canEdit} onChange={v=>onPatch({category:v})}/>
         </td>
 
         {/* Jenis Output */}
@@ -1269,8 +1227,6 @@ function MobileCard({
   onPatch,
   onRemove,
   outputTypes,
-  categories,
-  onAddCategory,
   onNotice,
 }: RowProps) {
   const [title, setTitle] = useSynced(t.title);
@@ -1358,17 +1314,7 @@ function MobileCard({
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
                   Kategori
                 </label>
-                <CustomDropdown
-                  value={t.category ?? null}
-                  onChange={(v) => onPatch({ category: v })}
-                  options={categories.map((c) => ({ value: c, label: c }))}
-                  allowCustom
-                  customLabelPrefix="Tambah kategori"
-                  onRegisterCustom={onAddCategory}
-                  placeholder="Pilih kategori"
-                  disabled={!canEdit}
-                  clearLabel="Tanpa kategori"
-                />
+                <CategoryPicker value={t.category??null} disabled={!canEdit} onChange={v=>onPatch({category:v})}/>
               </div>
               <div>
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">

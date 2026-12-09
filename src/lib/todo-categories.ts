@@ -30,3 +30,26 @@ export async function saveCategory(db: SupabaseClient, name: string): Promise<st
   const { error } = await db.from("todo_categories").insert({ name: n.slice(0, 60) });
   return error && error.code !== "23505" ? error.message : null;
 }
+
+import type { Tone } from "@/components/spv3/content-chips";
+export type CategoryOption = { value:string; label:string; tone:Tone; position:number; hidden:boolean };
+type SavedCategory = { name:string; label:string|null; color:Tone|null; position:number|null; hidden:boolean };
+const CATEGORY_COLORS:Tone[]=["gray","brown","orange","yellow","green","blue","purple","pink","red"];
+const key=(s:string)=>s.trim().toLowerCase();
+export function categoryOptions(names:string[], saved:SavedCategory[]=[]):CategoryOption[]{
+  const rows=new Map(saved.map(r=>[key(r.name),r]));
+  return mergeCategories(names,saved.map(r=>r.name)).map((name,i)=>{
+    const r=rows.get(key(name));
+    let h=0;for(const ch of name)h=(h*31+ch.charCodeAt(0))>>>0;
+    return {value:r?.name??name,label:r?.label??name,tone:r?.color??CATEGORY_COLORS[h%CATEGORY_COLORS.length],position:r?.position??10000+i,hidden:!!r?.hidden};
+  }).sort((a,b)=>a.position-b.position);
+}
+export async function loadCategoryOptions(db:SupabaseClient,userId:string,used:string[]=[]):Promise<CategoryOption[]>{
+  const r=await db.from("todo_categories").select("name,label,color,position,hidden").eq("user_id",userId).order("created_at");
+  if(r.error)return categoryOptions(mergeCategories(DEFAULT_CATEGORIES,await loadSavedCategories(db,userId),used));
+  return categoryOptions(mergeCategories(DEFAULT_CATEGORIES,used),(r.data??[]) as SavedCategory[]);
+}
+export async function saveCategoryOptions(db:SupabaseClient,options:CategoryOption[]):Promise<string|null>{
+  const r=await db.rpc("save_todo_category_options",{p_options:options.map(o=>({name:o.value,label:o.label,color:o.tone,position:o.position,hidden:o.hidden}))});
+  return r.error?.message??null;
+}

@@ -11,7 +11,7 @@ import { todayWib } from "@/lib/date";
 import { visibleMembers } from "@/lib/members";
 import { isLeaderOrAdmin } from "@/lib/auth";
 import { cekError } from "@/lib/query-error";
-import { DEFAULT_CATEGORIES, loadSavedCategories, mergeCategories } from "@/lib/todo-categories";
+import { loadCategoryOptions, type CategoryOption } from "@/lib/todo-categories";
 
 export type TodoV3Data = {
   me: Profile;
@@ -22,6 +22,7 @@ export type TodoV3Data = {
   todos: Todo[];
   outputTypes: OutputType[];
   categories: string[];
+  categoryOptions: CategoryOption[];
   pending: Todo[];
   projects: Project[];
   canSwitch: boolean;
@@ -134,8 +135,8 @@ export async function loadTodoV3(
 
   // Merge categories with defaults
   const userCats = cats.map((c) => c.category as string).filter(Boolean);
-  const saved = await loadSavedCategories(supabase, resolvedUserId);
-  const categories = mergeCategories(DEFAULT_CATEGORIES, saved, userCats);
+  const options=await loadCategoryOptions(supabase,resolvedUserId,userCats);
+  const categories=options.filter(o=>!o.hidden).map(o=>o.value);
 
   return {
     me: profile,
@@ -146,6 +147,7 @@ export async function loadTodoV3(
     todos,
     outputTypes: mergedOutputTypes,
     categories,
+    categoryOptions:options,
     pending,
     projects,
     canSwitch,
