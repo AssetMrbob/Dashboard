@@ -15,7 +15,7 @@ import { addDays, formatDate } from "@/lib/date";
 import { TEMPLATES, CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, stage, type ContentItem, type Person, type Platform } from "@/lib/content";
 import type { Role } from "@/lib/types";
 import { useConfirm } from "@/components/spv3/confirm-dialog";
-import { Tag, pillarTone, statusChip } from "@/components/spv3/content-chips";
+import { Tag, pillarTone, calendarStatusChips } from "@/components/spv3/content-chips";
 import { useOptionSettings } from "@/lib/option-settings";
 
 const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
@@ -109,13 +109,12 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
   const nav = (m: string, p = platform) => router.push(`/preview-dashboard/calendar-v3?p=${p}&m=${m}${suffix?"&"+suffix:""}`);
   const shift = (delta: number) => { const d = new Date(`${month}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + delta); nav(d.toISOString().slice(0, 7)); };
   const link = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${suffix?"?"+suffix:""}`;
-  const item = (c: ContentItem) => { const st = statusChip(c); const comments = commentCounts[c.id] ?? 0;
+  const item = (c: ContentItem) => { const chips = calendarStatusChips(c); const comments = commentCounts[c.id] ?? 0;
     return <Link key={c.id} href={link(c)} draggable={writable} onDragStart={(e) => { if (!writable) return; setDragId(c.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); }} onDragEnd={() => { setDragId(null); setOverDay(null); }}
       className={`s3-focus block min-w-0 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-nested)] p-2 text-[13px] hover:border-[var(--s3-brand-border)] ${writable ? "cursor-grab active:cursor-grabbing" : ""} ${dragId === c.id ? "opacity-40" : ""}`}>
       <span className="flex items-start justify-between gap-1.5"><span className="min-w-0 break-words font-semibold leading-snug">{c.title}</span>{comments > 0 && <span className="inline-flex shrink-0 items-center gap-0.5 pt-0.5 text-[11px] text-[var(--s3-muted)]" aria-label={`${comments} diskusi`}><MessageSquare className="size-3" aria-hidden />{comments}</span>}</span>
       <span className="mt-1.5 flex flex-col items-start gap-1">
-        {c.script_status === "naskah_acc" && <Tag tone="green">Naskah ACC</Tag>}{c.script_status === "revisi" && <Tag tone="amber">Naskah Revisi</Tag>}
-        <Tag tone={st.tone} dot>{st.label}</Tag>
+        {chips.map(chip=><Tag key={chip.label} tone={chip.tone} dot={chip.dot}>{chip.label}</Tag>)}
         {c.pillar && <Tag tone={pTone(c.pillar)}>{c.pillar}</Tag>}
         {c.thumbnail_status === "ready" && <Tag tone="green">THUMBNAIL READY</Tag>}{c.thumbnail_status === "editing" && <Tag tone="amber">THUMBNAIL EDITING</Tag>}
         {c.format && <Tag tone={fTone(c.format)}>{fLabel(c.format)}</Tag>}

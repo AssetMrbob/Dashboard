@@ -316,6 +316,8 @@ describe("PHASE 08: ROLE-BASED DASHBOARD (LEADER & STAFF)", () => {
 
       expect(allHrefs).not.toContain("/anggota");
       expect(allHrefs).not.toContain("/validasi");
+      expect(allHrefs).not.toContain("/scorecard");
+      expect(allHrefs).toContain("/target-kpi");
       expect(mainItems[0].label).toBe("Dashboard Saya");
       expect(mainItems[0].previewHref).toBe("/preview-dashboard/staff-v3");
     });

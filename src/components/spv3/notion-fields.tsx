@@ -86,7 +86,7 @@ export function NotionSelect({ label, value, options: baseOptions, onChange, onC
     <PopoverContent align="start" sideOffset={-32} className="w-[min(400px,calc(100vw-32px))] !backdrop-blur-none p-0">
       {editOpt ? <div className="p-2">
         <div className="flex items-center gap-2 px-1 pb-2"><button type="button" aria-label="Kembali" onClick={() => setEditing(null)} className="grid size-7 place-items-center rounded-[4px] text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"><ChevronLeft className="size-4" /></button><span className="text-[13px] font-semibold">Edit opsi</span></div>
-        <input autoFocus aria-label="Nama opsi" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onBlur={() => void rename(editOpt)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void rename(editOpt); } }}
+        <input autoFocus aria-label="Nama opsi" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onBlur={() => void rename(editOpt)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
           className="h-8 w-full rounded-[4px] border border-[var(--s3-border)] !bg-transparent px-2 text-[14px] !shadow-none !outline-none focus:border-[var(--s3-action)]" />
         {(onRemove||managed) && <button type="button" onClick={() => void remove(editOpt)} className="mt-1 flex w-full items-center gap-2 rounded-[4px] px-2 py-1.5 text-left text-[14px] hover:bg-[var(--s3-soft)]"><Trash2 className="size-4 text-[var(--s3-muted)]" />Delete</button>}
         <p className="mt-2 border-t border-[var(--s3-border)] px-2 pb-1 pt-2 text-[12px] text-[var(--s3-muted)]">Colors</p>
@@ -96,8 +96,8 @@ export function NotionSelect({ label, value, options: baseOptions, onChange, onC
       <div className="flex min-h-11 flex-wrap items-center gap-1.5 border-b border-[var(--s3-border)] px-3 py-2">
         {current && <span className={`inline-flex items-center gap-1 rounded-[4px] py-[1px] pl-2 pr-1 text-[14px] leading-[22px] ${TAG_BG}`} style={tagStyle(current.tone)}>{current.label}
           <button type="button" aria-label={`Hapus ${label}`} onClick={() => pick(null)} className="grid size-4 place-items-center rounded-sm opacity-70 hover:opacity-100"><X className="size-3.5" /></button></span>}
-        <input autoFocus aria-label={`Cari ${label}`} value={q} onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (shown[0]) pick(shown[0].value); else if (canCreate) create(); } }}
+        <input autoFocus aria-label={`Cari ${label}`} placeholder={managed?"Search for an option...":undefined} value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (canCreate&&managed) create(); else if (shown[0]) pick(shown[0].value); else if (canCreate) create(); } }}
           className="min-w-[60px] flex-1 rounded-none !bg-transparent text-[14px] !shadow-none !outline-none placeholder:text-[var(--s3-muted)]" />
       </div>
       <div className="max-h-[360px] overflow-y-auto p-1.5" onDragOver={(e) => { if (dragging) e.preventDefault(); }}>

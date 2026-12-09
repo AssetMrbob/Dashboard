@@ -49,7 +49,8 @@ export async function loadCategoryOptions(db:SupabaseClient,userId:string,used:s
   if(r.error)return categoryOptions(mergeCategories(DEFAULT_CATEGORIES,await loadSavedCategories(db,userId),used));
   return categoryOptions(mergeCategories(DEFAULT_CATEGORIES,used),(r.data??[]) as SavedCategory[]);
 }
-export async function saveCategoryOptions(db:SupabaseClient,options:CategoryOption[]):Promise<string|null>{
-  const r=await db.rpc("save_todo_category_options",{p_options:options.map(o=>({name:o.value,label:o.label,color:o.tone,position:o.position,hidden:o.hidden}))});
+export async function saveCategoryOptions(db:SupabaseClient,options:CategoryOption[],ownerId?:string):Promise<string|null>{
+  const p_options=options.map(o=>({name:o.value,label:o.label,color:o.tone,position:o.position,hidden:o.hidden}));
+  const r=ownerId?await db.rpc("save_todo_category_options_for_user",{p_owner:ownerId,p_options}):await db.rpc("save_todo_category_options",{p_options});
   return r.error?.message??null;
 }

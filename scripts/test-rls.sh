@@ -136,3 +136,7 @@ psql_local -f "$ROOT/supabase/tests/qc_naskah_single_source_test.sql"
 
 # Shared IG fallback target, active/future periods only.
 psql_local -f "$ROOT/supabase/drafts/kpi_shared_ig_target.sql"
+
+# Scoped personal category management. Existing owner-only tests remain intact.
+psql_local -f "$ROOT/supabase/drafts/todo_category_scope.sql"
+psql_local -f "$ROOT/supabase/tests/todo_category_scope_test.sql"
