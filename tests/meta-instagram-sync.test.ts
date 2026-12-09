@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { graphGet, metaConfigFromEnv, MetaApiError } from "@/lib/meta/graph";
+import { addDays, ageGenderRows, buildInstagramPayload, buildPost, countryRows, dayRangeUnix, hashtagRows, jakartaDate, parseInsights, type PostRow } from "@/lib/meta/instagram-sync";
+
+const cfg = { token: "TOKEN-RAHASIA-123", version: "v23.0", igId: "1789" };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+describe("konfigurasi Meta", () => {
+  it("menolak env yang kurang atau salah format", () => {
+    expect(() => metaConfigFromEnv({})).toThrow(/META_ACCESS_TOKEN/);
+    expect(() => metaConfigFromEnv({ META_ACCESS_TOKEN: "x", META_API_VERSION: "abc", META_INSTAGRAM_ACCOUNT_ID: "1" })).toThrow(/vNN/);
+    expect(() => metaConfigFromEnv({ META_ACCESS_TOKEN: "x", META_API_VERSION: "v23.0", META_INSTAGRAM_ACCOUNT_ID: "abc" })).toThrow(/angka/);
+  });
+  it("menambah awalan v pada versi", () => {
+    expect(metaConfigFromEnv({ META_ACCESS_TOKEN: "x", META_API_VERSION: "23.0", META_INSTAGRAM_ACCOUNT_ID: "1" }).version).toBe("v23.0");
+  });
+});
+
+describe("klien Graph API", () => {
+  it("mengirim token lewat header, bukan URL", async () => {
+    let seen: { url: string; auth: string | null } | undefined;
+    await graphGet(cfg, "1789/media", { limit: 5 }, (async (url: URL, init?: RequestInit) => {
+      seen = { url: String(url), auth: new Headers(init?.headers).get("authorization") };
+      return json({ data: [] });
+    }) as unknown as typeof fetch);
+    expect(seen!.url).toBe("https://graph.facebook.com/v23.0/1789/media?limit=5");
+    expect(seen!.url).not.toContain("TOKEN");
+    expect(seen!.auth).toBe("Bearer TOKEN-RAHASIA-123");
+  });
+  it("menyensor token di pesan error", async () => {
+    const f = (async () => json({ error: { message: "Invalid token TOKEN-RAHASIA-123", code: 190 } }, 400)) as unknown as typeof fetch;
+    const err = (await graphGet(cfg, "x", {}, f).catch((e) => e)) as MetaApiError;
+    expect(err).toBeInstanceOf(MetaApiError);
+    expect(err.message).not.toContain("TOKEN-RAHASIA");
+    expect(err.code).toBe(190);
+  });
+});
+
+describe("pemetaan", () => {
+  it("hari Jakarta dan rentang unix", () => {
+    expect(jakartaDate(new Date("2026-12-09T20:00:00Z"))).toBe("2026-12-10");
+    expect(addDays("2026-12-01", -2)).toBe("2026-11-29");
+    const { since, until } = dayRangeUnix("2026-12-09");
+    expect(new Date(since * 1000).toISOString()).toBe("2026-12-08T17:00:00.000Z");
+    expect(until - since).toBe(86_400);
+  });
+  it("parseInsights membaca values dan total_value", () => {
+    expect(parseInsights({ data: [{ name: "reach", values: [{ value: 5 }] }, { name: "views", total_value: { value: 9 } }, { name: "x" }] })).toEqual({ reach: 5, views: 9 });
+  });
+  it("buildPost: kind, saves, watch time (ms ke detik), nilai negatif jadi 0", () => {
+    const p = buildPost({ id: "1", media_product_type: "REELS", permalink: "https://www.instagram.com/reel/AbC/", timestamp: "2026-12-05T11:50:06+0000", caption: "hai #A", like_count: 3 },
+      { views: 100, reach: 50, saved: 4, shares: 2, ig_reels_avg_watch_time: 6320, comments: -1 })!;
+    expect(p).toMatchObject({ kind: "reel", views: 100, reach: 50, saves: 4, shares: 2, likes: 3, comments: 0, watch_seconds: 6.32, published_at: "2026-12-05T11:50:06.000Z" });
+    expect(buildPost({ id: "2", timestamp: "2026-12-05T00:00:00+0000" }, {})).toBeNull();
+  });
+  it("hashtag: unik per postingan, urut views", () => {
+    const base = { platform: "instagram", kind: "feed", url: "", published_at: "", views: 0, reach: 0, likes: 1, comments: 0, shares: 0, saves: 0 } as const;
+    const rows = hashtagRows([{ ...base, caption: "#Satu #satu #dua", views: 10 }, { ...base, caption: "#dua", views: 5 }] as PostRow[]);
+    expect(rows[0]).toMatchObject({ label: "#dua", value: 2, views: 15, likes: 2 });
+    expect(rows[1]).toMatchObject({ label: "#satu", value: 1, views: 10, likes: 1 });
+  });
+  it("umur+gender dan negara", () => {
+    const ag = ageGenderRows({ data: [{ name: "follower_demographics", total_value: { breakdowns: [{ dimension_keys: ["age", "gender"], results: [{ dimension_values: ["25-34", "F"], value: 10 }, { dimension_values: ["25-34", "x"], value: 2 }, { dimension_values: ["18-24", "M"], value: 0 }] }] } }] });
+    expect(ag).toEqual([{ platform: "instagram", dimension: "age_gender", label: "25-34", sub_label: "F", value: 10 }, { platform: "instagram", dimension: "age_gender", label: "25-34", sub_label: "U", value: 2 }]);
+    const c = countryRows({ data: [{ name: "follower_demographics", total_value: { breakdowns: [{ results: [{ dimension_values: ["id"], value: 90 }, { dimension_values: ["MY"], value: 10 }] }] } }] });
+    expect(c.map((r) => [r.label, r.value])).toEqual([["ID", 0.9], ["MY", 0.1]]);
+  });
+});
+
+describe("buildInstagramPayload", () => {
+  const now = new Date("2026-12-09T07:00:00Z"); // 14.00 WIB
+  const fakeFetch = (async (input: URL) => {
+    const u = new URL(String(input));
+    const p = u.pathname.replace("/v23.0/", "");
+    if (p === "1789/media") return json({ data: [
+      { id: "m1", media_product_type: "REELS", permalink: "https://www.instagram.com/reel/AAA/", timestamp: "2026-12-08T04:00:00+0000", caption: "#kampunginggris" },
+      { id: "m2", media_product_type: "FEED", permalink: "https://www.instagram.com/p/BBB/", timestamp: "2026-12-07T04:00:00+0000", caption: "" },
+      { id: "m0", media_product_type: "FEED", permalink: "https://www.instagram.com/p/OLD/", timestamp: "2026-10-01T04:00:00+0000" },
+    ] });
+    if (p === "m1/insights") return json({ data: [{ name: "views", values: [{ value: 200 }] }, { name: "reach", values: [{ value: 90 }] }, { name: "ig_reels_avg_watch_time", values: [{ value: 5000 }] }] });
+    if (p === "m2/insights") return json({ error: { message: "x", code: 100 } }, 400);
+    if (p === "1789/insights") {
+      const m = u.searchParams.get("metric");
+      if (m === "follower_demographics") {
+        return u.searchParams.get("breakdown") === "country"
+          ? json({ data: [{ name: m, total_value: { breakdowns: [{ dimension_keys: ["country"], results: [{ dimension_values: ["ID"], value: 5 }] }] } }] })
+          : json({ data: [{ name: m, total_value: { breakdowns: [{ dimension_keys: ["age", "gender"], results: [{ dimension_values: ["25-34", "F"], value: 7 }] }] } }] });
+      }
+      return json({ data: [{ name: "reach", total_value: { value: 11 } }, { name: "views", total_value: { value: 22 } }, { name: "accounts_engaged", total_value: { value: 3 } }] });
+    }
+    if (p === "1789") return json({ followers_count: 12345, follows_count: 99 });
+    return json({ error: { message: "tak dikenal " + p } }, 404);
+  }) as unknown as typeof fetch;
+
+  it("menyusun payload yang cocok dengan ingest_metricool", async () => {
+    const r = await buildInstagramPayload(cfg, { now, fetchImpl: fakeFetch });
+    expect(r.summary).toMatchObject({ posts: 1, reel: 1, feed: 0, from: "2026-11-23", to: "2026-12-09" });
+    expect(r.payload.posts.find((x) => x.kind === "reel")).toMatchObject({ views: 200, reach: 90, watch_seconds: 5 });
+    expect(r.payload.accounts).toHaveLength(7);
+    expect(r.payload.accounts.find((a) => a.date === "2026-12-09")).toMatchObject({ followers: 12345, following: 99, views: 22, reach: 11, engaged: 3 });
+    expect(r.payload.accounts.every((a) => !("gained" in a) && !("lost" in a))).toBe(true);
+    expect(r.payload.audience.map((a) => a.dimension).sort()).toEqual(["age_gender", "country", "hashtag"]);
+    expect(r.warnings).toEqual(["media m2: insight tidak tersedia, dilewati"]);
+  });
+  it("gagal keras kalau semua insight media gagal (token rusak)", async () => {
+    const f = (async (input: URL) => {
+      const p = new URL(String(input)).pathname;
+      if (p.endsWith("/1789/media")) return json({ data: [{ id: "m1", permalink: "https://www.instagram.com/p/AAA/", timestamp: "2026-12-08T04:00:00+0000" }] });
+      return json({ error: { message: "Error validating access token", code: 190 } }, 401);
+    }) as unknown as typeof fetch;
+    await expect(buildInstagramPayload(cfg, { now, fetchImpl: f })).rejects.toThrow(/Semua insight media gagal/);
+  });
+});
