@@ -270,8 +270,8 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {requestDetail?.info}
         {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />{p.request_id?"Hapus request & project":"Hapus project"}</Button></div>}
 
-        <section className="mt-8" aria-label="Tugas project"><CompactTaskGrid model={model}/>        {/* Tugas mingguan */}
-        <details className="mt-3 space-y-2" aria-label="Pengaturan tugas"><summary className={`cursor-pointer text-xs ${muted}`}>Pengaturan tugas · PIC & deadline</summary>
+        <section className="mt-8" aria-label="Tugas project">{nodes.length>0&&<CompactTaskGrid model={model}/>}        {/* Tugas mingguan */}
+        <details className="mt-3 space-y-2" aria-label="Pengaturan tugas"><summary className={`cursor-pointer text-xs ${muted}`}>{nodes.length?"Pengaturan tugas · PIC & deadline":"Tambah tugas"}</summary>
           {top.length === 0 && <p className={`text-[13px] ${muted}`}>Belum ada tugas.</p>}
           {renderTaskTree(nodes)}
           {(manage || p.user_id === me.id) && writable && <div className="grid gap-2 sm:grid-cols-[1fr_160px_150px_auto]">
@@ -290,7 +290,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
 
       </div>; })();
   return <section id="project" aria-label="Project" className="space-y-3 scroll-mt-20">
-    {(!requestDetail || !requestDetail.hideBoard) && <>
+    {!fullProjectPage&&(!requestDetail || !requestDetail.hideBoard) && <>
     {/* Satu bar ala To-do: tampilan + tim di kiri, filter + Baru di kanan */}
     <div className="flex flex-wrap items-center gap-2 min-h-10">
       <div className="flex items-center gap-1">{([{ id: "board", label: "Board", icon: LayoutGrid }, { id: "table", label: "Tabel", icon: List }, { id: "archive", label: `Arsip (${archived.length})`, icon: Archive }] as const).map((t) => <button key={t.id} type="button" aria-pressed={view === t.id} className={pill(view === t.id)} onClick={() => setView(t.id)}><t.icon className="size-4" aria-hidden />{t.label}</button>)}</div>
@@ -322,7 +322,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       </section>)}</div>}
 
     </>}
-    {requestDetail?.fullPage ? <div className="mx-auto max-w-[960px] px-5 py-6"><Link href={requestDetail.closeHref} className="mb-4 inline-flex text-sm text-[var(--s3-action-text)]">Kembali</Link>{detailBody}</div> : <Dialog open={!!selected} onOpenChange={(o) => { if (!o && !busy.current) closeProject(); }}><DialogContent open={!!selected} bare title={selected?.title || "Detail project"} description="Detail, progres, tugas, dan dokumen project" size="lg" className="lg:w-[960px] lg:max-w-[960px]"
+    {(fullProjectPage||requestDetail?.fullPage) ? <div className="mx-auto max-w-[960px] px-5 py-6"><Link href={requestDetail?.closeHref??"/preview-dashboard/project-v3"} className="mb-4 inline-flex text-sm text-[var(--s3-action-text)]">Kembali</Link>{detailBody}</div> : <Dialog open={!!selected} onOpenChange={(o) => { if (!o && !busy.current) closeProject(); }}><DialogContent open={!!selected} bare title={selected?.title || "Detail project"} description="Detail, progres, tugas, dan dokumen project" size="lg" className="lg:w-[960px] lg:max-w-[960px]"
       actions={selected && (requestDetail || canManage(selected) || selected.user_id === me.id) ? <Link href={requestDetail?.fullHref??`/preview-dashboard/weekly-target-v3/${selected.id}`} aria-label="Buka sebagai halaman penuh" title="Buka sebagai halaman penuh" className="s3-focus grid size-10 place-items-center rounded-xl text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]"><Maximize2 className="size-4" aria-hidden /></Link> : null}>{detailBody}</DialogContent></Dialog>}
 
     <Dialog open={!requestDetail && newOpen} onOpenChange={(o) => { if (!busy.current) setNewOpen(o); }}><DialogContent open={!requestDetail && newOpen} title="Project baru" size="lg" className="lg:w-[560px]"><form noValidate className="space-y-3" onSubmit={(e) => { e.preventDefault(); createProject(); }}>

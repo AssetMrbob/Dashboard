@@ -31,7 +31,7 @@ export function CompactTaskGrid({model}:{model:TaskControls}){
  });
  const total=totalTaskProgress(model.nodes);
  return <div contentEditable={false} className="my-2 w-full min-w-0 rounded-lg border border-[var(--s3-border,#8884)] text-[var(--s3-text,inherit)]" onKeyDown={e=>{if((e.target as HTMLElement).closest("input,button"))e.stopPropagation();}} onMouseDown={e=>e.stopPropagation()}>
-  <div className="grid grid-cols-[minmax(0,1fr)_58px_minmax(36px,22%)] gap-2 px-2 py-2 text-[11px] font-medium text-[var(--s3-muted)]"><span>Tugas</span><span className="text-right">Progress</span><span className="text-right">{total===null?"—":total+"%"}</span></div>
+  <div className="grid grid-cols-[minmax(0,1fr)_58px_minmax(36px,22%)] gap-2 px-2 py-2 text-[11px] font-medium text-[var(--s3-muted)]"><span>Tugas</span><span className="text-right">Progress</span><span className="text-right">{total===null?"":total+"%"}</span></div>
   {render(model.nodes)}
   {adding==="root"&&addForm}
   {model.canAdd(null)&&adding!=="root"&&<button type="button" onClick={()=>{setAdding("root");setDraft("");}} disabled={model.busy} className="flex w-full items-center gap-1 border-t border-[var(--s3-border)] px-2 py-2 text-xs text-[var(--s3-muted)] hover:text-[var(--s3-action-text)]"><Plus className="size-3"/> Tambah tugas</button>}
@@ -41,7 +41,7 @@ export function CompactTaskGrid({model}:{model:TaskControls}){
 export function EditorTaskList({scope,raw,editable,onChange}:{scope:string;raw:string;editable:boolean;onChange:(raw:string)=>void}){
  const shared=useContext(ProjectTaskContext);
  if(scope==="project"){
-  return shared?<CompactTaskGrid model={shared}/>:<p contentEditable={false} className="rounded-md border border-[var(--s3-border)] p-3 text-xs text-[var(--s3-muted)]">Daftar tugas tersedia setelah Request terhubung dengan Project.</p>;
+  return shared?<CompactTaskGrid model={editable?shared:{...shared,canAdd:()=>false,canEdit:()=>false,canRename:()=>false,canDelete:()=>false,duplicate:undefined,reorder:undefined}}/>:<p contentEditable={false} className="rounded-md border border-[var(--s3-border)] p-3 text-xs text-[var(--s3-muted)]">Daftar tugas tersedia setelah Request terhubung dengan Project.</p>;
  }
  const nodes=parseTaskNodes(raw);
  const save=(next:TaskNode[])=>{if(editable)onChange(JSON.stringify(next));};
