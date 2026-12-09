@@ -141,15 +141,20 @@ export function DriveAnnotator({
     if(!box||!nativeVideo){setContentRect(null);return;}
     const measure=()=>{
       const v=videoRef.current;
-      if(!v||!v.videoWidth||!v.videoHeight||!box.clientWidth||!box.clientHeight){setContentRect(null);return;}
-      const k=Math.min(box.clientWidth/v.videoWidth,box.clientHeight/v.videoHeight);
+      if(!v||!v.videoWidth||!v.videoHeight){setContentRect(null);return;}
+      // Elemen <video> bisa lebih kecil dari wadah (ukuran asli video) atau memenuhi wadah dengan
+      // letterbox; ukur elemen sebenarnya, lalu hitung area gambar di dalamnya (object-contain).
+      const br=box.getBoundingClientRect(),er=v.getBoundingClientRect();
+      if(!er.width||!er.height){setContentRect(null);return;}
+      const k=Math.min(er.width/v.videoWidth,er.height/v.videoHeight);
       const width=v.videoWidth*k,height=v.videoHeight*k;
-      setContentRect({left:(box.clientWidth-width)/2,top:(box.clientHeight-height)/2,width,height});
+      setContentRect({left:er.left-br.left+(er.width-width)/2,top:er.top-br.top+(er.height-height)/2,width,height});
     };
     measure();
     const ro=new ResizeObserver(measure);
     ro.observe(box);
     const v=videoRef.current;
+    if(v)ro.observe(v);
     v?.addEventListener("loadedmetadata",measure);
     return()=>{ro.disconnect();v?.removeEventListener("loadedmetadata",measure);};
   },[nativeVideo,nativeReady,videoSrc]);
