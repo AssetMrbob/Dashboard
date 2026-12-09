@@ -8,7 +8,9 @@ export async function updateSession(request: NextRequest) {
                     request.nextUrl.pathname.startsWith("/dev");
   const isPublicRequest = request.nextUrl.pathname === "/form-request" || request.nextUrl.pathname === "/tracking-request" || request.nextUrl.pathname === "/api/public-request" || request.nextUrl.pathname === "/booking-publik" || request.nextUrl.pathname === "/api/public-booking" ||
     // Recovery 8 Des: masuk pemohon cukup email, dan tautan naskah bersama (tanpa login dashboard).
-    request.nextUrl.pathname === "/api/pemohon" || request.nextUrl.pathname === "/api/naskah-bersama" || request.nextUrl.pathname.startsWith("/naskah-bersama/");
+    request.nextUrl.pathname === "/api/pemohon" || request.nextUrl.pathname === "/api/naskah-bersama" || request.nextUrl.pathname.startsWith("/naskah-bersama/") ||
+    // Cron Vercel: tanpa sesi login, dijaga CRON_SECRET di dalam route.
+    request.nextUrl.pathname === "/api/cron/meta-instagram";
 
   if (isPreview || isPublicRequest) {
     return NextResponse.next({ request });
