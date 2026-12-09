@@ -180,7 +180,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [newProperty, setNewProperty] = useState<string | null>(null);
   const [editingProperty, setEditingProperty] = useState<string | null>(null);
   const [newStatus, setNewStatus] = useState("");
-  const avatarFor=(id:string)=>id===me.id?me.avatar_url:authorAvatars[id]??people.find(p=>p.id===id)?.avatar_url??eligiblePeople.find(p=>p.id===id)?.avatar_url??null;
+  const avatarFor=(id:string|null)=>id===null?null:id===me.id?me.avatar_url:authorAvatars[id]??people.find(p=>p.id===id)?.avatar_url??eligiblePeople.find(p=>p.id===id)?.avatar_url??null;
   const person = (id: string | null) => id ? people.find((p) => p.id === id)?.nickname ?? (id === me.id ? me.nickname : "—") : "—";
   const date = (value: string | null) => value ? new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) + " WIB" : "—";
 
