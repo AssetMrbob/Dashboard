@@ -11,9 +11,9 @@ import { videoRetention } from "@/lib/video-retention";
 
 /** All calendar identities, including planned dates outside the measurement window. */
 async function allCalendarPublications(supabase:SupabaseClient){
-  const data:CalendarPublication[]=[];
+  const data:(CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number])[]=[];
   for(let offset=0;;offset+=500){
-    const r=await supabase.from("content_items").select("id,platform,format,pic_id,publish_at,post_url").order("id").range(offset,offset+499).returns<CalendarPublication[]>();
+    const r=await supabase.from("content_items").select("id,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea").order("id").range(offset,offset+499).returns<typeof data>();
     if(r.error)return {data:[],error:r.error};
     data.push(...(r.data??[]));if(!r.data||r.data.length<500)break;
   }
@@ -114,15 +114,17 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
     const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime/i.test(i.name))?await supabase.from("marketing_requests").select("status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
     const data = {
       requests:req&&!req.error?req.data??[]:undefined,
+      userId:user.id,
+      calendar:wajibLinkKalender(period.start_date)?(ci.data??[]) as NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>:undefined,
       start: period.start_date, end: period.end_date,
       todos: t.data ?? [], projects: pr.data ?? [],
       laporanTanggal: (lp.data ?? []).map((x: { date: string }) => x.date),
       outputTypes: (ot.data ?? []).map((x: { name: string }) => x.name),
       contentMetrics,
       qcItems: (qc.data ?? []) as { jenis: "no_revisi" | "minor" | "major" | null; acc_at: string | null }[],
-      followers: ((fm.data ?? []) as FollowerMetric[]).map((f) => ({
+      followers: ((fm.data ?? []) as FollowerMetric[]).filter(f=>!wajibLinkKalender(period.start_date)||f.sumber==="api").map((f) => ({
         platform: f.platform,
-        net_growth: Number(f.net_growth ?? 0),
+        net_growth: f.net_growth==null?null:Number(f.net_growth),
         followers_count: Number(f.followers_count ?? 0),
         recorded_date: f.recorded_date,
       })),

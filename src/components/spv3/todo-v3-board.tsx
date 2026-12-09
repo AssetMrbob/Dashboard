@@ -57,7 +57,6 @@ import { workLinkKey } from "@/lib/work-link";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { addDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
-import { CustomDropdown } from "@/components/custom-dropdown";
 import { TodoCalendarArchive } from "@/components/todo-calendar-archive";
 import { Pill } from "@/components/spv3/kit";
 import { EmptyState } from "@/components/spv3/states";
@@ -108,6 +107,11 @@ function CategoryPicker({value,onChange,disabled,label="Kategori",emptyLabel}:{v
   }:undefined;
   return <NotionSelect label={label} emptyLabel={emptyLabel} value={value} options={active} selectedOption={current} onChange={onChange} disabled={disabled} managed={managed}
     onCreate={registry?.canManage?text=>{void(async()=>{const n=text.trim();if(!n||n.length>60){registry.notice("Nama kategori maksimal 60 karakter.");return;}const old=all.find(o=>o.label.toLowerCase()===n.toLowerCase()||o.value.toLowerCase()===n.toLowerCase());const next=old?{...old,hidden:false}:makeCategoryOptions([n])[0];const err=await registry.save([{...next,position:old?.position??(Math.max(-1,...active.map(o=>o.position))+1)}]);if(err)registry.notice(err);else onChange(next.value);})();}:undefined}/>;
+}
+
+function OutputPicker({value,onChange,disabled,outputTypes}:{value:string|null;onChange:(v:string|null)=>void;disabled?:boolean;outputTypes:OutputType[]}){
+  const colors:Tone[]=["blue","green","yellow","purple","pink","orange","brown","gray","red"];
+  return <NotionSelect label="Jenis Output" value={value} onChange={onChange} disabled={disabled} options={outputTypes.map((o,i)=>({value:o.name,label:o.name,tone:colors[i%colors.length]}))}/>;
 }
 
 const sortTodos = (a: Todo, b: Todo) =>
@@ -964,7 +968,7 @@ type RowProps = {
 function WorkLinkField({t,canEdit,onPatch}:Pick<RowProps,"t"|"canEdit"|"onPatch">){
   const [value,setValue]=useSynced(t.work_url??"");
   const valid=workLinkKey(value);
-  return <div className="min-w-0 px-1 py-1"><textarea rows={2} value={value} disabled={!canEdit} aria-label="Link pekerjaan" placeholder="tambahkan link pekerjaan agar terhitung di KPI" onChange={e=>setValue(e.target.value)} onBlur={()=>{const next=value.trim()||null;if(next!==(t.work_url??null))onPatch({work_url:next});}} className="block w-full min-w-0 resize-none bg-transparent text-xs leading-4 [overflow-wrap:anywhere] outline-none placeholder:text-[var(--s3-muted)]"/>{valid&&<a href={value.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka link</a>}</div>;
+  return <div className="min-w-0 px-1 py-1"><textarea rows={2} value={value} disabled={!canEdit} aria-label="Link pekerjaan" onChange={e=>setValue(e.target.value)} onBlur={()=>{const next=value.trim()||null;if(next!==(t.work_url??null))onPatch({work_url:next});}} className="block w-full min-w-0 resize-none bg-transparent text-xs leading-4 [overflow-wrap:anywhere] outline-none placeholder:text-[var(--s3-muted)]"/>{valid&&<a href={value.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka link</a>}</div>;
 }
 
 /** Sel Progress: angka biasa (0–100), diketik langsung. "40" atau "40%". */
@@ -1130,34 +1134,7 @@ function DesktopRow({
 
         {/* Jenis Output */}
         <td className={cellTd}>
-          <CustomDropdown
-            value={t.output_type}
-            onChange={(v) => onPatch({ output_type: v })}
-            options={outputTypes.map((o) => ({
-              value: o.name,
-              label: o.name,
-              badge: o.needs_approval ? "perlu ACC" : undefined,
-              badgeTone: o.needs_approval ? ("kunyit" as const) : undefined,
-            }))}
-            placeholder="Bukan output"
-            disabled={!canEdit}
-            clearLabel="Bukan output"
-            size="sm"
-            renderTrigger={() => (
-              <button
-                type="button"
-                disabled={!canEdit}
-                aria-label={`Jenis output: ${t.output_type ?? "kosong"}`}
-                className="h-9 px-2 w-full text-left outline-none cursor-pointer disabled:cursor-default flex items-center"
-              >
-                {t.output_type && (
-                  <span className="font-medium text-[var(--s3-text)] text-sm truncate max-w-[140px]">
-                    {t.output_type}
-                  </span>
-                )}
-              </button>
-            )}
-          />
+          <OutputPicker value={t.output_type} onChange={v=>onPatch({output_type:v})} disabled={!canEdit} outputTypes={outputTypes}/>
         </td>
 
         <td className={cellTd}><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></td>
@@ -1330,18 +1307,7 @@ function MobileCard({
                 <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
                   Jenis Output
                 </label>
-                <CustomDropdown
-                  value={t.output_type}
-                  onChange={(v) => onPatch({ output_type: v })}
-                  options={outputTypes.map((o) => ({
-                    value: o.name,
-                    label: o.name,
-                    badge: o.needs_approval ? "perlu ACC" : undefined,
-                  }))}
-                  placeholder="Bukan output"
-                  disabled={!canEdit}
-                  clearLabel="Bukan output"
-                />
+                <OutputPicker value={t.output_type} onChange={v=>onPatch({output_type:v})} disabled={!canEdit} outputTypes={outputTypes}/>
               </div>
             </div>
             <div><label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">Link pekerjaan</label><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></div>

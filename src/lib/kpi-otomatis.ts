@@ -41,7 +41,7 @@ export type ContentItemMetric = {
 
 export type FollowerMini = {
   platform: string;
-  net_growth: number;
+  net_growth: number | null;
   followers_count: number;
   recorded_date: string;
 };
@@ -54,6 +54,8 @@ export type Data = {
   laporanTanggal: string[];
   outputTypes: string[];
   contentMetrics?: ContentItemMetric[];
+  calendar?: {id:string;platform:string;format:string|null;pic_id:string|null;created_by:string|null;script_status:string;script_acc_at:string|null;content_status:string|null;thumbnail_status:string|null;publish_at:string|null;published_at:string|null;is_idea:boolean}[];
+  userId?:string;
   followers?: FollowerMini[];
   /** Karya QC milik anggota yang di-ACC leader (lapis 1). Difilter per periode di sini. */
   qcItems?: Pick<QcItem, "jenis" | "acc_at">[];
@@ -138,8 +140,35 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     return { nilai: n, info: `${n} to-do bertanda ide di periode ini` };
   }
 
+  // Calendar-based production KPIs use their own explicit source, never a fuzzy output name match.
+  if(unified&&d.calendar){
+    const periodRows=d.calendar.filter(c=>c.publish_at&&dalam(wib(c.publish_at),d.start,d.end));
+    const mine=periodRows.filter(c=>c.pic_id===d.userId);
+    const accepted=(c:typeof periodRows[number])=>["konten_acc","scheduled","published"].includes(c.content_status??"");
+    if(/naskah (ig|tiktok) dealdone/.test(nama)){
+      const rows=d.calendar.filter(c=>c.created_by===d.userId&&c.platform===(/tiktok/.test(nama)?"tiktok":"instagram")&&c.script_status==="naskah_acc"&&c.script_acc_at&&dalam(wib(c.script_acc_at),d.start,d.end)&&(/tiktok/.test(nama)||["grafis","carousel","reels_video"].includes(c.format??"")));
+      return {nilai:rows.length,info:`${rows.length} naskah ACC dari Kalender`};
+    }
+    if(/video (ig|tiktok) dealdone|konten grafis dealdone|thumbnail ig dealdone/.test(nama)){
+      const rows=mine.filter(c=>c.platform===(/tiktok/.test(nama)?"tiktok":"instagram")&&(/thumbnail/.test(nama)?c.thumbnail_status==="ready":accepted(c)&&(/grafis/.test(nama)?["grafis","carousel"].includes(c.format??""):c.format==="reels_video")));
+      return {nilai:rows.length,info:`${rows.length} output dari Kalender (PIC dan jadwal periode)`};
+    }
+    if(/konten takedown|tidak ada konten takedown/.test(nama)){
+      const rows=periodRows.filter(c=>["published","takedown"].includes(c.content_status??""));
+      if(!rows.length)return null;
+      const n=rows.filter(c=>c.content_status==="takedown").length;
+      return {nilai:ind.unit==="%"?bulat((rows.length-n)/rows.length*100):n,info:`${n} takedown dari ${rows.length} konten tayang di Kalender`};
+    }
+    if(/pemenuhan target produksi konten/.test(nama)){
+      if(!periodRows.length)return null;
+      const n=periodRows.filter(c=>c.content_status==="published").length;
+      return {nilai:bulat(n/periodRows.length*100),info:`${n}/${periodRows.length} konten terjadwal sudah published`};
+    }
+  }
+
   // 5. "... dealdone" untuk jenis output yang disebut di nama indikator, disetujui leader.
   if (/dealdone/.test(nama)) {
+    if(unified&&ind.unit==="%")return null;
     const jenis = d.outputTypes
       .filter((o) => nama.includes(o.toLowerCase()))
       .sort((a, b) => b.length - a.length)[0];
@@ -151,6 +180,7 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   }
 
   // 6. Konten viral: IG >= 30K, TikTok >= 100K (Cindy, Mario, Zakki, Sulton, Bayu, Dewi)
+  if(unified&&/winning content|winning ads/.test(nama)&&/iklan|ads|youtube|marketing|ctr/.test(nama))return null;
   if (/konten viral|winning content/.test(nama) || unified && /konten grafis viral/.test(nama)) {
     const cms = kontenDinilai().filter(c=>!unified||!/grafis/.test(nama)||c.format==="grafis"||c.format==="carousel");
     if(unified&&!cms.length)return null;
@@ -208,7 +238,8 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   if (/pertumbuhan follower/.test(nama)) {
     if (/tiktok/.test(nama)) return null;
     const fms = (d.followers ?? []).filter((f) => f.platform === "instagram" && dalam(f.recorded_date, d.start, d.end));
-    const net = fms.reduce((sum, f) => sum + f.net_growth, 0);
+    if(unified&&(!fms.length||fms.some(f=>f.net_growth===null||!Number.isFinite(f.net_growth))))return null;
+    const net = fms.reduce((sum, f) => sum + (f.net_growth??0), 0);
     return { nilai: net, info: `Pertumbuhan bersih +${net} follower di periode ini` };
   }
 
