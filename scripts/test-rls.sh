@@ -146,3 +146,7 @@ psql_local -f "$ROOT/supabase/tests/todo_category_scope_test.sql"
 # Script revision tracking and direct reviewer approval, tested in disposable database only.
 psql_local -f "$ROOT/supabase/drafts/script_revision_tracking.sql"
 psql_local -f "$ROOT/supabase/tests/script_revision_tracking_test.sql"
+
+# QC activity, contextual notification links and immutable submission snapshots.
+psql_local -f "$ROOT/supabase/drafts/qc_activity_context_history.sql"
+psql_local -f "$ROOT/supabase/tests/qc_activity_context_history_test.sql"

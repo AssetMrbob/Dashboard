@@ -30,6 +30,7 @@ import {
   driveEmbedUrl,
   isCanvaShortLink,
   tallyDariItems,
+  qcForCreator,
   type QcAnnotation,
   type QcItem,
   type QcType,
@@ -93,6 +94,7 @@ export function QcDashboardPreview({
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("semua");
   const [typeFilter, setTypeFilter] = useState("semua");
+  const [creatorFilter,setCreatorFilter]=useState(me.role==="member"?me.id:"semua");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   useEffect(() => {
     if (window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches) setViewMode("grid");
@@ -202,23 +204,25 @@ export function QcDashboardPreview({
   // Penanda hanya bisa diedit pada putaran terbuka yang sedang dinilai oleh penilai yang berhak.
   const shownEditable = !!shown && bisaMenilai && active!.status === "menunggu" && shown.decision === null;
 
+  const creators=useMemo(()=>[...new Map(items.map(i=>[i.creator_id,i.creator_name])).entries()].sort((a,b)=>a[1].localeCompare(b[1])),[items]);
+  const scoped=useMemo(()=>qcForCreator(items,me.role==='member'?me.id:creatorFilter),[items,me.role,me.id,creatorFilter]);
   const filtered = useMemo(
-    () => items.filter((i) => (statusFilter === "semua" || i.status === statusFilter) && (typeFilter === "semua" || i.type === typeFilter) && `${i.title} ${i.creator_name} ${i.target_leader_name}`.toLowerCase().includes(query.trim().toLowerCase())),
-    [items, statusFilter, typeFilter, query],
+    () => scoped.filter((i) => (statusFilter === "semua" || i.status === statusFilter) && (typeFilter === "semua" || i.type === typeFilter) && `${i.title} ${i.creator_name} ${i.target_leader_name}`.toLowerCase().includes(query.trim().toLowerCase())),
+    [scoped, statusFilter, typeFilter, query],
   );
 
   const stats = useMemo(() => {
-    const tally = tallyDariItems(items);
+    const tally = tallyDariItems(scoped);
     const nilai = hitungNilaiRevisi(tally);
     return {
-      total: items.length,
-      menunggu: items.filter((i) => i.status === "menunggu").length,
-      revisi: items.filter((i) => i.status === "revisi").length,
-      acc: items.filter((i) => i.status === "acc").length,
-      ditolak: items.filter((i) => i.status === "ditolak").length,
+      total: scoped.length,
+      menunggu: scoped.filter((i) => i.status === "menunggu").length,
+      revisi: scoped.filter((i) => i.status === "revisi").length,
+      acc: scoped.filter((i) => i.status === "acc").length,
+      ditolak: scoped.filter((i) => i.status === "ditolak").length,
       nilai,
     };
-  }, [items]);
+  }, [scoped]);
 
   const info = (m: string) => {
     setToast(m);
@@ -380,7 +384,7 @@ export function QcDashboardPreview({
         </Card>
         <Card className="flex min-w-0 items-center justify-center gap-3 px-3 py-2.5">
           <div className="min-w-0">
-            <span className="block text-[13px] font-medium leading-tight text-[var(--s3-muted)]">Nilai revisi</span>
+            <span className="block text-[13px] font-medium leading-tight text-[var(--s3-muted)]">{me.role==="member"?"Nilai revisi pribadi":creatorFilter==="semua"?"Nilai revisi gabungan":"Nilai revisi anggota"}</span>
             <span className="mt-1.5 block text-[12px] font-medium leading-tight" style={{color:stats.nilai === null ? "var(--s3-muted)" : stats.nilai >= 75 ? "var(--s3-ok)" : stats.nilai >= 50 ? "var(--s3-warn)" : "var(--s3-bad)"}}>{stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)}</span>
           </div>
           <CircularProgress value={stats.nilai ?? 0} total={100} label="Nilai revisi" size={72} stroke={6} color={stats.nilai ? "var(--s3-brand)" : "transparent"} hint={false} center={<span className="s3-tnum flex flex-col items-center justify-center leading-none"><strong className="text-[23px] font-semibold tracking-tight">{stats.nilai ?? "—"}</strong><span className="mt-1 text-[10px] text-[var(--s3-muted)]">/100</span></span>} />
@@ -388,6 +392,7 @@ export function QcDashboardPreview({
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
         <Input aria-label="Cari karya" placeholder="Cari karya atau anggota..." className="min-w-[160px] flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {me.role!=="member"&&<Select value={creatorFilter} onValueChange={setCreatorFilter}><SelectTrigger aria-label="Filter anggota" className="h-10 min-w-[145px]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="semua">Semua anggota</SelectItem>{creators.map(([id,name])=><SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select>}
         <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger aria-label="Filter tipe" className="h-10 min-w-[125px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua tipe</SelectItem>{TIPE.map((t) => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent></Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="Filter status" className="h-10 min-w-[130px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua status</SelectItem>{Object.entries(QC_STATUS_CONFIG).map(([key, value]) => <SelectItem key={key} value={key}>{value.label}</SelectItem>)}</SelectContent></Select>
         <div className="flex shrink-0 gap-1"><Button size="sm" variant={viewMode === "table" ? "primary" : "secondary"} aria-label="Tampilan tabel" onClick={() => setViewMode("table")}><LayoutList className="size-4"/></Button><Button size="sm" variant={viewMode === "grid" ? "primary" : "secondary"} aria-label="Tampilan grid" onClick={() => setViewMode("grid")}><LayoutGrid className="size-4"/></Button></div>

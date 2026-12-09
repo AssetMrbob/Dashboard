@@ -34,6 +34,8 @@ export interface Todo {
   approval: ApprovalStatus;
   approved_by: string | null;
   work_url?: string | null;
+  qc_activity_type?: 'naskah'|'video'|'desain'|null;
+  qc_activity_items?: {id:string;title:string;decision:'acc'|'revisi'|'ditolak';link:string}[]|null;
   carried_from: string | null;
   start_time: string | null;
   sort_order: number;
