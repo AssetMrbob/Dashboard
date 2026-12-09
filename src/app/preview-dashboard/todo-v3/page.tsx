@@ -18,6 +18,7 @@ export default async function TodoV3PreviewPage({
     u?: string;
     d?: string;
     approval?: string;
+    task?:string;
     tema?: string;
     mode?: string;
   }>;
@@ -72,6 +73,7 @@ export default async function TodoV3PreviewPage({
             pending={data.pending}
             projects={data.projects}
             focusApproval={sp.approval === "1" && data.canSwitch}
+            initialTodo={sp.task}
             isLive={!operational}
             operational={operational}
           />

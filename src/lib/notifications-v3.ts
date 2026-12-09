@@ -17,17 +17,21 @@ export function notificationV3Href(link:string|null,role:Role,theme:"light"|"dar
   let u:URL;try{u=new URL(link,"https://dashboard.invalid");}catch{return null;}
   if(u.origin!=="https://dashboard.invalid")return null;
   const p=u.pathname;let dest:string|null=null;const q=new URLSearchParams();
-  if(p==="/qc")dest="qc-v3";
-  else if(p==="/todo"){dest="todo-v3";if(u.searchParams.get("approval")==="1")q.set("approval","1");}
+  const uuid=(v:string|null)=>v&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)?v:null;
+  const carryId=(key:string)=>{const v=uuid(u.searchParams.get(key));if(v)q.set(key,v);};
+  if(p==="/qc"||p==="/preview-dashboard/qc-v3"){dest="qc-v3";carryId("item");}
+  else if(p==="/todo"||p==="/preview-dashboard/todo-v3"){dest="todo-v3";if(u.searchParams.get("approval")==="1")q.set("approval","1");carryId("u");carryId("task");const d=u.searchParams.get("d");if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d))q.set("d",d);}
   else if(p==="/laporan")dest=role!=="member"&&u.searchParams.get("scope")==="team"?"laporan-v3":"reporting-v3";
+  else if(/^\/request\/[0-9a-f-]{36}$/i.test(p)&&uuid(p.split("/").at(-1)??null))dest="request-v3/"+p.split("/").at(-1);
   else if(p==="/request"){dest="request-v3";const id=u.searchParams.get("r");if(id&&/^[0-9a-f-]{36}$/i.test(id))q.set("r",id);}
-  else if(p==="/kalender"||p.startsWith("/kalender/"))dest="calendar-v3";
+  else if(p.startsWith("/kalender/")&&uuid(p.split("/").at(-1)??null))dest="scripts-v3/"+p.split("/").at(-1);
+  else if(p==="/kalender")dest="calendar-v3";
   else if(p==="/naskah/ads")dest="scripts-v3/ads";
   else if(/^\/naskah\/ads\/[0-9a-f-]{36}$/i.test(p))dest="scripts-v3/ads/"+p.split("/").at(-1);
   else if(/^\/naskah\/[0-9a-f-]{36}$/i.test(p))dest="scripts-v3/"+p.split("/").at(-1);
   else if(p==="/naskah"||p.startsWith("/naskah/"))dest="scripts-v3";
   else if(p==="/absen")dest="absen-v3";
-  else if(p==="/project")dest="project-v3";
+  else if(p==="/project"||p==="/preview-dashboard/project-v3"){dest="project-v3";carryId("p");}
   else if(p==="/target-mingguan"||p.startsWith("/target-mingguan/"))dest="weekly-target-v3";
   else if(p==="/target-kpi"||p==="/validasi"){dest=role==="member"?"kpi-v3":"kpi-management-v3";if(p==="/target-kpi"&&role!=="member")q.set("tab","target");}
   else if(p==="/booking"){dest="booking-v3";const id=u.searchParams.get("b"),month=u.searchParams.get("m");if(id&&/^[0-9a-f-]{36}$/i.test(id))q.set("b",id);if(month&&/^\d{4}-(0[1-9]|1[0-2])$/.test(month))q.set("m",month);}

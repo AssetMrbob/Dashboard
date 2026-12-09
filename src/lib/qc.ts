@@ -28,6 +28,7 @@ export interface QcRound {
   file_url: string;
   note: string;
   submitted_at: string;
+  script_snapshot?:{title:string;content:unknown[]}|null;
   decision: Exclude<QcStatus, "menunggu"> | null;
   jenis: Exclude<QcJenis, "no_revisi"> | null;
   kategori: string[];
@@ -280,3 +281,6 @@ export function parseWaktu(s: string): number | null {
   const m = s.trim().match(/^(\d{1,3}):([0-5]?\d)$/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
+
+/** Revision quality measures the creator's own approved works, not the reviewer activity log. */
+export function qcForCreator<T extends Pick<QcItem,"creator_id">>(items:T[],creator:string):T[]{return creator==="semua"?items:items.filter(i=>i.creator_id===creator);}

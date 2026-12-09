@@ -54,6 +54,7 @@ import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
 import { workLinkKey } from "@/lib/work-link";
+import { notificationV3Href } from "@/lib/notifications-v3";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { addDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
@@ -81,6 +82,7 @@ export type TodoV3BoardProps = {
   pending: Todo[];
   projects: Project[];
   focusApproval: boolean;
+  initialTodo?:string;
   isLive?: boolean;
   fixturePreview?: boolean;
   operational?: boolean;
@@ -413,6 +415,7 @@ export function TodoV3Board({
   pending: initialPending,
   projects: _projects,
   focusApproval,
+  initialTodo,
   isLive = false,
   fixturePreview = false,
   operational = false,
@@ -420,7 +423,7 @@ export function TodoV3Board({
   const router = useRouter();
   const [todos, setTodos] = useState(initial);
   const [pending, setPending] = useState(initialPending);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(()=>initial.some(t=>t.id===initialTodo)?initialTodo??null:null);
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState("");
@@ -488,8 +491,9 @@ export function TodoV3Board({
   const sorted = kata
     ? tabel.sorted.filter((t) => `${t.title} ${t.category ?? ""} ${t.output_type ?? ""}`.toLowerCase().includes(kata))
     : tabel.sorted;
-  const selected = todos.filter((t) => sel.has(t.id));
-  const allSelected = sorted.length > 0 && sorted.every((t) => sel.has(t.id));
+  const selected = todos.filter((t) => !t.qc_activity_type&&sel.has(t.id));
+  const selectable=sorted.filter(t=>!t.qc_activity_type);
+  const allSelected = selectable.length > 0 && selectable.every((t) => sel.has(t.id));
   const toggleSel = (id: string) =>
     setSel((xs) => {
       const n = new Set(xs);
@@ -594,7 +598,7 @@ export function TodoV3Board({
   }
   async function patch(id: string, changes: Partial<Todo>) {
     if(changes.work_url&&!workLinkKey(changes.work_url)){setNotice("Link pekerjaan harus berupa URL http atau https yang valid.");return;}
-    if (!todosRef.current.some(t => t.id === id && t.user_id === target.id) || !beginWrite(canEdit)) return;
+    if (!todosRef.current.some(t => t.id === id && t.user_id === target.id&&!t.qc_activity_type) || !beginWrite(canEdit)) return;
     try {
       const { data, error } = await createClient().from("todos").update(changes).eq("id", id).eq("user_id", target.id).eq("date", date).select().single<Todo>();
       if (error || !data) { setNotice("Perubahan belum tersimpan. " + pesanError(error)); return; }
@@ -604,7 +608,7 @@ export function TodoV3Board({
     finally { busyRef.current = false; }
   }
   async function remove(id: string) {
-    if (!canEdit || !todosRef.current.some(t => t.id === id && t.user_id === target.id) || !await askConfirm("Hapus to-do ini?")) return;
+    if (!canEdit || !todosRef.current.some(t => t.id === id && t.user_id === target.id&&!t.qc_activity_type) || !await askConfirm("Hapus to-do ini?")) return;
     if (!beginWrite(canEdit)) return;
     try {
       const { data, error } = await createClient().from("todos").delete().eq("id", id).eq("user_id", target.id).eq("date", date).select("id");
@@ -643,7 +647,7 @@ export function TodoV3Board({
   const rowProps = (t: Todo): RowProps => ({
     t,
     today,
-    canEdit,
+    canEdit:canEdit&&!t.qc_activity_type,
     open: openId === t.id,
     onToggleOpen: () => setOpenId(openId === t.id ? null : t.id),
     onPatch: (c) => patch(t.id, c),
@@ -842,7 +846,7 @@ export function TodoV3Board({
                         checked={allSelected}
                         visible={sel.size > 0}
                         label="Pilih semua"
-                        onChange={() => setSel(allSelected ? new Set() : new Set(sorted.map((t) => t.id)))}
+                        onChange={() => setSel(allSelected ? new Set() : new Set(selectable.map((t) => t.id)))}
                       />
                     )}
                   </th>
@@ -966,6 +970,11 @@ type RowProps = {
   onSelect: () => void;
 };
 
+function QcActivityLinks({t}:{t:Todo}){
+  if(!t.qc_activity_type)return null;
+  const label={acc:'ACC',revisi:'Perlu revisi',ditolak:'Ditolak'};
+  return <div className="space-y-1.5 text-xs"><p className="font-medium text-[var(--s3-muted)]">QC otomatis · Dealdone (penilaian selesai)</p>{(t.qc_activity_items??[]).map(entry=><div key={entry.id} className="flex flex-wrap items-baseline justify-between gap-2"><a href={notificationV3Href(entry.link,'leader','light')??undefined} className="min-w-0 break-words text-[var(--s3-action-text)] hover:underline">{entry.title}</a><span className="text-[var(--s3-muted)]">{label[entry.decision]}</span></div>)}</div>;
+}
 function WorkLinkField({t,canEdit,onPatch}:Pick<RowProps,"t"|"canEdit"|"onPatch">){
   const [value,setValue]=useSynced(t.work_url??"");
   const valid=workLinkKey(value);
@@ -1138,7 +1147,7 @@ function DesktopRow({
           <OutputPicker value={t.output_type} onChange={v=>onPatch({output_type:v})} disabled={!canEdit} outputTypes={outputTypes}/>
         </td>
 
-        <td className={cellTd}><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></td>
+        <td className={cellTd}>{t.qc_activity_type?<button type="button" onClick={onToggleOpen} className="text-xs text-[var(--s3-action-text)] px-1">Lihat karya QC ({t.qc_activity_items?.length??0})</button>:<WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/>}</td>
         {/* Progress */}
         <td className={cellTd}>
           <ProgressCell t={t} canEdit={canEdit} onPatch={onPatch} onNotice={onNotice} />
@@ -1151,7 +1160,7 @@ function DesktopRow({
           <td />
           <td />
           <td colSpan={6} className="!border-l-0 px-2 pb-4 pt-2 bg-[var(--s3-nested)]/40">
-            <div className="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
+            {t.qc_activity_type?<QcActivityLinks t={t}/>:<div className="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
               <textarea
                 className="w-full px-3 py-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-brand)] resize-none"
                 rows={2}
@@ -1184,7 +1193,7 @@ function DesktopRow({
                   </button>
                 )}
               </div>
-            </div>
+            </div>}
             {t.done_at && (
               <p className="text-xs text-[var(--s3-muted)] mt-2">
                 Selesai{" "}
@@ -1311,7 +1320,7 @@ function MobileCard({
                 <OutputPicker value={t.output_type} onChange={v=>onPatch({output_type:v})} disabled={!canEdit} outputTypes={outputTypes}/>
               </div>
             </div>
-            <div><label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">Link pekerjaan</label><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></div>
+            {t.qc_activity_type?<QcActivityLinks t={t}/>:<div><label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">Link pekerjaan</label><WorkLinkField t={t} canEdit={canEdit} onPatch={onPatch}/></div>}
             <div>
               <label className="text-xs font-semibold text-[var(--s3-muted)] mb-1 block">
                 Catatan

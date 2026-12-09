@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { naskahFromUrl } from "@/lib/naskah-qc";
+import { blocksToText } from "@/lib/block-text";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
 import { directReviewScript } from "./qc-actions";
@@ -457,8 +458,10 @@ export function QcRevisionPanelPreview({
                     className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold break-all text-[11px]"
                   >
                     <ExternalLink className="size-3 shrink-0" />
-                    Buka link karya
+                    {naskahFromUrl(r.file_url)?"Buka naskah saat ini":"Buka link karya"}
                   </a>
+                  {naskahFromUrl(r.file_url)&&(r.script_snapshot?<details className="rounded-md border border-[var(--s3-border)] p-2"><summary className="cursor-pointer text-[var(--s3-action-text)] font-medium">{r.round_no===1&&r.layer===1?"Lihat versi awal":"Lihat versi yang diajukan"}</summary><div className="mt-2 space-y-2"><p className="font-semibold break-words">{r.script_snapshot.title}</p><pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed max-h-[60vh] overflow-y-auto">{blocksToText(r.script_snapshot.content)||"Naskah kosong"}</pre></div></details>:<p className="text-[11px] text-[var(--s3-muted)]">Snapshot versi lama tidak tersedia. Link membuka isi naskah saat ini.</p>)}
+                  {!naskahFromUrl(r.file_url)&&<p className="text-[10px] text-[var(--s3-muted)]">Link asli putaran ini; file eksternal bisa berubah jika ditimpa.</p>}
                   {r.note && <p className="text-[var(--s3-muted)] text-[11px]">Catatan: {r.note}</p>}
                   <div className="flex items-center gap-1.5 pt-1">
                     <span

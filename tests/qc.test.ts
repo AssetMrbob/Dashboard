@@ -138,3 +138,6 @@ describe("isCanvaShortLink", () => {
     expect(driveEmbedUrl("https://www.canva.com/design/DAHdG9UfL-A/q0-shZAYL1D5KP0od609vg/edit?utm_content=DAHdG9UfL-A&utm_source=sharebutton")).toBe("https://www.canva.com/design/DAHdG9UfL-A/q0-shZAYL1D5KP0od609vg/view?embed");
   });
 });
+
+import { qcForCreator } from "@/lib/qc";
+it("does not mix creators when calculating individual revision scores",()=>{const rows=[{creator_id:"a",acc_at:"2026-12-09",jenis:"no_revisi" as const},{creator_id:"b",acc_at:"2026-12-09",jenis:"major" as const}];expect(qcForCreator(rows,"a")).toEqual([rows[0]]);expect(qcForCreator(rows,"b")).toEqual([rows[1]]);expect(qcForCreator(rows,"semua")).toHaveLength(2);});
