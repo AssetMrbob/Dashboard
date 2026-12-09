@@ -7,8 +7,8 @@ import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid
 import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import type { Tone } from "@/components/spv3/content-chips";
 import { ProjectDocument } from "@/components/spv3/project-doc";
-import { CompactTaskGrid, ProjectTaskContext, type TaskControls } from "@/components/spv3/editor-task-list";
-import { fromProjectTasks, totalTaskProgress, taskValue } from "@/lib/editor-tasks";
+import { ProjectTaskContext, type TaskControls } from "@/components/spv3/editor-task-list";
+import { clampProgress, fromProjectTasks, MAX_TASK_DEPTH, totalTaskProgress, taskValue, type TaskNode } from "@/lib/editor-tasks";
 import { DetailSummary, DetailSummaryField, DetailProperties, DetailPropertyRow as PropRow } from "@/components/spv3/detail-header";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
@@ -43,6 +43,67 @@ function Bar({ value }: { value: number }) {
   return <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></div><span className="s3-tnum w-10 text-right text-[12px] font-medium">{value}%</span></div>;
 }
 
+/** Leaf progress is edited locally first, then persisted on blur or Enter.
+ * Parent progress remains derived from its subtasks. */
+function TaskCardProgress({ task, model }: { task: TaskNode; model: TaskControls }) {
+  const value = Math.round(taskValue(task));
+  const editable = task.children.length === 0 && model.canEdit(task.id);
+  const [draft, setDraft] = useState(String(value));
+  const shown = editable && draft !== "" ? clampProgress(Number(draft)) : value;
+  function commit() {
+    if (model.busy || !editable) return;
+    if (draft === "") { setDraft(String(value)); return; }
+    const next = clampProgress(Number(draft));
+    setDraft(String(next));
+    if (next !== value) model.patch(task.id, { progress: next });
+  }
+  return <div className="flex min-w-0 items-center gap-3">
+    <div role="progressbar" aria-label={`Progress ${task.title}`} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]">
+      <div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${shown}%` }} />
+    </div>
+    {editable ? <div className="flex w-[72px] shrink-0 items-center gap-1 rounded-md border border-[var(--s3-border)] px-2 py-1 focus-within:border-[var(--s3-action)]">
+      <input aria-label={`Progress ${task.title}`} inputMode="numeric" type="text" maxLength={3} value={draft} disabled={model.busy} onChange={(e) => { if (/^\d{0,3}$/.test(e.target.value)) setDraft(e.target.value); }} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} className="w-full min-w-0 !border-0 !bg-transparent text-right text-[13px] tabular-nums outline-none" />
+      <span className="text-[13px]">%</span>
+    </div> : <span className="w-[72px] shrink-0 text-right text-[13px] tabular-nums">{value}%</span>}
+  </div>;
+}
+
+function ProjectTaskCards({ model }: { model: TaskControls }) {
+  const [adding, setAdding] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const openAdd = (parent: string) => { setAdding(parent); setDraft(""); };
+  const submit = () => {
+    if (!draft.trim() || model.busy) return;
+    model.add(adding === "root" ? null : adding, draft.trim());
+    setAdding(null); setDraft("");
+  };
+  const addForm = <div className="flex flex-wrap items-center gap-2">
+    <Input autoFocus aria-label="Judul tugas baru" placeholder="Nama tugas" maxLength={300} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } if (e.key === "Escape") setAdding(null); }} className="min-w-0 flex-1" />
+    <Button type="button" size="sm" disabled={model.busy || !draft.trim()} onClick={submit}>Tambah</Button>
+    <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(null)}>Batal</Button>
+  </div>;
+  const render = (nodes: TaskNode[], depth = 1): React.ReactNode => nodes.map((task) => <div key={task.id} className="space-y-2">
+    <div className="space-y-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3">
+      <div className="flex min-w-0 items-center gap-1">
+        {model.canRename(task.id) ? <input key={task.title} aria-label={`Nama tugas ${task.title}`} defaultValue={task.title} maxLength={300} readOnly={model.busy} onBlur={(e) => { const title = e.target.value.trim(); if (title && title !== task.title) model.patch(task.id, { title }); else if (!title) e.target.value = task.title; }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} className="w-full min-w-0 flex-1 !border-0 !bg-transparent text-[13px] font-semibold outline-none" /> : <strong className="min-w-0 flex-1 break-words text-[13px]">{task.title}</strong>}
+        {depth < MAX_TASK_DEPTH && model.canAdd(task.id) && <Button type="button" variant="ghost" size="sm" className="size-7 shrink-0 px-0 text-[var(--s3-muted)]" aria-label={`Tambah subtugas ${task.title}`} title="Tambah subtugas" disabled={model.busy} onClick={() => openAdd(task.id)}><Plus className="size-3.5" /></Button>}
+        {model.canDelete(task.id) && <Button type="button" variant="ghost" size="sm" className="size-7 shrink-0 px-0 text-[var(--s3-muted)]" aria-label={`Hapus ${task.title}`} title="Hapus tugas" disabled={model.busy} onClick={() => model.remove(task.id)}><Trash2 className="size-3.5" /></Button>}
+      </div>
+      <TaskCardProgress key={`${task.id}-${Math.round(taskValue(task))}-${task.children.length}`} task={task} model={model} />
+    </div>
+    {(task.children.length > 0 || adding === task.id) && <div className="space-y-2 border-l border-[var(--s3-border)] pl-2">
+      {render(task.children, depth + 1)}
+      {adding === task.id && addForm}
+    </div>}
+  </div>);
+  return <div className="space-y-2">
+    <h3 className="text-[13px] font-semibold">Tugas</h3>
+    {render(model.nodes)}
+    {model.nodes.length === 0 && !model.canAdd(null) && <p className="text-xs text-[var(--s3-muted)]">Belum ada tugas.</p>}
+    {adding === "root" ? addForm : model.canAdd(null) && <button type="button" disabled={model.busy} onClick={() => openAdd("root")} className="flex items-center gap-1 rounded px-1 py-2 text-xs text-[var(--s3-muted)] hover:text-[var(--s3-action-text)]"><Plus className="size-3.5" /> Tambah tugas</button>}
+  </div>;
+}
+
 /** Project & tugas mingguan lintas divisi, tampil di bawah To-do (REV-005/006). Hak akses ditegakkan RLS/RPC; UI hanya menyembunyikan aksi. */
 export function ProjectSection({ me, members, teams, initial, initialTasks, initialRoster, today, operational, initialOpen = null, requestDetail, fullProjectPage=false }: Props) {
   const router = useRouter();
@@ -64,7 +125,6 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const [detail, setDetail] = useState<string | null>(initialOpen && initial.some((p) => p.id === initialOpen) ? initialOpen : null);
   const [newOpen, setNewOpen] = useState(false);
   const [form, setForm] = useState({ title: "", owner: me.id, status: "belum_mulai" as ProjectStatus, deadline: "", extra: [] as string[] });
-  const [taskForm, setTaskForm] = useState({ title: "", pic: "", deadline: "" });
   const [memberPick, setMemberPick] = useState("");
   const [formError, setFormError] = useState("");
 
@@ -185,7 +245,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
     await run(async () => {
       const r = await supabase.from("project_tasks").insert({ project_id: p.id, parent_id: parent?.id ?? null, title: t, pic_id: pic || null, deadline: due || null, sort_order: tasks.filter((x) => x.project_id === p.id).length }).select(PROJECT_TASK_FIELDS).single<ProjectTask>();
       if (r.error || !r.data) throw r.error ?? new Error("Tugas tidak dikembalikan.");
-      await refreshTaskProject(p.id); if (!parent) setTaskForm({ title: "", pic: taskForm.pic, deadline: "" });
+      await refreshTaskProject(p.id);
     }, parent ? "Subtugas ditambahkan." : "Tugas ditambahkan.", "Tugas belum tersimpan.");
   }
   async function patchTask(t: ProjectTask, patch: Partial<Pick<ProjectTask, "status" | "progress" | "pic_id" | "deadline" | "title" | "sort_order">>) {
@@ -204,23 +264,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   function openNew(status: ProjectStatus = "belum_mulai") {
     setForm({ title: "", owner: owners.find((o) => o.id === member)?.id ?? owners.find((o) => o.id === me.id)?.id ?? owners[0]?.id ?? "", status, deadline: "", extra: [] }); setFormError(""); setNewOpen(true);
   }
-  const picOptions = (p: Project) => rosterOf(p.id).filter((r) => me.role === "super_admin" || r.user_id === me.id || members.some((m) => m.id === r.user_id && m.team_id === me.team_id));
   const candidates = (p: Project) => members.filter((m) => m.active && !rosterOf(p.id).some((r) => r.user_id === m.id));
-
-  const renderTask = (p: Project, t: ProjectTask, sub = false, node?:ReturnType<typeof fromProjectTasks>[number]) => {
-    const mine = t.pic_id === me.id; const manage = canManage(p); const editable = manage || mine; const full = manage || (p.user_id === me.id && mine);
-    return <div key={t.id} className={`space-y-2 rounded-xl border border-[var(--s3-border)] p-3 ${sub ? "ml-5 bg-[var(--s3-nested)]" : "bg-[var(--s3-card)]"}`}>
-      <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1 text-[13px]">{t.title}</strong>
-        {full && writable && <Button variant="ghost" size="sm" className="size-8 px-0" aria-label={`Hapus ${t.title}`} onClick={() => deleteTask(t)}><Trash2 className="size-4" /></Button>}</div>
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] ${muted}`}><span>PIC: {nick(t.pic_id)}</span><span>Deadline: {t.deadline ? formatDate(t.deadline) : "—"}</span>{t.week_start && <span>Minggu {formatDate(t.week_start)}</span>}</div>
-      <Bar value={node?Math.round(taskValue(node)):t.progress} />
-      {editable && writable && <div className="grid gap-2 sm:grid-cols-3">
-        <Select value={node?.children.length?(taskValue(node)===100?"selesai":taskValue(node)>0?"berjalan":"belum_mulai"):t.status} disabled={saving||!!node?.children.length} onValueChange={(v) => patchTask(t, { status: v as ProjectStatus })}><SelectTrigger aria-label={`Status ${t.title}`}><SelectValue /></SelectTrigger><SelectContent>{COLUMNS.map((c) => <SelectItem key={c} value={c}>{STATUS_LABEL[c]}</SelectItem>)}</SelectContent></Select>
-        <Select value={String(Math.round((node?taskValue(node):t.progress) / 25) * 25)} disabled={saving||!!node?.children.length} onValueChange={(v) => patchTask(t, { progress: Number(v) })}><SelectTrigger aria-label={`Progres ${t.title}`}><SelectValue /></SelectTrigger><SelectContent>{[0, 25, 50, 75, 100].map((n) => <SelectItem key={n} value={String(n)}>{n}%</SelectItem>)}</SelectContent></Select>
-        {full && <DateField ariaLabel={`Deadline ${t.title}`} value={t.deadline ?? ""} disabled={saving} onChange={(v) => patchTask(t, { deadline: v || null })} />}
-      </div>}
-    </div>;
-  };
 
   const pill = (active: boolean) => `inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? "bg-[var(--s3-card)] text-[var(--s3-text)] shadow-sm ring-1 ring-[var(--s3-border)]" : "text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)]"}`;
   const filtered = member !== "all" || deadline !== "semua" || sort !== "deadline";
@@ -232,7 +276,6 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       const canStructure=manage||p.user_id===me.id;
       const model:TaskControls={nodes,busy:saving,error:message,canAdd:()=>writable&&canStructure,canEdit:id=>writable&&(manage||taskById(id)?.pic_id===me.id),canRename:id=>writable&&(manage||(p.user_id===me.id&&taskById(id)?.pic_id===me.id)),canDelete:id=>writable&&(manage||(p.user_id===me.id&&taskById(id)?.pic_id===me.id)),add:(parent,title)=>{const par=parent?taskById(parent)??null:null;void addTask(p,par,title,manage?(p.team_id===me.team_id||me.role==="super_admin"?p.user_id:""):me.id,"");},patch:(id,patch)=>{const t=taskById(id);if(t)void patchTask(t,patch);},remove:id=>{const t=taskById(id);if(t)void deleteTask(t);}};
       const computedProgress=totalTaskProgress(nodes)??p.progress;
-      const renderTaskTree=(list:typeof nodes,depth=0):React.ReactNode=>list.map(node=>{const t=taskById(node.id);return t?<div key={t.id} className="space-y-2">{renderTask(p,t,depth>0,node)}{renderTaskTree(node.children,depth+1)}</div>:null;});
       const sisa = p.deadline ? diffDays(today, p.deadline) : null;
       const countdown = p.status === "selesai" ? <span className="text-[var(--s3-ok)]">Selesai</span>
         : sisa === null ? <span className={muted}>Empty</span>
@@ -270,18 +313,9 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {requestDetail?.info}
         {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />{p.request_id?"Hapus request & project":"Hapus project"}</Button></div>}
 
-        <section className="mt-8" aria-label="Tugas project">{nodes.length>0&&<CompactTaskGrid model={model}/>}        {/* Tugas mingguan */}
-        <details className="mt-3 space-y-2" aria-label="Pengaturan tugas"><summary className={`cursor-pointer text-xs ${muted}`}>{nodes.length?"Pengaturan tugas · PIC & deadline":"Tambah tugas"}</summary>
-          {top.length === 0 && <p className={`text-[13px] ${muted}`}>Belum ada tugas.</p>}
-          {renderTaskTree(nodes)}
-          {(manage || p.user_id === me.id) && writable && <div className="grid gap-2 sm:grid-cols-[1fr_160px_150px_auto]">
-            <Input aria-label="Judul tugas" placeholder="+ Tugas baru" value={taskForm.title} onChange={(e) => setTaskForm((f) => ({ ...f, title: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter" && taskForm.title.trim()) { e.preventDefault(); void addTask(p, null, taskForm.title, taskForm.pic, taskForm.deadline); } }} />
-            <Select value={taskForm.pic || undefined} onValueChange={(v) => setTaskForm((f) => ({ ...f, pic: v }))}><SelectTrigger aria-label="PIC tugas"><SelectValue placeholder="PIC" /></SelectTrigger><SelectContent>{(manage ? picOptions(p) : rosterOf(p.id).filter((r) => r.user_id === me.id)).map((r) => <SelectItem key={r.user_id} value={r.user_id}>{r.nickname}</SelectItem>)}</SelectContent></Select>
-            <DateField ariaLabel="Deadline tugas" value={taskForm.deadline} onChange={(v) => setTaskForm((f) => ({ ...f, deadline: v }))} />
-            <Button size="sm" disabled={saving || !taskForm.title.trim()} onClick={() => addTask(p, null, taskForm.title, taskForm.pic, taskForm.deadline)}>Tambah</Button></div>}
-        </details>
-
-</section>
+        <section className="mt-8" aria-label="Tugas project">
+          <ProjectTaskCards key={p.id} model={model} />
+        </section>
 
         {message && <p role="status" className={`mt-3 text-[11px] ${muted}`}>{message}</p>}
 
