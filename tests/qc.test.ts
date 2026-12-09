@@ -128,3 +128,13 @@ describe("driveEmbedUrl: Synology NAS & Canva", () => {
     expect(driveEmbedUrl("http://gofile.me/x")).toBeNull();
   });
 });
+
+describe("isCanvaShortLink", () => {
+  it("mengenali canva.link dan menolak link lain", async () => {
+    const { isCanvaShortLink, driveEmbedUrl } = await import("@/lib/qc");
+    expect(isCanvaShortLink("https://canva.link/e9hgps119aj8ezi")).toBe(true);
+    expect(isCanvaShortLink("https://canva.link/")).toBe(false);
+    expect(isCanvaShortLink("https://www.canva.com/design/A/B/edit")).toBe(false);
+    expect(driveEmbedUrl("https://www.canva.com/design/DAHdG9UfL-A/q0-shZAYL1D5KP0od609vg/edit?utm_content=DAHdG9UfL-A&utm_source=sharebutton")).toBe("https://www.canva.com/design/DAHdG9UfL-A/q0-shZAYL1D5KP0od609vg/view?embed");
+  });
+});

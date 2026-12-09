@@ -249,6 +249,20 @@ export function nasOrCanvaEmbedUrl(raw: string): string | null {
 }
 
 /**
+ * Short link Canva (canva.link/xxx) hanya bisa dibaca setelah redirect-nya diikuti di server
+ * (lihat /api/link-preview). Halaman QC memakai ini untuk tahu kapan link perlu di-resolve dulu.
+ */
+export function isCanvaShortLink(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    const host = u.hostname.toLowerCase();
+    return u.protocol === "https:" && (host === "canva.link" || host === "www.canva.link") && u.pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Ubah link berbagi Google Drive (file), YouTube, Synology NAS publik, atau Canva menjadi alamat pratinjau
  * yang boleh disematkan. Mengembalikan null untuk link lain (folder Drive, Figma, dll): dibuka lewat tombol "Buka karya".
  */

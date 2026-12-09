@@ -28,6 +28,7 @@ import {
   QC_LAYER_LABEL,
   QC_STATUS_CONFIG,
   driveEmbedUrl,
+  isCanvaShortLink,
   tallyDariItems,
   type QcAnnotation,
   type QcItem,
@@ -185,6 +186,18 @@ export function QcDashboardPreview({
   const active = items.find((i) => i.id === activeId) ?? null;
   const aktifRounds = active?.rounds ?? [];
   const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
+  // Short link Canva (canva.link) di-resolve lewat server ke link desain lengkap supaya bisa disematkan.
+  const [resolvedLinks, setResolvedLinks] = useState<Record<string, string>>({});
+  const shownUrl = shown?.file_url ?? "";
+  useEffect(() => {
+    if (!shownUrl || !isCanvaShortLink(shownUrl) || resolvedLinks[shownUrl]) return;
+    let gone = false;
+    fetch(`/api/link-preview?url=${encodeURIComponent(shownUrl)}`)
+      .then((r) => r.json())
+      .then((j: { url?: string }) => { if (!gone && typeof j?.url === "string" && j.url !== shownUrl) setResolvedLinks((m) => ({ ...m, [shownUrl]: j.url! })); })
+      .catch(() => {});
+    return () => { gone = true; };
+  }, [shownUrl, resolvedLinks]);
   const bisaMenilai = !!active && canReviewQcItem(me,active);
   // Penanda hanya bisa diedit pada putaran terbuka yang sedang dinilai oleh penilai yang berhak.
   const shownEditable = !!shown && bisaMenilai && active!.status === "menunggu" && shown.decision === null;
@@ -296,7 +309,7 @@ export function QcDashboardPreview({
               ) : shown && (
                 <DriveAnnotator
                   key={shown.id}
-                  embedUrl={driveEmbedUrl(shown.file_url)}
+                  embedUrl={driveEmbedUrl(resolvedLinks[shown.file_url] ?? shown.file_url)}
                   fileUrl={shown.file_url}
                   type={active.type}
                   annotations={shownEditable ? draftAnn : shown.annotations}
