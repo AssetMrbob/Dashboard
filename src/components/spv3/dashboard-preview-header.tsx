@@ -22,7 +22,7 @@ export type DashboardSearchItem = {
   href?: string;
 };
 
-export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, hrefOf, profile, searchItems }: {
+export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, hrefOf, profile, searchItems, reminder }: {
   role: Role;
   teamSlug?: string;
   theme: "light" | "dark";
@@ -32,6 +32,7 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   hrefOf?: (href: string) => string | undefined;
   profile: { name: string; avatar: string | null };
   searchItems: DashboardSearchItem[];
+  reminder?: React.ReactNode;
 }) {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [profileOpen, setProfileOpen] = React.useState(false);
@@ -148,6 +149,7 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
         <Cloud className="relative z-10 size-4" strokeWidth={1.8} aria-hidden />
         <Moon className="relative z-10 size-4" strokeWidth={1.8} aria-hidden />
       </button>
+      {reminder}
       <V3NotificationBell role={role} theme={theme} />
       <button type="button" aria-label="Pengaturan" title="Pengaturan" onClick={openSettings} className="s3-focus s3-preview-icon grid size-10 cursor-pointer place-items-center rounded-xl"><Settings className="size-[18px]" strokeWidth={1.8} aria-hidden /></button>
       <Popover open={profileOpen} onOpenChange={setProfileOpen}>

@@ -36,7 +36,7 @@ export default async function ProjectV3Page({
           />
         </div>
         <ProjectSection
-          key={`project-${operational}`}
+          key={`project-${operational}-${sp.p??""}`}
           me={profile}
           members={projectData.members}
           teams={teams}
