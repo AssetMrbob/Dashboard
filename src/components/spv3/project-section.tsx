@@ -7,7 +7,7 @@ import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid
 import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import type { Tone } from "@/components/spv3/content-chips";
 import { ProjectDocument } from "@/components/spv3/project-doc";
-import { ProjectTaskCards, ProjectTaskContext, type TaskControls } from "@/components/spv3/editor-task-list";
+import { ProjectTaskPlacement, type TaskControls } from "@/components/spv3/editor-task-list";
 import { fromProjectTasks, totalTaskProgress, taskValue } from "@/lib/editor-tasks";
 import { DetailSummary, DetailSummaryField, DetailProperties, DetailPropertyRow as PropRow } from "@/components/spv3/detail-header";
 import { createClient } from "@/lib/supabase/client";
@@ -253,14 +253,13 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {requestDetail?.info}
         {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />{p.request_id?"Hapus request & project":"Hapus project"}</Button></div>}
 
-        <section className="mt-8" aria-label="Tugas project">
-          <ProjectTaskCards key={p.id} model={model} showError={false} />
-        </section>
+        <ProjectTaskPlacement key={p.id} model={model}>
 
         {message && <p role={messageIsError?"alert":"status"} className={`mt-3 text-[11px] ${messageIsError?"text-[var(--s3-bad)]":muted}`}>{message}</p>}
 
         {/* Isi bebas ala naskah/Notion: tulis apa pun, gambar, video, link */}
-        <ProjectTaskContext.Provider value={model}>{p.request_id ? (requestDetail?.document ?? <Link href={`/preview-dashboard/request-v3/${p.request_id}`}>Buka detail request & project</Link>) : <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />}</ProjectTaskContext.Provider>
+        {p.request_id ? (requestDetail?.document ?? <Link href={`/preview-dashboard/request-v3/${p.request_id}`}>Buka detail request & project</Link>) : <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />}
+        </ProjectTaskPlacement>
 
       </div>; })();
   return <section id="project" aria-label="Project" className="space-y-3 scroll-mt-20">

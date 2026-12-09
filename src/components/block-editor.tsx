@@ -67,8 +67,18 @@ const inlineImageSpec = createReactInlineContentSpec(
   { render: ({ inlineContent }) => <InlineImage url={inlineContent.props.url} name={inlineContent.props.name} /> },
 );
 /** Skema: blok bawaan + kolom (geser blok ke kiri/kanan blok lain → 2/3 kolom hanya di baris itu) + gambar inline. */
+/** Find an existing shared project task block, including nested document columns. */
+function findProjectTaskBlock(blocks:readonly unknown[]):string|null{
+ for(const item of blocks){
+  if(!item||typeof item!=="object")continue;
+  const block=item as {id?:unknown;type?:unknown;props?:{scope?:unknown};children?:unknown};
+  if(block.type==="taskList"&&block.props?.scope==="project"&&typeof block.id==="string")return block.id;
+  if(Array.isArray(block.children)){const found=findProjectTaskBlock(block.children);if(found)return found;}
+ }
+ return null;
+}
 const taskListSpec=createReactBlockSpec({type:"taskList",propSchema:{scope:{default:"inline"},tasks:{default:"[]"}},content:"none"} as const,{
- render:({block,editor})=><EditorTaskList scope={block.props.scope} raw={block.props.tasks} editable={editor.isEditable} onChange={tasks=>editor.updateBlock(block,{props:{tasks}})}/>,
+ render:({block,editor})=><EditorTaskList blockId={block.id} scope={block.props.scope} raw={block.props.tasks} editable={editor.isEditable} onChange={tasks=>editor.updateBlock(block,{props:{tasks}})}/>,
 });
 const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs:{...defaultBlockSpecs,taskList:taskListSpec()}, inlineContentSpecs: { ...defaultInlineContentSpecs, inlineImage: inlineImageSpec } }));
 
@@ -259,7 +269,7 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
       <SuggestionMenuController
         triggerCharacter="/"
         getItems={async (query) =>
-          filterSuggestionItems([{title:"Tugas",subtext:"Tugas, subtugas dan progress",aliases:["tugas","task","progress"],group:"Dasar",icon:<ListChecks size={18}/>,onItemClick:()=>insertOrUpdateBlockForSlashMenu(editor,{type:"taskList",props:{scope,tasks:"[]"}})},...combineByGroup(getDefaultReactSlashMenuItems(editor), getMultiColumnSlashMenuItems(editor)).filter((i) => !hidden.has(i.title)).map((i) => ({
+          filterSuggestionItems([{title:"Tugas",subtext:"Tugas, subtugas dan progress",aliases:["tugas","tygas","task","progress"],group:"Dasar",icon:<ListChecks size={18}/>,onItemClick:()=>{const existing=scope==="project"?findProjectTaskBlock(editor.document):null;if(existing){const target=Array.from(wrapRef.current?.querySelectorAll<HTMLElement>("[data-task-block-id]")??[]).find(el=>el.dataset.taskBlockId===existing);target?.scrollIntoView({block:"nearest"});target?.focus({preventScroll:true});return;}insertOrUpdateBlockForSlashMenu(editor,{type:"taskList",props:{scope,tasks:"[]"}});}},...combineByGroup(getDefaultReactSlashMenuItems(editor), getMultiColumnSlashMenuItems(editor)).filter((i) => !hidden.has(i.title)).map((i) => ({
             ...i, aliases: [...(i.aliases ?? []), ...(commandAliases[i.title] ?? [])],
           }))], query)
         }
