@@ -26,6 +26,7 @@ import {
   type QcAnnotation,
   type QcType,
 } from "@/lib/qc";
+import { annotationVisible } from "@/lib/qc-annotation-visibility";
 
 type DraftPin = {
   x: number;
@@ -71,7 +72,9 @@ export function DriveAnnotator({
   const [manualTimeInput, setManualTimeInput] = useState("00:00");
   const [isEditingTime, setIsEditingTime] = useState(false);
   const [isIframeTimerRunning, setIsIframeTimerRunning] = useState(false);
-  const [streamError, setStreamError] = useState(false);
+  const [nativeReady,setNativeReady]=useState(false);
+  const [nativeSeeking,setNativeSeeking]=useState(false);
+  const [nativePlaying,setNativePlaying]=useState(false);
 
   // Draft pin / popover state (Image 3)
   const [draftPin, setDraftPin] = useState<DraftPin | null>(null);
@@ -95,10 +98,37 @@ export function DriveAnnotator({
     ? `/api/qc/stream-video?url=${encodeURIComponent(fileUrl)}`
     : null;
   const [useIframeMode, setUseIframeMode] = useState(false);
+  const nativeVideo=Boolean(isVideo&&videoSrc&&!useIframeMode);
+  const embeddedVideo=Boolean(isVideo&&!nativeVideo&&embedUrl);
+
+  // The native video is authoritative. A frame loop catches second boundaries
+  // between timeupdate events, including changes in playback speed.
+  useEffect(()=>{
+    if(!nativeVideo||!nativePlaying)return;
+    let frame=0;
+    const tick=()=>{
+      const v=videoRef.current;
+      if(!v||v.paused||v.ended)return;
+      if(!v.seeking){
+        const second=Math.floor(v.currentTime);
+        setCurrentTime(second);
+        if(!isEditingTime)setManualTimeInput(formatSeconds(second));
+      }
+      frame=requestAnimationFrame(tick);
+    };
+    frame=requestAnimationFrame(tick);
+    return ()=>cancelAnimationFrame(frame);
+  },[nativeVideo,nativePlaying,isEditingTime]);
+
+  const readNativeTime=(v:HTMLVideoElement)=>{
+    const second=Math.floor(v.currentTime);
+    setCurrentTime(second);
+    if(!isEditingTime)setManualTimeInput(formatSeconds(second));
+  };
 
   // Iframe timer interval (auto-increments timestamp in sync with playback if in iframe mode)
   useEffect(() => {
-    if (!isIframeTimerRunning) return;
+    if (!embeddedVideo || !isIframeTimerRunning) return;
     const interval = setInterval(() => {
       setCurrentTime((prev) => {
         const next = prev + 1;
@@ -107,15 +137,21 @@ export function DriveAnnotator({
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [isIframeTimerRunning]);
+  }, [embeddedVideo,isIframeTimerRunning]);
 
   const seekTo = (seconds: number) => {
     const target = Math.max(0, seconds);
+    const video=videoRef.current;
+    if(nativeVideo&&video){
+      // Do not paint the requested timestamp until the media has really sought.
+      if(!Number.isFinite(video.duration)||video.readyState===0)return;
+      const next=Math.min(target,video.duration);
+      if(Math.abs(video.currentTime-next)>0.001){setNativeSeeking(true);video.currentTime=next;}
+      else readNativeTime(video);
+      return;
+    }
     setCurrentTime(target);
     setManualTimeInput(formatSeconds(Math.floor(target)));
-    if (videoRef.current) {
-      videoRef.current.currentTime = target;
-    }
   };
 
   const adjustTime = (delta: number) => {
@@ -285,17 +321,11 @@ export function DriveAnnotator({
   const currentFormattedTime = formatSeconds(Math.floor(currentTime));
   const imageSrc = type === "desain" ? driveThumbnailUrl(fileUrl) : null;
 
-  // VISIBILITY RULE:
-  // 1. Never show footage comments (x < 0)
-  // 2. For video: ONLY show pins when:
-  //    - That annotation is selected in sidebar (activeAnnotationId === a.id), OR
-  //    - The video is currently at that second (Math.abs(currentTime - a.timestamp) <= 1.0)
-  const visibleAnnotations = annotations.filter((a) => {
-    if (a.x < 0 || a.y < 0) return false;
-    if (!isVideo || a.timestamp === undefined) return true;
-    if (activeAnnotationId === a.id) return true;
-    return Math.abs(currentTime - a.timestamp) <= 1.0;
-  });
+  // Only a real playback clock can display saved video marks. Sidebar
+  // selection controls seek/highlight, never visibility. Untimed legacy marks
+  // and iframe marks remain accessible in the revision list.
+  const playbackSecond=nativeVideo&&nativeReady&&!nativeSeeking?currentTime:null;
+  const visibleAnnotations=annotations.filter(a=>annotationVisible(a,isVideo,playbackSecond));
 
   return (
     <div className="relative flex-1 w-full h-full flex flex-col bg-[#0b0d11] select-none overflow-hidden">
@@ -328,13 +358,15 @@ export function DriveAnnotator({
             playsInline
             preload="metadata"
             controls={activeMode === "play"}
-            onTimeUpdate={() => {
-              if (videoRef.current) {
-                setCurrentTime(videoRef.current.currentTime);
-                setManualTimeInput(formatSeconds(Math.floor(videoRef.current.currentTime)));
-              }
-            }}
-            onError={() => setUseIframeMode(true)}
+            onLoadedMetadata={e=>{setNativeReady(true);readNativeTime(e.currentTarget);}}
+            onTimeUpdate={e=>{if(!e.currentTarget.seeking)readNativeTime(e.currentTarget);}}
+            onSeeking={()=>setNativeSeeking(true)}
+            onSeeked={e=>{readNativeTime(e.currentTarget);setNativeSeeking(false);}}
+            onPlay={e=>{readNativeTime(e.currentTarget);setNativePlaying(true);}}
+            onPause={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
+            onEnded={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
+            onEmptied={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);}}
+            onError={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setIsIframeTimerRunning(false);setUseIframeMode(true);}}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (
@@ -541,6 +573,7 @@ export function DriveAnnotator({
         </div>
       </div>
 
+      {embeddedVideo&&<div role="status" className="shrink-0 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">Pemutar embed tidak menyediakan posisi video yang akurat. Penanda di video disembunyikan agar tidak muncul di detik yang salah. Catatan tetap tersedia pada daftar revisi.{videoSrc&&<button type="button" className="ml-2 text-blue-400 hover:underline" onClick={()=>{setIsIframeTimerRunning(false);setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(false);}}>Coba pemutar Auto-Sync</button>}</div>}
       {/* 2. LOWER SECTION: DEDICATED BOTTOM BAR (DI BAWAH VIDEO, TIDAK BERTUMPUK DI ATAS CONTROLS PLAYER) */}
       {editable && (
         <div className="shrink-0 w-full bg-[#12141a] border-t border-white/10 p-2.5 px-4 z-30 flex flex-col md:flex-row items-center justify-between gap-3 qc-interactive">
@@ -660,7 +693,7 @@ export function DriveAnnotator({
                 <div className="h-4 w-px bg-white/15 mx-1" />
                 <button
                   type="button"
-                  onClick={() => setUseIframeMode(!useIframeMode)}
+                  onClick={()=>{setIsIframeTimerRunning(false);setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(!useIframeMode);}}
                   title={useIframeMode ? "Beralih ke Pemutar Auto-Sync" : "Beralih ke Pemutar Google Drive"}
                   className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-blue-400 hover:text-white hover:bg-white/10 flex items-center gap-1 cursor-pointer transition-colors"
                 >
@@ -676,11 +709,11 @@ export function DriveAnnotator({
             {isVideo && (
               <div className="flex items-center gap-1 bg-blue-600/20 border border-blue-500/40 rounded-full px-2 py-0.5 text-blue-400 text-xs shrink-0 select-none">
                 {/* Sync Timer Toggle for Iframe: click to auto-tick along with video */}
-                {embedUrl && (
+                {embeddedVideo && (
                   <button
                     type="button"
                     onClick={() => setIsIframeTimerRunning(!isIframeTimerRunning)}
-                    title={isIframeTimerRunning ? "Stop hitungan detik" : "Mulai sync detik dengan video (otomatis jalan)"}
+                    title={isIframeTimerRunning ? "Stop penghitung manual" : "Mulai penghitung manual (bukan waktu pemutar embed)"}
                     className={clsx(
                       "size-5 rounded-full flex items-center justify-center cursor-pointer transition-colors mr-0.5",
                       isIframeTimerRunning
