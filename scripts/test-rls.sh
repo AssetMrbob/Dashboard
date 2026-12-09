@@ -142,3 +142,7 @@ psql_local -f "$ROOT/supabase/drafts/kpi_shared_ig_target.sql"
 # Scoped personal category management. Existing owner-only tests remain intact.
 psql_local -f "$ROOT/supabase/drafts/todo_category_scope.sql"
 psql_local -f "$ROOT/supabase/tests/todo_category_scope_test.sql"
+
+# Script revision tracking and direct reviewer approval, tested in disposable database only.
+psql_local -f "$ROOT/supabase/drafts/script_revision_tracking.sql"
+psql_local -f "$ROOT/supabase/tests/script_revision_tracking_test.sql"

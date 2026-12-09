@@ -142,3 +142,23 @@ export async function forwardQc(input: unknown): Promise<Result> {
   return { ok: true, message: "Diteruskan ke SPV. Notifikasi sudah dikirim." };
 }
 
+
+/** Direct review is atomic in the database and only accepts the exact saved script version. */
+export async function directReviewScript(input:unknown):Promise<Result>{
+ const parsed=reviewSchema.extend({version:z.string().datetime({offset:true}),document:z.object({id:z.string().uuid(),kind:z.enum(["ad","content"]),version:z.string().datetime({offset:true})})}).safeParse(input);
+ if(!parsed.success)return {ok:false,message:pesanValidasi(parsed.error)};
+ const v=parsed.data;
+ if(v.decision==="ditolak")return {ok:false,message:"Gunakan putaran QC biasa untuk penolakan."};
+ if(v.decision==="revisi"&&(!v.jenis||(!v.keterangan&&!v.kategori.length)))return {ok:false,message:"Pilih jenis dan isi catatan/kategori revisi."};
+ const {supabase}=await getMe();
+ const known=new Set(Object.values(QC_KATEGORI).flat());
+ const {error}=await supabase.rpc("qc_review_script_revision",{p_item:v.item,p_expected_qc:v.version,p_doc:v.document.id,p_kind:v.document.kind,p_expected_doc:v.document.version,p_decision:v.decision,p_jenis:v.jenis??null,p_kategori:v.kategori.filter(k=>known.has(k)),p_note:v.keterangan});
+ if(error)return {ok:false,message:pesanError(error,"qc.review")};
+ revalidatePath(naskahPath(v.document.kind==="ad"?"iklan":"konten",v.document.id));
+ revalidatePath("/preview-dashboard/scripts-v3");
+ revalidatePath("/preview-dashboard/calendar-v3");
+ revalidatePath("/preview-dashboard/qc-v3");
+ revalidatePath("/preview-dashboard/request-v3");
+ revalidatePath("/preview-dashboard/weekly-target-v3");
+ return {ok:true,message:v.decision==="acc"?"ACC naskah tersimpan.":"Revisi lanjutan dikirim."};
+}

@@ -4,6 +4,8 @@ import { useRef, useState, useTransition } from "react";
 import { naskahFromUrl } from "@/lib/naskah-qc";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
+import { directReviewScript } from "./qc-actions";
+import type { ScriptReviewContextValue } from "@/components/spv3/script-review-context";
 import clsx from "clsx";
 import {
   AlertTriangle,
@@ -52,6 +54,7 @@ export function QcRevisionPanelPreview({
   onDeleteAnnotation,
   onSelectRound,
   operational=false,
+  directScript,
 }: {
   item: QcItem;
   shownRound?: QcRound | null;
@@ -65,6 +68,7 @@ export function QcRevisionPanelPreview({
   onDeleteAnnotation?: (id: string) => void;
   onSelectRound?: (roundId: string) => void;
   operational?:boolean;
+  directScript?:ScriptReviewContextValue;
 }) {
   const [pending, start] = useTransition();
   const busy=useRef(false);
@@ -106,9 +110,10 @@ export function QcRevisionPanelPreview({
     });
   };
 
+  const direct=!!(operational&&canReview&&directScript&&item.type==="naskah"&&item.status==="revisi"&&naskahUrl);
   const nilai = (decision: "revisi" | "acc" | "ditolak") =>
     jalankan(() =>
-      invoke("review",{
+      direct&&directScript?directReviewScript({item:item.id,decision,jenis:jenis||undefined,kategori,keterangan,annotations,version:item.updated_at,document:directScript}):invoke("review",{
         item: item.id,
         decision,
         jenis: jenis || undefined,
@@ -238,12 +243,13 @@ export function QcRevisionPanelPreview({
         )}
 
         {/* REVIEW FORM (FOR LEADER) */}
-        {canReview && item.status === "menunggu" && terbuka && isViewingOpenRound && (
+        {((canReview && item.status === "menunggu" && terbuka && isViewingOpenRound)||direct) && (
           <div className="space-y-3 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-3.5 shadow-xs">
             <p className="font-bold text-sm text-[var(--s3-text)] flex items-center gap-2">
-              Keputusan QC Putaran {terbuka.round_no}
+              {direct?"Review hasil revisi":"Keputusan QC"} Putaran {terbuka?.round_no??nextNo}
             </p>
 
+            {direct&&<p className="text-xs text-[var(--s3-muted)]">Reviewer dapat langsung menilai versi naskah yang tersimpan. Putaran baru dibuat otomatis.{!directScript?.ready&&" Simpan atau muat ulang naskah terlebih dahulu."}</p>}
             {/* Jenis Revisi: Minor vs Major */}
             <div className="space-y-1.5">
               <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-semibold">Tingkat Revisi (Jika Minta Revisi)</span>
@@ -325,36 +331,36 @@ export function QcRevisionPanelPreview({
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                disabled={pending}
+                disabled={pending||(direct&&!directScript?.ready)}
                 onClick={() => nilai("acc")}
                 className="s3-focus inline-flex items-center gap-2 rounded-xl bg-[#19875F] hover:brightness-110 text-white font-semibold h-10 justify-center disabled:opacity-50"
               >
                 <CheckCircle2 className="size-4" />
-                ACC Konten
+                {item.type==="naskah"?"ACC Naskah":"ACC Konten"}
               </button>
               <button
                 type="button"
-                disabled={pending}
+                disabled={pending||(direct&&!directScript?.ready)}
                 onClick={() => nilai("revisi")}
                 className="s3-focus inline-flex items-center gap-2 rounded-xl bg-[#C34A4A] hover:brightness-110 text-white font-semibold h-10 justify-center disabled:opacity-50"
               >
                 <AlertTriangle className="size-4" />
                 Minta Revisi
               </button>
-              <button
+              {!direct&&<button
                 type="button"
                 disabled={pending}
                 onClick={() => nilai("ditolak")}
                 className="s3-focus col-span-2 h-9 rounded-xl border border-[var(--s3-border)] text-[var(--s3-bad)] hover:bg-[var(--s3-bad-soft)]"
               >
                 Tolak Karya
-              </button>
+              </button>}
             </div>
           </div>
         )}
 
         {/* RESUBMIT FORM (FOR CREATOR WHEN REVISION REQUESTED) */}
-        {canResubmit && (item.status === "revisi" || item.status === "ditolak") && (
+        {canResubmit && !direct && (item.status === "revisi" || item.status === "ditolak") && (
           <div className="space-y-3 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-3.5">
             <p className="font-bold text-[var(--s3-text)]">
               {item.status === "ditolak" ? "Kirim Ulang Setelah Ditolak" : "Kirim Hasil Revisi"} (Putaran {nextNo})
