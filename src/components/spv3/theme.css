@@ -738,3 +738,6 @@ textarea.s3-todo-inline-editor:focus-visible {
   font-size: 11px;
   padding-inline: 8px;
 }
+
+/* Revision markers are scoped to the original block when the quoted text has changed. */
+.script-document [data-script-commented="true"] .bn-inline-content { background: color-mix(in srgb,var(--s3-action) 12%,transparent); }

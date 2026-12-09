@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { ScriptReviewContext } from "@/components/spv3/script-review-context";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { QcRevisionPanelPreview } from "@/app/preview-dashboard/qc-v3/revision-panel";
@@ -14,6 +15,7 @@ import type { Profile } from "@/lib/types";
  */
 export function NaskahQcPanel({ me, item, targetLeaderRole, operational }: { me: Profile; item: QcItem; targetLeaderRole: string | null; operational: boolean }) {
   const router = useRouter();
+  const scriptReview=useContext(ScriptReviewContext);
   const [toast, setToast] = useState("");
   const bisaMenilai = canReviewQcItem(me, item);
   const shown = item.rounds.at(-1) ?? null;
@@ -34,6 +36,7 @@ export function NaskahQcPanel({ me, item, targetLeaderRole, operational }: { me:
         canForward={bisaMenilai && item.creator_id !== me.id && targetLeaderRole !== "super_admin"}
         canResubmit={item.creator_id === me.id || me.role === "super_admin"}
         annotations={[]}
+        directScript={scriptReview??undefined}
         onDone={(m) => {
           setToast(m);
           setTimeout(() => setToast(""), 6000);
