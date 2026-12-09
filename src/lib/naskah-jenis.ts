@@ -1,7 +1,7 @@
 import type { Profile } from "@/lib/types";
 
-/** Jenis naskah. Instagram & TikTok = konten Sosmed (Content Calendar). Iklan & YouTube = naskah iklan (ad_scripts);
- *  YouTube ditangani tim Marketing, jadi disimpan sebagai naskah milik tim Marketing dengan platform YouTube. */
+/** Jenis naskah. Instagram, TikTok & YouTube = konten (content_items); Instagram/TikTok dikerjakan Sosmed,
+ *  YouTube dikerjakan Marketing. Iklan = naskah iklan (ad_scripts). */
 export type NaskahJenis = "instagram" | "tiktok" | "youtube" | "iklan";
 
 /** Jenis awal dari filter kategori di halaman Naskah. Tim selain Sosmed hanya boleh membuat naskah iklan (aturan RLS). */

@@ -82,7 +82,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const router=useRouter();
   const isAd=!!ad;
   const embedded=!!requestDoc?.embedded;
-  const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role)&&canEditOperationalScript(me,item);
+  const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role,item.platform)&&canEditOperationalScript(me,item);
   const [adPlatform,setAdPlatform]=useState<AdPlatform>(ad?.platform??"instagram");
   const [adPic,setAdPic]=useState<string|null>(ad?.picId??null);
   const [actual,setActual]=useState(item);

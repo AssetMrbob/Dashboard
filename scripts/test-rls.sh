@@ -56,7 +56,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Migrasi recovery dan migrasi yang merujuk ad_scripts bergantung pada v3_final; dipasang setelahnya (lihat bawah).
-  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs)\.sql$ ]] && continue
+  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing)\.sql$ ]] && continue
   echo "migrasi: $(basename "$f")"
   psql_local -f "$f"
 done
@@ -106,12 +106,14 @@ echo "PASS: V3 collaboration and shared editor RLS."
 
 # Recovery 8 Des dan perubahan yang bergantung pada ad_scripts: pasang berurutan setelah v3_final, lalu uji.
 for f in "$ROOT"/supabase/migrations/*.sql; do
-  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs)\.sql$ ]] || continue
+  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing)\.sql$ ]] || continue
   echo "migrasi: $(basename "$f")"
   psql_local -f "$f"
 done
 psql_local -f "$ROOT/supabase/tests/recovery_8des_test.sql"
 echo "PASS: recovery 8 Des (notifikasi project, tracking email, hapus/pulihkan booking, bagikan naskah)."
+psql_local -f "$ROOT/supabase/tests/youtube_marketing_test.sql"
+echo "PASS: naskah YouTube untuk tim Marketing (RLS konten, komentar, bagikan, PIC)."
 
 # Request-only candidate: execute after existing tests without altering their expectations.
 psql_local -f "$ROOT/supabase/drafts/request_project_single_source.sql"

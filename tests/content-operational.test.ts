@@ -7,6 +7,9 @@ describe("content operational guards",()=>{
     expect(canOperateContent(true,true,"sosmed","leader")).toBe(false);
     expect(canOperateContent(false,false,"sosmed","leader")).toBe(false);
     expect(canOperateContent(true,false,"marketing","leader")).toBe(false);
+    expect(canOperateContent(true,false,"marketing","member","youtube")).toBe(true);
+    expect(canOperateContent(true,false,"marketing","member","instagram")).toBe(false);
+    expect(canOperateContent(true,true,"marketing","member","youtube")).toBe(false);
   });
   it("limits editing to authorized actual script rows",()=>{
     const me={id:"u",role:"member" as const,team_id:"s"};
