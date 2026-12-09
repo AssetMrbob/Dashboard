@@ -7,6 +7,7 @@ import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid
 import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import type { Tone } from "@/components/spv3/content-chips";
 import { ProjectDocument } from "@/components/spv3/project-doc";
+import { DetailSummary, DetailSummaryField, DetailProperties, DetailPropertyRow as PropRow } from "@/components/spv3/detail-header";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { Card } from "@/components/ui/card";
@@ -230,18 +231,17 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {requestDetail?.qc}
 
         {/* Dua status utama di atas, sama dengan Status Naskah / Status Konten */}
-        <div className="mt-5 grid grid-cols-2 gap-x-6 text-[14px]">
-          <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CircleDot className="size-4" aria-hidden />Status</p><div className="mt-1 min-h-8">{editProps
+        <DetailSummary>
+          <DetailSummaryField icon={CircleDot} label="Status">{editProps
             ? <NotionSelect label="Status project" value={p.status} options={BOARD.map((c) => ({ value: c, label: STATUS_LABEL[c], tone: STATUS_TONE[c] }))} onChange={(v) => { if (v && v !== p.status) void patchProject(p, { status: v as ProjectStatus }, "Status project tersimpan."); }} />
-            : <span className="inline-block px-1.5 py-1"><NTag tone={STATUS_TONE[p.status]}>{requestDetail?.statusLabel??STATUS_LABEL[p.status]}</NTag></span>}</div></div>
-          <div><p className={`flex items-center gap-2 text-[14px] font-semibold ${muted}`}><CalendarDays className="size-4" aria-hidden />Deadline</p><div className="mt-1 min-h-8">{(editProps||requestDetail?.canEditMetadata)
+            : <span className="inline-block px-1.5 py-1"><NTag tone={STATUS_TONE[p.status]}>{requestDetail?.statusLabel??STATUS_LABEL[p.status]}</NTag></span>}</DetailSummaryField>
+          <DetailSummaryField icon={CalendarDays} label="Deadline">{(editProps||requestDetail?.canEditMetadata)
             ? <NotionDate label="Deadline project" value={p.deadline ?? ""} onChange={(v) => { const d = v ? v.slice(0, 10) : null; if (d !== p.deadline) { if(p.request_id)void patchRequestMetadata(p,{requested_deadline:d}); else void patchProject(p, { deadline: d }, "Deadline tersimpan."); } }} />
-            : <span className="block px-1.5 py-1">{p.deadline ? formatDate(p.deadline) : <span className={muted}>Empty</span>}</span>}</div></div>
-        </div>
+            : <span className="block px-1.5 py-1">{p.deadline ? formatDate(p.deadline) : <span className={muted}>Empty</span>}</span>}</DetailSummaryField>
+        </DetailSummary>
 
         {/* Properties */}
-        <h2 className={`mb-1 mt-8 text-[14px] font-semibold ${muted}`}>Properties</h2>
-        <dl className="space-y-0.5 text-[14px]">
+        <DetailProperties>
           <PropRow icon={UserRound} label="PIC utama"><span className="flex items-center gap-2 px-1.5"><Avatar name={nick(p.user_id)} src={photo(p.user_id)} size={22} />{nick(p.user_id)}</span></PropRow>
           <PropRow icon={Users} label="Anggota"><div className="space-y-1 px-1.5 py-1">
             <ul className="flex flex-wrap gap-x-3 gap-y-1.5">{rosterOf(p.id).map((r) => <li key={r.user_id} className="group flex items-center gap-1.5"><Avatar name={r.nickname} src={photo(r.user_id)} size={22} /><span>{r.nickname}</span><span className={`text-[11px] ${muted}`}>{r.team_name ?? "Tanpa tim"}{r.member_role === "pemilik" ? " · PIC" : r.member_role === "pengelola" ? " · Pengelola" : ""}</span>{manage && writable && r.member_role !== "pemilik" && (me.role === "super_admin" || members.some((m) => m.id === r.user_id && m.team_id === me.team_id)) && <button type="button" aria-label={`Lepas ${r.nickname}`} title="Lepas dari project" onClick={() => removeMember(p, r)} className="grid size-6 place-items-center rounded text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-bad)]"><X className="size-3.5" /></button>}</li>)}</ul>
@@ -253,7 +253,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
           <PropRow icon={TrendingUp} label="Progress"><div className="w-full max-w-[280px] px-1.5"><Bar value={p.progress} /></div></PropRow>
           <PropRow icon={ListChecks} label="Tugas selesai"><span className="s3-tnum px-1.5">{doneTop}/{top.length}</span></PropRow>
           <PropRow icon={Archive} label="Arsip"><label className="flex h-8 items-center px-1.5"><input type="checkbox" aria-label="Arsipkan project" className="size-4 cursor-pointer accent-[var(--s3-action)] disabled:cursor-default" checked={p.archived} disabled={!canArchive(p) || !writable || saving} onChange={() => archiveOne(p, !p.archived)} /></label></PropRow>
-        </dl>
+        </DetailProperties>
         {requestDetail?.info}
         {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />{p.request_id?"Hapus request & project":"Hapus project"}</Button></div>}
 
@@ -329,12 +329,6 @@ function SubtaskAdd({ onAdd, disabled }: { onAdd: (title: string) => void; disab
 }
 
 /** Baris properti ala Notion: ikon + nama di kiri, nilai di kanan (sama dengan halaman naskah). */
-function PropRow({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; label: string; children: React.ReactNode }) {
-  return <div className="grid min-h-9 min-w-0 grid-cols-[122px_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
-    <dt className="flex min-h-9 min-w-0 items-center gap-2.5 text-[var(--s3-muted)]"><Icon className="size-4 shrink-0" strokeWidth={1.9} />{label}</dt>
-    <dd className="m-0 flex min-h-9 min-w-0 items-center break-words text-[var(--s3-text)]">{children}</dd></div>;
-}
-
 /** Judul besar yang bisa diketik langsung; disimpan saat keluar dari kolom atau Enter. */
 function ProjectTitle({ value, disabled, onSave }: { value: string; disabled: boolean; onSave: (title: string) => void }) {
   const [draft, setDraft] = useState(value);
