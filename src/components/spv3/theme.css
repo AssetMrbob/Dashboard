@@ -695,3 +695,17 @@ html[data-spv3], html[data-spv3] body {
   border-radius: 0 !important;
 }
 .s3-notion-table tbody tr:not(:hover) button[aria-label^="Hapus Deadline"] { opacity: 0; }
+
+/* Inline To-do title/work URL must blend with the cell in every control state.
+   Global glass control backgrounds are intentional elsewhere; leave those intact. */
+textarea.s3-todo-inline-editor {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+/* The desktop cell already has a focus-within ring; keep a keyboard cue on mobile. */
+textarea.s3-todo-inline-editor:focus-visible {
+  outline: 1px solid var(--s3-action);
+  outline-offset: -1px;
+}
+.s3-notion-table textarea.s3-todo-inline-editor:focus-visible { outline: none; }
