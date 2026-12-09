@@ -16,7 +16,7 @@ describe("meta-capability-audit", () => {
     expect(calls.every((c) => !c.method || c.method === "GET")).toBe(true);
     expect(calls.every((c) => !c.url.includes(TOKEN))).toBe(true);
     expect(JSON.stringify(r) + toMarkdown(r)).not.toContain(TOKEN);
-    expect(r.rows.find((x: { endpoint: string }) => x.endpoint.includes("reels_skip_rate")).status).toBe("TIDAK TERSEDIA");
+    expect(r.rows.find((x) => x.endpoint.includes("reels_skip_rate"))?.status).toBe("TIDAK TERSEDIA");
     expect(r.rows.find((x) => x.endpoint === "Business Discovery")?.status).toBe("BELUM DIUJI");
     expect(r.rows.find((x) => x.endpoint === "Hashtag Search")?.status).toBe("BELUM DIUJI");
   });
