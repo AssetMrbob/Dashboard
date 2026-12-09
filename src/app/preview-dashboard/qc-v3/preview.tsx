@@ -248,8 +248,8 @@ export function QcDashboardPreview({
     if(submitBusy.current)return;
     if(!title.trim())return setFormError("Judul wajib diisi.");
     if(type==="naskah"&&!naskah)return setFormError("Pilih naskah dari kotak cari.");
-    const workUrl=type==="video"?effectiveWorkUrl(url,video?.key,window.location.origin):url.trim();
-    if(type==="video"&&!url.trim()&&!video)return setFormError("Isi link karya atau unggah video.");
+    const workUrl=type==="video"?effectiveWorkUrl("",video?.key,window.location.origin):url.trim();
+    if(type==="video"&&!video)return setFormError("Unggah videonya dulu.");
     if(!/^https?:\/\/\S+$/i.test(workUrl))return setFormError("Link karya harus diawali http:// atau https://.");
     if(videoBusy)return setFormError("Tunggu sampai unggahan video selesai.");
     if(writable&&!await askConfirm("Kirim pengajuan QC aktual? Reviewer akan menerima notifikasi."))return;
@@ -716,10 +716,11 @@ export function QcDashboardPreview({
             {type === "naskah" ? <>
               <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-naskah">Naskah *</label>
               <NaskahSearch options={naskahOptions} value={naskah} onChange={pilihNaskah} />
-            </> : <>
-              <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-link">Link karya (Google Drive / Figma / Canva){type === "video" ? " — opsional jika video diunggah" : " *"}</label>
+            </> : type === "video" ? (
+              <QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} />
+            ) : <>
+              <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-link">Link karya (Google Drive / Figma / Canva) *</label>
               <Input id="qc-link" type="text" inputMode="url" className="w-full" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
-              {type === "video" && <div className="mt-3"><QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} /></div>}
             </>}
           </div>
           <div>

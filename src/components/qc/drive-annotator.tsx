@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import {
   ArrowUp,
@@ -133,6 +133,26 @@ export function DriveAnnotator({
     : null;
   const [useIframeMode, setUseIframeMode] = useState(false);
   const nativeVideo=Boolean(isVideo&&videoSrc&&!useIframeMode);
+  // Kotak & pin dihitung terhadap area gambar video sebenarnya (object-contain), bukan seluruh
+  // wadah, supaya posisinya tetap pas saat ukuran panel berubah antara menandai dan melihat.
+  const [contentRect,setContentRect]=useState<{left:number;top:number;width:number;height:number}|null>(null);
+  useLayoutEffect(()=>{
+    const box=containerRef.current;
+    if(!box||!nativeVideo){setContentRect(null);return;}
+    const measure=()=>{
+      const v=videoRef.current;
+      if(!v||!v.videoWidth||!v.videoHeight||!box.clientWidth||!box.clientHeight){setContentRect(null);return;}
+      const k=Math.min(box.clientWidth/v.videoWidth,box.clientHeight/v.videoHeight);
+      const width=v.videoWidth*k,height=v.videoHeight*k;
+      setContentRect({left:(box.clientWidth-width)/2,top:(box.clientHeight-height)/2,width,height});
+    };
+    measure();
+    const ro=new ResizeObserver(measure);
+    ro.observe(box);
+    const v=videoRef.current;
+    v?.addEventListener("loadedmetadata",measure);
+    return()=>{ro.disconnect();v?.removeEventListener("loadedmetadata",measure);};
+  },[nativeVideo,nativeReady,videoSrc]);
   const embeddedVideo=Boolean(isVideo&&!nativeVideo&&embedUrl);
 
   // The native video is authoritative. A frame loop catches second boundaries
@@ -197,7 +217,10 @@ export function DriveAnnotator({
 
   const getCoordinates = (e: React.PointerEvent) => {
     if (!containerRef.current) return { x: 50, y: 50 };
-    const rect = containerRef.current.getBoundingClientRect();
+    const box = containerRef.current.getBoundingClientRect();
+    const rect = contentRect
+      ? { left: box.left + contentRect.left, top: box.top + contentRect.top, width: contentRect.width, height: contentRect.height }
+      : box;
     const x = clamp(((e.clientX - rect.left) / rect.width) * 100);
     const y = clamp(((e.clientY - rect.top) / rect.height) * 100);
     return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
@@ -443,7 +466,7 @@ export function DriveAnnotator({
         )}
 
         {/* ANNOTATIONS OVERLAY */}
-        <div className="absolute inset-0 pointer-events-none z-20">
+        <div className={clsx("absolute pointer-events-none z-20", !contentRect && "inset-0")} style={contentRect??undefined}>
           {visibleAnnotations.map((a) => {
             const isSelected = activeAnnotationId === a.id;
             const fullIndex = annotations.findIndex((x) => x.id === a.id) + 1;

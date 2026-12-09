@@ -1,13 +1,13 @@
 "use server";
 import { getMe } from "@/lib/auth";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
-import { submitQc, reviewQc, resubmitQc, forwardQc } from "@/app/preview-dashboard/qc-v3/qc-actions";
+import { submitQc, reviewQc, resubmitQc, forwardQc, finishQc } from "@/app/preview-dashboard/qc-v3/qc-actions";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 const requestSchema = z.discriminatedUnion("action", [
   z.object({action:z.literal("submit"),input:z.unknown()}),
-  z.object({action:z.enum(["review","resubmit","forward"]),input:z.object({item:z.string().uuid()}).passthrough(),version:z.string().min(1).max(80),round:z.string().uuid().optional()}),
+  z.object({action:z.enum(["review","resubmit","forward","finish"]),input:z.object({item:z.string().uuid()}).passthrough(),version:z.string().min(1).max(80),round:z.string().uuid().optional()}),
 ]);
 
 /** Rollout-gated wrapper; existing actions and database RPCs enforce permissions. */
@@ -26,7 +26,7 @@ export async function mutateQcPreview(input:unknown):Promise<{ok:boolean;message
       if(round.error||round.data?.id!==request.round)return {ok:false,message:"Putaran review berubah. Muat ulang halaman."};
     }
   }
-  const result=request.action==="submit"?await submitQc(request.input):request.action==="review"?await reviewQc(request.input):request.action==="resubmit"?await resubmitQc(request.input):await forwardQc(request.input);
+  const result=request.action==="submit"?await submitQc(request.input):request.action==="review"?await reviewQc(request.input):request.action==="resubmit"?await resubmitQc(request.input):request.action==="finish"?await finishQc(request.input):await forwardQc(request.input);
   if(result.ok)revalidatePath("/preview-dashboard/qc-v3");
   return result;
 }

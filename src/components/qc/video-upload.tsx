@@ -69,10 +69,10 @@ export function QcVideoUpload({
 
   return (
     <div className="rounded-xl border border-dashed border-[var(--s3-border)] p-3 text-[12px]">
-      <div className="mb-1 font-medium text-[13px]">Video untuk QC otomatis (opsional)</div>
+      <div className="mb-1 font-medium text-[13px]">Video karya *</div>
       <p className="mb-2 text-[var(--s3-muted)]">
-        Unggah video agar reviewer bisa menandai detik &amp; frame otomatis. Tetap isi link Drive di atas sebagai arsip.
-        Video dihapus otomatis setelah ACC final.
+        Unggah video agar reviewer bisa menandai detik &amp; frame otomatis.
+        Video dihapus otomatis setelah ACC final, jadi simpan hasil akhirnya di arsipmu sendiri.
       </p>
       {value && !busy ? (
         <div className="flex items-center justify-between gap-2">
