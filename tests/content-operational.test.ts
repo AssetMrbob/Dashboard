@@ -40,5 +40,18 @@ describe("Buat naskah langsung ke editor", () => {
     expect(jenisAwal("iklan", true)).toBe("iklan");
     expect(jenisAwal("tiktok", false)).toBe("iklan");
     expect(jenisAwal("semua", false)).toBe("iklan");
+    expect(jenisAwal("youtube", false)).toBe("youtube");
+  });
+  it("YouTube ditangani tim Marketing; konten Sosmed hanya Sosmed", async () => {
+    const { bolehBuatNaskah } = await import("@/lib/naskah-jenis");
+    expect(bolehBuatNaskah("youtube", "member", "marketing")).toBe(true);
+    expect(bolehBuatNaskah("youtube", "leader", "marketing")).toBe(true);
+    expect(bolehBuatNaskah("youtube", "member", "sosmed")).toBe(false);
+    expect(bolehBuatNaskah("youtube", "super_admin", undefined)).toBe(true);
+    expect(bolehBuatNaskah("instagram", "member", "marketing")).toBe(false);
+    expect(bolehBuatNaskah("tiktok", "member", "sosmed")).toBe(true);
+    expect(bolehBuatNaskah("iklan", "member", "marketing")).toBe(true);
+    expect(bolehBuatNaskah("iklan", "member", "sosmed")).toBe(true);
+    expect(bolehBuatNaskah("iklan", "member", undefined)).toBe(false);
   });
 });

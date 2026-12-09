@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { PLATFORM_LABEL, SCRIPT_LABEL, type ContentItem } from "@/lib/content";
 import type { Profile } from "@/lib/types";
 import { CreateNaskahButton } from "./create-naskah-dialog";
-import { jenisAwal } from "@/lib/naskah-jenis";
+import { jenisAwal, bolehBuatNaskah } from "@/lib/naskah-jenis";
 
 const categories = ["semua", "instagram", "tiktok", "youtube", "iklan", "request"] as const;
 type LocalSeed = { id: string; title: string; platform: string; blocks: unknown[]; template: string };
@@ -25,7 +25,7 @@ export function ScriptsPreview({ me, teamSlug, members, items, ads = [], theme, 
   const router = useRouter();
   const writable=canOperateContent(operational,fixture,teamSlug,me.role);
   // Tim Marketing tidak boleh menulis konten Sosmed (RLS), tapi boleh membuat naskah iklan sendiri.
-  const canCreate=writable||(operational&&!fixture&&teamSlug==="marketing");
+  const bisaKerja=writable||(operational&&!fixture&&teamSlug==="marketing");
   const [notice]=useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("semua");
@@ -50,14 +50,15 @@ export function ScriptsPreview({ me, teamSlug, members, items, ads = [], theme, 
   const cat = (c: ContentItem) => c.source === "request" ? "request" : c.template === "promo_iklan" ? "iklan" : c.platform === "ig_story" ? "instagram" : c.platform;
   const filtered = items.filter((c) => (category === "semua" || category === cat(c)) && (creator === "semua" || creator === c.created_by)
     && (!query || `${c.title} ${c.pillar ?? ""} ${names.get(c.created_by ?? "") ?? ""}`.toLowerCase().includes(query.toLowerCase())));
-  const adsFiltered = ads.filter((a) => (category === "semua" || category === "iklan") && (creator === "semua" || creator === a.created_by)
+  const adsFiltered = ads.filter((a) => (category === "semua" || category === "iklan" || (category === "youtube" && a.platform === "youtube")) && (creator === "semua" || creator === a.created_by)
     && (!query || `${a.title} ${names.get(a.created_by) ?? ""}`.toLowerCase().includes(query.toLowerCase())));
   const modeQuery = `${fixture ? "mode=fixture" : operational?"mode=operasional":""}${theme === "dark" ? `${fixture||operational ? "&" : ""}tema=gelap` : ""}`;
+  const jenis=jenisAwal(category, writable);
   const href = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${modeQuery ? `?${modeQuery}` : ""}`;
   const adHref = (a: AdRow) => `/preview-dashboard/scripts-v3/ads/${a.id}${modeQuery ? `?${modeQuery}` : ""}`;
   const calendarHref = `/preview-dashboard/calendar-v3${modeQuery ? `?${modeQuery}` : ""}`;
   return <AppShell role={me.role} teamSlug={teamSlug} activeHref="/naskah" initialTheme={theme} dataFixture={fixture}>
-    <PageHeader title="Naskah" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : canCreate?"OPERASIONAL":operational?"AKSES BACA SAJA":"PRATINJAU · DRAFT LOKAL"}</PreviewIndicator>} action={operational ? <CreateNaskahButton me={me} jenis={jenisAwal(category, writable)} adTeamId={adTeamId ?? null} theme={theme} disabled={!canCreate} /> : undefined} />
+    <PageHeader title="Naskah" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH" : bisaKerja?"OPERASIONAL":operational?"AKSES BACA SAJA":"PRATINJAU · DRAFT LOKAL"}</PreviewIndicator>} action={operational ? <CreateNaskahButton me={me} jenis={jenis} adTeamId={adTeamId ?? null} marketingTeamId={adTeamId ?? null} theme={theme} disabled={!bisaKerja||!bolehBuatNaskah(jenis,me.role,teamSlug)} hint={jenis==="youtube"?"Naskah YouTube dibuat oleh tim Marketing.":undefined} /> : undefined} />
     <div className="flex flex-wrap items-center gap-3"><div className="relative min-w-[240px] flex-1"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-[var(--s3-muted)]" /><Input aria-label="Cari naskah" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari judul, topik, atau pembuat" className="w-full pl-9" /></div><Link href={calendarHref} className="text-[13px] font-semibold text-[var(--s3-action-text)]">Buka Content Calendar →</Link></div>
     {notice&&<p role="status" className="s3-nested p-3 text-xs">{notice}</p>}
     {!operational&&!!localDrafts.length && <Section title="Draft lokal"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{localDrafts.map((draft) => <Link key={draft.id} href={`/preview-dashboard/scripts-v3/new?draft=${draft.id}${fixture ? "&mode=fixture" : ""}${theme === "dark" ? "&tema=gelap" : ""}`} className="s3-surface p-4 text-[13px] font-semibold hover:border-[var(--s3-brand-border)]">{draft.title}<span className="mt-1 block text-[11px] font-normal text-[var(--s3-muted)]">Hanya di browser ini</span></Link>)}</div></Section>}
