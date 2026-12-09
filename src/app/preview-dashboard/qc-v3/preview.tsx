@@ -46,6 +46,8 @@ import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import Link from "next/link";
 import { QcRevisionPanelPreview } from "./revision-panel";
 import { DriveAnnotator } from "@/components/qc/drive-annotator";
+import { QcVideoUpload, type UploadedVideo } from "@/components/qc/video-upload";
+import { withVideoKey } from "@/lib/qc-video-key";
 import { NaskahSearch } from "./naskah-search";
 import { naskahFromUrl, naskahPath, type NaskahOption } from "@/lib/naskah-qc";
 const submitQc = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — pengajuan tidak dikirim." });
@@ -139,6 +141,8 @@ export function QcDashboardPreview({
   const [format, setFormat] = useState("Request");
   const [leader, setLeader] = useState("");
   const [url, setUrl] = useState("");
+  const [video, setVideo] = useState<UploadedVideo | null>(null);
+  const [videoBusy, setVideoBusy] = useState(false);
   const [note, setNote] = useState("");
   const [naskah, setNaskah] = useState<NaskahOption | null>(null);
   const pilihNaskah = (n: NaskahOption | null) => {
@@ -245,17 +249,19 @@ export function QcDashboardPreview({
     if(!title.trim())return setFormError("Judul wajib diisi.");
     if(type==="naskah"&&!naskah)return setFormError("Pilih naskah dari kotak cari.");
     if(!/^https?:\/\/\S+$/i.test(url.trim()))return setFormError("Link karya harus diawali http:// atau https://.");
+    if(videoBusy)return setFormError("Tunggu sampai unggahan video selesai.");
     if(writable&&!await askConfirm("Kirim pengajuan QC aktual? Reviewer akan menerima notifikasi."))return;
     setFormError("");
     submitBusy.current=true;
     start(async () => {
       try {
-      const input={ title, type, format, leader: leader || defaultLeaderId, url, note };
+      const input={ title, type, format, leader: leader || defaultLeaderId, url: type === "video" ? withVideoKey(url, video?.key) : url, note };
       const r = writable ? await mutateQcPreview({action:"submit",input}) : await submitQc(input);
       if (!r.ok) return setFormError(r.message);
       setOpen(false);
       setTitle("");
       setUrl("");
+      setVideo(null);
       setNaskah(null);
       setNote("");
       info(r.message);if(writable)router.refresh();
@@ -711,6 +717,7 @@ export function QcDashboardPreview({
             </> : <>
               <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-link">Link karya (Google Drive / Figma / Canva) *</label>
               <Input id="qc-link" type="text" inputMode="url" className="w-full" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+              {type === "video" && <div className="mt-3"><QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} /></div>}
             </>}
           </div>
           <div>

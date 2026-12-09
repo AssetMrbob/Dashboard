@@ -5,6 +5,8 @@ import { getMe } from "@/lib/auth";
 import { pesanError } from "@/lib/errors";
 import { QC_KATEGORI, rapikanUrl } from "@/lib/qc";
 import { naskahFromUrl, naskahPath } from "@/lib/naskah-qc";
+import { deleteVideo } from "@/lib/qc-r2";
+import { videoKeyFromUrl } from "@/lib/qc-video-key";
 
 // Semua perubahan lewat fungsi database qc_* (lihat 0013_qc_revisi.sql). Fungsi itu yang
 // memeriksa siapa boleh apa dan membuat notifikasi; pengecekan di sini hanya untuk pesan jelas.
@@ -122,6 +124,15 @@ export async function reviewQc(input: unknown): Promise<Result> {
   if (error) return { ok: false, message: pesanError(error, "qc.review") };
   const linked=await supabase.from("qc_rounds").select("file_url").eq("item_id",v.item).order("submitted_at",{ascending:false}).limit(1).maybeSingle();
   const naskah=naskahFromUrl(linked.data?.file_url);
+  // Video R2 hanya perlu selama QC. Dihapus saat ACC final (lapis SPV); ACC Leader belum final
+  // karena link yang sama diteruskan ke SPV. Sisanya dibersihkan aturan lifecycle bucket.
+  if (v.decision === "acc") {
+    try {
+      const key = videoKeyFromUrl(linked.data?.file_url);
+      const it = key ? await supabase.from("qc_items").select("layer,status").eq("id", v.item).maybeSingle() : null;
+      if (key && it?.data?.layer === 2 && it.data.status === "acc") await deleteVideo(key);
+    } catch { /* gagal hapus tidak boleh menggagalkan ACC */ }
+  }
   if(naskah)revalidatePath(naskahPath(naskah.kind,naskah.id));
   revalidatePath("/preview-dashboard/scripts-v3");
   revalidatePath("/preview-dashboard/calendar-v3");

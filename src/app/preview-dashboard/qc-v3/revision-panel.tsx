@@ -8,6 +8,8 @@ import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
 import { directReviewScript } from "./qc-actions";
 import type { ScriptReviewContextValue } from "@/components/spv3/script-review-context";
+import { QcVideoUpload, type UploadedVideo } from "@/components/qc/video-upload";
+import { withVideoKey } from "@/lib/qc-video-key";
 import clsx from "clsx";
 import {
   AlertTriangle,
@@ -82,6 +84,8 @@ export function QcRevisionPanelPreview({
   // Naskah: link tetap halaman naskah yang sama, jadi tidak perlu ditempel ulang.
   const naskahUrl = [...item.rounds].reverse().map((r) => r.file_url).find((u) => !!naskahFromUrl(u)) ?? "";
   const [url, setUrl] = useState(naskahUrl);
+  const [video, setVideo] = useState<UploadedVideo | null>(null);
+  const [videoBusy, setVideoBusy] = useState(false);
   const [note, setNote] = useState("");
   const [showHistory, setShowHistory] = useState(false);
 
@@ -384,6 +388,7 @@ export function QcRevisionPanelPreview({
                   setError("");
                 }}
               />
+              {item.type === "video" && <div className="mt-3"><QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} /></div>}
             </div>
             </>}
             <div>
@@ -401,8 +406,8 @@ export function QcRevisionPanelPreview({
             {error && <p role="alert" className="text-rose-600 font-semibold">{error}</p>}
             <button
               type="button"
-              disabled={pending}
-              onClick={() => jalankan(() => invoke("resubmit",{ item: item.id, url, note }))}
+              disabled={pending || videoBusy}
+              onClick={() => { if (videoBusy) return setError("Tunggu sampai unggahan video selesai."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? withVideoKey(url, video?.key) : url, note })); }}
               className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] w-full justify-center h-9"
             >
               <Send className="size-4" />
