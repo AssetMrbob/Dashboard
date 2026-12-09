@@ -2,7 +2,8 @@ import {notFound,redirect} from "next/navigation";
 import {getMe} from "@/lib/auth";
 import {todoOperationalEnabled} from "@/lib/todo-operational";
 import {ScriptDocumentPreview} from "../../[id]/preview";
-import type {ContentItem,Person} from "@/lib/content";
+import type {ContentItem} from "@/lib/content";
+import { adPeopleWithAvatars } from "@/lib/ad-people-avatars";
 import type {AdScript} from "../workspace";
 import {loadNaskahQc,loadNaskahQcItem} from "@/lib/naskah-qc";
 import {NaskahQcPanel} from "../../[id]/qc-panel";
@@ -17,7 +18,7 @@ export default async function Page({params,searchParams}:{params:Promise<{id:str
  if(ad.request_id){const q=new URLSearchParams();if(sp.tema)q.set("tema",sp.tema);if(sp.mode)q.set("mode",sp.mode);redirect(`/preview-dashboard/request-v3/${ad.request_id}${q.size?"?"+q:""}`);}
  const peopleResult=await supabase.rpc("ad_script_people",{p_script:id});
  if(peopleResult.error)throw Error("Daftar anggota naskah belum dapat dimuat.");
- const people:Person[]=((peopleResult.data??[]) as {id:string;nickname:string}[]).map(p=>({...p,job_title:"",avatar_url:null}));
+ const people=await adPeopleWithAvatars(supabase,(peopleResult.data??[]) as {id:string;nickname:string}[],profile);
  // Adapter for the shared document UI. Organic-only metadata is hidden and never written to ad_scripts.
  const {request_id:_r,pic_id:_p,...adBase}=ad;void _r;void _p;
  const item:ContentItem={...adBase,platform:ad.platform==="other"?"instagram":ad.platform,format:null,pic_id:null,pillar:null,script_status:"draft",production_status:null,thumbnail_status:null,content_status:null,revision_count:0,is_idea:false,publish_at:null,post_url:null,talent:"",reference:"",assets:"",thumbnail_url:null,template:"promo_iklan",source:"ad_script"};
