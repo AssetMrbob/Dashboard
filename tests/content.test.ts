@@ -36,7 +36,7 @@ describe("TEMPLATES", () => {
   });
 });
 
-import {calendarStatusChips} from "@/components/spv3/content-chips";
+import { calendarStatusChips } from "@/lib/calendar-status-chips";
 describe("calendar status chips",()=>{
  it("does not repeat the script stage after ACC or revision",()=>{
   expect(calendarStatusChips({script_status:"naskah_acc",content_status:null,production_status:null}).map(c=>c.label)).toEqual(["Naskah ACC"]);
