@@ -629,11 +629,11 @@ export function TodoV3Board({
     members.find((m) => m.id === id)?.nickname ?? id.slice(0, 8);
 
   async function persistCategories(next:CategoryOption[]){
-    if(!canEdit||me.id!==target.id)return "Hanya pemilik daftar kategori yang dapat mengubahnya.";
+    if(!canEdit)return "Kamu tidak memiliki akses untuk mengubah kategori anggota ini.";
     if(categoryBusy.current)return "Tunggu perubahan kategori sebelumnya.";
     categoryBusy.current=true;
     try {
-      if(!fixturePreview){const e=await saveCategoryOptions(createClient(),next);if(e)return e;}
+      if(!fixturePreview){const e=await saveCategoryOptions(createClient(),next,target.id);if(e)return e;}
       setRegCats(old=>{const map=new Map(old.map(o=>[o.value.toLowerCase(),o]));next.forEach(o=>map.set(o.value.toLowerCase(),o));return [...map.values()].sort((a,b)=>a.position-b.position);});
       return null;
     } catch(e){return pesanError(e);} finally{categoryBusy.current=false;}
@@ -656,10 +656,10 @@ export function TodoV3Board({
   });
 
   return (
-    <CategoryContext.Provider value={{options:regCats,canManage:canEdit&&me.id===target.id,save:persistCategories,notice:setNotice}}><div className="space-y-4">
+    <CategoryContext.Provider value={{options:regCats,canManage:canEdit,save:persistCategories,notice:setNotice}}><div className="space-y-4">
       {/* ── Read-only banner ────────────────────────────────────────────── */}
       {!writable && (
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action-text)]">
+        <div className="flex items-center gap-2 px-1 py-1 text-xs text-[var(--s3-muted)]">
           <Lock className="size-4 shrink-0" />
           <span className="font-semibold">Hanya lihat</span>
           <span className="text-[var(--s3-muted)] font-normal ml-1">
@@ -673,11 +673,11 @@ export function TodoV3Board({
       {/* ── Notice toast ────────────────────────────────────────────────── */}
       <AnimatePresence>
         {notice && (
-          <motion.div
+          <motion.div role="status"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-[var(--s3-radius-sm)] bg-[var(--s3-brand-4)] border border-[var(--s3-brand-3)] text-sm text-[var(--s3-action-text)]"
+            className="flex items-center gap-2 px-1 py-1 text-xs text-[var(--s3-muted)]"
           >
             <Info className="size-4 shrink-0" />
             <span>{notice}</span>
@@ -732,6 +732,7 @@ export function TodoV3Board({
           <ViewTabs date={date} tab={tab} onGo={goDate} />
         )}
         <div className="flex items-center gap-0.5 ml-auto">
+          {canEdit&&<div className="shrink-0 rounded-md border border-[var(--s3-border)]"><CategoryPicker label={`Kelola kategori ${target.nickname}`} emptyLabel="Kelola kategori" value={null} onChange={()=>{}}/></div>}
           {searchOpen && (
             <input
               autoFocus

@@ -35,3 +35,16 @@ describe("TEMPLATES", () => {
     }
   });
 });
+
+import {calendarStatusChips} from "@/components/spv3/content-chips";
+describe("calendar status chips",()=>{
+ it("does not repeat the script stage after ACC or revision",()=>{
+  expect(calendarStatusChips({script_status:"naskah_acc",content_status:null,production_status:null}).map(c=>c.label)).toEqual(["Naskah ACC"]);
+  expect(calendarStatusChips({script_status:"revisi",content_status:null,production_status:null}).map(c=>c.label)).toEqual(["Naskah Revisi"]);
+ });
+ it("preserves distinct production and publication stages",()=>{
+  expect(calendarStatusChips({script_status:"naskah_acc",content_status:null,production_status:"editing"}).map(c=>c.label)).toEqual(["Naskah ACC","Editing"]);
+  expect(calendarStatusChips({script_status:"naskah_acc",content_status:"published",production_status:null}).map(c=>c.label)).toEqual(["Naskah ACC","Published"]);
+  expect(calendarStatusChips({script_status:"draft",content_status:null,production_status:null}).map(c=>c.label)).toEqual(["Naskah"]);
+ });
+});

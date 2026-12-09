@@ -30,3 +30,12 @@ export function statusChip(c: Pick<ContentItem, "content_status" | "production_s
   if (c.production_status) return { tone: productionTone(c.production_status), label: PRODUCTION_LABEL[c.production_status] };
   return { tone: "brown", label: "Naskah" };
 }
+
+/** Calendar cards show the script outcome and a separate production/content stage only if it exists. */
+export function calendarStatusChips(c: Pick<ContentItem,"script_status"|"content_status"|"production_status">): {tone:Tone;label:string;dot:boolean}[]{
+  const chips:{tone:Tone;label:string;dot:boolean}[]=[];
+  if(c.script_status==="naskah_acc")chips.push({tone:"green",label:"Naskah ACC",dot:false});
+  if(c.script_status==="revisi")chips.push({tone:"amber",label:"Naskah Revisi",dot:false});
+  if(c.content_status||c.production_status||!chips.length)chips.push({...statusChip(c),dot:true});
+  return chips;
+}
