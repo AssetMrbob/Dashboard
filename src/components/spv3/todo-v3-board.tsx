@@ -969,7 +969,7 @@ type RowProps = {
 function WorkLinkField({t,canEdit,onPatch}:Pick<RowProps,"t"|"canEdit"|"onPatch">){
   const [value,setValue]=useSynced(t.work_url??"");
   const valid=workLinkKey(value);
-  return <div className="min-w-0 px-1 py-1"><textarea rows={2} value={value} disabled={!canEdit} aria-label="Link pekerjaan" onChange={e=>setValue(e.target.value)} onBlur={()=>{const next=value.trim()||null;if(next!==(t.work_url??null))onPatch({work_url:next});}} className="block w-full min-w-0 resize-none bg-transparent text-xs leading-4 [overflow-wrap:anywhere] outline-none placeholder:text-[var(--s3-muted)]"/>{valid&&<a href={value.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka link</a>}</div>;
+  return <div className="min-w-0 px-1 py-1"><textarea rows={2} value={value} disabled={!canEdit} aria-label="Link pekerjaan" onChange={e=>setValue(e.target.value)} onBlur={()=>{const next=value.trim()||null;if(next!==(t.work_url??null))onPatch({work_url:next});}} className="s3-todo-inline-editor block w-full min-w-0 resize-none bg-transparent text-xs leading-4 [overflow-wrap:anywhere] outline-none placeholder:text-[var(--s3-muted)]"/>{valid&&<a href={value.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka link</a>}</div>;
 }
 
 /** Sel Progress: angka biasa (0–100), diketik langsung. "40" atau "40%". */
@@ -1099,7 +1099,7 @@ function DesktopRow({
               }
               className={cn(
                 cellInput,
-                "!h-auto min-h-9 resize-none overflow-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-semibold min-w-0",
+                "s3-todo-inline-editor !h-auto min-h-9 resize-none overflow-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-semibold min-w-0",
                 t.done && "text-[var(--s3-muted)] line-through decoration-[var(--s3-muted)]/50"
               )}
             />
