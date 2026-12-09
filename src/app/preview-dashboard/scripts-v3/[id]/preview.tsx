@@ -111,6 +111,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   useEffect(() => { const el = titleRef.current; if (!el) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; }, [title]);
   const [blocks, setBlocks] = useState<unknown[]>(Array.isArray(item.content) ? item.content : []);
   const [comments, setComments] = useState<Comment[]>([]);
+  const [authorAvatars,setAuthorAvatars]=useState<Record<string,string|null>>({});
   // Capture the quote when Comment is invoked, not when the editor selection changes.
   const [activeAnchor, setAnchor] = useState<Anchor | null>(null);
   const composerInputRef = useRef<HTMLTextAreaElement>(null);
@@ -149,6 +150,11 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
       if(seq!==commentSeq.current)return;
       if(r.error)throw Error("Komentar belum dapat dimuat.");
       const rows=r.data??[];
+      // Comments can include authors outside the PIC/mention list. Fetch only IDs on this visible document.
+      const ids=[...new Set(rows.map(row=>row.author_id).filter(Boolean))];
+      const avatars=ids.length?await db.from("profiles").select("id,avatar_url").in("id",ids).returns<Pick<Person,"id"|"avatar_url">[]>():{data:[]};
+      if(seq!==commentSeq.current)return;
+      setAuthorAvatars(Object.fromEntries((avatars.data??[]).map(p=>[p.id,p.avatar_url])));
       const asReply=(row:CommentRow):Reply=>({id:row.id,author:row.author_name,authorId:row.author_id,text:row.body,at:row.created_at});
       setDiscussions(rows.filter(row=>!row.parent_id&&!row.block_id).map(row=>({...asReply(row),resolved:row.resolved,replies:rows.filter(r=>r.parent_id===row.id).map(asReply)})));
       setComments(rows.filter(row=>!row.parent_id&&!!row.block_id).map(row=>({...asReply(row),blockId:row.block_id!,quote:row.quote,start:row.quote_start??undefined,resolved:row.resolved,replies:rows.filter(r=>r.parent_id===row.id).map(asReply)})));
@@ -174,6 +180,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [newProperty, setNewProperty] = useState<string | null>(null);
   const [editingProperty, setEditingProperty] = useState<string | null>(null);
   const [newStatus, setNewStatus] = useState("");
+  const avatarFor=(id:string)=>id===me.id?me.avatar_url:authorAvatars[id]??people.find(p=>p.id===id)?.avatar_url??eligiblePeople.find(p=>p.id===id)?.avatar_url??null;
   const person = (id: string | null) => id ? people.find((p) => p.id === id)?.nickname ?? (id === me.id ? me.nickname : "—") : "—";
   const date = (value: string | null) => value ? new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) + " WIB" : "—";
 
@@ -434,7 +441,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           </DetailSummary>
           <DetailProperties>
             <DetailPropertyRow icon={Users} label="PIC utama"><NotionSelect label="PIC utama" value={adPic} disabled={!canEdit} onChange={v=>{setAdPic(v);void save({pic_id:v} as unknown as Partial<EditorSaveRow>);}} options={people.map(e=>({value:e.id,label:e.nickname,tone:"gray" as const}))}/></DetailPropertyRow>
-            <DetailPropertyRow icon={Pencil} label="Dibuat oleh"><span className="flex items-center gap-2 px-1.5"><Avatar name={person(item.created_by)} src={people.find(p=>p.id===item.created_by)?.avatar_url} size={22}/>{person(item.created_by)}</span></DetailPropertyRow>
+            <DetailPropertyRow icon={Pencil} label="Dibuat oleh"><span className="flex items-center gap-2 px-1.5"><Avatar name={person(item.created_by)} src={avatarFor(item.created_by)} size={22}/>{person(item.created_by)}</span></DetailPropertyRow>
             <DetailPropertyRow icon={CalendarDays} label="Terakhir diubah"><span className="px-1.5">{date(actual.updated_at)}</span></DetailPropertyRow>
           </DetailProperties>
           {metaNotice&&<p role="status" className="mt-2 text-xs">{metaNotice}</p>}
@@ -495,7 +502,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         <section className="mt-8 border-b-2 border-[var(--s3-line)] pb-6">
           <h2 className="mb-1 text-[14px] font-medium text-[var(--s3-muted)]">{liveComments?"Diskusi":"Diskusi lokal"}</h2>
           {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Hanya di browser ini.</p>}
-          {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} src={people.find((p) => p.id === entry.authorId)?.avatar_url ?? (entry.authorId === me.id ? me.avatar_url : null)} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><p className="whitespace-pre-wrap break-words">{entry.text}</p>{entry.replies?.map(r=><div key={r.id} className="mt-2 border-l-2 border-[var(--s3-brand)] pl-2"><strong>{r.author}</strong><p className="whitespace-pre-wrap">{r.text}</p></div>)}{liveComments&&threadActions(entry)}</div></div>)}
+          {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} src={avatarFor(entry.authorId)} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><p className="whitespace-pre-wrap break-words">{entry.text}</p>{entry.replies?.map(r=><div key={r.id} className="mt-2 border-l-2 border-[var(--s3-brand)] pl-2"><strong>{r.author}</strong><p className="whitespace-pre-wrap">{r.text}</p></div>)}{liveComments&&threadActions(entry)}</div></div>)}
           {canComment&&liveComments&&discussionText.trim()&&<label className="block text-xs">Mention<MultiPick value={discussionMentions} onChange={setDiscussionMentions} options={eligiblePeople.filter(p=>p.id!==me.id).map(p=>({value:p.id,label:p.nickname}))}/></label>}
           {canComment&&<form className="flex items-center gap-2.5" onSubmit={(event) => { event.preventDefault(); void addDiscussion(); }}><Avatar name={me.nickname} src={me.avatar_url} size={25} /><Input aria-label="Add a comment" value={discussionText} onChange={(event) => setDiscussionText(event.target.value)} placeholder={liveComments?"Tulis komentar…":"Tulis catatan lokal…"} className="h-8 min-w-0 flex-1 rounded-md border-0 !bg-transparent !shadow-none px-1 py-1 text-[14px] font-normal" />{discussionText.trim() && <Button type="submit" size="sm" disabled={commentBusy}>{liveComments?"Kirim":"Simpan lokal"}</Button>}</form>}
         </section>
@@ -518,11 +525,11 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         </div>}
         {comments.map((comment) => <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }}
           className={`script-comment-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions[comment.id] ?? 0 }}>
-          <div className="flex items-start gap-2"><Avatar name={comment.author} src={people.find(p=>p.id===comment.authorId)?.avatar_url} size={24}/><div className="min-w-0 flex-1"><strong className="block break-words">{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div></div>
+          <div className="flex items-start gap-2"><Avatar name={comment.author} src={avatarFor(comment.authorId)} size={24}/><div className="min-w-0 flex-1"><strong className="block break-words">{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div></div>
           <button type="button" onClick={() => document.querySelector(`[data-id="${CSS.escape(comment.blockId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
             className="mt-2 block w-full line-clamp-2 break-words border-l-2 border-[var(--s3-action)] pl-2 text-left text-[12px] text-[var(--s3-muted)]">“{comment.quote}”</button>
           <p className="mt-2 whitespace-pre-wrap text-[var(--s3-text)]">{comment.text}</p>
-          {(comment.replies ?? []).map((entry) => <div key={entry.id} className="mt-2 border-l-2 border-[var(--s3-brand)] pl-2"><strong>{entry.author}</strong><p className="whitespace-pre-wrap">{entry.text}</p></div>)}
+          {(comment.replies ?? []).map((entry) => <div key={entry.id} className="mt-2 flex items-start gap-2 border-l-2 border-[var(--s3-brand)] pl-2"><Avatar name={entry.author} src={avatarFor(entry.authorId)} size={20}/><div className="min-w-0"><strong>{entry.author}</strong><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
           {threadActions(comment)}
         </div>)}
       </aside>}

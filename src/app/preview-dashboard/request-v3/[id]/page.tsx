@@ -7,7 +7,8 @@ import { formatDate, todayWib } from "@/lib/date";
 import { loadProjectsV3 } from "@/lib/project-v3-loader";
 import { loadNaskahQc, loadNaskahQcItem } from "@/lib/naskah-qc";
 import { REQUEST_STAGE_LABEL, requestStage, type MarketingRequest, type RequestTracking } from "@/lib/requests";
-import type { ContentItem, Person } from "@/lib/content";
+import type { ContentItem } from "@/lib/content";
+import { adPeopleWithAvatars } from "@/lib/ad-people-avatars";
 import type { Profile } from "@/lib/types";
 import { ScriptDocumentPreview } from "../../scripts-v3/[id]/preview";
 import { NaskahQcPanel } from "../../scripts-v3/[id]/qc-panel";
@@ -66,7 +67,7 @@ export default async function RequestDocPage({params,searchParams}:{params:Promi
     const doc=docRes.data;
     if(doc){
       const peopleRes=await supabase.rpc("ad_script_people",{p_script:doc.id});
-      const people:Person[]=((peopleRes.data??[]) as {id:string;nickname:string}[]).map(p=>({...p,job_title:"",avatar_url:null}));
+      const people=await adPeopleWithAvatars(supabase,(peopleRes.data??[]) as {id:string;nickname:string}[],profile);
       const {request_id:_r,pic_id:_p,...docBase}=doc;void _r;void _p;
       const item:ContentItem={...docBase,title:req.title,platform:"instagram",format:null,pic_id:null,pillar:null,script_status:"draft",production_status:null,thumbnail_status:null,content_status:null,revision_count:0,is_idea:false,publish_at:null,post_url:null,talent:"",reference:"",assets:"",thumbnail_url:null,template:"request",source:"request"};
       const qc=await loadNaskahQc(supabase,doc.id);
