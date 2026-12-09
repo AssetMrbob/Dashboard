@@ -11,7 +11,7 @@ import "@/components/spv3/theme.css";
 export const metadata = { title: "Naskah", robots: { index: false, follow: false } };
 
 export default async function ScriptsPage({ searchParams }: { searchParams: Promise<{ tema?: string; mode?: string }> }) {
-  const { supabase, profile, team } = await getMe();
+  const { supabase, profile, team, teams } = await getMe();
   const sp = await searchParams;
   if (process.env.NODE_ENV === "production" && sp.mode === "fixture") notFound();
   if (sp.mode === "fixture") return <ScriptsPreview me={profile} teamSlug={team?.slug} members={fixtureMembers} items={fixtureItems} theme={sp.tema === "gelap" ? "dark" : "light"} fixture />;
@@ -25,6 +25,5 @@ export default async function ScriptsPage({ searchParams }: { searchParams: Prom
   const items = result.data ?? [];
   // Naskah iklan (ad_scripts) ikut tampil di daftar, kategori Iklan.
   const ads = ((adsRes.data ?? []) as AdRow[]);
-  const pillars = [...new Set(items.map((c) => c.pillar).filter((p): p is string => !!p?.trim()))].sort((a, b) => a.localeCompare(b));
-  return <ScriptsPreview operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} members={members} items={items} ads={ads} pillars={pillars} theme={sp.tema === "gelap" ? "dark" : "light"} />;
+  return <ScriptsPreview operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} members={members} items={items} ads={ads} adTeamId={teams.find((t) => t.slug === "marketing")?.id ?? null} theme={sp.tema === "gelap" ? "dark" : "light"} />;
 }

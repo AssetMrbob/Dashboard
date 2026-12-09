@@ -29,3 +29,16 @@ describe("content operational guards",()=>{
     expect(validateContentLinks("tiktok",null,"","","Bahan produksi")).toBeNull();
   });
 });
+
+describe("Buat naskah langsung ke editor", () => {
+  it("jenis awal mengikuti filter kategori; tim non-Sosmed selalu iklan", async () => {
+    const { jenisAwal } = await import("@/lib/naskah-jenis");
+    expect(jenisAwal("semua", true)).toBe("instagram");
+    expect(jenisAwal("request", true)).toBe("instagram");
+    expect(jenisAwal("tiktok", true)).toBe("tiktok");
+    expect(jenisAwal("youtube", true)).toBe("youtube");
+    expect(jenisAwal("iklan", true)).toBe("iklan");
+    expect(jenisAwal("tiktok", false)).toBe("iklan");
+    expect(jenisAwal("semua", false)).toBe("iklan");
+  });
+});
