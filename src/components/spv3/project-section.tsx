@@ -7,8 +7,8 @@ import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid
 import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import type { Tone } from "@/components/spv3/content-chips";
 import { ProjectDocument } from "@/components/spv3/project-doc";
-import { ProjectTaskContext, type TaskControls } from "@/components/spv3/editor-task-list";
-import { clampProgress, fromProjectTasks, MAX_TASK_DEPTH, totalTaskProgress, taskValue, type TaskNode } from "@/lib/editor-tasks";
+import { ProjectTaskCards, ProjectTaskContext, type TaskControls } from "@/components/spv3/editor-task-list";
+import { fromProjectTasks, totalTaskProgress, taskValue } from "@/lib/editor-tasks";
 import { DetailSummary, DetailSummaryField, DetailProperties, DetailPropertyRow as PropRow } from "@/components/spv3/detail-header";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
@@ -43,67 +43,6 @@ function Bar({ value }: { value: number }) {
   return <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></div><span className="s3-tnum w-10 text-right text-[12px] font-medium">{value}%</span></div>;
 }
 
-/** Leaf progress is edited locally first, then persisted on blur or Enter.
- * Parent progress remains derived from its subtasks. */
-function TaskCardProgress({ task, model }: { task: TaskNode; model: TaskControls }) {
-  const value = Math.round(taskValue(task));
-  const editable = task.children.length === 0 && model.canEdit(task.id);
-  const [draft, setDraft] = useState(String(value));
-  const shown = editable && draft !== "" ? clampProgress(Number(draft)) : value;
-  function commit() {
-    if (model.busy || !editable) return;
-    if (draft === "") { setDraft(String(value)); return; }
-    const next = clampProgress(Number(draft));
-    setDraft(String(next));
-    if (next !== value) model.patch(task.id, { progress: next });
-  }
-  return <div className="flex min-w-0 items-center gap-3">
-    <div role="progressbar" aria-label={`Progress ${task.title}`} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]">
-      <div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${shown}%` }} />
-    </div>
-    {editable ? <div className="flex w-[72px] shrink-0 items-center gap-1 rounded-md border border-[var(--s3-border)] px-2 py-1 focus-within:border-[var(--s3-action)]">
-      <input aria-label={`Progress ${task.title}`} inputMode="numeric" type="text" maxLength={3} value={draft} disabled={model.busy} onChange={(e) => { if (/^\d{0,3}$/.test(e.target.value)) setDraft(e.target.value); }} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} className="w-full min-w-0 !border-0 !bg-transparent text-right text-[13px] tabular-nums outline-none" />
-      <span className="text-[13px]">%</span>
-    </div> : <span className="w-[72px] shrink-0 text-right text-[13px] tabular-nums">{value}%</span>}
-  </div>;
-}
-
-function ProjectTaskCards({ model }: { model: TaskControls }) {
-  const [adding, setAdding] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
-  const openAdd = (parent: string) => { setAdding(parent); setDraft(""); };
-  const submit = () => {
-    if (!draft.trim() || model.busy) return;
-    model.add(adding === "root" ? null : adding, draft.trim());
-    setAdding(null); setDraft("");
-  };
-  const addForm = <div className="flex flex-wrap items-center gap-2">
-    <Input autoFocus aria-label="Judul tugas baru" placeholder="Nama tugas" maxLength={300} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } if (e.key === "Escape") setAdding(null); }} className="min-w-0 flex-1" />
-    <Button type="button" size="sm" disabled={model.busy || !draft.trim()} onClick={submit}>Tambah</Button>
-    <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(null)}>Batal</Button>
-  </div>;
-  const render = (nodes: TaskNode[], depth = 1): React.ReactNode => nodes.map((task) => <div key={task.id} className="space-y-2">
-    <div className="space-y-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3">
-      <div className="flex min-w-0 items-center gap-1">
-        {model.canRename(task.id) ? <input key={task.title} aria-label={`Nama tugas ${task.title}`} defaultValue={task.title} maxLength={300} readOnly={model.busy} onBlur={(e) => { const title = e.target.value.trim(); if (title && title !== task.title) model.patch(task.id, { title }); else if (!title) e.target.value = task.title; }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} className="w-full min-w-0 flex-1 !border-0 !bg-transparent text-[13px] font-semibold outline-none" /> : <strong className="min-w-0 flex-1 break-words text-[13px]">{task.title}</strong>}
-        {depth < MAX_TASK_DEPTH && model.canAdd(task.id) && <Button type="button" variant="ghost" size="sm" className="size-7 shrink-0 px-0 text-[var(--s3-muted)]" aria-label={`Tambah subtugas ${task.title}`} title="Tambah subtugas" disabled={model.busy} onClick={() => openAdd(task.id)}><Plus className="size-3.5" /></Button>}
-        {model.canDelete(task.id) && <Button type="button" variant="ghost" size="sm" className="size-7 shrink-0 px-0 text-[var(--s3-muted)]" aria-label={`Hapus ${task.title}`} title="Hapus tugas" disabled={model.busy} onClick={() => model.remove(task.id)}><Trash2 className="size-3.5" /></Button>}
-      </div>
-      <TaskCardProgress key={`${task.id}-${Math.round(taskValue(task))}-${task.children.length}`} task={task} model={model} />
-    </div>
-    {(task.children.length > 0 || adding === task.id) && <div className="space-y-2 border-l border-[var(--s3-border)] pl-2">
-      {render(task.children, depth + 1)}
-      {adding === task.id && addForm}
-    </div>}
-  </div>);
-  return <div className="space-y-2">
-    <h3 className="text-[13px] font-semibold">Tugas</h3>
-    {render(model.nodes)}
-    {model.nodes.length === 0 && !model.canAdd(null) && <p className="text-xs text-[var(--s3-muted)]">Belum ada tugas.</p>}
-    {adding === "root" ? addForm : model.canAdd(null) && <button type="button" disabled={model.busy} onClick={() => openAdd("root")} className="flex items-center gap-1 rounded px-1 py-2 text-xs text-[var(--s3-muted)] hover:text-[var(--s3-action-text)]"><Plus className="size-3.5" /> Tambah tugas</button>}
-  </div>;
-}
-
 /** Project & tugas mingguan lintas divisi, tampil di bawah To-do (REV-005/006). Hak akses ditegakkan RLS/RPC; UI hanya menyembunyikan aksi. */
 export function ProjectSection({ me, members, teams, initial, initialTasks, initialRoster, today, operational, initialOpen = null, requestDetail, fullProjectPage=false }: Props) {
   const router = useRouter();
@@ -112,6 +51,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const [confirm, confirmDialog] = useConfirm();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageIsError, setMessageIsError] = useState(false);
   const [projects, setProjects] = useState(initial);
   const [tasks, setTasks] = useState(initialTasks);
   const [roster, setRoster] = useState(initialRoster);
@@ -154,9 +94,9 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
 
   async function run<T>(fn: () => Promise<T>, okMsg: string, failMsg: string) {
     if (busy.current) return undefined;
-    busy.current = true; setSaving(true); setMessage("");
+    busy.current = true; setSaving(true); setMessage(""); setMessageIsError(false);
     try { const r = await fn(); if (okMsg) setMessage(okMsg); return r; }
-    catch (err) { setMessage(`${failMsg} ${pesanError(err)}`); return undefined; }
+    catch (err) { setMessageIsError(true); setMessage(`${failMsg} ${pesanError(err)}`); return undefined; }
     finally { busy.current = false; setSaving(false); }
   }
   const onDocSaved = useCallback((row: Project) => setProjects((old) => old.map((x) => (x.id === row.id ? { ...x, ...row } : x))), []);
@@ -189,7 +129,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   }
   async function patchRequestMetadata(p: Project, patch: {title?:string; requested_deadline?:string|null}) {
     if(!writable||!requestDetail?.canEditMetadata||p.request_id!==requestDetail.id)return;
-    if(patch.title && patch.title.length>200){setMessage("Judul request maksimal 200 karakter.");return;}
+    if(patch.title && patch.title.length>200){setMessageIsError(true);setMessage("Judul request maksimal 200 karakter.");return;}
     await run(async()=>{
       const r=await supabase.from("marketing_requests").update(patch).eq("id",requestDetail.id).eq("updated_at",requestDetail.updatedAt!).select("id").single();
       if(r.error||!r.data)throw r.error??Error("Request berubah. Muat ulang.");
@@ -241,7 +181,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   }
   async function addTask(p: Project, parent: ProjectTask | null, title: string, pic: string, due: string) {
     const t = title.trim();
-    if (!t) return setMessage("Judul tugas wajib diisi.");
+    if (!t) { setMessageIsError(true); return setMessage("Judul tugas wajib diisi."); }
     await run(async () => {
       const r = await supabase.from("project_tasks").insert({ project_id: p.id, parent_id: parent?.id ?? null, title: t, pic_id: pic || null, deadline: due || null, sort_order: tasks.filter((x) => x.project_id === p.id).length }).select(PROJECT_TASK_FIELDS).single<ProjectTask>();
       if (r.error || !r.data) throw r.error ?? new Error("Tugas tidak dikembalikan.");
@@ -274,7 +214,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       const nodes=fromProjectTasks(ts);const doneTop=nodes.filter(t=>taskValue(t)===100).length;
       const taskById=(id:string)=>ts.find(t=>t.id===id);
       const canStructure=manage||p.user_id===me.id;
-      const model:TaskControls={nodes,busy:saving,error:message,canAdd:()=>writable&&canStructure,canEdit:id=>writable&&(manage||taskById(id)?.pic_id===me.id),canRename:id=>writable&&(manage||(p.user_id===me.id&&taskById(id)?.pic_id===me.id)),canDelete:id=>writable&&(manage||(p.user_id===me.id&&taskById(id)?.pic_id===me.id)),add:(parent,title)=>{const par=parent?taskById(parent)??null:null;void addTask(p,par,title,manage?(p.team_id===me.team_id||me.role==="super_admin"?p.user_id:""):me.id,"");},patch:(id,patch)=>{const t=taskById(id);if(t)void patchTask(t,patch);},remove:id=>{const t=taskById(id);if(t)void deleteTask(t);}};
+      const model:TaskControls={nodes,busy:saving,error:messageIsError?message:undefined,canAdd:()=>writable&&canStructure,canEdit:id=>writable&&(manage||taskById(id)?.pic_id===me.id),canRename:id=>writable&&(manage||(p.user_id===me.id&&taskById(id)?.pic_id===me.id)),canDelete:id=>writable&&(manage||(p.user_id===me.id&&taskById(id)?.pic_id===me.id)),add:(parent,title)=>{const par=parent?taskById(parent)??null:null;void addTask(p,par,title,manage?(p.team_id===me.team_id||me.role==="super_admin"?p.user_id:""):me.id,"");},patch:(id,patch)=>{const t=taskById(id);if(t)void patchTask(t,patch);},remove:id=>{const t=taskById(id);if(t)void deleteTask(t);}};
       const computedProgress=totalTaskProgress(nodes)??p.progress;
       const sisa = p.deadline ? diffDays(today, p.deadline) : null;
       const countdown = p.status === "selesai" ? <span className="text-[var(--s3-ok)]">Selesai</span>
@@ -314,10 +254,10 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
         {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />{p.request_id?"Hapus request & project":"Hapus project"}</Button></div>}
 
         <section className="mt-8" aria-label="Tugas project">
-          <ProjectTaskCards key={p.id} model={model} />
+          <ProjectTaskCards key={p.id} model={model} showError={false} />
         </section>
 
-        {message && <p role="status" className={`mt-3 text-[11px] ${muted}`}>{message}</p>}
+        {message && <p role={messageIsError?"alert":"status"} className={`mt-3 text-[11px] ${messageIsError?"text-[var(--s3-bad)]":muted}`}>{message}</p>}
 
         {/* Isi bebas ala naskah/Notion: tulis apa pun, gambar, video, link */}
         <ProjectTaskContext.Provider value={model}>{p.request_id ? (requestDetail?.document ?? <Link href={`/preview-dashboard/request-v3/${p.request_id}`}>Buka detail request & project</Link>) : <ProjectDocument key={p.id} supabase={supabase} project={p} meId={me.id} canEdit={writable && canEditDoc(p)} onSaved={onDocSaved} variant="page" />}</ProjectTaskContext.Provider>
@@ -365,7 +305,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v as ProjectStatus }))}><SelectTrigger aria-label="Status awal"><SelectValue /></SelectTrigger><SelectContent>{COLUMNS.map((c) => <SelectItem key={c} value={c}>{STATUS_LABEL[c]}</SelectItem>)}</SelectContent></Select>
       <DateField ariaLabel="Deadline project" placeholder="Deadline (opsional)" value={form.deadline} onChange={(v) => setForm((f) => ({ ...f, deadline: v }))} />
       {me.role !== "member" && <fieldset className="space-y-1"><legend className="text-sm">Anggota tambahan (PIC lain){me.role === "leader" ? " — timmu" : " — boleh lintas divisi"}</legend><div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[var(--s3-border)] p-2">{members.filter((m) => m.active && m.id !== form.owner).map((m) => <label key={m.id} className="flex cursor-pointer items-center gap-2 text-[13px]"><input type="checkbox" className="size-4 accent-[var(--s3-action)]" checked={form.extra.includes(m.id)} onChange={(e) => setForm((f) => ({ ...f, extra: e.target.checked ? [...f.extra, m.id] : f.extra.filter((x) => x !== m.id) }))} />{m.nickname}<span className={`text-[11px] ${muted}`}>{teams.find((t) => t.id === m.team_id)?.name ?? ""}</span></label>)}</div></fieldset>}
-      {formError && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{formError}</p>}{message && <p role="status" className={`text-[12px] ${muted}`}>{message}</p>}
+      {formError && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{formError}</p>}{message && <p role={messageIsError?"alert":"status"} className={`text-[12px] ${messageIsError?"text-[var(--s3-bad)]":muted}`}>{message}</p>}
       <Button type="submit" disabled={saving}>{saving ? "Menyimpan…" : "Buat project"}</Button></form></DialogContent></Dialog>
     {confirmDialog}
   </section>;
