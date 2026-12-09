@@ -1,0 +1,15 @@
+{
+  "version": "1.3.1",
+  "notes": "Semua menu & tombol yang membuka halaman bisa dibuka di tab baru.",
+  "released": "2026-12-09T02:36:02.220Z",
+  "mac-arm64": {
+    "url": "https://drive.google.com/file/d/1me5BDzZoqjDeCwyM7-XgVomHxpp99mk9/view",
+    "sha256": "03afa6bb438b460c410cd3516a0ebf21498798ef29ecdd9b2b37a4490d45ad45",
+    "size": 117360911
+  },
+  "win-x64": {
+    "url": "https://drive.google.com/file/d/1gAF0Fnyy_OjAgTZtY6gZqUUe1KBmraT0/view",
+    "sha256": "c9e768182357059bfb0ce96ad66498296f309d69f109d0d0b42ecffe4ea064f3",
+    "size": 116277335
+  }
+}
