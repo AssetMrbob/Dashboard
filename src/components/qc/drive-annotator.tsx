@@ -24,6 +24,7 @@ import {
   type QcType,
 } from "@/lib/qc";
 import { annotationVisible, capturePlaybackSecond, annotationTimestamp, validAnnotationSecond } from "@/lib/qc-annotation-visibility";
+import { mediaErrorLabel } from "@/lib/qc-drive-stream";
 
 type DraftPin = {
   x: number;
@@ -39,6 +40,7 @@ const PRIMARY_COLOR = "#2563eb"; // blue-600
 export function DriveAnnotator({
   embedUrl,
   fileUrl,
+  roundId,
   type,
   annotations,
   editable,
@@ -50,6 +52,7 @@ export function DriveAnnotator({
 }: {
   embedUrl: string | null;
   fileUrl: string;
+  roundId?:string;
   type: QcType;
   annotations: QcAnnotation[];
   editable: boolean;
@@ -61,6 +64,13 @@ export function DriveAnnotator({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const localInput=useRef<HTMLInputElement>(null);
+  const localObject=useRef<string|null>(null);
+  const diagnostics=useRef<AbortController|null>(null);
+  const [localUrl,setLocalUrl]=useState<string|null>(null);
+  const [streamIssue,setStreamIssue]=useState("");
+  const [retry,setRetry]=useState(0);
+  useEffect(()=>()=>{diagnostics.current?.abort();if(localObject.current)URL.revokeObjectURL(localObject.current);},[]);
 
   // Mode: "play" (Kursor tonton) vs "pin" (Beri Komentar) vs "rect" (Kotak)
   const [activeMode, setActiveMode] = useState<"play" | "pin" | "rect">("play");
@@ -95,14 +105,31 @@ export function DriveAnnotator({
   const isVideo = type === "video";
   const driveId = extractDriveId(fileUrl);
   const directVideo = isDirectVideoUrl(fileUrl);
-  const videoSrc = directVideo
+  const remoteSrc = directVideo
     ? fileUrl
     : driveId
-    ? `/api/qc/stream-video?url=${encodeURIComponent(fileUrl)}`
+    ? `/api/qc/stream-video?${roundId?"round="+encodeURIComponent(roundId):"url="+encodeURIComponent(fileUrl)}&retry=${retry}`
     : null;
+  const videoSrc=localUrl??remoteSrc;
   const [useIframeMode, setUseIframeMode] = useState(false);
   const nativeVideo=Boolean(isVideo&&videoSrc&&!useIframeMode);
-  const embeddedVideo=Boolean(isVideo&&!nativeVideo&&embedUrl);
+  const resetMedia=()=>{setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;dragTimestamp.current=null;setDraftPin(null);setDragStart(null);setDragRect(null);setActiveMode("play");setCaptureError("");};
+  const retryRemote=()=>{diagnostics.current?.abort();resetMedia();if(localObject.current){URL.revokeObjectURL(localObject.current);localObject.current=null;}setLocalUrl(null);setStreamIssue("");setRetry(v=>v+1);setUseIframeMode(false);};
+  const openLocal=(file:File|undefined)=>{
+    if(!file)return;
+    if(!file.type.startsWith("video/")&&!/\\.(mp4|mov|webm|m4v|ogg)$/i.test(file.name)){setStreamIssue("Pilih file video yang sama dengan putaran QC ini.");return;}
+    diagnostics.current?.abort();resetMedia();if(localObject.current)URL.revokeObjectURL(localObject.current);
+    const url=URL.createObjectURL(file);localObject.current=url;setLocalUrl(url);setStreamIssue("");setUseIframeMode(false);
+  };
+  const mediaFailed=(v:HTMLVideoElement)=>{
+    const message=mediaErrorLabel(v.error?.code);resetMedia();setStreamIssue(message);setUseIframeMode(true);
+    if(!driveId||localUrl||!remoteSrc)return;
+    diagnostics.current?.abort();const controller=new AbortController();diagnostics.current=controller;
+    fetch(remoteSrc,{headers:{Range:"bytes=0-1"},cache:"no-store",signal:controller.signal}).then(async res=>{
+      if(!res.ok&&res.headers.get("content-type")?.includes("application/json")){const data=await res.json();if(!controller.signal.aborted&&typeof data.error==="string")setStreamIssue(data.error);}
+      else {await res.body?.cancel();if(!controller.signal.aborted)setStreamIssue(res.status===206?message+" Server mengirim byte-range; coba file MP4 lokal.":res.ok?"Sumber belum mendukung seek byte-range yang dibutuhkan browser.":message);}
+    }).catch(()=>{});
+  };
 
   // The native video is authoritative. A frame loop catches second boundaries
   // between timeupdate events, including changes in playback speed.
@@ -186,7 +213,7 @@ export function DriveAnnotator({
     // Freeze real media time at pointer-down, not when the comment is sent.
     const captured=isVideo&&nativeVideo?captureNow():null;
     if(isVideo&&nativeVideo&&captured===null)return;
-    if(isVideo&&!nativeVideo&&!embeddedVideo){setCaptureError("Buka video terlebih dahulu sebelum menambahkan box.");return;}
+    if(isVideo&&!nativeVideo){setCaptureError("Gunakan Auto-Sync atau pilih file video lokal untuk menandai frame.");return;}
     setCaptureError("");
 
     if (activeMode === "rect") {
@@ -352,6 +379,7 @@ export function DriveAnnotator({
         {/* MEDIA: Direct Video / Image / Embed Iframe */}
         {isVideo && videoSrc && !useIframeMode ? (
           <video
+            key={videoSrc}
             ref={videoRef}
             src={videoSrc}
             playsInline
@@ -366,7 +394,7 @@ export function DriveAnnotator({
             onPause={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEnded={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEmptied={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);}}
-            onError={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;setDraftPin(null);setUseIframeMode(true);}}
+            onError={e=>mediaFailed(e.currentTarget)}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (
@@ -575,7 +603,15 @@ export function DriveAnnotator({
         </div>
       </div>
 
-      {embeddedVideo&&<div role="status" className="shrink-0 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">Mode Drive: waktu video tidak dapat dibaca otomatis. Masukkan detik yang terlihat pada pemutar untuk setiap catatan. Box tersimpan hanya tampil di pemutar Auto-Sync.{videoSrc&&<button type="button" className="ml-2 text-blue-400 hover:underline" onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(false);}}>Coba pemutar Auto-Sync</button>}</div>}
+      {isVideo&&<div className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">
+        <span className={nativeVideo&&nativeReady?"text-emerald-400 font-semibold":"text-amber-300 font-semibold"}>{nativeVideo?(nativeReady?(localUrl?"Auto-Sync · File lokal":"Auto-Sync aktif"):"Memuat Auto-Sync…"):"Mode preview · tidak sinkron"}</span>
+        {streamIssue&&<span role="alert" className="text-rose-300">{streamIssue}</span>}
+        {!nativeVideo&&remoteSrc&&<button type="button" className="text-blue-400 hover:underline" onClick={retryRemote}>Coba lagi Auto-Sync</button>}
+        {(!nativeVideo||localUrl)&&<><a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Buka / unduh karya</a><button type="button" className="text-blue-400 hover:underline" onClick={()=>localInput.current?.click()}>Pilih file video lokal</button><span>Pilih file versi yang sama; tidak di-upload.</span></>}
+        {localUrl&&<button type="button" className="text-blue-400 hover:underline" onClick={retryRemote}>Kembali ke sumber online</button>}
+        {!nativeVideo&&editable&&<span>Timestamp manual tersedia untuk catatan footage.</span>}
+        <input ref={localInput} type="file" accept="video/*,.mp4,.mov,.webm,.m4v" className="hidden" aria-label="Pilih file video versi QC" onChange={e=>{openLocal(e.currentTarget.files?.[0]);e.currentTarget.value="";}}/>
+      </div>}
       {captureError&&<p role="alert" className="shrink-0 bg-[#12141a] px-3 py-1 text-xs text-rose-300">{captureError}</p>}
       {/* 2. LOWER SECTION: DEDICATED BOTTOM BAR (DI BAWAH VIDEO, TIDAK BERTUMPUK DI ATAS CONTROLS PLAYER) */}
       {editable && (
@@ -696,11 +732,11 @@ export function DriveAnnotator({
                 <div className="h-4 w-px bg-white/15 mx-1" />
                 <button
                   type="button"
-                  onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);setUseIframeMode(!useIframeMode);}}
+                  onClick={()=>{if(useIframeMode)retryRemote();else{diagnostics.current?.abort();resetMedia();setUseIframeMode(true);}}}
                   title={useIframeMode ? "Beralih ke Pemutar Auto-Sync" : "Beralih ke Pemutar Google Drive"}
                   className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-blue-400 hover:text-white hover:bg-white/10 flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  {useIframeMode ? "⚡ Mode Auto-Sync" : "🌐 Mode Drive"}
+                  {useIframeMode ? "Coba Auto-Sync" : "Buka preview Drive"}
                 </button>
               </>
             )}

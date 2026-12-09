@@ -314,6 +314,7 @@ export function QcDashboardPreview({
               ) : shown && (
                 <DriveAnnotator
                   key={shown.id}
+                  roundId={shown.id}
                   embedUrl={driveEmbedUrl(resolvedLinks[shown.file_url] ?? shown.file_url)}
                   fileUrl={shown.file_url}
                   type={active.type}
