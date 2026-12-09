@@ -10,7 +10,7 @@ export const maxDuration = 60;
 /**
  * Tarik data Instagram dari Meta Graph API (read only) ke tabel shadow meta_* lewat `ingest_meta_instagram`.
  * Tidak menyentuh data Metricool/KPI. Route ini TIDAK dijadwalkan (tidak ada entri cron); dipanggil manual dengan
- * `Authorization: Bearer $CRON_SECRET`. Menulis ke database butuh secret terpisah META_INGEST_SECRET (bukan CRON_SECRET).
+ * `Authorization: Bearer $CRON_SECRET`. Menulis ke database butuh akun ingestion khusus (META_INGEST_EMAIL/META_INGEST_PASSWORD, role authenticated tanpa tim) dan secret terpisah META_INGEST_SECRET (bukan CRON_SECRET). Tanpa anon EXECUTE dan tanpa service role.
  * `?dry=1` hanya menarik dan menampilkan ringkasan tanpa menulis.
  */
 function secretCocok(header: string | null, secret: string): boolean {
@@ -43,7 +43,12 @@ export async function GET(request: NextRequest) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!url || !anon) return NextResponse.json({ error: "Supabase belum dikonfigurasi." }, { status: 500 });
+    const email = process.env.META_INGEST_EMAIL;
+    const password = process.env.META_INGEST_PASSWORD;
+    if (!email || !password) return NextResponse.json({ error: "META_INGEST_EMAIL/META_INGEST_PASSWORD belum dipasang." }, { status: 500 });
     const db = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const login = await db.auth.signInWithPassword({ email, password });
+    if (login.error) return NextResponse.json({ error: "Login akun ingestion gagal.", summary, warnings }, { status: 502 });
     const { data, error } = await db.rpc("ingest_meta_instagram", { p_secret: ingestSecret, payload });
     if (error) return NextResponse.json({ error: `Simpan ke database gagal: ${error.message.slice(0, 200)}`, summary, warnings }, { status: 502 });
     return NextResponse.json({ ok: true, dry, summary, warnings, ingest: data });
