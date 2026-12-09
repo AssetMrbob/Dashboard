@@ -177,6 +177,7 @@ describe("angka kosong dari Metricool", () => {
   });
   it("netKpi: nol otomatis = belum diketahui, nol manual = nol", () => {
     expect(netKpi(catatan("2026-11-24", 0))).toBeNull();
+    expect(netKpi({ ...catatan("2026-11-24", 0), catatan: "Meta" })).toBeNull();
     expect(netKpi(catatan("2026-11-24", 0, { catatan: undefined }))).toBe(0);
     expect(netKpi(catatan("2026-11-24", -3))).toBe(-3);
   });

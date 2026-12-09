@@ -11,6 +11,11 @@ describe("absen sosmed", () => {
     expect(s).toMatchObject({ total: 130, hariIni: 20, periode: 30, asOf: "2026-12-09" });
   });
 
+  it("catatan Meta bernilai 0 juga dihitung dari selisih total", () => {
+    const rows = [r("instagram", "2026-12-08", 100, 0, null, "Meta"), r("instagram", "2026-12-09", 104, 0, null, "Meta")];
+    expect(ringkasFollowers(rows, "instagram", "2026-12-09", "2026-12-09").hariIni).toBe(4);
+  });
+
   it("catatan Metricool bernilai 0 dihitung dari selisih total", () => {
     const rows = [r("instagram", "2026-12-08", 100, 0), r("instagram", "2026-12-09", 104, 0)];
     expect(ringkasFollowers(rows, "instagram", "2026-12-09", "2026-12-09").hariIni).toBe(4);

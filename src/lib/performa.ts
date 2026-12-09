@@ -179,7 +179,7 @@ export function susunHarian({
  * rincian masuk/keluar belum ada: itu "belum diketahui" (null), bukan nol.
  */
 export const netKpi = (f: FollowerMetric): number | null =>
-  f.net_growth === 0 && f.catatan === "Metricool" ? null : f.net_growth;
+  f.net_growth === 0 && (f.catatan === "Metricool" || f.catatan === "Meta") ? null : f.net_growth;
 
 const adaData = (h: Hari) =>
   h.posts > 0 || [h.followers, h.gained, h.lost, h.net, h.views, h.reach, h.engaged, h.stories].some((v) => v !== null);
