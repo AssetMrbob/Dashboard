@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Jalur terjadwal/manual dengan Bearer CRON_SECRET (TIDAK dijadwalkan: tidak ada entri cron).
+ * Jalur terjadwal (vercel.json: harian 20:30 UTC = 03:30 WIB) dan manual, dengan Bearer CRON_SECRET (Vercel mengirimnya otomatis).
+ * Menulis hanya ke tabel shadow meta_*; Metricool tidak disentuh.
  * Uji manual lewat halaman admin /preview-dashboard/meta-sync (login Super Admin), tanpa CRON_SECRET.
  * `?dry=1` hanya menarik dan menampilkan ringkasan tanpa menulis.
  */
