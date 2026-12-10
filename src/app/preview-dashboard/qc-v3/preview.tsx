@@ -19,7 +19,6 @@ import {
   RotateCcw,
   Send,
   Video,
-  UserRound,
   X,
 } from "lucide-react";
 import type { Profile } from "@/lib/types";
@@ -371,29 +370,9 @@ export function QcDashboardPreview({
       )}
 
       <PageHeader title="Quality Control" indicator={<PreviewIndicator>{fixture ? "DATA CONTOH · BACA SAJA" : writable ? "OPERASIONAL" : "PRATINJAU · BACA SAJA"}</PreviewIndicator>} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {me.role !== "member" && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <span className="text-[13px] font-semibold text-[var(--s3-muted)]">Pengaju karya</span>
-            <Select value={creatorFilter} onValueChange={setCreatorFilter}>
-              <SelectTrigger aria-label="Filter anggota" className={clsx("h-10 min-w-[170px] max-w-full gap-2", creatorFilter !== "semua" && "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)]")}>
-                <UserRound className="size-4 shrink-0 text-[var(--s3-action-text)]" aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-left"><SelectValue /></span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="semua">Semua anggota</SelectItem>
-                {creators.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            {creatorFilter !== "semua" && (
-              <button type="button" onClick={() => setCreatorFilter("semua")} className="s3-focus inline-flex h-10 items-center gap-1 rounded-lg px-2 text-[12px] text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]" aria-label="Reset filter anggota"><X className="size-3.5" aria-hidden />Reset</button>
-            )}
-          </div>
-        )}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {process.env.NODE_ENV !== "production" && !fixture && <Button variant="secondary" size="sm" asChild><Link href={`/preview-dashboard/qc-v3?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`}>Data Contoh</Link></Button>}
         <Button onClick={() => { setFormError(""); setOpen(true); }}><Plus className="size-4" /> Ajukan QC Baru</Button>
-        </div>
       </div>
       <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
         <Card className="flex min-w-0 overflow-hidden p-2 sm:p-3">
@@ -416,7 +395,7 @@ export function QcDashboardPreview({
         </Card>
         <Card className="flex min-w-0 items-center justify-center gap-3 px-3 py-2.5">
           <div className="min-w-0">
-            <span className="block text-[13px] font-medium leading-tight text-[var(--s3-muted)]">{me.role==="member"?"Nilai revisi pribadi":creatorFilter==="semua"?"Nilai revisi gabungan":`Nilai revisi ${creators.find(([id]) => id === creatorFilter)?.[1] ?? "anggota"}`}</span>
+            <span className="block text-[13px] font-medium leading-tight text-[var(--s3-muted)]">{me.role==="member"?"Nilai revisi pribadi":creatorFilter==="semua"?"Nilai revisi gabungan":"Nilai revisi anggota"}</span>
             <span className="mt-1.5 block text-[12px] font-medium leading-tight" style={{color:stats.nilai === null ? "var(--s3-muted)" : stats.nilai >= 75 ? "var(--s3-ok)" : stats.nilai >= 50 ? "var(--s3-warn)" : "var(--s3-bad)"}}>{stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)}</span>
           </div>
           <CircularProgress value={stats.nilai ?? 0} total={100} label="Nilai revisi" size={72} stroke={6} color={stats.nilai ? "var(--s3-brand)" : "transparent"} hint={false} center={<span className="s3-tnum flex flex-col items-center justify-center leading-none"><strong className="text-[23px] font-semibold tracking-tight">{stats.nilai ?? "—"}</strong><span className="mt-1 text-[10px] text-[var(--s3-muted)]">/100</span></span>} />
@@ -424,6 +403,7 @@ export function QcDashboardPreview({
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
         <Input aria-label="Cari karya" placeholder="Cari karya atau anggota..." className="min-w-[160px] flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {me.role!=="member"&&<Select value={creatorFilter} onValueChange={setCreatorFilter}><SelectTrigger aria-label="Filter anggota" className="h-10 min-w-[145px]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="semua">Semua anggota</SelectItem>{creators.map(([id,name])=><SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select>}
         <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger aria-label="Filter tipe" className="h-10 min-w-[125px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua tipe</SelectItem>{TIPE.map((t) => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent></Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="Filter status" className="h-10 min-w-[130px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua status</SelectItem>{Object.entries(QC_STATUS_CONFIG).map(([key, value]) => <SelectItem key={key} value={key}>{value.label}</SelectItem>)}</SelectContent></Select>
         <div className="flex shrink-0 gap-1"><Button size="sm" variant={viewMode === "table" ? "primary" : "secondary"} aria-label="Tampilan tabel" onClick={() => setViewMode("table")}><LayoutList className="size-4"/></Button><Button size="sm" variant={viewMode === "grid" ? "primary" : "secondary"} aria-label="Tampilan grid" onClick={() => setViewMode("grid")}><LayoutGrid className="size-4"/></Button></div>
