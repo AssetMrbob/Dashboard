@@ -453,7 +453,7 @@ export function QcRevisionPanelPreview({
               onClick={() => jalankan(async () => { const r = await invoke("finish", { item: item.id }); if (r.ok) setFinished(true); return r; })}
               className="s3-focus flex items-center gap-2 rounded-xl border border-[var(--s3-border)] w-full justify-center h-9 hover:bg-[var(--s3-soft)]"
             >
-              {hasTempVideo ? "Tidak, selesai (hapus video sementara)" : "Tidak, selesai"}
+              {latestDesignId?"Tidak, selesai (hapus desain sementara)":hasTempVideo ? "Tidak, selesai (hapus video sementara)" : "Tidak, selesai"}
             </button>
           </div>
         )}

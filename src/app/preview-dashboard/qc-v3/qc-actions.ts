@@ -8,6 +8,7 @@ import { naskahFromUrl, naskahPath } from "@/lib/naskah-qc";
 import { deleteVideo } from "@/lib/qc-r2";
 import { videoKeyFromUrl } from "@/lib/qc-video-key";
 import {designBundleId,validDesignRefs} from "@/lib/qc-design-assets";
+import {deleteFinalDesignObjects} from "@/lib/qc-design-server";
 
 // Semua perubahan lewat fungsi database qc_* (lihat 0013_qc_revisi.sql). Fungsi itu yang
 // memeriksa siapa boleh apa dan membuat notifikasi; pengecekan di sini hanya untuk pesan jelas.
@@ -168,11 +169,12 @@ export async function reviewQc(input: unknown): Promise<Result> {
       if (key && it?.data?.status === "acc" && final) await deleteItemVideos(supabase, v.item);
     } catch { /* gagal hapus tidak boleh menggagalkan ACC */ }
   }
+  const designCleanup=v.decision==="acc"&&designBundleId(linked.data?.file_url)?await deleteFinalDesignObjects(v.item):null;
   if(naskah)revalidatePath(naskahPath(naskah.kind,naskah.id));
   revalidatePath("/preview-dashboard/scripts-v3");
   revalidatePath("/preview-dashboard/calendar-v3");
   revalidatePath("/preview-dashboard/qc-v3");
-  return { ok: true, message: v.decision === "acc" ? "ACC tersimpan." : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
+  return { ok: true, message: v.decision === "acc" ? (designCleanup&&!designCleanup.ok?"ACC tersimpan. Penghapusan file akan dicoba ulang.":"ACC tersimpan.") : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
 }
 
 /** Hapus semua video R2 milik karya ini (video dari setiap putaran revisi). Mengembalikan false bila ada yang gagal. */
@@ -220,7 +222,8 @@ export async function finishQc(input: unknown): Promise<Result> {
     const {error}=await supabase.rpc("qc_finish_design_assets",{p_item:it.id});
     if(error)return {ok:false,message:pesanError(error,"qc.forward")};
     revalidatePath("/preview-dashboard/qc-v3");
-    return {ok:true,message:"QC desain selesai. Simpan karya akhir di arsip tim."};
+    const cleanup=await deleteFinalDesignObjects(it.id);
+    return {ok:true,message:cleanup.ok?"QC desain selesai. Semua file sementara sudah dihapus.":"QC desain selesai. Penghapusan file akan dicoba ulang."};
   }
   if (!(await deleteItemVideos(supabase, it.id))) return { ok: false, message: "Video belum bisa dihapus dari penyimpanan sementara. Coba lagi." };
   revalidatePath("/preview-dashboard/qc-v3");

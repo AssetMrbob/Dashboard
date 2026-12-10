@@ -5,6 +5,8 @@ do $$ begin
 end $$;
 drop trigger qc_design_clear_finish on public.qc_items;
 drop trigger qc_design_guard_round on public.qc_rounds;
+drop function public.qc_final_design_objects(text,uuid);
+drop function qc_design_private.final_objects(text,uuid);
 drop function public.qc_mark_design_cleanup(text,uuid,text,text);
 drop function public.qc_claim_design_cleanup(text,timestamptz,timestamptz,integer,boolean);
 drop function public.qc_prepare_design_upload(text,uuid,text,text,integer);
@@ -20,6 +22,7 @@ drop function public.qc_resubmit_design_assets(uuid,timestamptz,text,jsonb);
 drop function public.qc_submit_design_assets(text,text,uuid,text,jsonb);
 drop function qc_design_private.clear_finish();
 drop function qc_design_private.finish_design(uuid);
+drop function qc_design_private.queue_final_design(uuid);
 drop function qc_design_private.resubmit_design(uuid,timestamptz,text,jsonb);
 drop function qc_design_private.submit_design(text,text,uuid,text,jsonb);
 drop function qc_design_private.guard_round();

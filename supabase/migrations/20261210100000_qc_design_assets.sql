@@ -203,7 +203,7 @@ returns void language sql security invoker set search_path=pg_catalog as $$ sele
 revoke all on function public.qc_submit_design_assets(text,text,uuid,text,jsonb),public.qc_resubmit_design_assets(uuid,timestamptz,text,jsonb) from public,anon;
 grant execute on function public.qc_submit_design_assets(text,text,uuid,text,jsonb),public.qc_resubmit_design_assets(uuid,timestamptz,text,jsonb) to authenticated;
 
--- Explicit completion of leader-level design QC. Forwarding before expiration clears the marker.
+-- Final ACC uses the same immediate deletion policy as QC video. Keep metadata, not media.
 create table public.qc_design_finished (
  item_id uuid primary key references public.qc_items(id) on delete restrict,
  finalized_at timestamptz not null default now()
@@ -211,6 +211,16 @@ create table public.qc_design_finished (
 alter table public.qc_design_finished enable row level security;
 revoke all on public.qc_design_finished from public,anon,authenticated;
 grant select,insert,update,delete on public.qc_design_finished to service_role;
+create function qc_design_private.queue_final_design(p_item uuid) returns void
+language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if not exists(select 1 from public.qc_design_bundles b where b.item_id=p_item) then return;end if;
+ insert into public.qc_design_finished(item_id) values(p_item) on conflict do nothing;
+ update public.qc_design_versions d set status='deleting' where d.status='ready' and exists(
+  select 1 from public.qc_design_bundle_assets a join public.qc_design_bundles b on b.id=a.bundle_id where a.version_id=d.id and b.item_id=p_item
+ );
+end $$;
+revoke all on function qc_design_private.queue_final_design(uuid) from public,anon,authenticated;
 create function qc_design_private.finish_design(p_item uuid)
 returns void language plpgsql security definer set search_path=pg_catalog as $$
 declare i public.qc_items%rowtype;
@@ -218,7 +228,7 @@ begin
  select * into i from public.qc_items where id=p_item for update;
  if not found or public.my_role() is null or not (i.target_leader_id=auth.uid() or public.is_super_admin() or (i.team_id is not null and public.can_manage_team(i.team_id))) or (i.creator_id=auth.uid() and not public.is_super_admin()) then raise exception 'Akses ditolak' using errcode='42501';end if;
  if i.type<>'desain' or i.layer<>1 or i.status<>'acc' or i.forwarded_at is not null or not exists(select 1 from public.qc_design_bundles b where b.item_id=i.id) then raise exception 'QC belum dapat diselesaikan';end if;
- insert into public.qc_design_finished(item_id) values(i.id) on conflict do nothing;
+ perform qc_design_private.queue_final_design(i.id);
 end $$;
 revoke all on function qc_design_private.finish_design(uuid) from public,anon,authenticated;
 grant execute on function qc_design_private.finish_design(uuid) to authenticated;
@@ -227,14 +237,17 @@ revoke all on function public.qc_finish_design_assets(uuid) from public,anon;
 grant execute on function public.qc_finish_design_assets(uuid) to authenticated;
 create function qc_design_private.clear_finish() returns trigger language plpgsql security definer set search_path=pg_catalog as $$
 begin
- if new.status<>'acc' or new.layer<>old.layer then delete from public.qc_design_finished where item_id=new.id;end if;
+ if new.type='desain' and new.status='acc' and (old.status is distinct from new.status or old.layer is distinct from new.layer) and (
+  new.layer=2 or public.is_super_admin() or exists(select 1 from public.profiles p where p.id=new.target_leader_id and p.role='super_admin')
+ ) then
+  perform qc_design_private.queue_final_design(new.id);
+ end if;
  return new;
 end $$;
 revoke all on function qc_design_private.clear_finish() from public,anon,authenticated;
 create trigger qc_design_clear_finish after update of status,layer on public.qc_items for each row execute function qc_design_private.clear_finish();
 
--- Claim rows before deletion to serialize against new references. Final items are locked
--- before claiming their versions; an expired history cannot be forwarded into active QC.
+-- Claim orphan rows before deletion. Final versions are already claimed atomically by ACC.
 -- Dry-run never writes status. Staging cleanup is independent and only starts after PUT URLs expire.
 create function qc_design_private.claim_cleanup(p_token text,p_orphan_before timestamptz,p_final_before timestamptz,p_limit integer,p_dry boolean)
 returns table(version_id uuid,owner_id uuid,object_key text,kind text)
@@ -244,7 +257,7 @@ begin
  perform qc_design_private.check_token(p_token);
  -- Always use conservative cutoffs, regardless of caller input.
  p_orphan_before:=least(coalesce(p_orphan_before,now()-interval '24 hours'),now()-interval '24 hours');
- p_final_before:=least(coalesce(p_final_before,now()-interval '30 days'),now()-interval '1 day');
+ -- Final assets are already claimed in the same transaction as final ACC.
  for v in select d.* from public.qc_design_versions d where d.stage_cleaned_at is null and d.created_at<p_orphan_before order by d.created_at limit lim loop
   version_id:=v.id;owner_id:=v.owner_id;object_key:=null;kind:='stage';return next;
  end loop;
@@ -253,21 +266,6 @@ begin
   if not exists(select 1 from public.qc_design_bundle_assets a where a.version_id=v.id) then
    if not coalesce(p_dry,true) then update public.qc_design_versions d set status='deleting' where d.id=v.id;
    else version_id:=v.id;owner_id:=v.owner_id;object_key:=v.object_key;kind:='version';return next;n:=n+1;end if;
-  end if;
- end loop;
- for i in select q.* from public.qc_items q
-  where q.type='desain' and q.status='acc' and exists(
-   select 1 from public.qc_design_bundles b join public.qc_design_bundle_assets a on a.bundle_id=b.id join public.qc_design_versions d on d.id=a.version_id where b.item_id=q.id and d.status='ready'
-  ) and (case when q.layer=2 then q.spv_acc_at when exists(select 1 from public.profiles p where p.id=q.target_leader_id and p.role='super_admin') then q.acc_at else (select f.finalized_at from public.qc_design_finished f where f.item_id=q.id) end)<p_final_before
-  order by q.updated_at limit lim for update of q skip locked loop
-  if coalesce(p_dry,true) then
-   for v in select d.* from public.qc_design_versions d where d.status='ready' and exists(select 1 from public.qc_design_bundle_assets a join public.qc_design_bundles b on b.id=a.bundle_id where a.version_id=d.id and b.item_id=i.id) order by d.created_at limit greatest(0,lim-n) loop
-    version_id:=v.id;owner_id:=v.owner_id;object_key:=v.object_key;kind:='version';return next;n:=n+1;
-   end loop;
-   if n>=lim then exit;end if;
-  else
-   -- Mark all versions atomically even if R2 deletion is processed in several batches.
-   update public.qc_design_versions d set status='deleting' where d.status='ready' and exists(select 1 from public.qc_design_bundle_assets a join public.qc_design_bundles b on b.id=a.bundle_id where a.version_id=d.id and b.item_id=i.id);
   end if;
  end loop;
  for v in select d.* from public.qc_design_versions d where d.status='deleting' order by d.created_at limit greatest(0,lim-n) loop
@@ -298,3 +296,25 @@ create function public.qc_mark_design_cleanup(p_token text,p_id uuid,p_kind text
 returns boolean language sql security invoker set search_path=pg_catalog as $$ select qc_design_private.mark_cleanup(p_token,p_id,p_kind,p_key) $$;
 revoke all on function public.qc_mark_design_cleanup(text,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.qc_mark_design_cleanup(text,uuid,text,text) to anon;
+
+create function qc_design_private.final_objects(p_token text,p_item uuid)
+returns table(version_id uuid,owner_id uuid,object_key text,kind text)
+language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ perform qc_design_private.check_token(p_token);
+ return query select d.id,d.owner_id,d.object_key,'version'::text
+ from public.qc_design_versions d
+ where d.status='deleting' and exists(
+  select 1 from public.qc_design_bundle_assets a join public.qc_design_bundles b on b.id=a.bundle_id
+  join public.qc_design_finished f on f.item_id=b.item_id join public.qc_items i on i.id=b.item_id
+  where a.version_id=d.id and i.status='acc' and (p_item is null or b.item_id=p_item)
+ )
+ order by d.created_at limit case when p_item is null then 60 else 10000 end;
+end $$;
+revoke all on function qc_design_private.final_objects(text,uuid) from public,anon,authenticated;
+grant execute on function qc_design_private.final_objects(text,uuid) to anon;
+create function public.qc_final_design_objects(p_token text,p_item uuid)
+returns table(version_id uuid,owner_id uuid,object_key text,kind text)
+language sql security invoker set search_path=pg_catalog as $$ select * from qc_design_private.final_objects(p_token,p_item) $$;
+revoke all on function public.qc_final_design_objects(text,uuid) from public,anon,authenticated;
+grant execute on function public.qc_final_design_objects(text,uuid) to anon;
