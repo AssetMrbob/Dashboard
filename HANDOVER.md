@@ -4,7 +4,7 @@
 - **Agent terakhir:** Codex
 - **Tujuan:** Memastikan aturan memori proyek dimuat oleh Codex, Claude Code, dan Antigravity, dengan checkpoint berkala selama pekerjaan.
 - **Branch aktif:** `codex/project-memory` (worktree `/Users/bayuaji/.codex/worktrees/project-memory/Dashboard`).
-- **Commit terakhir saat update ini disusun:** `ff3a427` — `docs: load shared rules in Claude and Antigravity`. Cocokkan HEAD melalui `git log -1` setelah checkpoint akhir COMP-2.
+- **Commit terakhir:** HEAD pada `codex/project-memory` (checkpoint COMP-2). Ambil SHA aktual dengan `git log -1 --format='%h %s'`; menyimpan hash commit ini di dalam commit yang sama akan membuatnya langsung usang.
 
 ## Progress aktual
 
