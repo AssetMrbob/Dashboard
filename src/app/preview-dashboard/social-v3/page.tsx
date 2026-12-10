@@ -12,6 +12,7 @@ import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import type { ContentItem } from "@/lib/content";
 import { erPostingan, mergeSocialPosts, mergeCanonicalSocialPosts, type SocialPost } from "@/lib/social-posts";
 import { muatDataAkun } from "@/lib/performa-data";
+import { susunKontenNaik, type TrenPostingan } from "@/lib/konten-naik";
 import { todayWib } from "@/lib/date";
 import { wajibLinkKalender } from "@/lib/kpi-kalender";
 import type { Jaringan } from "@/lib/performa";
@@ -84,7 +85,7 @@ export default async function SocialPreviewPage({
   }
   const platformFilter = platform === "instagram" ? ["instagram", "ig_story"] : ["tiktok"];
 
-  const [itemsRes, metricsRes, followersRes, postsRes, akun, inboxRes] = await Promise.all([
+  const [itemsRes, metricsRes, followersRes, postsRes, akun, inboxRes, trenRes] = await Promise.all([
     supabase
       .from("content_items")
       .select("id,team_id,created_by,title,platform,format,pic_id,pillar,script_status,production_status,thumbnail_status,content_status,revision_count,is_idea,publish_at,post_url,talent,reference,assets,thumbnail_url,template,content,source,created_at,updated_at")
@@ -117,6 +118,14 @@ export default async function SocialPreviewPage({
       .eq("platform", platform)
       .order("received_at", { ascending: false })
       .limit(300),
+    supabase
+      .from("social_post_tren")
+      .select("post_key,tanggal_awal,tanggal_akhir,views_awal,views_akhir,selisih_views,per_hari")
+      .eq("platform", platform)
+      .gt("selisih_views", 0)
+      .order("per_hari", { ascending: false })
+      .limit(60)
+      .returns<TrenPostingan[]>(),
   ]);
 
   cekError(itemsRes.error, "konten");
@@ -160,6 +169,12 @@ export default async function SocialPreviewPage({
     : mergeSocialPosts(itemsRes.data ?? [], apiMetrics, posts);
 
   const inboxData = (inboxRes.data ?? []) as InboxItem[];
+  // Gagal membaca tren tidak boleh menjatuhkan halaman: kartu cukup kosong.
+  const kontenNaik = susunKontenNaik(
+    trenRes.data ?? [],
+    posts.map((p) => { const x = p as SocialPost & { post_key?: string; caption?: string | null }; return { post_key: x.post_key ?? "", caption: x.caption ?? null, post_url: x.post_url ?? null, published_at: x.published_at ?? null }; }),
+    todayWib(),
+  );
 
   return (
       <PerformaPreview
@@ -185,6 +200,7 @@ export default async function SocialPreviewPage({
         daily={akun.daily}
         audience={akun.audience}
         inbox={inboxData}
+        kontenNaik={kontenNaik}
         today={todayWib()}
       />
   );
