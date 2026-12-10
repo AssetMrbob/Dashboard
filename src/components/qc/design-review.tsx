@@ -1,8 +1,9 @@
 "use client";
 import {useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from "react";
-import {ChevronLeft,ChevronRight,Maximize,ZoomIn,ZoomOut,FileText,MousePointer2,MessageSquare,Square,Undo2,X} from "lucide-react";
+import {ChevronLeft,ChevronRight,Maximize,ZoomIn,ZoomOut,FileText,MousePointer,MessageSquarePlus,Square,Undo2,X,ArrowUp,Trash2} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {QC_KATEGORI,type QcAnnotation,type QcRound} from "@/lib/qc";
+import {type QcAnnotation,type QcRound} from "@/lib/qc";
+import clsx from "clsx";
 import {designBundleId,type DesignAsset} from "@/lib/qc-design-assets";
 import {useDesignBundle,useDesignRead} from "./design-upload";
 type Props={round:QcRound;rounds:QcRound[];annotations:QcAnnotation[];editable:boolean;authorName:string;onChange:(a:QcAnnotation[])=>void;selectedId:string|null;onSelect:(a:QcAnnotation|null)=>void};
@@ -38,7 +39,7 @@ export function QcDesignReview({round,rounds,annotations,editable,authorName,onC
 type Point={x:number;y:number};
 type DraftShape=Point&{width?:number;height?:number};
 type Tool="pointer"|"comment"|"rect";
-const COLORS=["#2563eb","#e53935","#f59e0b","#16a34a","#ffffff"];
+const COLORS=[{c:"#2563eb",name:"Biru"},{c:"#e11d48",name:"Merah"},{c:"#eab308",name:"Kuning"},{c:"#10b981",name:"Hijau"}];
 function point(e:ReactPointerEvent<HTMLButtonElement>):Point{
  const r=e.currentTarget.getBoundingClientRect();
  return {x:Math.max(0,Math.min(100,(e.clientX-r.left)/Math.max(1,r.width)*100)),y:Math.max(0,Math.min(100,(e.clientY-r.top)/Math.max(1,r.height)*100))};
@@ -51,27 +52,35 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
  const frame=useRef<HTMLDivElement>(null),viewport=useRef<HTMLDivElement>(null);
  const drag=useRef<{start:Point;pointerId:number}|null>(null);
  const [zoom,setZoom]=useState(1),[natural,setNatural]=useState({w:0,h:0}),[bounds,setBounds]=useState({w:0,h:0});
- const [tool,setTool]=useState<Tool>("comment"),[color,setColor]=useState(COLORS[0]);
- const [shape,setShape]=useState<DraftShape|null>(null),[drawing,setDrawing]=useState(false),[text,setText]=useState(""),[category,setCategory]=useState(QC_KATEGORI.desain[0]),[page,setPage]=useState(1),[failure,setFailure]=useState(false);
+ const [tool,setTool]=useState<Tool>("pointer"),[color,setColor]=useState(COLORS[0].c);
+ const [shape,setShape]=useState<DraftShape|null>(null),[drawing,setDrawing]=useState(false),[text,setText]=useState(""),[bottomInput,setBottomInput]=useState(""),[undoStack,setUndoStack]=useState<QcAnnotation[][]>([]),[page,setPage]=useState(1),[failure,setFailure]=useState(false);
  const pdf=asset.mime==="application/pdf";
  const canAnnotate=editable&&asset.available&&!!read.url&&!failure&&!read.error;
  useEffect(()=>{const el=viewport.current;if(!el)return;const update=()=>setBounds({w:Math.max(0,el.clientWidth-12),h:Math.max(0,el.clientHeight-12)});update();const ro=new ResizeObserver(update);ro.observe(el);return()=>ro.disconnect();},[]);
  // Fit to the available canvas in BOTH dimensions, including small originals. Never crop.
  const scale=natural.w&&natural.h&&bounds.w>0&&bounds.h>0?Math.min(bounds.w/natural.w,bounds.h/natural.h)*zoom:0;
  const notes=annotations.filter(n=>n.assetId===asset.assetId&&n.versionId===asset.versionId&&(!pdf||n.page===page));
- function switchTool(next:Tool){setTool(next);setShape(null);setDrawing(false);drag.current=null;}
- function add(){
-  if(!canAnnotate||!text.trim()||annotations.length>=100||drawing||(!shape&&!pdf))return;
-  const a:QcAnnotation={id:crypto.randomUUID(),tool:!pdf&&shape?.width!==undefined?"rect":"comment",x:pdf?-1:shape!.x,y:pdf?-1:shape!.y,...(!pdf&&shape?.width!==undefined?{width:shape.width,height:shape.height}:{}),text:text.trim(),color,author:authorName,createdAt:new Date().toISOString(),resolved:false,assetId:asset.assetId,versionId:asset.versionId,category,...(pdf?{page}:{})};
-  onChange([...annotations,a]);onSelect(a);setShape(null);setText("");
+ function switchTool(next:Tool){setTool(next);setShape(null);setText("");setDrawing(false);drag.current=null;}
+ function remember(){setUndoStack(h=>[...h,annotations.filter(n=>n.assetId===asset.assetId&&n.versionId===asset.versionId)]);}
+ function add(general=false){
+  const value=(general?bottomInput:text).trim();
+  if(!canAnnotate||!value||annotations.length>=100||drawing||(!general&&!shape))return;
+  const mark=general?null:shape;
+  const a:QcAnnotation={id:crypto.randomUUID(),tool:mark?.width!==undefined?"rect":"comment",x:mark?.x??-1,y:mark?.y??-1,...(mark?.width!==undefined?{width:mark.width,height:mark.height}:{}),text:value.slice(0,500),color,author:authorName,createdAt:new Date().toISOString(),resolved:false,assetId:asset.assetId,versionId:asset.versionId,...(pdf?{page}:{})};
+  remember();onChange([...annotations,a]);onSelect(a);setShape(null);setText("");if(general)setBottomInput("");setTool("pointer");
  }
  function undo(){
-  const last=notes.at(-1);if(!canAnnotate||!last)return;
-  onChange(annotations.filter(a=>a.id!==last.id));if(selectedId===last.id)onSelect(null);
+  const previous=undoStack.at(-1);if(!canAnnotate||!previous)return;
+  const other=annotations.filter(a=>a.assetId!==asset.assetId||a.versionId!==asset.versionId);
+  onChange([...other,...previous]);setUndoStack(h=>h.slice(0,-1));onSelect(null);
+ }
+ function clear(){
+  if(!canAnnotate||!notes.length)return;
+  remember();onChange(annotations.filter(a=>a.assetId!==asset.assetId||a.versionId!==asset.versionId||(pdf&&a.page!==page)));onSelect(null);
  }
  function pointerDown(e:ReactPointerEvent<HTMLButtonElement>){
-  if(!canAnnotate||tool==="pointer"||e.button!==0)return;
-  e.preventDefault();const p=point(e);onSelect(null);
+  if(!canAnnotate||tool==="pointer"||e.button!==0||shape&&!drawing)return;
+  e.preventDefault();const p=point(e);setText("");onSelect(null);
   if(tool==="comment"){setShape(p);return;}
   drag.current={start:p,pointerId:e.pointerId};setDrawing(true);setShape(rectangle(p,p));
   e.currentTarget.setPointerCapture(e.pointerId);
@@ -87,13 +96,6 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
  }
  return <section ref={frame} className="flex min-h-[340px] min-w-0 flex-1 flex-col gap-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 lg:min-h-0">
  <div className="flex shrink-0 flex-wrap items-center gap-1">
-  {canAnnotate&&!pdf&&<>
-   <Button type="button" variant={tool==="pointer"?"primary":"secondary"} size="sm" aria-pressed={tool==="pointer"} onClick={()=>switchTool("pointer")} title="Kursor"><MousePointer2 className="size-4"/>Kursor</Button>
-   <Button type="button" variant={tool==="comment"?"primary":"secondary"} size="sm" aria-pressed={tool==="comment"} onClick={()=>switchTool("comment")} title="Titik komentar"><MessageSquare className="size-4"/>Komentar</Button>
-   <Button type="button" variant={tool==="rect"?"primary":"secondary"} size="sm" aria-pressed={tool==="rect"} onClick={()=>switchTool("rect")} title="Tandai area dengan kotak"><Square className="size-4"/>Kotak</Button>
-   <div className="flex items-center gap-1 px-1" aria-label="Warna anotasi">{COLORS.map(c=><button key={c} type="button" title={"Warna "+c} aria-label={"Warna anotasi "+c} aria-pressed={color===c} onClick={()=>setColor(c)} className={"s3-focus size-5 rounded-full border border-[var(--s3-border)] "+(color===c?"ring-2 ring-[var(--s3-action)] ring-offset-1":"")} style={{backgroundColor:c}}/>)}</div>
-  </>}
-  {canAnnotate&&<Button type="button" variant="secondary" size="sm" disabled={!notes.length} onClick={undo} aria-label="Batalkan anotasi terakhir pada file ini" title="Undo"><Undo2 className="size-4"/></Button>}
   <span className="flex-1"/>
   <Button type="button" variant="secondary" size="sm" onClick={()=>setZoom(z=>Math.max(1,z-.25))} disabled={zoom===1||pdf} aria-label="Perkecil"><ZoomOut className="size-4"/></Button>
   <Button type="button" variant="secondary" size="sm" onClick={()=>setZoom(z=>Math.min(3,z+.25))} disabled={zoom===3||pdf} aria-label="Perbesar"><ZoomIn className="size-4"/></Button>
@@ -110,8 +112,30 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
  {n.tool==="rect"&&n.width!==undefined&&n.height!==undefined&&<span className="pointer-events-none absolute rounded-sm border-2" style={{left:n.x+"%",top:n.y+"%",width:n.width+"%",height:n.height+"%",borderColor:n.color,backgroundColor:n.color+"16"}}/>}
  <button type="button" aria-label={n.text??"Titik revisi"} title={n.text} onClick={()=>onSelect(n)} className={"absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-[10px] font-bold text-white shadow-sm "+(selectedId===n.id?"ring-2 ring-[var(--s3-action)]":"")} style={{left:n.x+"%",top:n.y+"%",backgroundColor:n.color,color:n.color.toLowerCase()==="#ffffff"?"#111827":"#ffffff"}}>{annotations.findIndex(a=>a.id===n.id)+1}</button></div>)}
  {shape&&(shape.width!==undefined?<span className="pointer-events-none absolute rounded-sm border-2 border-dashed" style={{left:shape.x+"%",top:shape.y+"%",width:shape.width+"%",height:shape.height+"%",borderColor:color,backgroundColor:color+"22"}}/>:<span className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white" style={{left:shape.x+"%",top:shape.y+"%",backgroundColor:color}}/>)}
+ {canAnnotate&&shape&&!drawing&&<div className="absolute z-40" style={{left:shape.x+"%",top:shape.y+"%"}}>
+   <div className="absolute -translate-x-1/2 -translate-y-1/2 size-7 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-2xl border-2 border-white">{annotations.length+1}</div>
+   <div className={clsx("absolute flex items-center gap-1.5 bg-[#16181d]/95 backdrop-blur-md border border-white/20 shadow-2xl rounded-full p-1 pl-3",shape.x>50?"-translate-x-full -left-4":"left-5",shape.y<12?"top-4":shape.y>88?"bottom-4":"-translate-y-1/2")}>
+    <input autoFocus type="text" aria-label="Catatan pada desain" placeholder="Tulis catatan revisi..." maxLength={500} value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();add();}else if(e.key==="Escape"){e.stopPropagation();switchTool("pointer");}}} className="w-32 sm:w-48 lg:w-64 bg-transparent border-0 text-white text-xs sm:text-sm placeholder-gray-400 focus:outline-none px-1"/>
+    <button type="button" title="Kirim catatan revisi" aria-label="Kirim catatan revisi" onClick={()=>add()} disabled={!text.trim()||annotations.length>=100} className="size-7 rounded-full flex items-center justify-center bg-blue-600 text-white disabled:bg-white/10 disabled:text-gray-400"><ArrowUp className="size-4 stroke-[2.5]"/></button>
+    <button type="button" title="Batal" aria-label="Batal" onClick={()=>switchTool("pointer")} className="size-7 rounded-full hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center"><X className="size-3.5"/></button>
+   </div>
+ </div>}
+
  </div>}</div>
  {pdf&&<label className="flex shrink-0 items-center gap-2 text-xs">Halaman catatan <input type="number" min={1} max={999} value={page} onChange={e=>setPage(Math.max(1,Math.min(999,Number(e.target.value)||1)))} className="w-16 rounded border border-[var(--s3-border)] bg-[var(--s3-card)] p-1"/><span className="text-[var(--s3-muted)]">Catatan halaman, bukan marker PDF.</span></label>}
- {canAnnotate&&<div className="shrink-0 space-y-1"><p className="text-[11px] text-[var(--s3-muted)]">{pdf?"Pilih halaman untuk memberi catatan.":shape&&!drawing?"Isi catatan area atau titik terpilih.":tool==="rect"?"Tarik kotak pada bagian desain yang perlu direvisi.":tool==="comment"?"Klik bagian desain untuk menambahkan komentar.":"Pilih Komentar atau Kotak untuk memberi anotasi."}</p><div className="flex flex-wrap gap-1"><select aria-label="Kategori revisi" value={category} onChange={e=>setCategory(e.target.value)} className="rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-xs">{QC_KATEGORI.desain.map(k=><option key={k}>{k}</option>)}</select><input aria-label="Catatan revisi" value={text} maxLength={500} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();add();}}} className="min-w-[120px] flex-1 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-xs" placeholder="Tulis catatan…"/>{shape&&<Button type="button" variant="ghost" size="sm" aria-label="Batal titik atau kotak" onClick={()=>{setShape(null);setDrawing(false);drag.current=null;}}><X className="size-4"/></Button>}<Button type="button" size="sm" disabled={!text.trim()||(!shape&&!pdf)||drawing||annotations.length>=100} onClick={add}>Tambah</Button></div></div>}
+ {canAnnotate&&<div className="shrink-0 w-full bg-[#12141a] border-t border-white/10 p-2.5 px-4 z-30 flex flex-col xl:flex-row items-center justify-between gap-3">
+  <div className="flex flex-wrap items-center gap-1.5 bg-[#1a1d24] border border-white/10 rounded-full px-2 py-1 shadow-md">
+   {!pdf&&([["pointer","Kursor",MousePointer],["comment","Beri Komentar",MessageSquarePlus],["rect","Kotak",Square]] as const).map(([id,label,Icon])=><button key={id} type="button" onClick={()=>switchTool(id)} aria-pressed={tool===id} title={label} className={clsx("h-7 px-3 rounded-full flex items-center gap-1.5 font-bold text-xs transition-colors cursor-pointer",tool===id?"bg-blue-600 text-white shadow-sm":"text-gray-300 hover:text-white hover:bg-white/10")}><Icon className="size-3.5"/><span>{label}</span></button>)}
+   {!pdf&&<div className="h-4 w-px bg-white/15 mx-1"/>}
+   <div className="flex items-center gap-1">{COLORS.map(({c,name})=><button key={c} type="button" title={"Warna "+name} aria-label={"Warna "+name} aria-pressed={color===c} onClick={()=>setColor(c)} className={clsx("size-4 rounded-full transition-transform cursor-pointer",color===c?"scale-125 ring-2 ring-white shadow":"opacity-70 hover:opacity-100")} style={{backgroundColor:c}}/>)}</div>
+   <div className="h-4 w-px bg-white/15 mx-1"/>
+   <button type="button" onClick={undo} disabled={!undoStack.length} title="Undo koreksi terakhir" aria-label="Undo" className="size-7 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10 disabled:text-gray-600"><Undo2 className="size-3.5"/></button>
+   {notes.length>0&&<button type="button" onClick={clear} title="Hapus koreksi file ini" aria-label="Hapus koreksi file ini" className="size-7 rounded-full flex items-center justify-center text-gray-400 hover:text-rose-400 hover:bg-white/10"><Trash2 className="size-3.5"/></button>}
+  </div>
+  <div className="flex-1 max-w-xl w-full bg-[#1a1d24] border border-white/10 rounded-full p-1 pl-2.5 pr-1.5 shadow-md flex items-center gap-2">
+   <input type="text" value={bottomInput} maxLength={500} aria-label="Catatan revisi umum" onChange={e=>setBottomInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();add(true);}}} placeholder={pdf?"Ketik catatan revisi halaman...":"Ketik catatan revisi umum..."} className="min-w-0 flex-1 bg-transparent border-0 text-white placeholder-gray-400 text-xs sm:text-sm focus:outline-none px-2"/>
+   <button type="button" onClick={()=>add(true)} disabled={!bottomInput.trim()||annotations.length>=100} title="Kirim catatan revisi" aria-label="Kirim catatan revisi umum" className="size-7 rounded-full flex items-center justify-center bg-blue-600 text-white disabled:bg-white/10 disabled:text-gray-400"><ArrowUp className="size-4 stroke-[2.5]"/></button>
+  </div>
+ </div>}
  </section>;
 }

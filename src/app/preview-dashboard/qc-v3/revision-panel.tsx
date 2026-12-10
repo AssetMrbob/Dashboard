@@ -223,7 +223,7 @@ export function QcRevisionPanelPreview({
                             </span>
                           )}
                           <span className="text-[10px] font-medium text-[var(--s3-muted)]">
-                            {ann.assetId?`${ann.category??"Desain"}${ann.page?` · Hal. ${ann.page}`:""} · ${bundle.assets.find(a=>a.assetId===ann.assetId)?.name??"Aset"}`:isPinned ? `Titik #${idx + 1}` : "Catatan Footage"} · {ann.author}
+                            {ann.assetId?`${isPinned?`Titik #${idx+1}`:"Catatan umum"}${ann.page?` · Hal. ${ann.page}`:""} · ${bundle.assets.find(a=>a.assetId===ann.assetId)?.name??"Aset"}`:isPinned ? `Titik #${idx + 1}` : "Catatan Footage"} · {ann.author}
                           </span>
                         </div>
                         <p className="text-[var(--s3-text)] leading-relaxed break-words font-medium text-xs">
