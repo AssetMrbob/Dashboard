@@ -32,7 +32,13 @@
   .primary { flex:1; background:var(--brand); color:#fff; border:0; }
   button:focus-visible { outline:2px solid var(--on); outline-offset:2px; }
   .ver { text-align:center; color:var(--muted); font-size:11px; margin-top:14px; }
-  ul.list { list-<body>
+  ul.list { list-style:none; margin:0; padding:0; }
+  ul.list li { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; }
+  ul.list li + li { border-top:1px solid var(--border); }
+  .ok { color:var(--on); font-weight:700; line-height:1.3; }
+</style>
+</head>
+<body>
 <main>
   <h1>Aplikasi sudah siap</h1>
   <p class="sub">Semua pengaturan di bawah ini sudah aktif dan dikunci, supaya QC, revisi, dan pengingat tidak terlewat oleh siapa pun di tim.</p>
@@ -63,15 +69,6 @@
     document.getElementById("sysdesc").textContent = s.mac ? "Supaya bisa dilihat lagi nanti. Mac meminta izin sekali." : "Supaya bisa dilihat lagi nanti.";
     document.getElementById("macnote").hidden = !s.mac;
     document.getElementById("ver").textContent = "Creative Dashboard " + s.version;
-  });
-  document.getElementById("test").addEventListener("click", () => window.setupApi.test());
-  document.getElementById("done").addEventListener("click", () => window.setupApi.done());
-</script>
-</body>
-);
-  for (const b of boxes) b.addEventListener("change", async () => {
-    state = { ...state, ...(await window.setupApi.set({ [b.dataset.k]: b.checked })) };
-    refresh();
   });
   document.getElementById("test").addEventListener("click", () => window.setupApi.test());
   document.getElementById("done").addEventListener("click", () => window.setupApi.done());

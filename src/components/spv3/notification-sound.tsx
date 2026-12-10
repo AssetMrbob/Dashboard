@@ -94,7 +94,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
     for (const r of items) window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== r.id)), 7000);
     const p = prefs;
     const audible = fresh.find((r) => shouldPlay(p, r));
-    if (audible && (await claim(audible.id))) playTone(p.tone, p.volume);
+    if (audible && audioReady() && (await claim(audible.id))) playTone(p.tone, p.volume); // hanya tab yang audionya siap yang mengklaim
     // Pemberitahuan di samping layar (sistem operasi), sekali saja di seluruh tab.
     if (osPermission() === "granted" && !(await hasPushSubscription())) {
       for (const r of items) {
@@ -108,6 +108,8 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
 
   useEffect(() => {
     installAudioUnlock();
+    // Aplikasi desktop mengizinkan audio tanpa klik: aktifkan langsung supaya nada berbunyi walau app terbuka diam-diam.
+    if ((window as unknown as { mrbobDesktop?: unknown }).mrbobDesktop) unlockAudioNow();
     void ensurePushRegistered(); // izin sudah ada → daftarkan perangkat ke Web Push sekali
     since.current = Date.now();
     let alive = true;

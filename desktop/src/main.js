@@ -547,7 +547,7 @@ ipcMain.on("popup:close", (_e, id) => dismiss(id));
 
 // Notifikasi dari halaman dashboard (lewat preload.js). Hanya dari jendela utama.
 ipcMain.on("desktop:notify", (e, n) => {
-  if (!tabs[0] || e.sender !== tabs[0].view.webContents || !n || typeof n !== "object") return; // hanya tab utama, cegah dobel
+  if (!tabs.some((t) => t.view.webContents === e.sender) || !n || typeof n !== "object") return; // dari tab mana pun milik app ini; dobel dicegah pushPopup lewat id
   pushPopup(n);
 });
 
