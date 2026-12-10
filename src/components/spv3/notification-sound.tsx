@@ -10,8 +10,8 @@ import { ensurePushRegistered } from "@/lib/push-auto";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
 import {
   DEFAULT_PREFS, TONES, audioReady, claimOnce, findNew, hasPushSubscription, installAudioUnlock, loadLocalPrefs, normalizePrefs,
-  onAudioReady, osPermission, playIfClaimed, playTone, saveLocalPrefs, shouldPlay, showOsNotification, unlockAudioNow,
-  type ClaimStore, type OsPermission, type SoundPrefs, type ToneId,
+  onAudioReady, osPermission, playFor, playIfClaimed, playSound, SOUND_FILES, saveLocalPrefs, shouldPlay, showOsNotification, unlockAudioNow,
+  type ClaimStore, type OsPermission, type SoundKey, type SoundPrefs, type ToneId,
 } from "@/lib/notification-sound";
 import type { Role } from "@/lib/types";
 
@@ -94,7 +94,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
     for (const r of items) window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== r.id)), 7000);
     const p = prefs;
     const audible = fresh.find((r) => shouldPlay(p, r));
-    if (audible) await playIfClaimed(audible.id, audioReady(), claim, () => playTone(p.tone, p.volume));
+    if (audible) await playIfClaimed(audible.id, audioReady(), claim, () => playFor(p.tone, p.volume, audible));
     // Pemberitahuan di samping layar (sistem operasi), sekali saja di seluruh tab.
     if (osPermission() === "granted" && !(await hasPushSubscription())) {
       for (const r of items) {
@@ -175,11 +175,14 @@ export function NotificationSoundSettings() {
   const [p, update] = useSoundPrefs();
   const [hint, setHint] = useState("");
   useEffect(() => { installAudioUnlock(); }, []);
-  const preview = (tone: ToneId = p.tone) => {
+  const vol = p.volume || 0.6;
+  const tryPlay = (play: () => boolean) => {
     // Klik tombol ini sendiri sudah membuka kunci audio; tunggu sesaat bila baru dibuka.
-    if (playTone(tone, p.volume || 0.6)) { setHint(""); return; }
-    window.setTimeout(() => setHint(playTone(tone, p.volume || 0.6) ? "" : "Browser belum mengizinkan suara. Klik sekali lagi."), 120);
+    if (play()) { setHint(""); return; }
+    window.setTimeout(() => setHint(play() ? "" : "Browser belum mengizinkan suara. Klik sekali lagi."), 120);
   };
+  const preview = (tone: ToneId = p.tone) => tryPlay(() => playFor(tone, vol, { kind: "umum" }));
+  const previewSound = (key: SoundKey) => tryPlay(() => playSound(key, vol));
   return (
     <div className="space-y-3 text-[13px]">
       <label className="flex min-h-10 items-center justify-between gap-3">
@@ -193,13 +196,23 @@ export function NotificationSoundSettings() {
         </label>
         <div>
           <span className="mb-1 block text-[12px] text-[var(--s3-muted)]">Nada</span>
-          <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Nada notifikasi">
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Nada notifikasi">
             {TONES.map((t) => (
               <button key={t.id} type="button" role="radio" aria-checked={p.tone === t.id} disabled={!p.enabled} onClick={() => { update({ tone: t.id }); preview(t.id); }}
                 className={`s3-focus h-9 rounded-lg border text-[12px] font-semibold ${p.tone === t.id ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)]" : "border-[var(--s3-border)] text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]"}`}>{t.label}</button>
             ))}
           </div>
         </div>
+        {p.tone === "tim" ? (
+          <div>
+            <span className="mb-1 block text-[12px] text-[var(--s3-muted)]">Coba suara per jenis notifikasi</span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(Object.keys(SOUND_FILES) as SoundKey[]).map((k) => (
+                <button key={k} type="button" disabled={!p.enabled} onClick={() => previewSound(k)} className="s3-focus inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--s3-border)] px-2 text-left text-[12px] font-semibold hover:bg-[var(--s3-nested)]"><Play className="size-3 shrink-0" aria-hidden />{SOUND_FILES[k].label}</button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <label className="flex min-h-10 items-center justify-between gap-3">
           <span>Hanya notifikasi penting<span className="block text-[11px] text-[var(--s3-muted)]">QC, ACC to-do, laporan, request</span></span>
           <input type="checkbox" role="switch" checked={p.importantOnly} disabled={!p.enabled} onChange={(e) => update({ importantOnly: e.target.checked })} className="s3-focus size-5 accent-[var(--s3-brand)]" />
@@ -243,7 +256,7 @@ export function NotificationPrompt() {
     unlockAudioNow();
     if (needPerm) { try { setPerm(await Notification.requestPermission()); } catch { /* abaikan */ } }
     void ensurePushRegistered(); // notifikasi tetap muncul walau tab ditutup
-    window.setTimeout(() => { if (playTone(prefs.tone, prefs.volume || 0.8)) setAudioOk(true); }, 150);
+    window.setTimeout(() => { if (playFor(prefs.tone, prefs.volume || 0.8, { kind: "umum" })) setAudioOk(true); }, 150);
   };
   return createPortal(
     <div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4">

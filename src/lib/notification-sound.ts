@@ -1,10 +1,14 @@
 import { notificationCategory } from "@/lib/notifications-v3";
 
 /** Preferensi suara notifikasi per pengguna. */
-export type ToneId = "lembut" | "tetes" | "denting";
+/** Nada sintetis bawaan (satu nada untuk semua jenis notifikasi). */
+export type SynthToneId = "lembut" | "tetes" | "denting";
+/** "tim" = rekaman suara tim, berbeda per jenis notifikasi (lihat SOUND_FILES). */
+export type ToneId = SynthToneId | "tim";
 export type SoundPrefs = { enabled: boolean; volume: number; tone: ToneId; importantOnly: boolean };
-export const DEFAULT_PREFS: SoundPrefs = { enabled: true, volume: 0.8, tone: "lembut", importantOnly: false };
+export const DEFAULT_PREFS: SoundPrefs = { enabled: true, volume: 0.8, tone: "tim", importantOnly: false };
 export const TONES: { id: ToneId; label: string }[] = [
+  { id: "tim", label: "Suara tim" },
   { id: "lembut", label: "Lembut" },
   { id: "tetes", label: "Tetes" },
   { id: "denting", label: "Denting" },
@@ -12,7 +16,7 @@ export const TONES: { id: ToneId; label: string }[] = [
 
 type Note = { freq: number; at: number; dur: number; type: OscillatorType; gain: number };
 /** Nada pendek (0,5–0,9 dtk), volume rendah, attack/decay halus supaya tidak mengagetkan. */
-export const TONE_NOTES: Record<ToneId, Note[]> = {
+export const TONE_NOTES: Record<SynthToneId, Note[]> = {
   lembut: [
     { freq: 659.25, at: 0, dur: 0.32, type: "triangle", gain: 0.9 },
     { freq: 987.77, at: 0.14, dur: 0.46, type: "triangle", gain: 0.8 },
@@ -23,7 +27,7 @@ export const TONE_NOTES: Record<ToneId, Note[]> = {
     { freq: 1975.5, at: 0.02, dur: 0.6, type: "sine", gain: 0.35 },
   ],
 };
-export function toneDuration(tone: ToneId): number {
+export function toneDuration(tone: SynthToneId): number {
   return Math.max(...TONE_NOTES[tone].map((n) => n.at + n.dur));
 }
 
@@ -119,7 +123,7 @@ export function audioReady(): boolean {
 }
 
 /** Putar nada. false = belum diizinkan browser (butuh klik di halaman dulu). */
-export function playTone(tone: ToneId, volume: number): boolean {
+export function playTone(tone: SynthToneId, volume: number): boolean {
   if (!ctx || ctx.state !== "running" || volume <= 0) return false;
   const t0 = ctx.currentTime + 0.01;
   // Cukup keras tapi tidak pecah: gain penuh + kompresor sebagai pembatas.
@@ -141,6 +145,67 @@ export function playTone(tone: ToneId, volume: number): boolean {
     osc.stop(t0 + n.at + n.dur + 0.05);
   }
   return true;
+}
+
+/* ---------------- Suara tim (rekaman, berbeda per jenis notifikasi) ---------------- */
+export type SoundKey = "ajukan" | "revisi" | "acc" | "umum";
+export const SOUND_FILES: Record<SoundKey, { src: string; label: string }> = {
+  ajukan: { src: "/sounds/ajukan-qc.mp3", label: "Ada yang mengajukan QC" },
+  revisi: { src: "/sounds/konten-revisi.mp3", label: "Konten perlu revisi" },
+  acc: { src: "/sounds/konten-acc.mp3", label: "Konten di-ACC" },
+  umum: { src: "/sounds/umum.mp3", label: "Umum" },
+};
+
+/** Pilih suara untuk satu notifikasi. Yang tidak dikenali memakai suara umum. */
+export function soundKeyFor(n: { kind: string; title?: string | null }): SoundKey {
+  const k = n.kind.toLowerCase();
+  const t = (n.title ?? "").toLowerCase();
+  if (k === "qc_submission" || k === "qc_resubmit" || k === "qc_forward") return "ajukan";
+  if (k === "qc_revisi") return "revisi";
+  if (k === "qc_acc") return "acc";
+  if (k === "konten") {
+    if (/\bacc\b/.test(t)) return "acc";
+    if (/siap diperiksa/.test(t)) return "ajukan";
+    if (/komentar|revisi/.test(t)) return "revisi";
+  }
+  return "umum";
+}
+
+const buffers = new Map<SoundKey, AudioBuffer>();
+const loading = new Set<SoundKey>();
+/** Muat dan dekode semua suara tim sekali saja. Dipanggil saat audio dibuka. */
+export function preloadSounds() {
+  const c = ctx;
+  if (!c || typeof fetch === "undefined") return;
+  for (const key of Object.keys(SOUND_FILES) as SoundKey[]) {
+    if (buffers.has(key) || loading.has(key)) continue;
+    loading.add(key);
+    void fetch(SOUND_FILES[key].src)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("gagal memuat suara"))))
+      .then((b) => c.decodeAudioData(b))
+      .then((buf) => { buffers.set(key, buf); })
+      .catch(() => undefined)
+      .finally(() => { loading.delete(key); });
+  }
+}
+
+/** Putar satu suara tim. Bila berkasnya belum selesai dimuat, pakai nada Lembut agar tetap ada bunyi. */
+export function playSound(key: SoundKey, volume: number): boolean {
+  if (!ctx || ctx.state !== "running" || volume <= 0) return false;
+  const buf = buffers.get(key);
+  if (!buf) { preloadSounds(); return playTone("lembut", volume); }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain();
+  g.gain.value = clampVolume(volume);
+  src.connect(g).connect(ctx.destination);
+  src.start();
+  return true;
+}
+
+/** Bunyikan suara sesuai preferensi pengguna dan jenis notifikasi. */
+export function playFor(tone: ToneId, volume: number, n: { kind: string; title?: string | null }): boolean {
+  return tone === "tim" ? playSound(soundKeyFor(n), volume) : playTone(tone, volume);
 }
 
 /* ---------------- Notifikasi sistem (samping layar) ---------------- */
@@ -180,6 +245,7 @@ export function unlockAudioNow() {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx ??= new AC();
+    preloadSounds();
     const done = () => audioListeners.forEach((l) => l());
     if (ctx.state === "suspended") void ctx.resume().then(done); else done();
   } catch { /* abaikan */ }
