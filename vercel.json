@@ -1,6 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
-    { "path": "/api/cron/meta-instagram", "schedule": "55 16 * * *" }
+    {
+      "path": "/api/cron/meta-instagram",
+      "schedule": "55 16 * * *"
+    },
+    {
+      "path": "/api/cron/qc-design-cleanup",
+      "schedule": "15 17 * * *"
+    }
   ]
 }

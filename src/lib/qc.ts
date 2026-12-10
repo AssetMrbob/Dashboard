@@ -17,6 +17,10 @@ export interface QcAnnotation {
   author: string;
   createdAt: string;
   resolved: boolean;
+  assetId?: string;
+  versionId?: string;
+  category?: string;
+  page?: number;
 }
 
 /** Satu putaran: pengiriman anggota + penilaian leader. decision null = menunggu dinilai. */

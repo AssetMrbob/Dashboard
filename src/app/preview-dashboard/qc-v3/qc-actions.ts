@@ -7,6 +7,8 @@ import { QC_KATEGORI, rapikanUrl } from "@/lib/qc";
 import { naskahFromUrl, naskahPath } from "@/lib/naskah-qc";
 import { deleteVideo } from "@/lib/qc-r2";
 import { videoKeyFromUrl } from "@/lib/qc-video-key";
+import {designBundleId,validDesignRefs} from "@/lib/qc-design-assets";
+import {deleteFinalDesignObjects} from "@/lib/qc-design-server";
 
 // Semua perubahan lewat fungsi database qc_* (lihat 0013_qc_revisi.sql). Fungsi itu yang
 // memeriksa siapa boleh apa dan membuat notifikasi; pengecekan di sini hanya untuk pesan jelas.
@@ -21,7 +23,8 @@ const urlSchema = z
   .refine((u) => rapikanUrl(u) !== null, "Link harus diawali https:// (misalnya link Google Drive).")
   // Rapikan (spasi jadi %20, "http:foo" jadi "http://foo/") supaya sama dengan aturan database.
   .transform((u) => rapikanUrl(u) as string)
-  .refine((u) => u.length <= 1000, "Link terlalu panjang.");
+  .refine((u) => u.length <= 1000, "Link terlalu panjang.")
+  .refine((u) => !designBundleId(u), "Gunakan unggahan aset desain.");
 
 const submitSchema = z.object({
   title: z.string().trim().min(1, "Judul wajib diisi.").max(200, "Judul maksimal 200 karakter."),
@@ -38,6 +41,9 @@ const resubmitSchema = z.object({
   note: z.string().trim().max(2000, "Catatan maksimal 2000 karakter.").default(""),
 });
 
+const assetsSchema=z.array(z.object({assetId:z.string().uuid(),versionId:z.string().uuid()})).refine(validDesignRefs,"Pilih 1–20 file desain yang berbeda.");
+const designSubmitSchema=submitSchema.omit({url:true,type:true}).extend({type:z.literal("desain"),assets:assetsSchema});
+const designResubmitSchema=resubmitSchema.omit({url:true}).extend({assets:assetsSchema});
 const reviewSchema = z.object({
   item: z.string().uuid(),
   decision: z.enum(["revisi", "acc", "ditolak"]),
@@ -60,6 +66,10 @@ const reviewSchema = z.object({
         author: z.string().max(100),
         createdAt: z.string().max(40),
         resolved: z.boolean(),
+        assetId: z.string().uuid().optional(),
+        versionId: z.string().uuid().optional(),
+        category: z.string().max(80).optional(),
+        page: z.number().int().min(1).max(999).optional(),
       }),
     )
     .max(100)
@@ -72,6 +82,14 @@ function pesanValidasi(e: z.ZodError) {
 
 export async function submitQc(input: unknown): Promise<Result> {
   const { supabase } = await getMe();
+  if(input&&typeof input==="object"&&"assets" in input){
+    const parsed=designSubmitSchema.safeParse(input);
+    if(!parsed.success)return {ok:false,message:pesanValidasi(parsed.error)};
+    const v=parsed.data;
+    const {error}=await supabase.rpc("qc_submit_design_assets",{p_title:v.title,p_format:v.format,p_leader:v.leader,p_note:v.note,p_assets:v.assets});
+    if(error)return {ok:false,message:pesanError(error,"qc.submit")};
+    revalidatePath("/preview-dashboard/qc-v3");return {ok:true,message:"Desain terkirim ke reviewer."};
+  }
   const parsed = submitSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: pesanValidasi(parsed.error) };
   const v = parsed.data;
@@ -88,8 +106,16 @@ export async function submitQc(input: unknown): Promise<Result> {
   return { ok: true, message: "Terkirim ke leader." };
 }
 
-export async function resubmitQc(input: unknown): Promise<Result> {
+export async function resubmitQc(input: unknown,expectedVersion?:string): Promise<Result> {
   const { supabase } = await getMe();
+  if(input&&typeof input==="object"&&"assets" in input){
+    const parsed=designResubmitSchema.safeParse(input);
+    if(!parsed.success||!expectedVersion)return {ok:false,message:"Data revisi desain tidak valid."};
+    const v=parsed.data;
+    const {error}=await supabase.rpc("qc_resubmit_design_assets",{p_item:v.item,p_expected:expectedVersion,p_note:v.note,p_assets:v.assets});
+    if(error)return {ok:false,message:pesanError(error,"qc.resubmit")};
+    revalidatePath("/preview-dashboard/qc-v3");return {ok:true,message:"Revisi desain terkirim."};
+  }
   const parsed = resubmitSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: pesanValidasi(parsed.error) };
   const v = parsed.data;
@@ -112,7 +138,7 @@ export async function reviewQc(input: unknown): Promise<Result> {
   }
   // Kategori hanya dari daftar yang dikenal, supaya notifikasi dan laporan tidak diisi teks bebas.
   const dikenal = new Set(Object.values(QC_KATEGORI).flat());
-  const kategori = v.kategori.filter((k) => dikenal.has(k));
+  const kategori = [...new Set([...v.kategori,...v.annotations.filter(a=>a.assetId&&a.versionId&&a.category&&QC_KATEGORI.desain.includes(a.category)).map(a=>a.category!)])].filter((k) => dikenal.has(k));
   const { error } = await supabase.rpc("qc_review", {
     p_item: v.item,
     p_decision: v.decision,
@@ -143,11 +169,12 @@ export async function reviewQc(input: unknown): Promise<Result> {
       if (key && it?.data?.status === "acc" && final) await deleteItemVideos(supabase, v.item);
     } catch { /* gagal hapus tidak boleh menggagalkan ACC */ }
   }
+  const designCleanup=v.decision==="acc"&&designBundleId(linked.data?.file_url)?await deleteFinalDesignObjects(v.item):null;
   if(naskah)revalidatePath(naskahPath(naskah.kind,naskah.id));
   revalidatePath("/preview-dashboard/scripts-v3");
   revalidatePath("/preview-dashboard/calendar-v3");
   revalidatePath("/preview-dashboard/qc-v3");
-  return { ok: true, message: v.decision === "acc" ? "ACC tersimpan." : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
+  return { ok: true, message: v.decision === "acc" ? (designCleanup&&!designCleanup.ok?"ACC tersimpan. Penghapusan file akan dicoba ulang.":"ACC tersimpan.") : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
 }
 
 /** Hapus semua video R2 milik karya ini (video dari setiap putaran revisi). Mengembalikan false bila ada yang gagal. */
@@ -190,6 +217,14 @@ export async function finishQc(input: unknown): Promise<Result> {
   const manager = it.team_id ? (await supabase.rpc("can_manage_team", { team: it.team_id })).data === true : false;
   if (!(it.target_leader_id === user.id || admin || manager)) return { ok: false, message: "Hanya leader tujuan yang bisa menyelesaikan karya ini." };
   if (it.creator_id === user.id && !admin) return { ok: false, message: "Tidak bisa menyelesaikan karya sendiri." };
+  const {data:lastRound}=await supabase.from("qc_rounds").select("file_url").eq("item_id",it.id).order("layer",{ascending:false}).order("round_no",{ascending:false}).limit(1).maybeSingle();
+  if(designBundleId(lastRound?.file_url)){
+    const {error}=await supabase.rpc("qc_finish_design_assets",{p_item:it.id});
+    if(error)return {ok:false,message:pesanError(error,"qc.forward")};
+    revalidatePath("/preview-dashboard/qc-v3");
+    const cleanup=await deleteFinalDesignObjects(it.id);
+    return {ok:true,message:cleanup.ok?"QC desain selesai. Semua file sementara sudah dihapus.":"QC desain selesai. Penghapusan file akan dicoba ulang."};
+  }
   if (!(await deleteItemVideos(supabase, it.id))) return { ok: false, message: "Video belum bisa dihapus dari penyimpanan sementara. Coba lagi." };
   revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: "Selesai. Video sementara sudah dihapus." };

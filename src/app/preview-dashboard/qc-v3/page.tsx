@@ -6,6 +6,8 @@ import { QcDashboardPreview, type LeaderOption } from "./preview";
 import { fixtureItems, fixtureLeaders } from "./fixtures";
 import { loadNaskahOptions, naskahFromUrl, naskahPath, type NaskahOption } from "@/lib/naskah-qc";
 import "@/components/spv3/theme.css";
+import {r2Configured} from "@/lib/qc-r2";
+import {designServerToken} from "@/lib/qc-design-server";
 
 export const metadata = { title: "Quality Control", robots: { index: false, follow: false } };
 
@@ -29,5 +31,6 @@ export default async function QcPreviewPage({searchParams}: {searchParams: Promi
   }
   const items = ((itemsRes.data ?? []) as QcItem[]).map((item) => ({...item, rounds:urutkanPutaran((item.rounds ?? []) as QcRound[])}));
   if(linked?.data&&!items.some(i=>i.id===linked.data.id)){const row=linked.data as QcItem;items.unshift({...row,rounds:urutkanPutaran(row.rounds??[])});}
-  return <QcDashboardPreview key={`actual-${sp.mode}`} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} items={items} leaders={(leadersRes.data ?? []) as LeaderOption[]} loadError={Boolean(itemsRes.error || leadersRes.error)} theme={theme} naskahOptions={naskahOptions} initialNaskah={sp.naskah} initialItem={sp.item} />;
+  const designUploadsEnabled=Boolean(process.env.QC_DESIGN_ASSETS_ENABLED!=="false"&&r2Configured()&&designServerToken()&&!(await supabase.from("qc_design_versions").select("id").limit(1)).error);
+  return <QcDashboardPreview designUploadsEnabled={designUploadsEnabled} key={`actual-${sp.mode}`} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} items={items} leaders={(leadersRes.data ?? []) as LeaderOption[]} loadError={Boolean(itemsRes.error || leadersRes.error)} theme={theme} naskahOptions={naskahOptions} initialNaskah={sp.naskah} initialItem={sp.item} />;
 }

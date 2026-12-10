@@ -26,7 +26,7 @@ export async function mutateQcPreview(input:unknown):Promise<{ok:boolean;message
       if(round.error||round.data?.id!==request.round)return {ok:false,message:"Putaran review berubah. Muat ulang halaman."};
     }
   }
-  const result=request.action==="submit"?await submitQc(request.input):request.action==="review"?await reviewQc(request.input):request.action==="resubmit"?await resubmitQc(request.input):request.action==="finish"?await finishQc(request.input):await forwardQc(request.input);
+  const result=request.action==="submit"?await submitQc(request.input):request.action==="review"?await reviewQc(request.input):request.action==="resubmit"?await resubmitQc(request.input,request.version):request.action==="finish"?await finishQc(request.input):await forwardQc(request.input);
   if(result.ok)revalidatePath("/preview-dashboard/qc-v3");
   return result;
 }

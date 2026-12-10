@@ -10,6 +10,8 @@ import { directReviewScript } from "./qc-actions";
 import type { ScriptReviewContextValue } from "@/components/spv3/script-review-context";
 import { QcVideoUpload, type UploadedVideo } from "@/components/qc/video-upload";
 import { effectiveWorkUrl, videoKeyFromUrl } from "@/lib/qc-video-key";
+import {designBundleId,type DesignAsset} from "@/lib/qc-design-assets";
+import {QcDesignUpload,useDesignBundle} from "@/components/qc/design-upload";
 import clsx from "clsx";
 import {
   AlertTriangle,
@@ -88,6 +90,11 @@ export function QcRevisionPanelPreview({
   const [url, setUrl] = useState(naskahUrl);
   const [video, setVideo] = useState<UploadedVideo | null>(null);
   const [videoBusy, setVideoBusy] = useState(false);
+  const latestDesignId=item.type==="desain"?designBundleId(item.rounds.at(-1)?.file_url):null;
+  const bundle=useDesignBundle(latestDesignId);
+  const [replacementAssets,setReplacementAssets]=useState<DesignAsset[]|null>(null);
+  const [designBusy,setDesignBusy]=useState(false);
+  const revisionAssets=replacementAssets??bundle.assets;
   const [note, setNote] = useState("");
   const [showHistory, setShowHistory] = useState(false);
 
@@ -132,7 +139,7 @@ export function QcRevisionPanelPreview({
     );
 
   return (
-    <aside className="w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col h-full overflow-hidden md:h-auto md:overflow-visible lg:h-full lg:overflow-hidden text-[13px]">
+    <aside className={clsx("w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col md:h-auto md:overflow-visible lg:h-full lg:overflow-hidden text-[13px]",latestDesignId?"h-auto overflow-visible":"h-full overflow-hidden")}>
       {/* Panel Header */}
       <div className="p-3 border-b border-[var(--s3-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--s3-card)]">
         <div>
@@ -155,9 +162,9 @@ export function QcRevisionPanelPreview({
         {/* LIST OF REVISION NOTES (TIMESTAMPS & PINS) — naskah memakai komentar di halaman naskah. */}
         {!(naskahUrl && listAnnotations.length === 0) && <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-bold text-[var(--s3-text)]">Catatan Revisi Detik / Titik</span>
+            <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-bold text-[var(--s3-text)]">{latestDesignId?"Catatan revisi per aset":"Catatan Revisi Detik / Titik"}</span>
             {isViewingOpenRound && canReview && listAnnotations.length > 0 && (
-              <span className="text-[10px] text-[var(--s3-muted)]">Klik kartu untuk loncat ke detik video</span>
+              <span className="text-[10px] text-[var(--s3-muted)]">{latestDesignId?"Klik catatan untuk memilih aset":"Klik kartu untuk loncat ke detik video"}</span>
             )}
           </div>
 
@@ -167,7 +174,7 @@ export function QcRevisionPanelPreview({
               <p className="font-semibold text-[var(--s3-text)] text-xs">Belum ada catatan revisi</p>
               <p className="text-[11px]">
                 {canReview && isViewingOpenRound
-                  ? "Pause video di detik yang salah, klik di layar atau ketik di kolom bawah untuk menambah poin revisi."
+                  ? latestDesignId?"Pilih aset dan beri titik atau catatan halaman.":"Pause video di detik yang salah, klik di layar atau ketik di kolom bawah untuk menambah poin revisi."
                   : "Tidak ada catatan koreksi pada putaran ini."}
               </p>
             </div>
@@ -216,7 +223,7 @@ export function QcRevisionPanelPreview({
                             </span>
                           )}
                           <span className="text-[10px] font-medium text-[var(--s3-muted)]">
-                            {isPinned ? `Titik #${idx + 1}` : "Catatan Footage"} · {ann.author}
+                            {ann.assetId?`${ann.category??"Desain"}${ann.page?` · Hal. ${ann.page}`:""} · ${bundle.assets.find(a=>a.assetId===ann.assetId)?.name??"Aset"}`:isPinned ? `Titik #${idx + 1}` : "Catatan Footage"} · {ann.author}
                           </span>
                         </div>
                         <p className="text-[var(--s3-text)] leading-relaxed break-words font-medium text-xs">
@@ -375,9 +382,11 @@ export function QcRevisionPanelPreview({
             </p>
             {naskahUrl ? <p className="text-[11px] text-[var(--s3-muted)]">Perbaiki langsung di halaman naskah, lalu kirim ulang.</p> : <>
             <p className="text-[11px] text-[var(--s3-muted)]">
-              Setelah tim selesai memperbaiki sesuai catatan di atas, {item.type === "video" ? "unggah video hasil revisi di bawah ini." : "tempelkan link file baru di bawah ini."}
+              Setelah tim selesai memperbaiki sesuai catatan di atas, {latestDesignId?"ganti hanya file yang perlu diperbaiki.":item.type === "video" ? "unggah video hasil revisi di bawah ini." : "tempelkan link file baru di bawah ini."}
             </p>
-            {item.type === "video" ? (
+            {latestDesignId?(
+              bundle.loading?<p>Memuat aset…</p>:bundle.error?<div role="alert">{bundle.error}<button type="button" onClick={bundle.retry} className="ml-2 underline">Coba lagi</button></div>:<QcDesignUpload value={revisionAssets} onChange={setReplacementAssets} onBusyChange={setDesignBusy} disabled={pending||!operational} replaceOnly/>
+            ):item.type === "video" ? (
               <QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} />
             ) : (
             <div>
@@ -411,8 +420,8 @@ export function QcRevisionPanelPreview({
             {error && <p role="alert" className="text-rose-600 font-semibold">{error}</p>}
             <button
               type="button"
-              disabled={pending || videoBusy}
-              onClick={() => { if (videoBusy) return setError("Tunggu sampai unggahan video selesai."); if (item.type === "video" && !video) return setError("Unggah videonya dulu."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? effectiveWorkUrl("", video?.key, window.location.origin) : url, note })); }}
+              disabled={pending || videoBusy || designBusy || (!!latestDesignId&&(bundle.loading||!!bundle.error||!revisionAssets.length))}
+              onClick={() => { if (videoBusy||designBusy) return setError("Tunggu sampai unggahan selesai."); if(latestDesignId){if(!revisionAssets.length||!revisionAssets.some(a=>!bundle.assets.some(b=>b.assetId===a.assetId&&b.versionId===a.versionId)))return setError("Ganti minimal satu file desain.");jalankan(()=>invoke("resubmit",{item:item.id,note,assets:revisionAssets.map(({assetId,versionId})=>({assetId,versionId}))}));return;} if (item.type === "video" && !video) return setError("Unggah videonya dulu."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? effectiveWorkUrl("", video?.key, window.location.origin) : url, note })); }}
               className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] w-full justify-center h-9"
             >
               <Send className="size-4" />
@@ -444,7 +453,7 @@ export function QcRevisionPanelPreview({
               onClick={() => jalankan(async () => { const r = await invoke("finish", { item: item.id }); if (r.ok) setFinished(true); return r; })}
               className="s3-focus flex items-center gap-2 rounded-xl border border-[var(--s3-border)] w-full justify-center h-9 hover:bg-[var(--s3-soft)]"
             >
-              {hasTempVideo ? "Tidak, selesai (hapus video sementara)" : "Tidak, selesai"}
+              {latestDesignId?"Tidak, selesai (hapus desain sementara)":hasTempVideo ? "Tidak, selesai (hapus video sementara)" : "Tidak, selesai"}
             </button>
           </div>
         )}
@@ -470,7 +479,7 @@ export function QcRevisionPanelPreview({
                     </span>
                     <span className="text-[10px] text-[var(--s3-muted)]">{tgl(r.submitted_at)}</span>
                   </div>
-                  <a
+                  {designBundleId(r.file_url)?<button type="button" onClick={()=>onSelectRound?.(r.id)} className="text-[11px] font-semibold text-[var(--s3-action-text)]">Lihat aset putaran ini</button>:<a
                     href={r.file_url}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -478,9 +487,9 @@ export function QcRevisionPanelPreview({
                   >
                     <ExternalLink className="size-3 shrink-0" />
                     {naskahFromUrl(r.file_url)?"Buka naskah saat ini":"Buka link karya"}
-                  </a>
+                  </a>}
                   {naskahFromUrl(r.file_url)&&(r.script_snapshot?<details className="rounded-md border border-[var(--s3-border)] p-2"><summary className="cursor-pointer text-[var(--s3-action-text)] font-medium">{r.round_no===1&&r.layer===1?"Lihat versi awal":"Lihat versi yang diajukan"}</summary><div className="mt-2 space-y-2"><p className="font-semibold break-words">{r.script_snapshot.title}</p><pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed max-h-[60vh] overflow-y-auto">{blocksToText(r.script_snapshot.content)||"Naskah kosong"}</pre></div></details>:<p className="text-[11px] text-[var(--s3-muted)]">Snapshot versi lama tidak tersedia. Link membuka isi naskah saat ini.</p>)}
-                  {!naskahFromUrl(r.file_url)&&<p className="text-[10px] text-[var(--s3-muted)]">Link asli putaran ini; file eksternal bisa berubah jika ditimpa.</p>}
+                  {!designBundleId(r.file_url)&&!naskahFromUrl(r.file_url)&&<p className="text-[10px] text-[var(--s3-muted)]">Link asli putaran ini; file eksternal bisa berubah jika ditimpa.</p>}
                   {r.note && <p className="text-[var(--s3-muted)] text-[11px]">Catatan: {r.note}</p>}
                   <div className="flex items-center gap-1.5 pt-1">
                     <span
