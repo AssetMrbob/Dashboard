@@ -12,7 +12,7 @@
     --line: rgba(255,255,255,.10); --chip: rgba(19,196,233,.18); --chip-text:#7fdcf2; --x-hover: rgba(255,255,255,.10); } }
   * { box-sizing:border-box; }
   html, body { margin:0; background:transparent; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; user-select:none; -webkit-font-smoothing:antialiased; }
-  .card { position:relative; display:flex; gap:12px; align-items:flex-start; padding:12px 10px 12px 12px; color:var(--text);
+  .card { position:relative; display:flex; gap:12px; align-items:flex-start; padding:12px 40px 12px 12px; color:var(--text);
     background:var(--tint); border:1px solid var(--line); border-radius:14px; cursor:pointer; animation:in .22s ease-out; }
   body.solid .card { background:var(--solid); }
   body.mac .card { border-radius:12px; }
@@ -25,7 +25,8 @@
   .time { margin-left:auto; font-size:11px; color:var(--muted); flex-shrink:0; }
   .body { margin-top:2px; font-size:13px; line-height:1.38; white-space:pre-line; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
   .app { margin-top:3px; font-size:11px; color:var(--muted); }
-  .x { border:0; background:transparent; color:var(--muted); width:24px; height:24px; border-radius:7px; font-size:13px; line-height:1; cursor:pointer; flex-shrink:0; opacity:.55; transition:opacity .12s; }
+  /* Area tutup lebar di pojok kanan atas: klik yang meleset sedikit dari tanda silang tetap menutup, tidak membuka aplikasi. */
+  .x { position:absolute; top:0; right:0; width:44px; height:44px; border:0; background:transparent; color:var(--muted); border-radius:0 12px 0 12px; font-size:13px; line-height:1; cursor:pointer; opacity:.55; transition:opacity .12s; display:grid; place-items:center; }
   .card:hover .x, .x:focus-visible { opacity:1; }
   .x:hover { background: var(--x-hover); color: var(--text); }
 </style>
@@ -54,7 +55,12 @@
     const x = el("button", "x", "✕"); x.setAttribute("aria-label", "Tutup");
     x.addEventListener("click", (e) => { e.stopPropagation(); window.popupApi.close(item.id); });
     card.append(ava, txt, x);
-    card.addEventListener("click", () => window.popupApi.open(item.id));
+    card.addEventListener("click", (e) => {
+      // Pojok kanan atas khusus untuk menutup; jangan pernah membuka aplikasi dari sana.
+      const r = card.getBoundingClientRect();
+      if (e.clientX > r.right - 48 && e.clientY < r.top + 48) { window.popupApi.close(item.id); return; }
+      window.popupApi.open(item.id);
+    });
     document.getElementById("root").append(card);
 
     if (!item.sticky) {

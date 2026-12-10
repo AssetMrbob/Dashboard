@@ -126,4 +126,13 @@ describe("suara notifikasi di banyak tab", () => {
     expect(watcher).toMatch(/mrbobDesktop[\s\S]{0,80}unlockAudioNow\(\)/);
     expect(watcher).toContain("playIfClaimed(");
   });
+  it("kartu popup: area tutup di pojok kanan atas lebar dan tidak pernah membuka aplikasi", () => {
+    const html = read("popup.html");
+    const m = html.match(/\.x \{[^}]*width:(\d+)px;\s*height:(\d+)px/);
+    expect(m, "gaya .x tidak ditemukan").not.toBeNull();
+    expect(Number(m![1])).toBeGreaterThanOrEqual(40);
+    expect(Number(m![2])).toBeGreaterThanOrEqual(40);
+    // klik kartu di pojok kanan atas harus menutup, bukan membuka
+    expect(html).toMatch(/clientX > r\.right - \d+ && e\.clientY < r\.top \+ \d+\) \{ window\.popupApi\.close/);
+  });
 });
