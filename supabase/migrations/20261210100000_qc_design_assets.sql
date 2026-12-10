@@ -2,7 +2,21 @@
 -- Immutable bundles identify ordered asset versions through qc_rounds.file_url.
 create schema if not exists qc_design_private;
 revoke all on schema qc_design_private from public, anon;
-grant usage on schema qc_design_private to authenticated, service_role;
+grant usage on schema qc_design_private to authenticated, service_role, anon;
+create table qc_design_private.server_config (
+ singleton boolean primary key default true check(singleton),
+ token_hash bytea not null check(octet_length(token_hash)=32)
+);
+alter table qc_design_private.server_config enable row level security;
+revoke all on qc_design_private.server_config from public,anon,authenticated,service_role;
+create function qc_design_private.check_token(p_token text)
+returns void language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if p_token is null or length(p_token)<>64 or not exists(
+  select 1 from qc_design_private.server_config c where c.singleton and c.token_hash=sha256(convert_to(p_token,'UTF8'))
+ ) then raise exception 'Akses penyimpanan ditolak' using errcode='42501';end if;
+end $$;
+revoke all on function qc_design_private.check_token(text) from public,anon,authenticated;
 create table public.qc_design_versions (
  id uuid primary key,
  owner_id uuid not null references public.profiles(id),
@@ -50,6 +64,38 @@ create policy qc_design_versions_read on public.qc_design_versions for select to
  owner_id=auth.uid() or exists(select 1 from public.qc_design_bundle_assets a where a.version_id=id)
  )
 );
+-- Scoped server credential + authenticated session: clients cannot forge verified media.
+create function qc_design_private.prepare_upload(p_token text,p_id uuid,p_name text,p_mime text,p_size integer)
+returns uuid language plpgsql security definer set search_path=pg_catalog as $$
+declare actor uuid:=auth.uid();
+begin
+ perform qc_design_private.check_token(p_token);
+ if actor is null or public.my_role() is null then raise exception 'Akses ditolak' using errcode='42501';end if;
+ if p_id is null then raise exception 'ID tidak valid';end if;
+ perform pg_advisory_xact_lock(hashtextextended('qc-design-upload:'||actor::text,0));
+ if (select count(*) from public.qc_design_versions v where v.owner_id=actor and v.created_at>now()-interval '1 hour')>=80 then raise exception 'Batas upload tercapai' using errcode='54000';end if;
+ insert into public.qc_design_versions(id,owner_id,name,mime,size) values(p_id,actor,p_name,p_mime,p_size);
+ return p_id;
+end $$;
+create function qc_design_private.complete_upload(p_token text,p_id uuid,p_key text)
+returns boolean language plpgsql security definer set search_path=pg_catalog as $$
+declare actor uuid:=auth.uid(); prefix text;
+begin
+ perform qc_design_private.check_token(p_token);
+ if actor is null or public.my_role() is null then raise exception 'Akses ditolak' using errcode='42501';end if;
+ prefix:='qc-design/'||actor::text||'/'||p_id::text||'/';
+ if p_key is null or left(p_key,length(prefix))<>prefix or substring(p_key from length(prefix)+1)!~'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'Key tidak valid';end if;
+ update public.qc_design_versions set status='ready',object_key=p_key where id=p_id and owner_id=actor and status='pending' and created_at>now()-interval '1 hour';
+ return found;
+end $$;
+revoke all on function qc_design_private.prepare_upload(text,uuid,text,text,integer),qc_design_private.complete_upload(text,uuid,text) from public,anon,authenticated;
+grant execute on function qc_design_private.prepare_upload(text,uuid,text,text,integer),qc_design_private.complete_upload(text,uuid,text) to authenticated;
+create function public.qc_prepare_design_upload(p_token text,p_id uuid,p_name text,p_mime text,p_size integer)
+returns uuid language sql security invoker set search_path=pg_catalog as $$ select qc_design_private.prepare_upload(p_token,p_id,p_name,p_mime,p_size) $$;
+create function public.qc_complete_design_upload(p_token text,p_id uuid,p_key text)
+returns boolean language sql security invoker set search_path=pg_catalog as $$ select qc_design_private.complete_upload(p_token,p_id,p_key) $$;
+revoke all on function public.qc_prepare_design_upload(text,uuid,text,text,integer),public.qc_complete_design_upload(text,uuid,text) from public,anon;
+grant execute on function public.qc_prepare_design_upload(text,uuid,text,text,integer),public.qc_complete_design_upload(text,uuid,text) to authenticated;
 -- Validate and lock all versions before referencing them. Previously attached versions may
 -- only be reused in the same logical slot of the immediately preceding bundle.
 create function qc_design_private.make_bundle(p_assets jsonb,p_item uuid,p_previous uuid)
@@ -190,12 +236,12 @@ create trigger qc_design_clear_finish after update of status,layer on public.qc_
 -- Claim rows before deletion to serialize against new references. Final items are locked
 -- before claiming their versions; an expired history cannot be forwarded into active QC.
 -- Dry-run never writes status. Staging cleanup is independent and only starts after PUT URLs expire.
-create function public.qc_claim_design_cleanup(p_orphan_before timestamptz,p_final_before timestamptz,p_limit integer,p_dry boolean)
+create function qc_design_private.claim_cleanup(p_token text,p_orphan_before timestamptz,p_final_before timestamptz,p_limit integer,p_dry boolean)
 returns table(version_id uuid,owner_id uuid,object_key text,kind text)
-language plpgsql security invoker set search_path=pg_catalog as $$
+language plpgsql security definer set search_path=pg_catalog as $$
 declare v public.qc_design_versions%rowtype; i public.qc_items%rowtype; lim integer:=greatest(1,least(coalesce(p_limit,30),60)); n integer:=0;
 begin
- if current_user is distinct from 'service_role' then raise exception 'Akses ditolak' using errcode='42501';end if;
+ perform qc_design_private.check_token(p_token);
  -- Always use conservative cutoffs, regardless of caller input.
  p_orphan_before:=least(coalesce(p_orphan_before,now()-interval '24 hours'),now()-interval '24 hours');
  p_final_before:=least(coalesce(p_final_before,now()-interval '30 days'),now()-interval '1 day');
@@ -228,5 +274,27 @@ begin
   version_id:=v.id;owner_id:=v.owner_id;object_key:=v.object_key;kind:='version';return next;
  end loop;
 end $$;
-revoke all on function public.qc_claim_design_cleanup(timestamptz,timestamptz,integer,boolean) from public,anon,authenticated;
-grant execute on function public.qc_claim_design_cleanup(timestamptz,timestamptz,integer,boolean) to service_role;
+revoke all on function qc_design_private.claim_cleanup(text,timestamptz,timestamptz,integer,boolean) from public,anon,authenticated;
+grant execute on function qc_design_private.claim_cleanup(text,timestamptz,timestamptz,integer,boolean) to anon;
+create function public.qc_claim_design_cleanup(p_token text,p_orphan_before timestamptz,p_final_before timestamptz,p_limit integer,p_dry boolean)
+returns table(version_id uuid,owner_id uuid,object_key text,kind text) language sql security invoker set search_path=pg_catalog as $$
+select * from qc_design_private.claim_cleanup(p_token,p_orphan_before,p_final_before,p_limit,p_dry) $$;
+revoke all on function public.qc_claim_design_cleanup(text,timestamptz,timestamptz,integer,boolean) from public,anon,authenticated;
+grant execute on function public.qc_claim_design_cleanup(text,timestamptz,timestamptz,integer,boolean) to anon;
+create function qc_design_private.mark_cleanup(p_token text,p_id uuid,p_kind text,p_key text)
+returns boolean language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ perform qc_design_private.check_token(p_token);
+ if p_kind='stage' then
+  update public.qc_design_versions set stage_cleaned_at=now() where id=p_id and created_at<now()-interval '24 hours';
+ elsif p_kind='version' then
+  update public.qc_design_versions set status='deleted',object_key=null,stage_cleaned_at=now() where id=p_id and status='deleting' and object_key is not distinct from p_key;
+ else raise exception 'Jenis cleanup tidak valid';end if;
+ return found;
+end $$;
+revoke all on function qc_design_private.mark_cleanup(text,uuid,text,text) from public,anon,authenticated;
+grant execute on function qc_design_private.mark_cleanup(text,uuid,text,text) to anon;
+create function public.qc_mark_design_cleanup(p_token text,p_id uuid,p_kind text,p_key text)
+returns boolean language sql security invoker set search_path=pg_catalog as $$ select qc_design_private.mark_cleanup(p_token,p_id,p_kind,p_key) $$;
+revoke all on function public.qc_mark_design_cleanup(text,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.qc_mark_design_cleanup(text,uuid,text,text) to anon;

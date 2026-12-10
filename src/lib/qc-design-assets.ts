@@ -7,7 +7,7 @@ export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 export type DesignRef = {assetId:string;versionId:string};
 export type DesignAsset = DesignRef & {name:string;mime:string;size:number;created_at:string;available:boolean};
 export type DesignVersion = {id:string;owner_id:string;name:string;mime:string;size:number;status:"pending"|"ready"|"deleting"|"deleted";object_key:string|null;created_at:string};
-export function designMime(name:string){return DESIGN_MIME[name.toLowerCase().split(".").pop()??""]??null;}
+export function designMime(name:string){const ext=name.toLowerCase().split(".").pop()??"";return Object.prototype.hasOwnProperty.call(DESIGN_MIME,ext)?DESIGN_MIME[ext]:null;}
 export function designBundleId(raw:string|null|undefined):string|null{
  try{const u=new URL(raw??"");const id=u.pathname.slice(1);return u.origin===DESIGN_BUNDLE_ORIGIN&&uuidPattern.test(id)&&!u.search&&!u.hash?id:null;}catch{return null;}
 }
