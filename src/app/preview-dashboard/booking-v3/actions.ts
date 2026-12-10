@@ -12,7 +12,7 @@ const input=z.object({
  units:z.array(z.string().refine(x=>BOOKING_UNITS.some(u=>u.id===x))).max(7),
  people:z.array(z.string().uuid()).max(30),
  status:z.enum(["booked","done","cancelled"])
-}).refine(x=>(x.people.length>0||(x.id!==null&&x.status==="cancelled"))&&Date.parse(x.end)>Date.parse(x.start)&&new Set(x.units).size===x.units.length&&new Set(x.people).size===x.people.length);
+}).refine(x=>(x.people.length>0||x.id!==null)&&Date.parse(x.end)>Date.parse(x.start)&&new Set(x.units).size===x.units.length&&new Set(x.people).size===x.people.length);
 export async function saveBooking(raw:unknown){
  if(!bookingLocalWriteAllowed(process.env.NODE_ENV,process.env.NEXT_PUBLIC_SUPABASE_URL))return {ok:false,message:"QA lokal hanya boleh menulis ke Supabase lokal."};
  if(!todoOperationalEnabled(process.env.NODE_ENV,"operasional"))return {ok:false,message:"Mode operasional tidak aktif."};

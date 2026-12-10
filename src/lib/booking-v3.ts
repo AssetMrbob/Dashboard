@@ -20,7 +20,7 @@ export function findBookingConflicts(items:TakeBooking[],start:string,end:string
  .flatMap(b=>[...units.filter(x=>b.resource_units.includes(x)).map(id=>({id,kind:"device" as const,booking:b})),...people.filter(x=>b.person_ids.includes(x)).map(id=>({id,kind:"person" as const,booking:b}))]);
 }
 export function canManageBooking(row:TakeBooking,me:{id:string;role:Role;team_id:string|null}){
- return me.role==="super_admin"||row.created_by===me.id||(me.role==="leader"&&!!me.team_id&&row.team_id===me.team_id);
+ return me.role==="super_admin"||me.role==="leader"||row.created_by===me.id;
 }
 export const localDate=(iso:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta"}).format(new Date(iso));
 export const localTime=(iso:string)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(iso));

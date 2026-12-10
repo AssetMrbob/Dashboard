@@ -161,7 +161,12 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
       if (draft.name.trim().length < 2) return setError("Isi nama Anda.");
       if (!draft.units.length) return setError("Pilih minimal satu alat.");
       if (Date.parse(startIso) <= nowOr(nowMs)) return setError("Pilih jam yang belum lewat.");
-    } else if (!draft.people.length) return setError("Pilih minimal satu person.");
+    } else if (!draft.people.length) {
+      const existing = draft.id ? items.find((b) => b.id === draft.id) : undefined;
+      const isPublic = !!existing && existing.created_by === null && existing.team_id === null;
+      if (!isPublic) return setError("Pilih minimal satu person.");
+      if (!draft.units.length && draft.status !== "cancelled") return setError("Pilih minimal satu alat untuk booking publik.");
+    }
     if (draft.end <= draft.start) return setError("Jam selesai harus setelah jam mulai.");
     if (draft.units.some((u) => busy("device", u)) || draft.people.some((p) => busy("person", p))) return setError("Ada alat atau person yang sudah dibooking di jam ini.");
     const row: TakeBooking = { id: draft.id ?? crypto.randomUUID(), created_by: null, team_id: null, location: draft.location.trim(), purpose: draft.purpose.trim(), starts_at: startIso, ends_at: endIso, resource_units: draft.units, person_ids: draft.people, status: draft.status, updated_at: new Date().toISOString() };
