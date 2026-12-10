@@ -110,6 +110,7 @@ function layoutTabs() {
     t.view.setBounds({ x: 0, y: BAR_H, width: w, height: Math.max(0, h - BAR_H) });
     t.view.setVisible(t.id === activeId);
   }
+  raiseGate();
 }
 
 let saveTimer = null;
@@ -204,7 +205,7 @@ function activateTab(id) {
   activeId = id;
   layoutTabs();
   const wc = activeWC();
-  if (wc && mainWin?.isVisible()) wc.focus();
+  if (wc && mainWin?.isVisible()) focusMain();
   sendTabs();
 }
 
@@ -356,7 +357,7 @@ function createMainWindow(showNow) {
       });
     }
   });
-  mainWin.on("focus", () => { unseen = 0; updateBadge(); mainWin.flashFrame(false); activeWC()?.focus(); });
+  mainWin.on("focus", () => { unseen = 0; updateBadge(); mainWin.flashFrame(false); focusMain(); });
 
   // Pulihkan tab terakhir (hanya halaman dashboard sendiri).
   const saved = Array.isArray(settings.tabs) ? settings.tabs.filter((u) => typeof u === "string" && isOwnUrl(u)).slice(0, MAX_TABS) : [];
@@ -395,7 +396,7 @@ async function showMain(url) {
     if (wasHidden) { fillScreen(); mainWin.show(); }
     if (IS_MAC) app.focus({ steal: true });
     mainWin.focus();
-    activeWC()?.focus();
+    focusMain();
   } finally { showing = false; }
 }
 
@@ -648,7 +649,41 @@ function newer(a, b) {
 }
 function sendUpdate() {
   if (mainWin && !mainWin.isDestroyed() && !mainWin.webContents.isDestroyed()) mainWin.webContents.send("update:state", update);
+  syncGate();
+  if (gate && !gate.webContents.isDestroyed()) gate.webContents.send("update:state", update);
   updateTray();
+}
+
+/* Layar update: selama ada versi baru, jendela utama ditutup layar di tengah (WebContentsView paling atas)
+   yang hanya bisa dilanjutkan dengan menekan Update sekarang. Bila update gagal, ada Coba lagi dan Keluar. */
+let gate = null;
+function focusMain() {
+  const wc = gate && !gate.webContents.isDestroyed() ? gate.webContents : activeWC();
+  wc?.focus();
+}
+function raiseGate() {
+  if (!gate || !mainWin || mainWin.isDestroyed()) return;
+  const [w, h] = mainWin.getContentSize();
+  mainWin.contentView.addChildView(gate); // menambahkan lagi view yang sama memindahkannya ke paling atas
+  gate.setBounds({ x: 0, y: 0, width: w, height: h });
+}
+function syncGate() {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  if (update.status === "idle") {
+    if (gate) {
+      mainWin.contentView.removeChildView(gate);
+      if (!gate.webContents.isDestroyed()) gate.webContents.close();
+      gate = null;
+    }
+    return;
+  }
+  if (!gate) {
+    gate = new WebContentsView({ webPreferences: { preload: path.join(__dirname, "update-gate-preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false } });
+    gate.setBackgroundColor("#00000000");
+    void gate.webContents.loadFile(path.join(__dirname, "update-gate.html"));
+    raiseGate();
+    if (mainWin.isVisible()) gate.webContents.focus();
+  } else raiseGate();
 }
 function setUpdate(patch) { update = { ...update, ...patch }; sendUpdate(); }
 
@@ -669,8 +704,10 @@ async function checkUpdate(manual = false) {
     if (m && newer(m.version, app.getVersion()) && file && /^https:\/\//.test(file.url) && /^[a-f0-9]{64}$/i.test(file.sha256 || "")) {
       updateInfo = { version: String(m.version), notes: String(m.notes || ""), url: directUrl(file.url), sha256: file.sha256.toLowerCase(), size: Number(file.size) || 0 };
       const first = update.version !== updateInfo.version;
-      setUpdate({ status: "available", version: updateInfo.version, error: "", progress: 0 });
-      if (first) pushPopup({ id: `update-${updateInfo.version}`, title: `Update ${APP_NAME} v${updateInfo.version}`, body: `${updateInfo.notes ? updateInfo.notes + " " : ""}Klik tombol Update di bagian atas aplikasi.`, urgent: false, local: true });
+      setUpdate({ status: "available", version: updateInfo.version, notes: updateInfo.notes, error: "", progress: 0 });
+      if (first) {
+        void showMain(); // layar update di tengah muncul langsung, juga bila aplikasi sedang disembunyikan di tray
+      }
     } else if (manual) {
       pushPopup({ id: `update-none-${Date.now()}`, title: APP_NAME, body: `Sudah versi terbaru (${app.getVersion()}).`, urgent: false, local: true });
     }
@@ -757,7 +794,12 @@ function run(cmd, args) {
     p.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`${path.basename(cmd)} gagal (${code})`))));
   });
 }
-ipcMain.on("update:install", (e) => { if (mainWin && e.sender === mainWin.webContents) void installUpdate(); });
+ipcMain.on("update:install", (e) => {
+  const fromGate = gate && !gate.webContents.isDestroyed() && e.sender === gate.webContents;
+  if (fromGate || (mainWin && e.sender === mainWin.webContents)) void installUpdate();
+});
+ipcMain.on("gate:ready", (e) => { if (gate && e.sender === gate.webContents) e.sender.send("update:state", update); });
+ipcMain.on("gate:quit", (e) => { if (gate && e.sender === gate.webContents) { quitting = true; app.quit(); } });
 
 /* ---------------- Izin browser ---------------- */
 function setupPermissions() {

@@ -55,7 +55,7 @@ describe("aplikasi desktop: halaman HTML", () => {
     expect(html.indexOf("</style>")).toBeGreaterThan(-1);
     expect(html.indexOf("</style>")).toBeLessThan(html.indexOf("<body>"));
   });
-  it.each([["setup.html", "setup-preload.js", "setupApi"], ["popup.html", "popup-preload.js", "popupApi"]])(
+  it.each([["setup.html", "setup-preload.js", "setupApi"], ["popup.html", "popup-preload.js", "popupApi"], ["update-gate.html", "update-gate-preload.js", "gateApi"]])(
     "%s hanya memakai fungsi yang disediakan %s",
     (page, preload, api) => {
       const exposed = new Set([...read(preload).matchAll(/^\s+(\w+):/gm)].map((m) => m[1]));
@@ -139,5 +139,16 @@ describe("suara notifikasi di banyak tab", () => {
     const pkg = JSON.parse(readFileSync(join(process.cwd(), "desktop/package.json"), "utf8")) as { version: string };
     const nsi = readFileSync(join(process.cwd(), "desktop/build/installer.nsi"), "utf8");
     expect(nsi.match(/!define VERSION "([^"]+)"/)?.[1]).toBe(pkg.version);
+  });
+  it("layar update: penutup dipasang di main.js dan tidak bisa dilewati", () => {
+    const main = read("main.js");
+    expect(main).toContain("update-gate.html");
+    expect(main).toMatch(/function syncGate\(\)/);
+    expect(main).toMatch(/function raiseGate\(\)[\s\S]*addChildView\(gate\)/);
+    expect(main).toMatch(/layoutTabs\(\) \{[\s\S]*?raiseGate\(\);\s*\}/); // tab baru tidak boleh menutupi layar update
+    expect(main).toMatch(/if \(first\) \{[\s\S]*showMain\(\)/);
+    const html = read("update-gate.html");
+    expect(html).toContain('id="go"');
+    expect(html).not.toMatch(/Nanti|Lewati|Tutup/); // tanpa jalan keluar kecuali Keluar aplikasi saat gagal
   });
 });
