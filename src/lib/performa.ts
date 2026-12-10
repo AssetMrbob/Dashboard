@@ -138,6 +138,13 @@ export function susunHarian({
     kMap.set(t, [...(kMap.get(t) ?? []), k]);
   }
 
+  // Total followers pada satu tanggal (social_daily dulu, lalu catatan follower_metrics).
+  const totalPada = (date: string): number | null => {
+    const d = dMap.get(date);
+    const f = fMap.get(date);
+    return angka(d?.followers) ?? (f && f.followers_count > 0 ? f.followers_count : null);
+  };
+
   const hari = deretTanggal(start, akhir).map((date): Hari => {
     const d = dMap.get(date);
     const f = fMap.get(date) as (FollowerMetric & { stories_count?: number | null }) | undefined;
@@ -153,7 +160,14 @@ export function susunHarian({
       following: angka(d?.following),
       gained,
       lost,
-      net: gained !== null && lost !== null ? gained - lost : f ? netKpi(f) : null,
+      // Pertumbuhan: masuk dikurangi keluar bila ada; bila tidak, selisih total followers dengan hari sebelumnya (hanya bila kedua totalnya ada).
+      net: (() => {
+        const langsung = gained !== null && lost !== null ? gained - lost : f ? netKpi(f) : null;
+        if (langsung !== null) return langsung;
+        const hariIni = totalPada(date);
+        const kemarin = totalPada(addDays(date, -1));
+        return hariIni !== null && kemarin !== null ? hariIni - kemarin : null;
+      })(),
       views: angka(d?.views),
       reach: angka(d?.reach),
       engaged: angka(d?.accounts_engaged),

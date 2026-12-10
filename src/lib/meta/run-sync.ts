@@ -10,10 +10,10 @@ export type SyncOutcome = {
 };
 
 /** Tarik data Instagram dari Meta lalu (kecuali dry) tulis ke tabel shadow meta_* dan salin ke tabel dashboard (social_*) lewat akun ingestion khusus. Tidak pernah mengembalikan secret. */
-export async function runMetaSync(dry: boolean): Promise<SyncOutcome> {
+export async function runMetaSync(dry: boolean, jendela: { dailyDays?: number; windowDays?: number } = {}): Promise<SyncOutcome> {
   try {
     const cfg = metaConfigFromEnv();
-    const result = await buildInstagramPayload(cfg);
+    const result = await buildInstagramPayload(cfg, jendela);
     const payload = toShadowPayload(cfg.igId, cfg.version, result);
     const { summary, warnings } = result;
     if (dry) {

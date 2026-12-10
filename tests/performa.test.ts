@@ -78,6 +78,15 @@ describe("susunHarian (hanya data asli)", () => {
     const h = susun([], { followers: [f("2026-11-10", "Metricool"), f("2026-11-11", "dicatat manual")] });
     expect(h.map((x) => x.net)).toEqual([null, 0]);
   });
+  it("pertumbuhan dari selisih total followers bila masuk/keluar belum ada, hanya untuk dua hari berurutan", () => {
+    const f = (recorded_date: string, followers_count: number) => ({ platform: "instagram", recorded_date, followers_count, net_growth: 0, catatan: "Meta" }) as unknown as FollowerMetric;
+    const h = susun([], { followers: [f("2026-11-10", 50000), f("2026-11-11", 50100), f("2026-11-13", 50300)] });
+    expect(h.map((x) => x.net)).toEqual([null, 100, null, null]);
+  });
+  it("masuk dikurangi keluar tetap didahulukan dari selisih total", () => {
+    const h = susun([hariAkun("2026-11-10", { followers: 50000 }), hariAkun("2026-11-11", { followers: 50100, gained: 200, lost: 150 })]);
+    expect(h[1].net).toBe(50);
+  });
   it("periode tanpa data sama sekali menghasilkan daftar kosong", () => {
     expect(susun([])).toEqual([]);
   });
