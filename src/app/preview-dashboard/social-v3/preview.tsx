@@ -908,7 +908,6 @@ export function PerformaPreview({
               {selectedContent&&<ContentDetail row={selectedContent} item={platformItems.find(it=>it.id===selectedContent.id)} metric={metricsMap.get(selectedContent.id)} info={postInfo[selectedContent.id]} peers={dipakai} ig={ig} period={periodLabel}/>}
             </DialogContent>
           </Dialog>
-          <DetailGrafik open={detailGrafik} onClose={()=>setDetailGrafik(false)} metric={selectedOverviewMetric as MetrikGrafik} platform={platform} daily={daily} followers={followers} konten={kontenDetail} today={today} awalPeriode={selectedPeriod?.start_date??null} akhirPeriode={selectedPeriod?.end_date??null}/>
         </div>
       )}
 
@@ -1229,6 +1228,7 @@ export function PerformaPreview({
         </div>
       )}
 
+      <DetailGrafik open={detailGrafik} onClose={()=>setDetailGrafik(false)} metric={selectedOverviewMetric as MetrikGrafik} platform={platform} daily={daily} followers={followers} konten={kontenDetail} today={today} awalPeriode={selectedPeriod?.start_date??null} akhirPeriode={selectedPeriod?.end_date??null}/>
     </div>
     </AppShell>
   );
