@@ -3,7 +3,7 @@ import { ShareScriptButton } from "@/components/spv3/share-script";
 
 import { NotionDate, NotionLinkField, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import { LinkPreviewLayer } from "@/components/spv3/link-preview";
-import { SelectField, MultiPick } from "@/components/spv3/select-field";
+import { MentionField } from "@/components/spv3/mention-field";
 import dynamic from "next/dynamic";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import Link from "next/link";
@@ -137,6 +137,9 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [properties, setProperties] = useState<LocalProperties>(() => ({...initialProperties(item),...(operational?{finalVideo:item.post_url??""}:{})}));
   const [discussions, setDiscussions] = useState<Discussion[]>([]);
   const [discussionText, setDiscussionText] = useState("");
+  const [sendingUpdate,setSendingUpdate]=useState(false);
+  const [mentionPeople,setMentionPeople]=useState<Person[]|null>(null);
+  const [mentionLoadError,setMentionLoadError]=useState(false);
   const [commentError,setCommentError]=useState("");
   const [commentBusy,setCommentBusy]=useState(false);
   const commentLock=useRef(false);
@@ -148,6 +151,22 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const canComment=!isAd||operational;
   const commentTable=isAd?"ad_script_comments":"script_comments";
   const commentDocumentKey=isAd?"script_id":"content_id";
+  const mentionOptions=mentionPeople??eligiblePeople.filter(p=>p.id!==me.id);
+  useEffect(()=>{
+    if(!liveComments||!canComment)return;
+    let cancelled=false;
+    db.rpc("script_mention_people",{p_kind:isAd?"ad":"content",p_id:item.id}).then(r=>{
+      if(cancelled)return;
+      if(r.error){setMentionLoadError(true);return;}
+      setMentionPeople((r.data??[]) as Person[]);setMentionLoadError(false);
+    },()=>{if(!cancelled)setMentionLoadError(true);});
+    return()=>{cancelled=true;};
+  },[db,item.id,isAd,liveComments,canComment]);
+  const discussionFieldId="script-discussion-"+item.id;
+  function startUpdate(){
+    setSendingUpdate(true);setDiscussionText(v=>v.trim()?v:"Naskah sudah diperbarui. @");
+    requestAnimationFrame(()=>{const el=document.getElementById(discussionFieldId) as HTMLInputElement|null;if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.setSelectionRange(el.value.length,el.value.length);el.focus({preventScroll:true});}});
+  }
   const refreshComments=useCallback(async()=>{
     if(!liveComments)return;
     const seq=++commentSeq.current;
@@ -387,7 +406,11 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const addDiscussion = async () => {
     const text = discussionText.trim();
     if (!canComment||!text) return;
-    if(liveComments){if(await mutateComment({body:text,mentions:discussionMentions})){setDiscussionText("");setDiscussionMentions([]);}return;}
+    if(liveComments){
+      if(sendingUpdate&&!discussionMentions.length){setCommentError("Pilih anggota yang akan menerima update.");return;}
+      if(writable&&!(await flushActual())){setCommentError("Simpan naskah sebelum mengirim update atau komentar.");return;}
+      if(await mutateComment({body:text,mentions:discussionMentions})){setDiscussionText("");setDiscussionMentions([]);setSendingUpdate(false);}return;
+    }
     const next = [...discussions, { id: crypto.randomUUID(), author: me.nickname, authorId: me.id, text, at: new Date().toISOString() }];
     setDiscussions(next); setDiscussionText("");
     try { localStorage.setItem(`${base}:discussions`, JSON.stringify(next)); } catch { setSaveState("Diskusi lokal gagal disimpan"); }
@@ -443,8 +466,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     </div>;
   };
   const threadActions=(entry:Discussion,inline=false)=>canComment?<>
-          <div className="mt-3 flex gap-2"><Input aria-label={`Balas komentar ${entry.author}`} value={reply[entry.id] ?? ""} onChange={(event) => setReply((previous) => ({ ...previous, [entry.id]: event.target.value }))} placeholder="Balas…" className="h-9 min-w-0 flex-1 rounded-lg px-2 font-normal" /><Button size="sm" variant="secondary" disabled={commentBusy||!reply[entry.id]?.trim()} onClick={() => void addReply(entry.id)}>Balas</Button></div>
-          {liveComments&&reply[entry.id]?.trim()&&<label className="block text-xs">Mention<MultiPick value={replyMentions[entry.id]??[]} onChange={v=>setReplyMentions(prev=>({...prev,[entry.id]:v}))} options={eligiblePeople.filter(p=>p.id!==me.id).map(p=>({value:p.id,label:p.nickname}))}/></label>}
+          <div className="mt-3 flex gap-2"><MentionField label={`Balas komentar ${entry.author}`} value={reply[entry.id]??""} mentions={replyMentions[entry.id]??[]} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setReply(prev=>({...prev,[entry.id]:v}));setReplyMentions(prev=>({...prev,[entry.id]:ids}));}} placeholder={liveComments?"Balas… ketik @nama":"Balas…"} className="h-9 w-full min-w-0 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 font-normal text-[13px]"/><Button size="sm" variant="secondary" disabled={commentBusy||!reply[entry.id]?.trim()} onClick={() => void addReply(entry.id)}>Balas</Button></div>
           {!inline&&(!liveComments||writable||entry.authorId===me.id)&&<Button size="sm" variant="ghost" className="mt-2" disabled={commentBusy} onClick={() => liveComments?void mutateComment({}, {id:entry.id,value:!entry.resolved}):persistComments(comments.map((c) => c.id === entry.id ? { ...c, resolved: !c.resolved } : c))}>{entry.resolved ? "Buka kembali" : "Tandai selesai"}</Button>}
   </>:null;
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
@@ -530,11 +552,13 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           </div>}</ContentExtras>;
         })()}
         <section className="mt-8 border-b-2 border-[var(--s3-line)] pb-6">
-          <h2 className="mb-1 text-[14px] font-medium text-[var(--s3-muted)]">{liveComments?"Diskusi":"Diskusi lokal"}</h2>
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 className="text-[14px] font-medium text-[var(--s3-muted)]">{liveComments?"Diskusi":"Diskusi lokal"}</h2>{canComment&&liveComments&&<Button type="button" variant="secondary" size="sm" onClick={startUpdate}><Users className="size-3.5"/>Tag &amp; kirim update</Button>}</div>
+          {canComment&&liveComments&&<p className="mb-2 text-[11px] text-[var(--s3-muted)]">Ketik @nama lalu pilih anggota untuk mengirim notifikasi.</p>}
+          {mentionLoadError&&<p role="status" className="text-xs text-[var(--s3-warn)]">Daftar mention belum lengkap. Muat ulang jika anggota tidak ditemukan.</p>}
+          {sendingUpdate&&<div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-[var(--s3-soft)] px-2 py-1.5 text-xs"><span>Pilih penerima update. Naskah disimpan sebelum notifikasi dikirim.</span><Button type="button" size="sm" variant="ghost" onClick={()=>setSendingUpdate(false)}>Batal</Button></div>}
           {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Hanya di browser ini.</p>}
           {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} src={avatarFor(entry.authorId)} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><p className="whitespace-pre-wrap break-words">{entry.text}</p>{entry.replies?.map(r=><div key={r.id} className="mt-2 border-l-2 border-[var(--s3-brand)] pl-2"><strong>{r.author}</strong><p className="whitespace-pre-wrap">{r.text}</p></div>)}{liveComments&&threadActions(entry)}</div></div>)}
-          {canComment&&liveComments&&discussionText.trim()&&<label className="block text-xs">Mention<MultiPick value={discussionMentions} onChange={setDiscussionMentions} options={eligiblePeople.filter(p=>p.id!==me.id).map(p=>({value:p.id,label:p.nickname}))}/></label>}
-          {canComment&&<form className="flex items-center gap-2.5" onSubmit={(event) => { event.preventDefault(); void addDiscussion(); }}><Avatar name={me.nickname} src={me.avatar_url} size={25} /><Input aria-label="Add a comment" value={discussionText} onChange={(event) => setDiscussionText(event.target.value)} placeholder={liveComments?"Tulis komentar…":"Tulis catatan lokal…"} className="h-8 min-w-0 flex-1 rounded-md border-0 !bg-transparent !shadow-none px-1 py-1 text-[14px] font-normal" />{discussionText.trim() && <Button type="submit" size="sm" disabled={commentBusy}>{liveComments?"Kirim":"Simpan lokal"}</Button>}</form>}
+          {canComment&&<form className="flex items-center gap-2.5" onSubmit={(event) => { event.preventDefault(); void addDiscussion(); }}><Avatar name={me.nickname} src={me.avatar_url} size={25} /><MentionField id={discussionFieldId} label="Tulis diskusi" value={discussionText} mentions={discussionMentions} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setDiscussionText(v);setDiscussionMentions(ids);}} placeholder={liveComments?"Tulis komentar atau @nama…":"Tulis catatan lokal…"} className="h-8 w-full min-w-0 rounded-md border-0 bg-transparent px-1 py-1 text-[14px] font-normal"/>{discussionText.trim() && <Button type="submit" size="sm" disabled={commentBusy||(sendingUpdate&&!discussionMentions.length)}>{sendingUpdate?"Kirim update":liveComments?"Kirim":"Simpan lokal"}</Button>}</form>}
         </section>
         {commentError&&<p role="alert" className="text-xs text-[var(--s3-bad)]">{commentError} <button type="button" className="underline" onClick={()=>void refreshComments()}>Muat ulang</button></p>}
         <p className="mt-3 text-[11px] text-[var(--s3-muted)]">{saveState}{!liveComments&&" · Metadata & diskusi hanya lokal."}</p>
@@ -550,8 +574,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions.composer ?? 0 }}>
           <div className="flex items-center justify-between gap-2"><strong className="text-[13px]">{liveComments?"Komentar":"Komentar lokal"}</strong><button type="button" aria-label="Tutup komentar" onClick={() => setComposerOpen(false)} className="s3-focus grid size-6 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"><X className="size-3.5"/></button></div>
           {activeAnchor && <blockquote className="mt-2 line-clamp-3 break-words border-l-2 border-[var(--s3-action)] pl-2 text-[var(--s3-muted)]">“{activeAnchor.quote}”</blockquote>}
-          <textarea ref={composerInputRef} aria-label="Tulis komentar" value={commentText} onChange={(event) => setCommentText(event.target.value)} rows={3} placeholder="Tulis komentar…" className="script-comment-input mt-2 w-full min-w-0 resize-y rounded-md p-1.5 text-[13px] leading-relaxed outline-none" />
-          {liveComments&&<div className="mt-2 space-y-1.5"><span className="text-[11px] text-[var(--s3-muted)]">Mention</span><MultiPick value={mentions} onChange={setMentions} options={eligiblePeople.filter(p=>p.id!==me.id).map(p=>({value:p.id,label:p.nickname}))}/></div>}
+          <MentionField textareaRef={composerInputRef} label="Tulis komentar" value={commentText} mentions={mentions} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setCommentText(v);setMentions(ids);}} rows={3} placeholder={liveComments?"Tulis komentar atau @nama…":"Tulis komentar…"} className="script-comment-input mt-2 w-full min-w-0 resize-y rounded-md p-1.5 text-[13px] leading-relaxed outline-none"/>
           <div className="mt-3 flex justify-end"><Button size="sm" onClick={()=>void addComment()} disabled={commentBusy||!activeAnchor || !commentText.trim()}>{liveComments?"Kirim komentar":"Simpan komentar lokal"}</Button></div>
         </div>}
         {visibleComments.map((comment) => <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }}
