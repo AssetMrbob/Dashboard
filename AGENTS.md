@@ -108,3 +108,20 @@ Ketika Anda menerima tugas terkait dashboard ini:
 - Gunakan header bersama `src/components/spv3/page-header.tsx` pada halaman preview SPV V3; terapkan standar yang sama saat halaman lain dimigrasi. Jangan ubah layout yang sudah ACC atau rute produksi hanya untuk penyeragaman ini.
 - Judul harus singkat (1–3 kata), misalnya **Daily Report**, **Team Report**, **Dashboard**, **To-do List**, **KPI Target**, **Weekly Target**. Hilangkan eyebrow seperti “KERJA HARIAN · DATA AKTUAL”.
 - Subtitle hanya tanggal bila relevan. Status development, fixture, dan live masuk `PreviewIndicator` terpisah dari judul/subtitle. Gunakan tipografi dan spacing `PageHeader` yang sama di semua preview.
+
+## 7. Memori proyek dan handover lintas agent
+
+Dokumen akar repository adalah konteks bersama Codex, Claude, Antigravity, ChatGPT, dan pengembang lain. Baca `AGENTS.md` dan `HANDOVER.md` sebelum bekerja; baca dokumen lain sesuai subtask. `AGENTS.md` memuat aturan tetap, `PROJECT_STATE.md` status terverifikasi, `TASK_QUEUE.md` pekerjaan terbuka, `HANDOVER.md` checkpoint operasional terkini, `DECISIONS.md` keputusan permanen, dan `CHANGELOG.md` riwayat perubahan. `docs/redesign/HANDOVER.md` adalah arsip fase desain, bukan status sesi terkini. Aturan desain tetap mengacu pada hierarki di bagian 1 dan `docs/design-system/spv-v3.md`.
+
+### Sebelum dan selama pekerjaan
+
+1. Cocokkan `HANDOVER.md` dengan `git status`, branch aktif, commit terakhir, dan perubahan yang belum di-commit. Periksa `git worktree list` serta status worktree terkait; koordinasikan kepemilikan file dengan agent lain. Git tidak membuktikan bahwa suatu file sedang diedit oleh agent lain, jadi jangan menganggap file aman hanya karena statusnya bersih.
+2. Bagi pekerjaan besar menjadi subtask kecil di `TASK_QUEUE.md` dengan owner/agent, branch, file, status, dan acceptance check. Kerjakan pada feature branch; jangan commit perubahan milik agent lain. Jangan melakukan `git reset --hard`, force push, atau merge langsung ke `main`.
+3. Setelah setiap subtask selesai, verifikasi sesuai risiko, buat commit deskriptif sebagai checkpoint kode/dokumen pada feature branch, lalu perbarui `TASK_QUEUE.md` dan `HANDOVER.md` segera. Jika checkpoint tidak dapat di-commit, tulis kondisi dan alasannya secara eksplisit; jangan mengklaim selesai. Perbarui `HANDOVER.md` sebelum subtask berikutnya yang besar atau berisiko.
+4. Pisahkan keputusan yang berlaku terus-menerus ke `DECISIONS.md`, perubahan historis ke `CHANGELOG.md`, dan hanya status terkini ke `PROJECT_STATE.md`/`HANDOVER.md`. Ringkas atau ganti status lama; jangan menumpuk log sesi berulang. Catat hasil tes hanya jika benar-benar dijalankan, termasuk perintah dan cakupannya.
+
+### Recovery dan proteksi
+
+- Agent penerus membaca `HANDOVER.md`, mencocokkannya dengan Git dan keadaan database aktual bila relevan, memverifikasi checkpoint terakhir, lalu melanjutkan subtask terbuka tanpa mengulang pekerjaan yang terverifikasi. Jika akses database/environment tidak tersedia, tulis **belum diverifikasi**, bukan menebak status migration atau deployment.
+- Sebelum migration, periksa riwayat migration pada environment tujuan agar tidak diterapkan dua kali. Jangan menimpa perubahan agent lain, mengubah formula KPI tanpa instruksi owner, mengaktifkan fitur tanpa acceptance test, atau deploy production pada setiap checkpoint.
+- Jangan menyimpan credential, API key, token, atau password dalam dokumen. Pertahankan workflow dan sistem desain yang disetujui. Pemeriksaan keamanan tetap wajib untuk bagian yang terdampak; visual QC oleh owner bersama ChatGPT, tanpa screenshot otomatis kecuali diminta.
