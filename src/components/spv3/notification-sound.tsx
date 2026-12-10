@@ -10,7 +10,7 @@ import { ensurePushRegistered } from "@/lib/push-auto";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
 import {
   DEFAULT_PREFS, TONES, audioReady, claimOnce, findNew, hasPushSubscription, installAudioUnlock, loadLocalPrefs, normalizePrefs,
-  onAudioReady, osPermission, playTone, saveLocalPrefs, shouldPlay, showOsNotification, unlockAudioNow,
+  onAudioReady, osPermission, playIfClaimed, playTone, saveLocalPrefs, shouldPlay, showOsNotification, unlockAudioNow,
   type ClaimStore, type OsPermission, type SoundPrefs, type ToneId,
 } from "@/lib/notification-sound";
 import type { Role } from "@/lib/types";
@@ -94,7 +94,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
     for (const r of items) window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== r.id)), 7000);
     const p = prefs;
     const audible = fresh.find((r) => shouldPlay(p, r));
-    if (audible && audioReady() && (await claim(audible.id))) playTone(p.tone, p.volume); // hanya tab yang audionya siap yang mengklaim
+    if (audible) await playIfClaimed(audible.id, audioReady(), claim, () => playTone(p.tone, p.volume));
     // Pemberitahuan di samping layar (sistem operasi), sekali saja di seluruh tab.
     if (osPermission() === "granted" && !(await hasPushSubscription())) {
       for (const r of items) {

@@ -15,6 +15,7 @@ const {
   app, BrowserWindow, WebContentsView, Tray, Menu, ipcMain, shell, nativeImage, screen, Notification, session, powerMonitor, powerSaveBlocker, clipboard, net,
 } = require("electron");
 const path = require("path");
+const { acceptNotify } = require("./notify-guard");
 const fs = require("fs");
 const crypto = require("crypto");
 const { spawn } = require("child_process");
@@ -547,7 +548,7 @@ ipcMain.on("popup:close", (_e, id) => dismiss(id));
 
 // Notifikasi dari halaman dashboard (lewat preload.js). Hanya dari jendela utama.
 ipcMain.on("desktop:notify", (e, n) => {
-  if (!tabs.some((t) => t.view.webContents === e.sender) || !n || typeof n !== "object") return; // dari tab mana pun milik app ini; dobel dicegah pushPopup lewat id
+  if (!acceptNotify(tabs, e.sender, n)) return; // tab mana pun milik app ini (lihat notify-guard.js)
   pushPopup(n);
 });
 

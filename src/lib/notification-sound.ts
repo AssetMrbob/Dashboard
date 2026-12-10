@@ -84,6 +84,16 @@ export function claimOnce(store: ClaimStore, id: string): boolean {
   return true;
 }
 
+/**
+ * Bunyikan nada hanya bila tab ini siap (audio sudah aktif) dan berhasil mengklaim notifikasinya.
+ * Tab yang audionya belum siap tidak boleh mengklaim, kalau tidak klaimnya terbuang dan tidak ada tab yang berbunyi.
+ */
+export async function playIfClaimed(id: string, ready: boolean, claim: (id: string) => Promise<boolean>, play: () => boolean): Promise<boolean> {
+  if (!ready) return false;
+  if (!(await claim(id))) return false;
+  return play();
+}
+
 const PREFS_KEY = (uid: string) => `mrbob:notif-sound:${uid}`;
 export function loadLocalPrefs(store: ClaimStore, uid: string): SoundPrefs | null {
   try { const v = store.get(PREFS_KEY(uid)); return v ? normalizePrefs(JSON.parse(v)) : null; } catch { return null; }
