@@ -79,12 +79,16 @@ end $$;
 revoke all on function qc_design_private.make_bundle(jsonb,uuid,uuid) from public,anon,authenticated;
 -- Bind a reserved bundle URL to its item in the same transaction, including forwarding.
 create function qc_design_private.guard_round() returns trigger language plpgsql security definer set search_path=pg_catalog as $$
-declare b public.qc_design_bundles%rowtype; bid uuid; ann jsonb; media text; actor_name text; clean jsonb:='[]'::jsonb;
+declare b public.qc_design_bundles%rowtype; bid uuid; ann jsonb; media text; actor_name text; clean jsonb:='[]'::jsonb; previous_url text;
 begin
  if tg_op='INSERT' and exists(
   select 1 from public.qc_design_bundles x join public.qc_design_bundle_assets a on a.bundle_id=x.id
   join public.qc_design_versions v on v.id=a.version_id where x.item_id=new.item_id and v.status in ('deleting','deleted')
  ) then raise exception 'Riwayat aset telah melewati masa retensi';end if;
+ if tg_op='INSERT' then
+  select r.file_url into previous_url from public.qc_rounds r where r.item_id=new.item_id order by r.layer desc,r.round_no desc limit 1;
+  if previous_url like 'https://qc-design.invalid/%' and new.file_url not like 'https://qc-design.invalid/%' then raise exception 'Gunakan revisi aset desain';end if;
+ end if;
  if new.file_url not like 'https://qc-design.invalid/%' then return new; end if;
  bid:=substring(new.file_url from length('https://qc-design.invalid/')+1)::uuid;
  select * into b from public.qc_design_bundles where id=bid for update;
@@ -95,6 +99,8 @@ begin
  elsif b.item_id<>new.item_id then raise exception 'Bundle tidak sah' using errcode='42501';
  end if;
  if tg_op='INSERT' then
+  if new.layer=1 and new.round_no=1 and previous_url is not null then raise exception 'Putaran desain tidak valid';end if;
+  if new.round_no>1 and new.file_url=previous_url then raise exception 'Buat versi revisi desain baru';end if;
   -- Prevent forwarding or reusing a bundle whose media has expired.
   perform 1 from public.qc_design_versions where id in(select version_id from public.qc_design_bundle_assets where bundle_id=bid) order by id for update;
   if exists(select 1 from public.qc_design_bundle_assets a join public.qc_design_versions v on v.id=a.version_id where a.bundle_id=bid and v.status<>'ready') then raise exception 'File desain sudah tidak tersedia';end if;
@@ -108,45 +114,7 @@ begin
     if not found then raise exception 'Anotasi tidak sesuai aset dan versi';end if;
     if coalesce(ann->>'category','') not in ('Layout','Font','Warna','Typo','Ornament','Foto','Grading foto') or length(btrim(coalesce(ann->>'text',''))) not between 1 and 500 or jsonb_typeof(ann->'x') is distinct from 'number' or jsonb_typeof(ann->'y') is distinct from 'number' then raise exception 'Isi anotasi tidak valid';end if;
     if media='application/pdf' then
-     if (ann->>'x')::numeric<>-1 or (ann->>'y')::numeric<>-1 or coalesce(ann->>'page','') !~ '^[1-9][0-9]{0,2}
-  end if;
- end if;
- return new;
-end $$;
-revoke all on function qc_design_private.guard_round() from public,anon,authenticated;
-create trigger qc_design_guard_round before insert or update of file_url,annotations on public.qc_rounds for each row execute function qc_design_private.guard_round();
-create function qc_design_private.submit_design(p_title text,p_format text,p_leader uuid,p_note text,p_assets jsonb)
-returns uuid language plpgsql security definer set search_path=pg_catalog as $$
-declare b uuid; i uuid;
-begin
- b:=qc_design_private.make_bundle(p_assets,null,null);
- i:=public.qc_submit(p_title,'desain'::public.qc_type,p_format,p_leader,'https://qc-design.invalid/'||b::text,p_note);
- if not exists(select 1 from public.qc_design_bundles where id=b and item_id=i) then raise exception 'Bundle tidak terhubung';end if;
- return i;
-end $$;
-create function qc_design_private.resubmit_design(p_item uuid,p_expected timestamptz,p_note text,p_assets jsonb)
-returns void language plpgsql security definer set search_path=pg_catalog as $$
-declare i public.qc_items%rowtype; previous_id uuid; b uuid; u text;
-begin
- select * into i from public.qc_items where id=p_item for update;
- if not found or public.my_role() is null or (i.creator_id<>auth.uid() and not public.is_super_admin()) then raise exception 'Akses ditolak' using errcode='42501';end if;
- if i.type<>'desain' or i.status not in ('revisi','ditolak') or i.updated_at is distinct from p_expected then raise exception 'QC berubah; muat ulang';end if;
- select file_url into u from public.qc_rounds where item_id=i.id order by layer desc,round_no desc limit 1;
- if u not like 'https://qc-design.invalid/%' then raise exception 'Bundle sebelumnya tidak tersedia';end if;
- previous_id:=substring(u from length('https://qc-design.invalid/')+1)::uuid;
- if not exists(select 1 from public.qc_design_bundles where id=previous_id and item_id=i.id) then raise exception 'Bundle tidak sah';end if;
- b:=qc_design_private.make_bundle(p_assets,p_item,previous_id);
- perform public.qc_resubmit(p_item,'https://qc-design.invalid/'||b::text,p_note);
-end $$;
-revoke all on function qc_design_private.submit_design(text,text,uuid,text,jsonb),qc_design_private.resubmit_design(uuid,timestamptz,text,jsonb) from public,anon,authenticated;
-grant execute on function qc_design_private.submit_design(text,text,uuid,text,jsonb),qc_design_private.resubmit_design(uuid,timestamptz,text,jsonb) to authenticated;
-create function public.qc_submit_design_assets(p_title text,p_format text,p_leader uuid,p_note text,p_assets jsonb)
-returns uuid language sql security invoker set search_path=pg_catalog as $$ select qc_design_private.submit_design(p_title,p_format,p_leader,p_note,p_assets) $$;
-create function public.qc_resubmit_design_assets(p_item uuid,p_expected timestamptz,p_note text,p_assets jsonb)
-returns void language sql security invoker set search_path=pg_catalog as $$ select qc_design_private.resubmit_design(p_item,p_expected,p_note,p_assets) $$;
-revoke all on function public.qc_submit_design_assets(text,text,uuid,text,jsonb),public.qc_resubmit_design_assets(uuid,timestamptz,text,jsonb) from public,anon;
-grant execute on function public.qc_submit_design_assets(text,text,uuid,text,jsonb),public.qc_resubmit_design_assets(uuid,timestamptz,text,jsonb) to authenticated;
- then raise exception 'Halaman PDF tidak valid';end if;
+     if (ann->>'x')::numeric<>-1 or (ann->>'y')::numeric<>-1 or coalesce(ann->>'page','') !~ '^[1-9][0-9]{0,2}$' then raise exception 'Halaman PDF tidak valid';end if;
     elsif (ann->>'x')::numeric not between 0 and 100 or (ann->>'y')::numeric not between 0 and 100 or ann ? 'page' then raise exception 'Koordinat desain tidak valid';end if;
     clean:=clean||jsonb_build_array(ann||jsonb_build_object('author',actor_name,'resolved',false,'createdAt',now()));
    end loop;
@@ -227,7 +195,7 @@ returns table(version_id uuid,owner_id uuid,object_key text,kind text)
 language plpgsql security invoker set search_path=pg_catalog as $$
 declare v public.qc_design_versions%rowtype; i public.qc_items%rowtype; lim integer:=greatest(1,least(coalesce(p_limit,30),60)); n integer:=0;
 begin
- if auth.role() is distinct from 'service_role' then raise exception 'Akses ditolak' using errcode='42501';end if;
+ if current_user is distinct from 'service_role' then raise exception 'Akses ditolak' using errcode='42501';end if;
  -- Always use conservative cutoffs, regardless of caller input.
  p_orphan_before:=least(coalesce(p_orphan_before,now()-interval '24 hours'),now()-interval '24 hours');
  p_final_before:=least(coalesce(p_final_before,now()-interval '30 days'),now()-interval '1 day');
