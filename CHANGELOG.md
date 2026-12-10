@@ -2,6 +2,12 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 10 Des 2026 — Kompatibilitas Codex, Claude Code, Antigravity (Codex, `codex/project-memory`)
+
+- Menambahkan adapter `CLAUDE.md` dan aturan workspace `.agents/rules/project-memory.md` yang merujuk ke satu sumber aturan `AGENTS.md`, sesuai format native masing-masing agent.
+- `AGENTS.md` kini mewajibkan checkpoint otomatis tiap subtask atau paling lambat 30 menit kerja aktif, dengan isi progress, kode, migration/environment, pengujian, blocker, risiko, dan langkah berikutnya. `HANDOVER.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, dan `DECISIONS.md` diselaraskan.
+- Tidak ada perubahan aplikasi, database, KPI, UI, atau deployment production.
+
 ## 10 Des 2026 — Memori proyek dan handover lintas agent (Codex, branch `codex/project-memory`)
 
 - `AGENTS.md` menambahkan checkpoint, recovery, koordinasi file, dan proteksi production untuk seluruh coding agent. `DECISIONS.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, dan `HANDOVER.md` dibuat sebagai konteks bersama; `docs/redesign/HANDOVER.md` tetap menjadi arsip fase desain.

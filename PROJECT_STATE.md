@@ -1,17 +1,18 @@
 # Keadaan proyek
 
-Terakhir dicocokkan dengan Git lokal: **10 Desember 2026, 15:12 WIB**. Dokumen ini menggambarkan keadaan yang terverifikasi saat audit, bukan jaminan status semua environment. Periksa ulang `HANDOVER.md` dan Git saat melanjutkan.
+Terakhir dicocokkan dengan Git lokal: **10 Desember 2026, 15:18 WIB**. Dokumen ini menggambarkan keadaan yang terverifikasi saat audit, bukan jaminan status semua environment. Periksa ulang `HANDOVER.md` dan Git saat melanjutkan.
 
 ## Sumber kebenaran
 
 - Aturan kerja dan proteksi: `AGENTS.md`; desain yang disetujui: implementasi SPV V3 dan `docs/design-system/spv-v3.md` sesuai hierarki di `AGENTS.md`.
+- Codex membaca `AGENTS.md`; `CLAUDE.md` mengimpornya untuk Claude Code; `.agents/rules/project-memory.md` adalah aturan workspace Antigravity yang merujuk ke file yang sama. Adapter tidak menyimpan salinan aturan. Pemuatan dalam sesi nyata masing-masing agent belum diuji.
 - Status operasional terbaru: `HANDOVER.md`; antrean: `TASK_QUEUE.md`; keputusan tetap: `DECISIONS.md`; perubahan historis: `CHANGELOG.md`.
 - `docs/redesign/HANDOVER.md` berisi riwayat fase desain sampai Phase 11D. Beberapa status tes dan branch di sana bersifat historis; jangan menganggapnya keadaan checkout saat ini. `docs/redesign/PHASE-12-INTEGRATION.md` adalah rencana, bukan implementasi yang sudah selesai.
 
 ## Git dan pekerjaan paralel
 
 - Checkout utama yang diaudit: branch `codex/rebranding`, HEAD `3562484` (`fix(social-v3): filter All Content to published period rows`, 8 Desember 2026). Ada banyak perubahan aplikasi tracked dan file untracked, termasuk SQL migration `supabase/migrations/20261204042048_public_booking_code_access.sql`. Perubahan itu tidak disentuh atau diklaim selesai oleh pekerjaan dokumentasi ini.
-- Checkpoint dokumentasi dikerjakan di worktree tersendiri pada branch `codex/project-memory`, dibuat dari `3562484`. Worktree lain yang tercatat: `codex/qa-tester` dan `claude/detail-grafik`; path worktree Claude tidak dapat diakses saat audit. Keberadaan worktree bukan bukti agent sedang aktif. Periksa ulang sebelum mengedit file yang sama.
+- Checkpoint dokumentasi dikerjakan di worktree tersendiri pada branch `codex/project-memory`, dibuat dari `3562484`; checkpoint kompatibilitas adapter `ff3a427`. Worktree lain yang tercatat: `codex/qa-tester` dan `claude/detail-grafik`; path worktree Claude tidak dapat diakses saat audit. Keberadaan worktree bukan bukti agent sedang aktif. Periksa ulang sebelum mengedit file yang sama.
 - Tidak ada merge ke `main`, push, atau deployment dari pekerjaan memori proyek ini.
 
 ## Aplikasi, database, dan verifikasi
