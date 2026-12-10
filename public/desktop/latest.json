@@ -1,15 +1,15 @@
 {
-  "version": "1.3.1",
-  "notes": "Semua menu & tombol yang membuka halaman bisa dibuka di tab baru.",
-  "released": "2026-12-09T02:36:02.220Z",
+  "version": "1.3.3",
+  "notes": "Notifikasi lebih stabil, satu suara tim, dan kartu notifikasi tidak lagi membuka aplikasi saat ditutup.",
+  "released": "2026-12-10T03:55:30.069Z",
   "mac-arm64": {
-    "url": "https://drive.google.com/file/d/1me5BDzZoqjDeCwyM7-XgVomHxpp99mk9/view",
-    "sha256": "03afa6bb438b460c410cd3516a0ebf21498798ef29ecdd9b2b37a4490d45ad45",
-    "size": 117360911
+    "url": "https://drive.google.com/file/d/1RwjAe6REknNFlGNjBZnWGc-FLCXk2P1Q/view",
+    "sha256": "84b560e76db4a82534d6e197f5cb84c0049f422f44008bedd7a3688e381419c3",
+    "size": 117362498
   },
   "win-x64": {
-    "url": "https://drive.google.com/file/d/1gAF0Fnyy_OjAgTZtY6gZqUUe1KBmraT0/view",
-    "sha256": "c9e768182357059bfb0ce96ad66498296f309d69f109d0d0b42ecffe4ea064f3",
-    "size": 116277335
+    "url": "https://drive.google.com/file/d/1CB-FVzKA3fS1bLRhccgXcwZQw_YCNu9D/view",
+    "sha256": "6b8860189c67b5168e549395526fb1bea894384177fa9ea06e1d398684f279f9",
+    "size": 116271070
   }
 }
