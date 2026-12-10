@@ -39,7 +39,8 @@ export function clampVolume(v: unknown): number {
 /** Rapikan data dari penyimpanan (database/perangkat); nilai rusak kembali ke default. */
 export function normalizePrefs(raw: unknown): SoundPrefs {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const tone = TONES.some((t) => t.id === r.tone) ? (r.tone as ToneId) : DEFAULT_PREFS.tone;
+  // Nada tunggal: semua akun memakai Suara tim, nilai lama di penyimpanan diabaikan.
+  const tone: ToneId = "tim";
   return {
     enabled: typeof r.enabled === "boolean" ? r.enabled : DEFAULT_PREFS.enabled,
     volume: clampVolume(r.volume),

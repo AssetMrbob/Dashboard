@@ -9,9 +9,9 @@ import { notificationV3Href } from "@/lib/notifications-v3";
 import { ensurePushRegistered } from "@/lib/push-auto";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
 import {
-  DEFAULT_PREFS, TONES, audioReady, claimOnce, findNew, hasPushSubscription, installAudioUnlock, loadLocalPrefs, normalizePrefs,
+  DEFAULT_PREFS, audioReady, claimOnce, findNew, hasPushSubscription, installAudioUnlock, loadLocalPrefs, normalizePrefs,
   onAudioReady, osPermission, playFor, playIfClaimed, playSound, SOUND_FILES, saveLocalPrefs, shouldPlay, showOsNotification, unlockAudioNow,
-  type ClaimStore, type OsPermission, type SoundKey, type SoundPrefs, type ToneId,
+  type ClaimStore, type OsPermission, type SoundKey, type SoundPrefs,
 } from "@/lib/notification-sound";
 import type { Role } from "@/lib/types";
 
@@ -181,7 +181,7 @@ export function NotificationSoundSettings() {
     if (play()) { setHint(""); return; }
     window.setTimeout(() => setHint(play() ? "" : "Browser belum mengizinkan suara. Klik sekali lagi."), 120);
   };
-  const preview = (tone: ToneId = p.tone) => tryPlay(() => playFor(tone, vol, { kind: "umum" }));
+  const preview = () => tryPlay(() => playFor("tim", vol, { kind: "umum" }));
   const previewSound = (key: SoundKey) => tryPlay(() => playSound(key, vol));
   return (
     <div className="space-y-3 text-[13px]">
@@ -195,24 +195,13 @@ export function NotificationSoundSettings() {
           <input type="range" min={0} max={100} step={5} value={Math.round(p.volume * 100)} disabled={!p.enabled} onChange={(e) => update({ volume: Number(e.target.value) / 100 })} className="w-full accent-[var(--s3-brand)]" aria-label="Volume notifikasi" />
         </label>
         <div>
-          <span className="mb-1 block text-[12px] text-[var(--s3-muted)]">Nada</span>
-          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Nada notifikasi">
-            {TONES.map((t) => (
-              <button key={t.id} type="button" role="radio" aria-checked={p.tone === t.id} disabled={!p.enabled} onClick={() => { update({ tone: t.id }); preview(t.id); }}
-                className={`s3-focus h-9 rounded-lg border text-[12px] font-semibold ${p.tone === t.id ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)]" : "border-[var(--s3-border)] text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]"}`}>{t.label}</button>
+          <span className="mb-1 block text-[12px] text-[var(--s3-muted)]">Coba suara per jenis notifikasi</span>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(Object.keys(SOUND_FILES) as SoundKey[]).map((k) => (
+              <button key={k} type="button" disabled={!p.enabled} onClick={() => previewSound(k)} className="s3-focus inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--s3-border)] px-2 text-left text-[12px] font-semibold hover:bg-[var(--s3-nested)]"><Play className="size-3 shrink-0" aria-hidden />{SOUND_FILES[k].label}</button>
             ))}
           </div>
         </div>
-        {p.tone === "tim" ? (
-          <div>
-            <span className="mb-1 block text-[12px] text-[var(--s3-muted)]">Coba suara per jenis notifikasi</span>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(Object.keys(SOUND_FILES) as SoundKey[]).map((k) => (
-                <button key={k} type="button" disabled={!p.enabled} onClick={() => previewSound(k)} className="s3-focus inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--s3-border)] px-2 text-left text-[12px] font-semibold hover:bg-[var(--s3-nested)]"><Play className="size-3 shrink-0" aria-hidden />{SOUND_FILES[k].label}</button>
-              ))}
-            </div>
-          </div>
-        ) : null}
         <label className="flex min-h-10 items-center justify-between gap-3">
           <span>Hanya notifikasi penting<span className="block text-[11px] text-[var(--s3-muted)]">QC, ACC to-do, laporan, request</span></span>
           <input type="checkbox" role="switch" checked={p.importantOnly} disabled={!p.enabled} onChange={(e) => update({ importantOnly: e.target.checked })} className="s3-focus size-5 accent-[var(--s3-brand)]" />

@@ -48,7 +48,7 @@ describe("suara notifikasi", () => {
   it("preferensi tersimpan per pengguna dan data rusak kembali ke default", () => {
     const s = mem();
     saveLocalPrefs(s, "u1", { enabled: false, volume: 0.3, tone: "denting", importantOnly: true });
-    expect(loadLocalPrefs(s, "u1")).toEqual({ enabled: false, volume: 0.3, tone: "denting", importantOnly: true });
+    expect(loadLocalPrefs(s, "u1")).toEqual({ enabled: false, volume: 0.3, tone: "tim", importantOnly: true });
     expect(loadLocalPrefs(s, "u2")).toBeNull();
     expect(normalizePrefs({ volume: 9, tone: "keras", enabled: "ya" })).toEqual({ ...DEFAULT_PREFS, volume: 1 });
   });
@@ -90,7 +90,8 @@ describe("suara tim per jenis notifikasi", () => {
     expect(DEFAULT_PREFS.tone).toBe("tim");
     expect(TONES.map((t) => t.id)).toContain("tim");
     expect(normalizePrefs({ tone: "tim" }).tone).toBe("tim");
-    expect(normalizePrefs({ tone: "lembut" }).tone).toBe("lembut");
+    expect(normalizePrefs({ tone: "lembut" }).tone).toBe("tim");
+    expect(normalizePrefs({ tone: "denting" }).tone).toBe("tim");
     expect(normalizePrefs({ tone: "keras" }).tone).toBe("tim");
   });
   it("setiap suara ada di public/sounds, berformat mp3, dan ringan", () => {
