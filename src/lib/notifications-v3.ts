@@ -39,3 +39,12 @@ export function notificationV3Href(link:string|null,role:Role,theme:"light"|"dar
   if(theme==="dark")q.set("tema","gelap");
   return "/preview-dashboard/"+dest+(q.size?"?"+q.toString():"");
 }
+
+/** A QC notification must fetch the current round and reopen the detail, even if
+ * the previous visit consumed the same deep link. Scope fresh document navigation
+ * to exact QC detail links; other notification destinations keep SPA navigation. */
+export function isQcDetailHref(href:string):boolean {
+  if(!href.startsWith("/preview-dashboard/qc-v3?"))return false;
+  const id=new URLSearchParams(href.split("?")[1]).get("item");
+  return !!id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}

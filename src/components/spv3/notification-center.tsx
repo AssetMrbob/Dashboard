@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell,CheckCheck,ChevronRight,RefreshCw,Trash2,Archive,ArchiveRestore,Mail,ClipboardCheck,CalendarDays,ListTodo,FileText,ChartNoAxesColumn,Inbox,Video } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { notificationCategory,notificationV3Href,type NotificationCategory } from "@/lib/notifications-v3";
+import { notificationCategory,notificationV3Href,isQcDetailHref,type NotificationCategory } from "@/lib/notifications-v3";
 import { formatTime,formatLongDate } from "@/lib/date";
 import type { Notification,Role } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -136,7 +136,7 @@ function NotificationList({items,meta={},role,theme,mark,remove,archive,archiveA
           <p className="mt-0.5 break-words text-[13px] leading-5">{message?message.charAt(0).toUpperCase()+message.slice(1):n.title}</p>
           {extra&&<p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-[12px] leading-5 text-[var(--s3-muted)]">{extra}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {href&&<Button type="button" size="sm" variant="secondary" data-open-href={href} disabled={saving} className="h-8 gap-1 px-2 text-xs" onClick={async()=>{if(!n.read_at&&!(await mark(n.id)))return;onNavigate?.();router.push(href);}}>{actionLabel[category]}<ChevronRight className="size-3.5" aria-hidden/></Button>}
+            {href&&<Button type="button" size="sm" variant="secondary" data-open-href={href} disabled={saving} className="h-8 gap-1 px-2 text-xs" onClick={async()=>{const freshQc=isQcDetailHref(href);if(!n.read_at&&!(await mark(n.id))&&!freshQc)return;onNavigate?.();if(freshQc){window.location.assign(href);return;}router.push(href);}}>{actionLabel[category]}<ChevronRight className="size-3.5" aria-hidden/></Button>}
             <div className="ml-auto flex items-center gap-1">
               {!n.read_at&&<button type="button" disabled={saving} title="Tandai dibaca" aria-label={"Tandai dibaca: "+n.title} onClick={()=>void mark(n.id)} className="s3-focus grid size-8 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]"><Mail className="size-4"/></button>}
               {archiveAvailable&&<button type="button" disabled={saving} title={n.archived_at?"Kembalikan ke inbox":"Arsipkan"} aria-label={(n.archived_at?"Kembalikan: ":"Arsipkan: ")+n.title} onClick={()=>void archive(n.id,!!n.archived_at)} className="s3-focus grid size-8 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]">{n.archived_at?<ArchiveRestore className="size-4"/>:<Archive className="size-4"/>}</button>}
