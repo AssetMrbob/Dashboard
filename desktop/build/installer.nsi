@@ -5,7 +5,7 @@ RequestExecutionLevel user
 
 !define APPNAME "Creative Dashboard"
 !define EXENAME "Creative Dashboard.exe"
-!define VERSION "1.3.1"
+!define VERSION "1.3.3"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\CreativeDashboard"
 
 Name "${APPNAME}"

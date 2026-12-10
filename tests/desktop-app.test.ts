@@ -135,4 +135,9 @@ describe("suara notifikasi di banyak tab", () => {
     // klik kartu di pojok kanan atas harus menutup, bukan membuka
     expect(html).toMatch(/clientX > r\.right - \d+ && e\.clientY < r\.top \+ \d+\) \{ window\.popupApi\.close/);
   });
+  it("versi installer Windows sama dengan versi aplikasi", () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), "desktop/package.json"), "utf8")) as { version: string };
+    const nsi = readFileSync(join(process.cwd(), "desktop/build/installer.nsi"), "utf8");
+    expect(nsi.match(/!define VERSION "([^"]+)"/)?.[1]).toBe(pkg.version);
+  });
 });
