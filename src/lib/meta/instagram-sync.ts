@@ -158,7 +158,7 @@ async function mediaInsights(cfg: MetaConfig, m: IgMedia, f: Fetch): Promise<Rec
   }
 }
 
-export type SyncOptions = { now?: Date; windowDays?: number; dailyDays?: number; fetchImpl?: Fetch };
+export type SyncOptions = { now?: Date; windowDays?: number; /** Lewati postingan yang lebih baru dari N hari (untuk menyegarkan arsip lama secara bergilir). */ skipRecentDays?: number; dailyDays?: number; fetchImpl?: Fetch };
 export type SyncResult = {
   payload: IngestPayload;
   warnings: string[];
@@ -173,15 +173,17 @@ export async function buildInstagramPayload(cfg: MetaConfig, opts: SyncOptions =
   const dailyDays = opts.dailyDays ?? 7;
   const from = addDays(today, -windowDays);
   const cutoff = Date.parse(`${from}T00:00:00+07:00`);
+  const skipRecent = Math.max(0, opts.skipRecentDays ?? 0);
+  const upper = skipRecent > 0 ? Date.parse(`${addDays(today, -skipRecent)}T00:00:00+07:00`) : Infinity;
   const warnings: string[] = [];
 
   // 1) Postingan feed & Reels dalam jendela waktu (daftar media gagal = seluruh sinkron gagal).
   const media = await graphPaged<IgMedia>(
     cfg, `${cfg.igId}/media`,
     { fields: "id,caption,media_type,media_product_type,permalink,timestamp,thumbnail_url,media_url,like_count,comments_count", limit: 50 },
-    { maxPages: 6, stop: (page) => page.length > 0 && Date.parse(page[page.length - 1].timestamp ?? "") < cutoff }, f,
+    { maxPages: 30, stop: (page) => page.length > 0 && Date.parse(page[page.length - 1].timestamp ?? "") < cutoff }, f,
   );
-  const inWindow = media.filter((m) => m.media_product_type !== "STORY" && Date.parse(m.timestamp ?? "") >= cutoff).slice(0, 400);
+  const inWindow = media.filter((m) => m.media_product_type !== "STORY" && Date.parse(m.timestamp ?? "") >= cutoff && Date.parse(m.timestamp ?? "") < upper).slice(0, 400);
   const built = await mapLimit(inWindow, 6, async (m) => {
     try {
       const ins = await mediaInsights(cfg, m, f);
