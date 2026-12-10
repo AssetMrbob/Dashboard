@@ -27,6 +27,8 @@ begin
   return new;
 end $$;
 
+revoke all on function public.social_post_snapshot_trg() from public, anon, authenticated;
+
 drop trigger if exists social_post_snapshot on public.social_posts;
 create trigger social_post_snapshot after insert or update of views, reach, likes, comments, shares, saves on public.social_posts
   for each row execute function public.social_post_snapshot_trg();
