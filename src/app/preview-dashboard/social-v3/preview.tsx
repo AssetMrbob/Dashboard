@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import clsx from "clsx";
@@ -80,6 +80,7 @@ import {
 } from "./additional";
 import { Angka, Kartu, Pil } from "./ui";
 import { ContentDetail } from "./content-detail";
+import { DetailGrafik, type MetrikGrafik } from "./detail-grafik";
 import { MetricsManager } from "./metrics-manager";
 import { AmbilDataButton } from "./ambil-data-button";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
@@ -294,8 +295,8 @@ export function PerformaPreview({
   }, [items, ig, rk]);
 
   // Transform to Konten format for analysis
-  const kontenList: Konten[] = useMemo(() => {
-    return platformItems.flatMap((item) => {
+  const bangunKonten = useCallback((daftar: ContentItem[]): Konten[] => {
+    return daftar.flatMap((item) => {
       const m = metricsMap.get(item.id);
       const adaMetrik = Boolean(m && (linkedRequired ? Number.isFinite(Number(m.views))&&m.views>=0 : m.views > 0));
       if (!item.publish_at || (!adaMetrik && item.content_status !== "published")) return [];
@@ -326,7 +327,15 @@ export function PerformaPreview({
         },
       ];
     });
-  }, [platformItems, metricsMap, postInfo, memberMap, linkedRequired]);
+  }, [metricsMap, postInfo, memberMap, linkedRequired, ig]);
+  const kontenList: Konten[] = useMemo(() => bangunKonten(platformItems), [bangunKonten, platformItems]);
+
+  // Detail grafik: konten platform ini pada seluruh rentang (tidak dibatasi periode), dihitung hanya saat dialog dibuka.
+  const [detailGrafik, setDetailGrafik] = useState(false);
+  const kontenDetail = useMemo(
+    () => (detailGrafik ? bangunKonten(items.filter((it) => (ig ? it.platform === "instagram" || it.platform === "ig_story" : it.platform === "tiktok"))).filter((k) => k.adaMetrik) : []),
+    [detailGrafik, bangunKonten, items, ig]
+  );
 
   const dipakai = useMemo(
     () => kontenList.filter((k) => !k.dikecualikan && k.adaMetrik && k.kpiEligible!==false),
@@ -812,7 +821,7 @@ export function PerformaPreview({
             <Card className="min-w-0 space-y-1.5 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-[16px] font-bold">Tren {selectedOverviewMetric==="reach"?(hari.some(h=>h.views!==null)?(ig?"Views & Reach akun":"Views akun"):"Views konten KPI menurut tanggal terbit"):selectedOverviewMetric==="followers"?(ig?"Followers":"Likes video KPI menurut tanggal terbit"):selectedOverviewMetric==="engagement"?"Engagement Rate":selectedOverviewMetric==="interaksi"?"Interaksi konten":"Konten Terbit"}</h3>
-                <Button variant="ghost" size="sm" onClick={()=>switchTab(selectedOverviewMetric==="followers"?"follower":"konten")}>Buka detail <ArrowRight className="size-3.5"/></Button>
+                <Button variant="ghost" size="sm" onClick={()=>setDetailGrafik(true)}>Buka detail <ArrowRight className="size-3.5"/></Button>
               </div>
               {selectedOverviewMetric==="reach"&&(hari.some(h=>h.views!==null)?<GrafikWaktu label="Tren views dan reach harian akun" x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[{nama:"Views",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hari,"views")},...(ig?[{nama:"Reach",warna:"var(--s3-social-purple)",jenis:"garis" as const,nilai:kol(hari,"reach")}]:[])]}/>:<GrafikWaktu label="Views konten KPI menurut tanggal publikasi, bukan views akun harian" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Views konten KPI",warna:"var(--s3-brand)",jenis:"garis",nilai:hariKonten.map(h=>{const ks=dipakai.filter(k=>tanggalWib(k.publishAt)===h.date);return ks.length?ks.reduce((n,k)=>n+k.views,0):null;})}]}/> )}
               {selectedOverviewMetric==="followers"&&ig&&<GrafikWaktu label="Gain dan Loss followers per tanggal; Net tersedia pada tooltip" tooltipOnly={["Net"]} x={x} judulTitik={xLengkap} tinggi={240} tampilTabel={false} seri={[
@@ -899,6 +908,7 @@ export function PerformaPreview({
               {selectedContent&&<ContentDetail row={selectedContent} item={platformItems.find(it=>it.id===selectedContent.id)} metric={metricsMap.get(selectedContent.id)} info={postInfo[selectedContent.id]} peers={dipakai} ig={ig} period={periodLabel}/>}
             </DialogContent>
           </Dialog>
+          <DetailGrafik open={detailGrafik} onClose={()=>setDetailGrafik(false)} metric={selectedOverviewMetric as MetrikGrafik} platform={platform} daily={daily} followers={followers} konten={kontenDetail} today={today} awalPeriode={selectedPeriod?.start_date??null} akhirPeriode={selectedPeriod?.end_date??null}/>
         </div>
       )}
 
