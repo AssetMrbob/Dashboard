@@ -2,7 +2,8 @@
 import "@blocknote/mantine/style.css";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
-import { Download, MessageSquare, ListChecks } from "lucide-react";
+import { Download, MessageSquare, ListChecks, AtSign } from "lucide-react";
+import type { Person } from "@/lib/content";
 import { BlockNoteSchema, combineByGroup, defaultBlockSpecs, defaultInlineContentSpecs, filterSuggestionItems, insertOrUpdateBlockForSlashMenu, type PartialBlock } from "@blocknote/core";
 import { getMultiColumnSlashMenuItems, locales as multiColumnLocales, multiColumnDropCursor, withMultiColumn } from "@blocknote/xl-multi-column";
 import { createReactBlockSpec, createReactInlineContentSpec, useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems, FormattingToolbar, FormattingToolbarController, getFormattingToolbarItems, type FormattingToolbarProps } from "@blocknote/react";
@@ -80,13 +81,17 @@ function findProjectTaskBlock(blocks:readonly unknown[]):string|null{
 const taskListSpec=createReactBlockSpec({type:"taskList",propSchema:{scope:{default:"inline"},tasks:{default:"[]"}},content:"none"} as const,{
  render:({block,editor})=><EditorTaskList blockId={block.id} scope={block.props.scope} raw={block.props.tasks} editable={editor.isEditable} onChange={tasks=>editor.updateBlock(block,{props:{tasks}})}/>,
 });
-const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs:{...defaultBlockSpecs,taskList:taskListSpec()}, inlineContentSpecs: { ...defaultInlineContentSpecs, inlineImage: inlineImageSpec } }));
+const scriptMentionSpec=createReactInlineContentSpec(
+ {type:"scriptMention",propSchema:{userId:{default:""},label:{default:"Anggota"}},content:"none"} as const,
+ {render:({inlineContent})=><span className="inline rounded px-1 font-semibold" style={{color:"var(--s3-action-text, #2563eb)",backgroundColor:"var(--s3-soft, #2563eb18)"}}>@{inlineContent.props.label}</span>}
+);
+const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs:{...defaultBlockSpecs,taskList:taskListSpec()}, inlineContentSpecs: { ...defaultInlineContentSpecs, inlineImage: inlineImageSpec,scriptMention:scriptMentionSpec } }));
 
 /**
  * Editor blok ala Notion (ketik "/"). Isi disimpan sebagai JSON blok.
  * Dipakai bersama: Target Mingguan (Phase 3) dan Kalender Konten (Phase 4).
  */
-export default function BlockEditor({ initial, onChange, editable = true, userId, allowUpload = true, onSelection, onComment, onReady, useSpvTheme = false, taskScope }: {
+export default function BlockEditor({ initial, onChange, editable = true, userId, allowUpload = true, onSelection, onComment, onReady, useSpvTheme = false, taskScope, mentionPeople }: {
   initial: unknown[];
   onChange?: (blocks: unknown[]) => void;
   editable?: boolean;
@@ -99,6 +104,8 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   onReady?: (blocks: unknown[]) => void;
   useSpvTheme?: boolean;
   taskScope?:"project"|"inline";
+  /** Only authenticated script editors enable insertion. Other readers can render existing mentions. */
+  mentionPeople?: Person[];
 }) {
   const { resolvedTheme } = useTheme();
   const sharedTasks=useContext(ProjectTaskContext);
@@ -274,6 +281,10 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
           }))], query)
         }
       />
+      {editable&&mentionPeople&&<SuggestionMenuController triggerCharacter="@" getItems={async query=>filterSuggestionItems(mentionPeople.map(person=>({
+        title:person.nickname,subtext:person.job_title??"",aliases:[person.job_title??""],group:"Tag anggota",icon:<AtSign size={18}/>,
+        onItemClick:()=>editor.insertInlineContent([{type:"scriptMention",props:{userId:person.id,label:person.nickname}}," "])
+      })),query)}/>}
       {onComment && <FormattingToolbarController formattingToolbar={commentToolbar} />}
     </BlockNoteView>
     {hoverImg && <button type="button" className="block-editor-download" style={{ top: hoverImg.top, left: hoverImg.left }} title="Unduh gambar" aria-label="Unduh gambar"

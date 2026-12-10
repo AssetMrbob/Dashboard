@@ -15,3 +15,10 @@ describe("blocksToText", () => {
     expect(blocksToText(blocks)).toContain("Kolom A\tKolom B");
   });
 });
+
+// Mention labels must survive copying and revision text comparison, including nested blocks.
+it("preserves inline mention labels",()=>{
+ const mark={type:"scriptMention",props:{userId:"00000000-0000-0000-0000-000000000001",label:"Dewi"}};
+ expect(blocksToText([{type:"paragraph",content:[{type:"text",text:"Cek "},mark,{type:"text",text:" ya"}]}])).toBe("Cek @Dewi ya");
+ expect(blocksToText([{type:"columnList",children:[{type:"column",children:[{type:"paragraph",content:[mark]}]}]}])).toBe("@Dewi");
+});

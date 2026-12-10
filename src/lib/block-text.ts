@@ -6,7 +6,8 @@ export function blocksToText(blocks: unknown[]): string {
     if (!Array.isArray(value)) return "";
     return value.map((part) => {
       if (!part || typeof part !== "object") return "";
-      const item = part as { text?: string; content?: unknown; href?: string };
+      const item = part as { type?: string; text?: string; content?: unknown; href?: string; props?: {label?:string} };
+      if(item.type==="scriptMention")return "@"+(item.props?.label??"Anggota");
       return item.text ?? inline(item.content) ?? item.href ?? "";
     }).join("");
   };
