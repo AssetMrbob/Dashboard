@@ -50,6 +50,9 @@ import { QcRevisionPanelPreview } from "./revision-panel";
 import { DriveAnnotator } from "@/components/qc/drive-annotator";
 import { QcVideoUpload, type UploadedVideo } from "@/components/qc/video-upload";
 import { effectiveWorkUrl } from "@/lib/qc-video-key";
+import {designBundleId,type DesignAsset} from "@/lib/qc-design-assets";
+import {QcDesignUpload} from "@/components/qc/design-upload";
+import {QcDesignReview} from "@/components/qc/design-review";
 import { NaskahSearch } from "./naskah-search";
 import { naskahFromUrl, naskahPath, type NaskahOption } from "@/lib/naskah-qc";
 const submitQc = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — pengajuan tidak dikirim." });
@@ -72,7 +75,7 @@ export function QcDashboardPreview({
   me,
   items,
   leaders,
-  loadError, teamSlug, theme, fixture = false, operational = false, naskahOptions = [], initialNaskah, initialItem,
+  loadError, teamSlug, theme, fixture = false, operational = false, naskahOptions = [], initialNaskah, initialItem, designUploadsEnabled=false,
 }: {
   me: Profile;
   items: QcItem[];
@@ -85,6 +88,7 @@ export function QcDashboardPreview({
   naskahOptions?: NaskahOption[];
   initialNaskah?: string;
   initialItem?: string;
+  designUploadsEnabled?:boolean;
 }) {
   const router=useRouter();
   const writable=canOperateQc(operational,fixture,loadError);
@@ -144,6 +148,9 @@ export function QcDashboardPreview({
   const [url, setUrl] = useState("");
   const [video, setVideo] = useState<UploadedVideo | null>(null);
   const [videoBusy, setVideoBusy] = useState(false);
+  const [designMode,setDesignMode]=useState<"upload"|"link">(designUploadsEnabled?"upload":"link");
+  const [designAssets,setDesignAssets]=useState<DesignAsset[]>([]);
+  const [designBusy,setDesignBusy]=useState(false);
   const [note, setNote] = useState("");
   const [naskah, setNaskah] = useState<NaskahOption | null>(null);
   const pilihNaskah = (n: NaskahOption | null) => {
@@ -249,22 +256,26 @@ export function QcDashboardPreview({
     if(submitBusy.current)return;
     if(!title.trim())return setFormError("Judul wajib diisi.");
     if(type==="naskah"&&!naskah)return setFormError("Pilih naskah dari kotak cari.");
+    const uploadDesign=type==="desain"&&designUploadsEnabled&&designMode==="upload";
+    if(uploadDesign&&(designBusy||designAssets.length===0))return setFormError("Selesaikan unggahan desain terlebih dahulu.");
     const workUrl=type==="video"?effectiveWorkUrl("",video?.key,window.location.origin):url.trim();
     if(type==="video"&&!video)return setFormError("Unggah videonya dulu.");
-    if(!/^https?:\/\/\S+$/i.test(workUrl))return setFormError("Link karya harus diawali http:// atau https://.");
+    if(!uploadDesign&&!/^https?:\/\/\S+$/i.test(workUrl))return setFormError("Link karya harus diawali http:// atau https://.");
     if(videoBusy)return setFormError("Tunggu sampai unggahan video selesai.");
     if(writable&&!await askConfirm("Kirim pengajuan QC aktual? Reviewer akan menerima notifikasi."))return;
     setFormError("");
     submitBusy.current=true;
     start(async () => {
       try {
-      const input={ title, type, format: "Request", leader: leader || defaultLeaderId, url: workUrl, note };
+      const input={ title, type, format: "Request", leader: leader || defaultLeaderId, note, ...(uploadDesign?{assets:designAssets.map(({assetId,versionId})=>({assetId,versionId}))}:{url:workUrl}) };
       const r = writable ? await mutateQcPreview({action:"submit",input}) : await submitQc(input);
       if (!r.ok) return setFormError(r.message);
       setOpen(false);
       setTitle("");
       setUrl("");
       setVideo(null);
+      setDesignAssets([]);
+      setDesignMode(designUploadsEnabled?"upload":"link");
       setNaskah(null);
       setNote("");
       info(r.message);if(writable)router.refresh();
@@ -308,9 +319,9 @@ export function QcDashboardPreview({
           </div>
 
           {/* Main workspace */}
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative md:overflow-y-auto lg:flex-row lg:overflow-hidden">
+          <div className={clsx("flex-1 min-h-0 flex flex-col relative lg:flex-row lg:overflow-hidden",shown&&designBundleId(shown.file_url)?"overflow-y-auto":"overflow-hidden md:overflow-y-auto")}>
             {/* Center Canvas */}
-            <div className="flex-1 min-h-0 flex flex-col relative overflow-hidden bg-[#0b0d11] md:h-[48dvh] md:min-h-[320px] md:flex-none lg:h-auto lg:min-h-0 lg:flex-1">
+            <div className={clsx("flex flex-col relative overflow-hidden bg-[#0b0d11] lg:h-auto lg:min-h-0 lg:flex-1",shown&&designBundleId(shown.file_url)?"min-h-[70dvh] flex-none lg:min-h-0":"flex-1 min-h-0 md:h-[48dvh] md:min-h-[320px] md:flex-none")}>
               {shown && naskahFromUrl(shown.file_url) ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-white">
                   <FileText className="size-8 text-[var(--s3-brand)]" aria-hidden />
@@ -320,6 +331,8 @@ export function QcDashboardPreview({
                     Buka naskah &amp; komentar
                   </Link>
                 </div>
+              ) : shown && active.type==="desain"&&designBundleId(shown.file_url)?(
+                <QcDesignReview key={shown.id} round={shown} rounds={active.rounds} annotations={shownEditable?draftAnn:shown.annotations} editable={shownEditable&&writable} authorName={me.nickname} onChange={setDraftAnn} selectedId={selectedAnnId} onSelect={ann=>setSelectedAnnId(ann?.id??null)}/>
               ) : shown && (
                 <DriveAnnotator
                   key={shown.id}
@@ -674,7 +687,7 @@ export function QcDashboardPreview({
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={v=>{if(!submitBusy.current)setOpen(v)}}>
+      <Dialog open={open} onOpenChange={v=>{if(!submitBusy.current&&!designBusy)setOpen(v)}}>
         <DialogContent
           open={open}
           size="lg"
@@ -696,6 +709,7 @@ export function QcDashboardPreview({
                       key={t.id}
                       type="button"
                       aria-pressed={type === t.id}
+                      disabled={pending||designBusy}
                       onClick={() => { setType(t.id); if (t.id !== "naskah" && naskah) pilihNaskah(null); }}
                       className={clsx("s3-focus flex min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1 text-[12px] cursor-pointer transition-colors", type === t.id ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-semibold" : "border-transparent text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]")}
                     >
@@ -723,6 +737,8 @@ export function QcDashboardPreview({
               </> : type === "video" ? (
                 <QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} panel />
               ) : <>
+                {designUploadsEnabled&&<div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-[var(--s3-border)] p-1">{(["upload","link"] as const).map(m=><button key={m} type="button" disabled={pending||designBusy} aria-pressed={designMode===m} onClick={()=>setDesignMode(m)} className={clsx("s3-focus rounded-lg px-2 py-2 font-semibold",designMode===m?"bg-[var(--s3-soft)] text-[var(--s3-action-text)]":"text-[var(--s3-muted)]")}>{m==="upload"?"Upload langsung":"Link eksternal"}</button>)}</div>}
+                {designUploadsEnabled&&designMode==="upload"?<QcDesignUpload value={designAssets} onChange={setDesignAssets} onBusyChange={setDesignBusy} disabled={pending||!writable}/>:<>
                 <label className="mb-2 block text-[13px] font-semibold" htmlFor="qc-link">Link karya <span className="text-[var(--s3-action-text)]">*</span></label>
                 <div className="rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]">
                   <div className="flex items-center gap-3 border-b border-[var(--s3-border)] px-3.5 py-3">
@@ -737,6 +753,7 @@ export function QcDashboardPreview({
                     </div>
                   </div>
                 </div>
+                </>}
               </>}
             </div>
             <div>
@@ -745,8 +762,8 @@ export function QcDashboardPreview({
             </div>
             {formError && <p role="alert" className="text-rose-600 font-semibold">{formError}</p>}
             <div className="flex justify-end gap-2 pt-4 border-t border-[var(--s3-border)]">
-              <button type="button" disabled={pending} onClick={() => { setOpen(false); setFormError(""); }} className="s3-focus h-11 rounded-xl border border-[var(--s3-border)] px-4 font-medium hover:bg-[var(--s3-soft)]">Batal</button>
-              <button type="submit" disabled={pending || pilihanLeader.length === 0} className="s3-focus inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 font-semibold text-[var(--s3-on-action)] disabled:opacity-50">
+              <button type="button" disabled={pending||designBusy} onClick={() => { setOpen(false); setFormError(""); }} className="s3-focus h-11 rounded-xl border border-[var(--s3-border)] px-4 font-medium hover:bg-[var(--s3-soft)]">Batal</button>
+              <button type="submit" disabled={pending || designBusy || pilihanLeader.length === 0} className="s3-focus inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 font-semibold text-[var(--s3-on-action)] disabled:opacity-50">
                 <Send className="size-4" />
                 Kirim Pengajuan
               </button>

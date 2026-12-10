@@ -47,3 +47,24 @@ export async function deleteVideo(key: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Server-side immutable design copy. The browser only receives a PUT URL for the staging key. */
+export async function readDesignStaging(key:string,expectedSize:number,expectedMime:string):Promise<Uint8Array|null>{
+ const c=config();if(!c)return null;
+ const aws=new AwsClient({accessKeyId:c.accessKeyId,secretAccessKey:c.secretAccessKey,service:"s3",region:"auto"});
+ const head=await aws.fetch(objectUrl(c,key),{method:"HEAD"});
+ if(!head.ok||Number(head.headers.get("content-length"))!==expectedSize||head.headers.get("content-type")!==expectedMime)return null;
+ const etag=head.headers.get("etag");if(!etag)return null;
+ const response=await aws.fetch(objectUrl(c,key),{method:"GET",headers:{"If-Match":etag}});
+ if(!response.ok||Number(response.headers.get("content-length"))!==expectedSize||response.headers.get("content-type")!==expectedMime)return null;
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ return bytes.length===expectedSize?bytes:null;
+}
+export async function writeDesignObject(key:string,bytes:Uint8Array,mime:string):Promise<boolean>{
+ const c=config();if(!c)return false;
+ const aws=new AwsClient({accessKeyId:c.accessKeyId,secretAccessKey:c.secretAccessKey,service:"s3",region:"auto"});
+ const body=Uint8Array.from(bytes).buffer;
+ const response=await aws.fetch(objectUrl(c,key),{method:"PUT",headers:{"Content-Type":mime},body});
+ return response.ok;
+}
+export const presignDesignRead=(key:string)=>presign("GET",key,900);
