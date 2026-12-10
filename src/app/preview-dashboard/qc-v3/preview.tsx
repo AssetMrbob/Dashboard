@@ -8,6 +8,8 @@ import { canOperateQc, canReviewQcItem } from "@/lib/request-qc-operational";
 import clsx from "clsx";
 import {
   Award,
+  ClipboardCheck,
+  Link2,
   ChevronRight,
   FileText,
   Image as ImageIcon,
@@ -672,60 +674,86 @@ export function QcDashboardPreview({
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={v=>{if(!submitBusy.current)setOpen(v)}}><DialogContent open={open} size="lg" title="Ajukan QC Konten" description={writable?"Pengajuan aktual menggunakan workflow QC existing.":"Pratinjau form existing — tidak mengirim data."} className="md:max-w-[620px]">
-        <form noValidate onSubmit={kirim} className="p-5 space-y-4 text-xs">
-          <div>
-            <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-title">Judul konten / proyek *</label>
-            <Input id="qc-title" maxLength={200} className="w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div>
-            <span className="mb-1.5 block text-[13px] font-medium">Tipe karya *</span>
-            <div className="grid grid-cols-3 gap-2">
-              {TIPE.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  aria-pressed={type === t.id}
-                  onClick={() => { setType(t.id); if (t.id !== "naskah" && naskah) pilihNaskah(null); }}
-                  className={clsx("p-2.5 rounded-2xl border flex flex-col items-center gap-1 cursor-pointer", type === t.id ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-bold" : "border-[var(--s3-border)] text-[var(--s3-muted)]")}
-                >
-                  <t.icon className="size-4" />
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-3">
+      <Dialog open={open} onOpenChange={v=>{if(!submitBusy.current)setOpen(v)}}>
+        <DialogContent
+          open={open}
+          size="lg"
+          title={<span className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><ClipboardCheck className="size-5" aria-hidden /></span>Ajukan QC Konten</span>}
+          description={writable?"Kirim karya untuk ditinjau reviewer.":"Pratinjau form existing — tidak mengirim data."}
+          className="md:max-w-[730px] lg:max-w-[730px]"
+        >
+          <form noValidate onSubmit={kirim} className="space-y-5 text-xs">
             <div>
-              <label className="mb-1.5 block text-[13px] font-medium">Kirim kepada *</label>
-              <Select value={leader || defaultLeaderId || ""} onValueChange={setLeader}><SelectTrigger aria-label="Kirim kepada" className="w-full"><SelectValue placeholder="Pilih reviewer" /></SelectTrigger><SelectContent>{pilihanLeader.map((l) => <SelectItem key={l.id} value={l.id}>{l.nickname} — {l.job_title}</SelectItem>)}</SelectContent></Select>
+              <label className="mb-2 block text-[13px] font-semibold" htmlFor="qc-title">Judul konten / proyek <span className="text-[var(--s3-action-text)]">*</span></label>
+              <Input id="qc-title" maxLength={200} className="h-11 w-full" placeholder="Contoh: Reels Holiday Program" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
-          </div>
-          <div>
-            {type === "naskah" ? <>
-              <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-naskah">Naskah *</label>
-              <NaskahSearch options={naskahOptions} value={naskah} onChange={pilihNaskah} />
-            </> : type === "video" ? (
-              <QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} />
-            ) : <>
-              <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-link">Link karya (Google Drive / Figma / Canva) *</label>
-              <Input id="qc-link" type="text" inputMode="url" className="w-full" placeholder="https://drive.google.com/…" value={url} onChange={(e) => setUrl(e.target.value)} />
-            </>}
-          </div>
-          <div>
-            <label className="mb-1.5 block text-[13px] font-medium" htmlFor="qc-catatan">Catatan (opsional)</label>
-            <textarea id="qc-catatan" rows={2} maxLength={2000} className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px]" value={note} onChange={(e) => setNote(e.target.value)} />
-          </div>
-          {formError && <p role="alert" className="text-rose-600 font-semibold">{formError}</p>}
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--s3-border)]">
-            <button type="button" disabled={pending} onClick={() => { setOpen(false); setFormError(""); }} className="s3-focus h-10 rounded-xl px-4 hover:bg-[var(--s3-soft)]">Batal</button>
-            <button type="submit" disabled={pending || pilihanLeader.length === 0} className="s3-focus inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 font-semibold text-[var(--s3-on-action)] disabled:opacity-50">
-              <Send className="size-4" />
-              Kirim Pengajuan
-            </button>
-          </div>
-        </form>
-      </DialogContent></Dialog>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]">
+              <div className="min-w-0">
+                <span className="mb-2 block text-[13px] font-semibold">Tipe karya <span className="text-[var(--s3-action-text)]">*</span></span>
+                <div className="s3-control grid h-11 grid-cols-3 gap-1 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-1">
+                  {TIPE.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={type === t.id}
+                      onClick={() => { setType(t.id); if (t.id !== "naskah" && naskah) pilihNaskah(null); }}
+                      className={clsx("s3-focus flex min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1 text-[12px] cursor-pointer transition-colors", type === t.id ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-semibold" : "border-transparent text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]")}
+                    >
+                      <t.icon className="size-3.5 shrink-0" aria-hidden />
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <label className="mb-2 block text-[13px] font-semibold">Kirim kepada <span className="text-[var(--s3-action-text)]">*</span></label>
+                <Select value={leader || defaultLeaderId || ""} onValueChange={setLeader}><SelectTrigger aria-label="Kirim kepada" className="h-11 w-full min-w-0 font-medium [&>span]:truncate"><SelectValue placeholder="Pilih reviewer" /></SelectTrigger><SelectContent>{pilihanLeader.map((l) => <SelectItem key={l.id} value={l.id}>{l.nickname} — {l.job_title}</SelectItem>)}</SelectContent></Select>
+              </div>
+            </div>
+            <div>
+              {type === "naskah" ? <>
+                <label className="mb-2 block text-[13px] font-semibold" htmlFor="qc-naskah">Naskah <span className="text-[var(--s3-action-text)]">*</span></label>
+                <div className="rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]">
+                  <div className="flex items-center gap-3 border-b border-[var(--s3-border)] px-3.5 py-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><FileText className="size-4" aria-hidden /></span>
+                    <span className="text-[13px] font-semibold">Pilih naskah</span>
+                  </div>
+                  <div className="p-3.5"><NaskahSearch options={naskahOptions} value={naskah} onChange={pilihNaskah} /></div>
+                </div>
+              </> : type === "video" ? (
+                <QcVideoUpload value={video} onChange={setVideo} onBusyChange={setVideoBusy} disabled={pending} panel />
+              ) : <>
+                <label className="mb-2 block text-[13px] font-semibold" htmlFor="qc-link">Link karya <span className="text-[var(--s3-action-text)]">*</span></label>
+                <div className="rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]">
+                  <div className="flex items-center gap-3 border-b border-[var(--s3-border)] px-3.5 py-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><ImageIcon className="size-4" aria-hidden /></span>
+                    <span className="text-[13px] font-semibold">Tautkan karya desain</span>
+                  </div>
+                  <div className="p-3.5">
+                    <div className="relative">
+                      <Link2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--s3-muted)]" aria-hidden />
+                      <Input id="qc-link" type="text" inputMode="url" className="h-11 w-full pl-9 pr-20" placeholder="https://..." value={url} onChange={(e) => setUrl(e.target.value)} />
+                      <button type="button" onClick={async () => { try { if (navigator.clipboard?.readText) setUrl(await navigator.clipboard.readText()); } catch { /* Manual paste remains available. */ } finally { document.getElementById("qc-link")?.focus(); } }} className="s3-focus absolute right-1.5 top-1/2 h-8 -translate-y-1/2 rounded-lg bg-[var(--s3-nested)] px-2.5 font-medium hover:bg-[var(--s3-soft)]">Tempel</button>
+                    </div>
+                  </div>
+                </div>
+              </>}
+            </div>
+            <div>
+              <label className="mb-2 block text-[13px] font-semibold" htmlFor="qc-catatan">Catatan <span className="font-normal text-[var(--s3-muted)]">(opsional)</span></label>
+              <textarea id="qc-catatan" rows={2} maxLength={2000} className="s3-control s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px] placeholder:text-[var(--s3-muted)]" placeholder="Tambahkan hal yang perlu diperhatikan reviewer..." value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+            {formError && <p role="alert" className="text-rose-600 font-semibold">{formError}</p>}
+            <div className="flex justify-end gap-2 pt-4 border-t border-[var(--s3-border)]">
+              <button type="button" disabled={pending} onClick={() => { setOpen(false); setFormError(""); }} className="s3-focus h-11 rounded-xl border border-[var(--s3-border)] px-4 font-medium hover:bg-[var(--s3-soft)]">Batal</button>
+              <button type="submit" disabled={pending || pilihanLeader.length === 0} className="s3-focus inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 font-semibold text-[var(--s3-on-action)] disabled:opacity-50">
+                <Send className="size-4" />
+                Kirim Pengajuan
+              </button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
