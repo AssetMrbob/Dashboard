@@ -13,6 +13,7 @@ import { ApprovalPill, countdownText } from "@/lib/project-ui";
 import { diffDays } from "@/lib/date";
 import { pesanError } from "@/lib/errors";
 import { useLeaveGuard, useVersionedSave } from "@/lib/use-autosave";
+import {useProjectMentionPeople} from "@/lib/use-project-mention-people";
 import { Prop } from "@/components/prop-row";
 import { StatusMessage } from "@/components/status-message";
 import { ConflictBanner } from "@/components/conflict-banner";
@@ -56,6 +57,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
   pRef.current = p;
   const canEdit = !readOnly && (p.user_id === me.id || me.role === "super_admin" || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
 
+  const mentions=useProjectMentionPeople(supabase,initial.id,canEdit&&!initial.request_id);
   const { save, state: saving, setState: setSaving, conflict, error, setError, busy } = useVersionedSave<Project>({
     supabase, table: "projects", id: initial.id, version: initial.updated_at, select: PROJECT_FIELDS,
     onSaved: (row) => setP((cur) => ({ ...cur, ...row })),
@@ -248,7 +250,8 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
 
       {/* Isi halaman */}
       <div className="mt-5 min-h-[50vh]">
-        <BlockEditor initial={initial.content ?? []} onChange={onContent} editable={canEdit && !conflict} userId={me.id} useSpvTheme={v3} />
+        {canEdit&&!initial.request_id&&<p className="mb-2 text-xs text-[var(--s3-muted)]">{mentions.error?"Daftar mention belum dapat dimuat. Buka ulang project.":"Ketik @ untuk tag anggota project yang punya akses."}</p>}
+        <BlockEditor initial={initial.content ?? []} onChange={onContent} editable={canEdit && !conflict} userId={me.id} mentionPeople={mentions.people} useSpvTheme={v3} />
       </div>
     </div>
   );

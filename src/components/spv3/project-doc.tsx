@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
+import {useProjectMentionPeople} from "@/lib/use-project-mention-people";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pesanError } from "@/lib/errors";
 import { useLeaveGuard } from "@/lib/use-autosave";
@@ -30,6 +31,7 @@ type Props = {
  * supaya tidak menimpa perubahan orang lain.
  */
 export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, variant = "box" }: Props) {
+  const mentions=useProjectMentionPeople(supabase,project.id,canEdit);
   const [initial, setInitial] = useState<unknown[] | null>(null);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState("");
@@ -96,10 +98,11 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
         <p role="status" aria-live="polite" className="mt-3 inline-flex items-center gap-1 text-[11px] text-[var(--s3-muted)]">
           {state === "saving" ? <><Loader2 className="size-3 animate-spin" aria-hidden />Menyimpan…</> : state === "saved" ? <><Check className="size-3" aria-hidden />Tersimpan</> : initial === null ? "Memuat dokumen…" : canEdit ? "Project dimuat · ketik \"/\" untuk judul, daftar, gambar, video, atau tautan" : "Akses baca saja"}
         </p>
+        {canEdit&&<p className="text-[11px] text-[var(--s3-muted)]">{mentions.error?"Daftar mention belum dapat dimuat. Buka ulang project.":"Ketik @ untuk tag anggota project yang punya akses."}</p>}
         {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
         <div className="mt-7 min-h-64">
           {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
-            : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} useSpvTheme />}
+            : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} mentionPeople={mentions.people} useSpvTheme />}
         </div>
       </section>
     );
@@ -114,11 +117,11 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
           {state === "saved" && <><Check className="size-3.5" aria-hidden />Tersimpan</>}
         </span>
       </div>
-      {canEdit && <p className="text-[12px] text-[var(--s3-muted)]">Ketik &quot;/&quot; untuk menambah tugas, judul, daftar, gambar, video, atau tautan. Tersimpan otomatis.</p>}
+      {canEdit && <p className="text-[12px] text-[var(--s3-muted)]">{mentions.error?"Daftar mention gagal dimuat. ":"Ketik @ untuk tag anggota. "}Ketik &quot;/&quot; untuk menambah tugas, judul, daftar, gambar, video, atau tautan. Tersimpan otomatis.</p>}
       {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
       <div className="min-h-40 rounded-xl border border-[var(--s3-border)] px-1 py-3">
         {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
-          : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} useSpvTheme />}
+          : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} mentionPeople={mentions.people} useSpvTheme />}
       </div>
     </section>
   );
