@@ -4,9 +4,12 @@ import {CloudUpload,FileText,ChevronUp,ChevronDown,Trash2,RotateCcw} from "lucid
 import {Button} from "@/components/ui/button";
 import {DESIGN_ACCEPT,DESIGN_MAX_BYTES,DESIGN_MAX_FILES,designMime,type DesignAsset} from "@/lib/qc-design-assets";
 export async function designRequest(body:object){
- const r=await fetch("/api/qc/design-assets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
- const data=await r.json();
- if(!r.ok)throw Error(data.error??"Upload gagal.");
+ const step="action" in body&&body.action==="complete"?"verifikasi":"persiapan";
+ let r:Response;
+ try{r=await fetch("/api/qc/design-assets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});}
+ catch{throw Error("Koneksi terputus saat "+step+" unggahan.");}
+ const data=await r.json().catch(()=>null);
+ if(!r.ok||!data||typeof data!=="object")throw Error(typeof data?.error==="string"?data.error:"Server gagal pada tahap "+step+" (HTTP "+r.status+"). Coba lagi.");
  return data;
 }
 export function useDesignBundle(id:string|null){
@@ -54,11 +57,15 @@ export function QcDesignUpload({value,onChange,onBusyChange,disabled=false,repla
     try{
      if(!mime||f.size<1||f.size>DESIGN_MAX_BYTES|| (f.type&&f.type!==mime))throw Error("Format atau ukuran file tidak valid.");
      const p=await designRequest({action:"prepare",name:f.name,size:f.size,mime});
+     if(typeof p.id!=="string"||typeof p.url!=="string"||p.mime!==mime)throw Error("Respons persiapan upload tidak lengkap.");
+     let uploadUrl:URL;try{uploadUrl=new URL(p.url);}catch{throw Error("URL unggahan tidak valid.");}
+     if(uploadUrl.protocol!=="https:"||!uploadUrl.hostname.endsWith(".r2.cloudflarestorage.com"))throw Error("URL penyimpanan tidak valid.");
      await new Promise<void>((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",p.url);xhr.setRequestHeader("Content-Type",p.mime);xhr.timeout=180000;
       xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress({name:f.name,percent:Math.round(e.loaded/e.total*100),index:i+1,total:jobs.length});};
-      xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(Error("R2 menolak unggahan."));
+      xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(Error("R2 menolak unggahan (HTTP "+xhr.status+")."));
       xhr.onerror=()=>reject(Error("Koneksi unggah terputus."));xhr.ontimeout=()=>reject(Error("Unggahan kedaluwarsa."));xhr.send(f);});
-     await designRequest({action:"complete",id:p.id});
+     const completed=await designRequest({action:"complete",id:p.id});
+     if(completed.id!==p.id)throw Error("Respons verifikasi upload tidak valid.");
      const a:DesignAsset={assetId:job.assetId,versionId:p.id,name:f.name,mime,size:f.size,created_at:new Date().toISOString(),available:true};
      next=job.replace?next.map(x=>x.assetId===job.assetId?a:x):[...next,a];onChange(next);
     }catch(e){errors.push(job);setError(e instanceof Error?e.message:"Upload gagal.");}

@@ -50,21 +50,36 @@ export async function deleteVideo(key: string): Promise<boolean> {
 
 /** Server-side immutable design copy. The browser only receives a PUT URL for the staging key. */
 export async function readDesignStaging(key:string,expectedSize:number,expectedMime:string):Promise<Uint8Array|null>{
- const c=config();if(!c)return null;
- const aws=new AwsClient({accessKeyId:c.accessKeyId,secretAccessKey:c.secretAccessKey,service:"s3",region:"auto"});
- const head=await aws.fetch(objectUrl(c,key),{method:"HEAD"});
- if(!head.ok||Number(head.headers.get("content-length"))!==expectedSize||head.headers.get("content-type")!==expectedMime)return null;
- const etag=head.headers.get("etag");if(!etag)return null;
- const response=await aws.fetch(objectUrl(c,key),{method:"GET",headers:{"If-Match":etag}});
- if(!response.ok||Number(response.headers.get("content-length"))!==expectedSize||response.headers.get("content-type")!==expectedMime)return null;
- const bytes=new Uint8Array(await response.arrayBuffer());
- return bytes.length===expectedSize?bytes:null;
+ // Use the same query-signing path as browser video upload. One GET captures a
+ // single object snapshot; the independently signed final PUT cannot be replayed by the browser.
+ const url=await presign("GET",key,120);
+ if(!url)throw Error("design_read_not_configured");
+ const response=await fetch(url,{method:"GET",cache:"no-store",signal:AbortSignal.timeout(20000)});
+ if(!response.ok){
+  console.warn("[qc-design] staging GET failed",response.status);
+  throw Error("design_staging_read_failed");
+ }
+ const length=response.headers.get("content-length");
+ const type=response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+ if((length!==null&&Number(length)!==expectedSize)||type!==expectedMime){
+  await response.body?.cancel();return null;
+ }
+ // Enforce size while streaming, even when an upstream omits Content-Length.
+ const reader=response.body?.getReader();if(!reader)return null;
+ const bytes=new Uint8Array(expectedSize);let offset=0;
+ try{
+  for(;;){const {done,value}=await reader.read();if(done)break;
+   if(offset+value.byteLength>expectedSize){await reader.cancel();return null;}
+   bytes.set(value,offset);offset+=value.byteLength;
+  }
+ }finally{reader.releaseLock();}
+ return offset===expectedSize?bytes:null;
 }
 export async function writeDesignObject(key:string,bytes:Uint8Array,mime:string):Promise<boolean>{
- const c=config();if(!c)return false;
- const aws=new AwsClient({accessKeyId:c.accessKeyId,secretAccessKey:c.secretAccessKey,service:"s3",region:"auto"});
- const body=Uint8Array.from(bytes).buffer;
- const response=await aws.fetch(objectUrl(c,key),{method:"PUT",headers:{"Content-Type":mime},body});
+ const url=await presign("PUT",key,120,mime);if(!url)return false;
+ const response=await fetch(url,{method:"PUT",headers:{"Content-Type":mime},body:Uint8Array.from(bytes).buffer,cache:"no-store",signal:AbortSignal.timeout(20000)});
+ if(!response.ok)console.warn("[qc-design] final PUT failed",response.status);
+ await response.body?.cancel();
  return response.ok;
 }
 export const presignDesignRead=(key:string)=>presign("GET",key,900);

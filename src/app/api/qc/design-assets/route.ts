@@ -18,9 +18,11 @@ export async function POST(req:NextRequest){
  if(originDitolak(req.headers.get("origin"),req.headers.get("x-forwarded-host")??req.headers.get("host")))return fail(403,"Asal permintaan tidak diizinkan.");
  const s=await session();if(!s)return fail(401,"Sesi tidak tersedia.");
  const token=designServerToken();if(!token||!r2Configured())return fail(503,"Penyimpanan desain belum tersedia.");
+ let stage="parse";
  try{
   const body=await req.json();
   if(body.action==="prepare"){
+   stage="prepare";
    if(process.env.QC_DESIGN_ASSETS_ENABLED==="false")return fail(503,"Upload desain belum diaktifkan.");
    const name=typeof body.name==="string"?body.name.trim():"",size=body.size,mime=designMime(name);
    if(!mime||!name||name.length>200||!Number.isInteger(size)||size<1||size>DESIGN_MAX_BYTES||body.mime!==mime)return fail(400,"Format atau ukuran file tidak valid (maks. 20 MB).");
@@ -36,15 +38,18 @@ export async function POST(req:NextRequest){
   if(!v)return fail(404,"Upload tidak ditemukan.");
   if(v.status==="ready")return NextResponse.json({id:v.id},{headers});
   if(v.status!=="pending"||Date.now()-Date.parse(v.created_at)>3600000)return fail(409,"Upload kedaluwarsa. Unggah kembali.");
+  stage="read-staging";
   const bytes=await readDesignStaging(designStageKey(v.owner_id,v.id),v.size,v.mime);
-  if(!bytes||!matchesDesignSignature(bytes,v.mime))return fail(400,"Isi file tidak cocok dengan format atau ukuran.");
+  if(!bytes||!matchesDesignSignature(bytes,v.mime)){console.warn("[qc-design] invalid staging content");return fail(400,"Verifikasi file gagal: isi, tipe, atau ukuran tidak cocok.");}
   const key=designFinalKey(v.owner_id,v.id);
-  if(!await writeDesignObject(key,bytes,v.mime))return fail(502,"File belum dapat disimpan.");
+  stage="write-final";
+  if(!await writeDesignObject(key,bytes,v.mime))return fail(502,"R2 belum dapat menyimpan salinan akhir. Coba lagi.");
+  stage="commit-metadata";
   const {data:updated,error}=await s.db.rpc("qc_complete_design_upload",{p_token:token,p_id:v.id,p_key:key});
-  if(error||!updated){await deleteVideo(key);return fail(409,"Status upload berubah. Coba kembali.");}
+  if(error||!updated){console.warn("[qc-design] metadata completion failed",error?.code??"conflict");await deleteVideo(key);return fail(409,"Status upload berubah. Coba kembali.");}
   await deleteVideo(designStageKey(v.owner_id,v.id));
   return NextResponse.json({id:v.id},{headers});
- }catch{return fail(502,"Upload desain belum berhasil. Coba lagi.");}
+ }catch(e){console.warn("[qc-design] upload failure",stage,e instanceof Error?e.name:"Unknown");return fail(502,stage==="read-staging"?"R2 belum dapat membaca file yang diunggah. Coba lagi.":stage==="write-final"?"R2 belum dapat menyimpan salinan akhir. Coba lagi.":"Upload desain belum berhasil. Coba lagi.");}
 }
 export async function GET(req:NextRequest){
  const s=await session();if(!s)return fail(401,"Sesi tidak tersedia.");
