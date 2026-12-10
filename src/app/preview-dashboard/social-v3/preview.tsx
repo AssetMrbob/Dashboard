@@ -217,6 +217,7 @@ export function PerformaPreview({
   daily,
   audience,
   inbox,
+  kontenNaik = [],
   today,
   theme,
   previous = null,
@@ -241,6 +242,7 @@ export function PerformaPreview({
   daily: SocialDaily[];
   audience: AudienceRow[];
   inbox: InboxItem[];
+  kontenNaik?: import("@/lib/konten-naik").KontenNaik[];
   today: string;
   theme: "light" | "dark";
   /** Total periode sebelumnya untuk panah naik/turun. null = belum tersedia. */
@@ -840,6 +842,18 @@ export function PerformaPreview({
             <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold">Content efficiency</h3>{rankedFormats.map((f,i)=><div key={f.format} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{f.nama} · {f.jumlah} konten</span><strong className="s3-tnum">{fmt(f.rataViews)} / konten</strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${formatWin?.rataViews?f.rataViews/formatWin.rataViews*100:0}%`,background:i===0?"var(--s3-brand)":"var(--s3-social-purple)"}}/></div></div>)}{!rankedFormats.length&&<p className="text-xs text-muted">Belum ada data.</p>}</Card>
             <Card className="space-y-2 p-3"><h3 className="text-[16px] font-bold" title={ig?(targetFollower>0?(followerBaseline?"Target otomatis · +10% YoY":"Target manual dari KPI Leader Sosmed"):"Target followers belum ditetapkan"):undefined}>Target performance</h3>{[{label:ig?"Followers":"Likes",actual:fmt(capaianKpi)+" / "+(targetKpi>0?fmt(targetKpi):"—"),pct:rawTargetPct},{label:"Engagement",actual:fmt(avgER,2)+"% / "+TARGET_ER+"%",pct:avgER/TARGET_ER*100}].map(t=><div key={t.label} className="space-y-1"><div className="flex justify-between gap-2 text-[12px]"><span>{t.label}</span><strong className="s3-tnum">{t.actual} · <span style={{color:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}>{t.pct===null?"—":fmt(t.pct,1)+"%"}</span></strong></div><div className="h-2 rounded-full bg-[var(--s3-nested)]"><div className="h-2 rounded-full" style={{width:`${Math.min(100,Math.max(0,t.pct??0))}%`,background:(t.pct??0)>=100?"var(--s3-ok)":"var(--s3-warn)"}}/></div></div>)}</Card>
           </div>
+          <Card className="min-w-0 space-y-2 p-3">
+            <div className="flex items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Konten sedang naik</h3><span className="text-[11px] text-[var(--s3-muted)]">Semua postingan, termasuk yang lama</span></div>
+            {kontenNaik.length===0?<p className="text-xs text-[var(--s3-muted)]">Belum ada kenaikan terdeteksi. Riwayat harian baru mulai terkumpul 10 Des 2026, jadi perbandingan muncul setelah minimal 2 hari data.</p>:
+            <div className="divide-y divide-[var(--s3-border)]">
+              {kontenNaik.map(k=><div key={k.postKey} className="flex min-w-0 items-center gap-2 py-1.5">
+                <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium" title={k.judul}>{k.judul}</span><span className="block text-[11px] text-[var(--s3-muted)]">{k.terbit?`Terbit ${formatDate(k.terbit,{day:"numeric",month:"short",year:"numeric"})}`:"Tanggal terbit tidak diketahui"}{k.umurHari!==null?` · ${k.umurHari} hari lalu`:""}</span></span>
+                {k.bangkit&&<span className="shrink-0 rounded-full bg-[var(--s3-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--s3-ok)]">Bangkit · coba ulang</span>}
+                <div className="shrink-0 text-right"><strong className="s3-tnum block text-[13px] font-semibold text-[var(--s3-ok)]">+{fmt(k.selisih)}</strong><span className="text-[10px] text-[var(--s3-muted)]">views / {k.hari} hari · {fmt(Math.round(k.perHari))}/hari</span></div>
+                {k.url&&<ContentSourceLink url={k.url} compact/>}
+              </div>)}
+            </div>}
+          </Card>
           <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(210px,1fr)_minmax(0,2fr)]">
             <Card className="min-w-0 space-y-2 p-3">
               <h3 className="text-[16px] font-bold">Content Opportunities</h3>
