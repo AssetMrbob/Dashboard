@@ -27,3 +27,8 @@
 2. Agent berikutnya verifikasi `origin/main` dan keadaan aktual; ambil hanya tugas terbuka di `TASK_QUEUE.md`, tanpa memulai ulang QC.
 
 **Jangan ulangi:** QC yang sudah diselesaikan agent lain, migration yang sudah diterapkan, audit penuh tanpa alasan, pengujian/build/deployment tak perlu, `git reset --hard`, force push, atau perubahan file agent lain.
+
+## Checkpoint — To-do output guard (11 Desember 2026)
+- Agent ChatGPT, branch `chatgpt/todo-future-output-guard`; owner meminta hapus panel verifikasi dan validasi output baru saat 100%. Data lama tidak dibersihkan, nilai KPI tersimpan tidak ditulis ulang.
+- SQL checkpoint `21ee697`; migration production `20261211070633_todo_future_output_guard` sudah diterapkan, jangan ulangi. Uji rollback dengan akun Alin: link kosong, link Drive duplikat, judul + jenis output duplikat ditolak; output valid dan non-output berhasil; catatan lama dapat diedit. Tidak ada data fixture permanen. 
+- UI: hapus panel beserta fetch per anggota di halaman To-do, hilangkan teks pending verifikasi pada usulan KPI. Perubahan usulan hanya membaca kandidat yang memenuhi syarat existing; tidak ada penulisan nilai KPI aktual. Cek status build dan uji browser sebagai langkah berikutnya. Typecheck lokal belum tersedia. Jangan ubah workflow approval, QC atau output lama.

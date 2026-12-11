@@ -19,7 +19,7 @@ export function productionCount(rows:ProductionTodo[]|undefined,bucket:string):{
 export function todoProductionProposal(name:string,rows:ProductionTodo[]|undefined,requests:RombonganRequest[]|undefined,start:string,end:string):Usulan|null{
  const bucket=productionBucket(name);if(!bucket)return null;
  const r=productionCount(rows,bucket);if(!r)return null;
- let nilai=r.count;let info=r.count+" To-do 100% dengan link karya; "+r.pending+" menunggu verifikasi duplikat";
+ let nilai=r.count;let info=r.count+" To-do 100% dengan link karya";
  const ambiguous=rows?.filter(x=>x.bucket===bucket.split("_")[0]+"_unclassified").length??0;if(ambiguous)info+="; "+ambiguous+" output perlu klasifikasi platform";
  if(bucket==="video_group"){
   if(!requests)return null;

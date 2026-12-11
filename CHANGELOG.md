@@ -180,3 +180,5 @@ Tindak lanjut dari laporan inspeksi 21 Nov 2026. Koordinator: **Pak Jatmiko** (L
 - Dokumen: staging, daftar secret backup, restore & rollback, latihan restore bulanan,
   perlindungan branch `main`, setelan keamanan Supabase (SETUP.md); README diperbarui;
   template Pull Request dan CODEOWNERS.
+
+- 2026-12-11: To-do — panel verifikasi duplikat dihapus; guard penyelesaian output baru memerlukan link valid dan menolak duplikat. Migration production `20261211070633_todo_future_output_guard`; data lama tetap utuh.
