@@ -16,7 +16,7 @@ import { loadCampaignProposals } from "@/lib/kpi-campaign-server";
 import { isCampaignKpi } from "@/lib/kpi-campaign";
 import { muatYoutubeKpiVideos } from "@/lib/integrasi/sumber";
 import { youtubeVideoId } from "@/lib/youtube-kpi";
-import { loadFinalQcVideos } from "@/lib/kpi-qc-outputs-server";
+import { loadProductionTodos } from "@/lib/kpi-todo-production-server";
 import { persistStaleChecks } from "@/lib/kpi-stale-server";
 
 type CalendarRow=CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number];
@@ -138,9 +138,9 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
       }
     }
     const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime|video rombongan dealdone/i.test(i.name))?await supabase.from("marketing_requests").select("request_type,status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
-    const qcVideoOutputs=wajibLinkKalender(period.start_date)&&indicators.some(i=>/video (iklan|youtube) dealdone/i.test(i.name))?await loadFinalQcVideos(supabase,[user.id],period.start_date,period.end_date):undefined;
+    const productionTodos=wajibLinkKalender(period.start_date)&&period.status!=="arsip"&&indicators.some(i=>/dealdone/i.test(i.name))?await loadProductionTodos(supabase,period.id,user.id):undefined;
     const data = {
-      qcVideoOutputs,
+      productionTodos,
       requests:req&&!req.error?req.data??[]:undefined,
       userId:user.id,
       socialScope: user.role === "member" && indicators.some(i=>/konten grafis dealdone/i.test(i.name)) ? "graphics" as const : user.role === "member" && indicators.some(i=>/video ig dealdone/i.test(i.name)) ? "video" as const : undefined,

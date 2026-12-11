@@ -3,7 +3,7 @@ import { campaignProposal,type KpiCampaign } from "@/lib/kpi-campaign";
 import { youtubeVideoId } from "@/lib/youtube-kpi";
 import { usulanOtomatis,type ContentItemMetric,type Data } from "@/lib/kpi-otomatis";
 import type { Period } from "@/lib/types";
-import { countFinalVideos,rombonganProgress,type QcVideoOutput } from "@/lib/kpi-qc-outputs";
+import { todoProductionProposal,productionCount,type ProductionTodo } from "@/lib/kpi-todo-production";
 const period:Period={id:"p",start_date:"2026-12-08",end_date:"2027-01-04",status:"berjalan"};
 const campaign:KpiCampaign={id:"a",period_id:"p",title:"Campaign A",creator_id:"c",approved:true,executed:true,cross_division:true};
 describe("Phase 2 shared sources",()=>{
@@ -25,16 +25,16 @@ describe("Phase 2 shared sources",()=>{
  });
 });
 
-describe("Final QC and explicit rombongan denominator",()=>{
- it("counts final ACC once, does not count pending SPV or duplicate final link",()=>{
-  const row:QcVideoOutput={id:"1",creator_id:"a",format:"Iklan",type:"video",status:"acc",layer:1,acc_at:"2026-12-09T05:00:00Z",spv_acc_at:null,qc_rounds:[{layer:1,round_no:1,decision:"revisi",file_url:"https://drive.google.com/file/d/old/view"},{layer:1,round_no:2,decision:"acc",file_url:"https://drive.google.com/file/d/one/view"}]};
-  expect(countFinalVideos([row,{...row,id:"2"},{...row,id:"3",layer:2,status:"menunggu"}],"Iklan",period.start_date,period.end_date,new Set(["a"]))).toBe(1);
-  expect(countFinalVideos(undefined,"Iklan",period.start_date,period.end_date,new Set(["a"]))).toBeNull();
-  expect(countFinalVideos([{...row,qc_rounds:[]}],"Iklan",period.start_date,period.end_date,new Set(["a"]))).toBeNull();
+describe("To-do production",()=>{
+ const row:ProductionTodo={todo_id:"1",title:"Ad A",work_url:"https://example.com/a",output_type:"Video Iklan",bucket:"video_ads",completed_on:"2026-12-09",duplicate_count:0,fingerprint:"fp",decision:"counted"};
+ it("counts only verified or unique rows; pending and excluded duplicates do not count",()=>{
+  expect(productionCount([row,{...row,todo_id:"2",decision:"pending"},{...row,todo_id:"3",decision:"excluded"},{...row,todo_id:"4",decision:"verified"}],"video_ads")).toEqual({count:2,pending:1});
+  expect(productionCount(undefined,"video_ads")).toBeNull();
+  expect(todoProductionProposal("Video iklan dealdone",[row],undefined,period.start_date,period.end_date)?.nilai).toBe(1);
  });
- it("uses approved explicitly classified requests, missing denominator is null",()=>{
-  const row={request_type:"Video Rombongan",status:"selesai",review_status:"disetujui",requested_deadline:"2026-12-15",completed_at:"2026-12-14T05:00:00Z"};
-  expect(rombonganProgress([row,{...row,status:"proses",completed_at:null},{...row,request_type:"Video"}],period.start_date,period.end_date)?.percent).toBe(50);
-  expect(rombonganProgress([{...row,request_type:"Video"}],period.start_date,period.end_date)).toBeNull();
+ it("uses classified To-do outputs, not request completion, for group video numerator",()=>{
+  const req={request_type:"Video Rombongan",status:"proses",review_status:"disetujui",requested_deadline:"2026-12-15",completed_at:null};
+  expect(todoProductionProposal("Video rombongan dealdone",[{...row,bucket:"video_group"}],[req,req],period.start_date,period.end_date)?.nilai).toBe(50);
+  expect(todoProductionProposal("Video rombongan dealdone",[],[],period.start_date,period.end_date)).toBeNull();
  });
 });

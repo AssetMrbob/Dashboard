@@ -3,6 +3,8 @@ import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { todayWib } from "@/lib/date";
 import { formatLongDate } from "@/lib/date";
 import { loadTodoV3 } from "@/lib/todo-v3-loader";
+import { TodoProductionPanel } from "@/components/spv3/todo-production-panel";
+import { loadProductionTodos } from "@/lib/kpi-todo-production-server";
 import { TodoV3Board } from "@/components/spv3/todo-v3-board";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
@@ -34,6 +36,8 @@ export default async function TodoV3PreviewPage({
 
   const data = await loadTodoV3(supabase, profile, userId, date);
   const isOwn = data.me.id === data.target.id;
+  const period=await supabase.from("periods").select("id").eq("status","berjalan").maybeSingle<{id:string}>();
+  const productionRows=period.data?await loadProductionTodos(supabase,period.data.id,data.target.id):undefined;
 
   return (
     <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/todo" initialTheme={isDark ? "dark" : "light"}>
@@ -59,6 +63,7 @@ export default async function TodoV3PreviewPage({
             </>} /></div>
 
           {/* ── Board ────────────────────────────────────────────────────── */}
+          {period.data&&productionRows&&<TodoProductionPanel periodId={period.data.id} rows={productionRows} canReview={operational&&(profile.role==="super_admin"||(profile.role==="leader"&&!isOwn&&profile.team_id===data.target.team_id))}/>}
           <TodoV3Board
             key={`${data.target.id}-${date}-${operational}`}
             me={data.me}

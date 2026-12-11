@@ -173,3 +173,7 @@ psql_local -f "$ROOT/supabase/tests/kpi_winning_target_sync_test.sql"
 # Shared versioned invalidation receipts; no raw data added to ranking scope.
 psql_local -f "$ROOT/supabase/drafts/kpi_stale_validation.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_stale_validation_test.sql"
+
+# To-do production source and leader duplicate verification.
+psql_local -f "$ROOT/supabase/drafts/kpi_todo_production.sql"
+psql_local -f "$ROOT/supabase/tests/kpi_todo_production_test.sql"

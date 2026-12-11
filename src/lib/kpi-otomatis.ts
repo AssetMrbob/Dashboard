@@ -4,7 +4,7 @@ import { rentangKonten } from "@/lib/periode-konten";
 import { formatDate } from "@/lib/date";
 import { workLinkKey } from "@/lib/work-link";
 import { socialWinning, engagementPassRate } from "@/lib/linked-kpi-rules";
-import { countFinalVideos,rombonganProgress,type QcVideoOutput,type RombonganRequest } from "@/lib/kpi-qc-outputs";
+import { todoProductionProposal,type ProductionTodo,type RombonganRequest } from "@/lib/kpi-todo-production";
 
 /**
  * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, Laporan Harian,
@@ -54,7 +54,7 @@ export type Data = {
   todos: TodoMini[];
   projects: ProjectMini[];
   requests?: RombonganRequest[];
-  qcVideoOutputs?: QcVideoOutput[];
+  productionTodos?: ProductionTodo[];
   laporanTanggal: string[];
   outputTypes: string[];
   contentMetrics?: ContentItemMetric[];
@@ -146,19 +146,11 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     return { nilai: n, info: `${n} to-do bertanda ide di periode ini` };
   }
 
-  // Calendar-based production KPIs use their own explicit source, never a fuzzy output name match.
+  // All active-period dealdone output comes from To-do, not QC or Calendar.
+  if(unified&&/dealdone/.test(nama))return todoProductionProposal(nama,d.productionTodos,d.requests,d.start,d.end);
+  // Calendar remains a source of publication and takedown information only.
   if(unified&&d.calendar){
     const periodRows=d.calendar.filter(c=>c.publish_at&&dalam(wib(c.publish_at),d.start,d.end));
-    const mine=periodRows.filter(c=>c.pic_id===d.userId);
-    const accepted=(c:typeof periodRows[number])=>["konten_acc","scheduled","published"].includes(c.content_status??"");
-    if(/naskah (ig|tiktok) dealdone/.test(nama)){
-      const rows=d.calendar.filter(c=>c.created_by===d.userId&&c.platform===(/tiktok/.test(nama)?"tiktok":"instagram")&&c.script_status==="naskah_acc"&&c.script_acc_at&&dalam(wib(c.script_acc_at),d.start,d.end)&&(/tiktok/.test(nama)||["grafis","carousel","reels_video"].includes(c.format??"")));
-      return {nilai:rows.length,info:`${rows.length} naskah ACC dari Kalender`};
-    }
-    if(/video (ig|tiktok) dealdone|konten grafis dealdone|thumbnail ig dealdone/.test(nama)){
-      const rows=mine.filter(c=>c.platform===(/tiktok/.test(nama)?"tiktok":"instagram")&&(/thumbnail/.test(nama)?c.thumbnail_status==="ready":accepted(c)&&(/grafis/.test(nama)?["grafis","carousel"].includes(c.format??""):c.format==="reels_video")));
-      return {nilai:rows.length,info:`${rows.length} output dari Kalender (PIC dan jadwal periode)`};
-    }
     if(/konten takedown|tidak ada konten takedown/.test(nama)){
       const rows=periodRows.filter(c=>["published","takedown"].includes(c.content_status??""));
       if(!rows.length)return null;
@@ -170,16 +162,6 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
       const n=periodRows.filter(c=>c.content_status==="published").length;
       return {nilai:bulat(n/periodRows.length*100),info:`${n}/${periodRows.length} konten terjadwal sudah published`};
     }
-  }
-
-  // Marketing / YouTube production: final QC ACC, not a completed to-do or a script.
-  if(unified&&/video (iklan|youtube) dealdone/.test(nama)&&d.userId){
-    const n=countFinalVideos(d.qcVideoOutputs,/youtube/.test(nama)?"YouTube":"Iklan",d.start,d.end,new Set([d.userId]));
-    return n===null?null:{nilai:n,info:n+" video final ACC (QC, file unik)"};
-  }
-  if(unified&&/video rombongan dealdone/.test(nama)){
-    const r=rombonganProgress(d.requests,d.start,d.end);
-    return r?{nilai:r.percent,info:r.done+"/"+r.total+" request Video Rombongan selesai di periode"}:null;
   }
 
   // 5. "... dealdone" untuk jenis output yang disebut di nama indikator, disetujui leader.

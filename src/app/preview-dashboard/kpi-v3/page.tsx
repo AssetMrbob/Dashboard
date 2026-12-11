@@ -11,6 +11,8 @@ import { loadKpiProposals } from "@/lib/kpi-proposals";
 import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
 import { KpiPreview } from "./preview";
 import { CampaignPanel } from "./campaign-panel";
+import { TodoProductionPanel } from "@/components/spv3/todo-production-panel";
+import { loadProductionTodos } from "@/lib/kpi-todo-production-server";
 import { loadCampaigns } from "@/lib/kpi-campaign-server";
 import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
 import type { TimelinePoint } from "@/lib/kpi-preview-timeline";
@@ -61,6 +63,8 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
     profile.role === "super_admin" ||
     (profile.role === "leader" && user.id !== profile.id && !!user.team_id && user.team_id === profile.team_id);
 
+  const productionRows=period?.status==="berjalan"&&usesLinkedKpi(period.start_date)?await loadProductionTodos(supabase,period.id,user.id):undefined;
+  const sourcePanels=<>{campaignPanel}{period&&productionRows&&<TodoProductionPanel periodId={period.id} rows={productionRows} canReview={bisaValidasi&&operational}/>}</>;
   return (
     <KpiPreview
       key={`${user.id}-${period?.id}-${operational}`}
@@ -70,7 +74,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
       indicators={indicators ?? []} realisasi={(realisasi??[]).map(r=>({...r,source_stale:staleIds.has(r.indicator_id)}))} usulan={usulan} timeline={timeline}
       bisaValidasi={bisaValidasi} initialTheme={initialTheme} followerBaseline={baseline}
       reviewIndicator={sp.from === "validation" && sp.u === user.id && sp.p === period?.id && (indicators ?? []).some(i => i.id === sp.review) ? sp.review : undefined}
-      fromValidation={sp.from === "validation"} campaignPanel={campaignPanel}
+      fromValidation={sp.from === "validation"} campaignPanel={sourcePanels}
     />
   );
 }

@@ -7,8 +7,8 @@ import { visibleMembers } from "@/lib/members";
 import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
 import { effectiveFollowerTarget, isFollowerTarget } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
-import { countFinalVideos } from "@/lib/kpi-qc-outputs";
-import { loadFinalQcVideos } from "@/lib/kpi-qc-outputs-server";
+import { productionCount } from "@/lib/kpi-todo-production";
+import { loadProductionTodos } from "@/lib/kpi-todo-production-server";
 import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
 import { isCurrentValidation,isSystemKpi } from "@/lib/kpi-source-validation";
 
@@ -50,7 +50,8 @@ export async function loadLinkedRollups(db:SupabaseClient,user:Profile,period:Pe
   let readyCount:number|null=null;
   if(wanted.some(w=>w.kind==="ready")&&user.team_id){
     const staffIds=people.filter(p=>p.role==="member").map(p=>p.id);
-    readyCount=countFinalVideos(await loadFinalQcVideos(db,staffIds,period.start_date,period.end_date),"Iklan",period.start_date,period.end_date,new Set(staffIds));
+    const counts=await Promise.all(staffIds.map(async id=>productionCount(await loadProductionTodos(db,period.id,id),"video_ads")));
+    if(counts.every(c=>c!==null))readyCount=counts.reduce((sum,c)=>sum+(c?.count??0),0);
   }
   for(const {i,kind} of wanted){const u=linkedRollup(kind,user,{people,indicators:source,realisasi:real.filter(r=>!stale.has(r.indicator_id)),readyCount});if(u)out[i.id]=u;}
   return out;

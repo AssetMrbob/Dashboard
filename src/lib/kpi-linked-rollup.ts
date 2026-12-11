@@ -24,7 +24,7 @@ export function linkedRollup(kind:NonNullable<ReturnType<typeof linkedRollupKind
   const inds=data.indicators.filter(i=>peopleIds.has(i.user_id));
   const valid=new Map(data.realisasi.filter(r=>r.status==="valid"&&r.nilai!=null&&Number.isFinite(Number(r.nilai))).map(r=>[r.indicator_id,r]));
   const value=(i:KpiIndicator)=>{const row=valid.get(i.id);return row && row.user_id===i.user_id ? Number(row.nilai):null;};
-  if(kind==="ready") return data.readyCount==null?null:{nilai:data.readyCount,info:"Video iklan final ACC (link karya unik), tanpa menghitung naskah kembali."};
+  if(kind==="ready") return data.readyCount==null?null:{nilai:data.readyCount,info:"Video iklan To-do 100% dengan link; duplikat harus diverifikasi atasan, tanpa menghitung naskah."};
   if(kind==="script"){
     const scripts=inds.filter(i=>/naskah (iklan|youtube) dealdone/i.test(i.name)&&Number(i.target)>0&&i.unit==="angka");
     if(!scripts.length||scripts.some(i=>value(i)===null))return null;
