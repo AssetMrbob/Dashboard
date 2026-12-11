@@ -39,7 +39,8 @@ describe("calculateER (keputusan Owner: pakai reach)", () => {
 
 describe("mergeSocialPosts", () => {
   it("postingan yang belum ada di kalender jadi baris virtual dengan metrik API", () => {
-    const { items, metrics } = mergeSocialPosts([], [], [post()]);
+    const { items, metrics, postInfo } = mergeSocialPosts([], [], [post()]);
+    expect(postInfo[items[0].id].kind).toBe("reel");
     expect(items).toHaveLength(1);
     expect(isVirtualItem(items[0].id)).toBe(true);
     expect(items[0].format).toBe("reels_video");
@@ -53,8 +54,9 @@ describe("mergeSocialPosts", () => {
     expect(metrics[0].engagement_rate).toBe(0.15);
   });
   it("postingan yang sudah tersambung ke kalender tidak dobel", () => {
-    const { items } = mergeSocialPosts([], [], [post({ content_item_id: "abc" })]);
+    const { items, postInfo } = mergeSocialPosts([], [], [post({ content_item_id: "abc" })]);
     expect(items).toHaveLength(0);
+    expect(postInfo.abc.kind).toBe("reel");
   });
   it("urut dari yang terbaru", () => {
     const { items } = mergeSocialPosts([], [], [

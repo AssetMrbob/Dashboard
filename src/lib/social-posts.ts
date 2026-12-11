@@ -38,6 +38,8 @@ export interface SocialPost {
 /** Info postingan Metricool per baris tabel (id baris = id konten kalender atau id virtual). */
 export type PostInfo = {
   postId: string;
+  /** Actual synchronized publication kind, independent of the calendar format. */
+  kind?: SocialPost["kind"];
   kecualikan: boolean;
   alasan: string;
   thumb: string | null;
@@ -86,6 +88,7 @@ export function mergeSocialPosts(
   for (const p of posts) {
     const info: PostInfo = {
       postId: p.id,
+      kind: p.kind,
       kecualikan: Boolean(p.kecualikan_kpi),
       alasan: p.kecualikan_alasan ?? "",
       thumb: p.thumbnail_url ?? null,

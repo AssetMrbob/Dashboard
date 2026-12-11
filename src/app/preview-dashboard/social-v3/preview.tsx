@@ -69,7 +69,7 @@ import {
 import { rentangKonten } from "@/lib/periode-konten";
 import { wajibLinkKalender } from "@/lib/kpi-kalender";
 import type { PostInfo } from "@/lib/social-posts";
-import { videoRetention } from "@/lib/video-retention";
+import { analyticsFormat, videoRetention } from "@/lib/video-retention";
 import type { InboxItem } from "@/components/performa-clean/types";
 import { BatangBaris, Donat, GrafikWaktu, angka, ringkas, type Seri } from "./charts";
 import {
@@ -300,13 +300,14 @@ export function PerformaPreview({
   const bangunKonten = useCallback((daftar: ContentItem[]): Konten[] => {
     return daftar.flatMap((item) => {
       const m = metricsMap.get(item.id);
+      const format = analyticsFormat(item.format, postInfo[item.id]?.kind);
       const adaMetrik = Boolean(m && (linkedRequired ? Number.isFinite(Number(m.views))&&m.views>=0 : m.views > 0));
       if (!item.publish_at || (!adaMetrik && item.content_status !== "published")) return [];
       return [
         {
           id: item.id,
           title: item.title,
-          format: item.format ?? "lainnya",
+          format: format ?? "lainnya",
           publishAt: item.publish_at,
           url: item.post_url,
           thumb: postInfo[item.id]?.thumb || item.thumbnail_url || null,
@@ -319,7 +320,7 @@ export function PerformaPreview({
           reposts: ig ? postInfo[item.id]?.reposts ?? null : null,
           er: Number(m?.engagement_rate ?? 0),
           viral: Boolean(m?.is_viral),
-          ...videoRetention(item.format==="reels_video",ig,postInfo[item.id],m),
+          ...videoRetention(format==="reels_video",ig,postInfo[item.id],m),
           dikecualikan: Boolean(postInfo[item.id]?.kecualikan),
           adaMetrik,
           kpiEligible: !linkedRequired||postInfo[item.id]?.linked===true,
@@ -538,15 +539,16 @@ export function PerformaPreview({
     return platformItems.map((item) => {
       const m = metricsMap.get(item.id);
       const info=postInfo[item.id];
-      const video=item.format==="reels_video";
+      const format=analyticsFormat(item.format,info?.kind);
+      const video=format==="reels_video";
       const {hookRate,watchSeconds}=videoRetention(video,ig,info,m);
       return {
         id: item.id,
         hookRate,watchSeconds,
         reposts: ig ? info?.reposts ?? null : null,
         title: item.title,
-        format: item.format ?? "lainnya",
-        formatLabel: item.format ? FORMAT_LABEL[item.format] : ig ? "Instagram" : "TikTok",
+        format: format ?? "lainnya",
+        formatLabel: format ? FORMAT_LABEL[format] : ig ? "Instagram" : "TikTok",
         publishAt: item.publish_at,
         url: item.post_url,
         thumb: postInfo[item.id]?.thumb || item.thumbnail_url || null,
