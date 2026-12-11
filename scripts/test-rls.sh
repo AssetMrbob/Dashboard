@@ -161,3 +161,4 @@ psql_local -f "$ROOT/supabase/tests/editor_task_progress_test.sql"
 # Linked winning creative candidate; test schema only on the disposable cluster.
 psql_local -f "$ROOT/supabase/drafts/kpi_fresh_ads.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_fresh_ads_test.sql"
+psql_local -f "$ROOT/supabase/tests/kpi_phase2_definitions_test.sql"

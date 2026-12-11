@@ -184,6 +184,12 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   }
 
   // 6. Konten viral: IG >= 30K, TikTok >= 100K (Cindy, Mario, Zakki, Sulton, Bayu, Dewi)
+  if(unified&&/winning content.*youtube/.test(nama)){
+    const posts=kontenDinilai().filter(c=>c.platform==="youtube"&&c.pic_id===d.userId);
+    if(!posts.length||posts.some(c=>c.viewsAvailable===false||!Number.isFinite(c.views)||c.views<0))return null;
+    const n=posts.filter(c=>c.views>1000).length;
+    return {nilai:n,info:`${n}/${posts.length} video YouTube PIC dengan views >1.000${ket}`};
+  }
   if(unified&&/winning content|winning ads/.test(nama)&&/iklan|ads|youtube|marketing|ctr/.test(nama))return null;
   if (/konten viral|winning content/.test(nama) || unified && /konten grafis viral/.test(nama)) {
     const all = kontenDinilai();
@@ -201,8 +207,8 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
       cms = cms.filter((c) => c.platform === "instagram");
     }
     if (unified) {
-      // Shared Instagram pass-rate; graphics KPI is restricted to its credited PIC.
-      cms = cms.filter(c => c.platform === "instagram" && (d.socialScope !== "graphics" || (["grafis","carousel"].includes(c.format??"") && c.pic_id === d.userId)));
+      // Shared account-wide Instagram pass-rate, including Zakki. PIC scope remains for winning and views.
+      cms = cms.filter(c => c.platform === "instagram");
       const rate = engagementPassRate(cms);
       if (rate === null) return null;
       const passed = cms.filter(c => c.engagement_rate >= 4).length;

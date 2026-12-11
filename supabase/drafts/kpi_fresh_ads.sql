@@ -28,14 +28,14 @@ create policy kpi_fresh_ads_insert on public.kpi_fresh_ads for insert to authent
 with check (
   public.can_manage_team((select id from public.teams where slug='marketing'))
   and exists (select 1 from public.periods p where p.id=period_id and p.status='berjalan' and p.start_date >= '2026-12-08'
-    and (not leader_confirmed_fresh or original_published_date between p.start_date and p.end_date))
+    and (not leader_confirmed_fresh or original_published_date between coalesce((select prev.start_date from public.periods prev where prev.end_date<p.start_date order by prev.end_date desc limit 1),p.start_date) and p.end_date))
 );
 create policy kpi_fresh_ads_update on public.kpi_fresh_ads for update to authenticated
 using (public.can_manage_team((select id from public.teams where slug='marketing'))
   and exists (select 1 from public.periods p where p.id=period_id and p.status='berjalan' and p.start_date >= '2026-12-08'))
 with check (public.can_manage_team((select id from public.teams where slug='marketing'))
   and exists (select 1 from public.periods p where p.id=period_id and p.status='berjalan' and p.start_date >= '2026-12-08'
-    and (not leader_confirmed_fresh or original_published_date between p.start_date and p.end_date))
+    and (not leader_confirmed_fresh or original_published_date between coalesce((select prev.start_date from public.periods prev where prev.end_date<p.start_date order by prev.end_date desc limit 1),p.start_date) and p.end_date))
 );
 create or replace function public.kpi_fresh_ads_guard() returns trigger
 language plpgsql set search_path='' as $$

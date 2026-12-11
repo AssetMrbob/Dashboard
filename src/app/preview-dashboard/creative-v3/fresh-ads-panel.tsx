@@ -14,7 +14,7 @@ export function FreshAdsPanel({period,rows,people,canEdit,ready}:{period:Period;
   const save=async()=>{setBusy(true);setMessage("");try{const result=await saveFreshAdReview({periodId:period.id,url,date,creatorId,editorId,fresh,winning});setMessage(result.message);if(result.ok){setUrl("");setDate("");setCreator("");setEditor("");setFresh(false);setWinning(false);setEdit(null);router.refresh();}}catch{setMessage("Validasi gagal disimpan.");}finally{setBusy(false);}};
   return <section className="card space-y-3 p-4">
     <h2 className="text-lg font-bold text-main">Validasi Winning Creative</h2>
-    <p className="text-xs text-muted">Periode {period.start_date} – {period.end_date}. Hanya creative baru hasil tim, bukan tanggal iklan mulai berjalan. Link karya yang sama dihitung sekali.</p>
+    <p className="text-xs text-muted">Periode {period.start_date} – {period.end_date}. Creative baru hasil tim dari periode ini atau satu periode sebelumnya, bukan tanggal iklan mulai berjalan. Link karya yang sama dihitung sekali.</p>
     {!ready?<p role="alert" className="text-xs text-amber-600">Penyimpanan review belum siap. KPI winning tidak dihitung dari data ini sampai schema tersedia.</p>:<>
       {canEdit&&<div className="grid gap-2 sm:grid-cols-2">
         <label className="text-xs text-muted">Link konten asli<input className="input mt-1 block w-full" type="url" value={url} readOnly={!!edit} onChange={e=>setUrl(e.target.value)} placeholder="https://..." /></label>
