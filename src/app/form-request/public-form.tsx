@@ -8,7 +8,7 @@ import { BrandDatePicker } from "@/components/brand-date-picker";
 
 const field = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-main outline-none focus:border-kobalt";
 const divisions = ["Academic", "Creative Dept.", "Curriculum Dept.", "Finance Dept.", "Front Office Dept.", "HRGA", "Mr.BOB Juniors", "Sales & Marketing Dept.", "Tutor Dept.", "Lainnya"];
-const types = ["Desain grafis", "Video", "Foto / dokumentasi", "Copywriting / naskah", "Campaign / event", "Lainnya"];
+const types = ["Desain grafis", "Video", "Video Rombongan", "Foto / dokumentasi", "Copywriting / naskah", "Campaign / event", "Lainnya"];
 
 export function PublicRequestForm({ email = "" }: { email?: string }) {
   const [data, setData] = useState({ requester_name: "", requester_email: email, requester_phone: "", division: "", title: "", brief: "", request_type: "", priority: "normal", quantity: "", deliverable: "", purpose: "", reference_url: "", reference_file_url: "", requested_deadline: "", website: "" });

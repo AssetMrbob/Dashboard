@@ -4,6 +4,7 @@ import { rentangKonten } from "@/lib/periode-konten";
 import { formatDate } from "@/lib/date";
 import { workLinkKey } from "@/lib/work-link";
 import { socialWinning, engagementPassRate } from "@/lib/linked-kpi-rules";
+import { countFinalVideos,rombonganProgress,type QcVideoOutput,type RombonganRequest } from "@/lib/kpi-qc-outputs";
 
 /**
  * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, Laporan Harian,
@@ -52,7 +53,8 @@ export type Data = {
   start: string; end: string; // periode, YYYY-MM-DD
   todos: TodoMini[];
   projects: ProjectMini[];
-  requests?: {status:string;review_status:string;requested_deadline:string|null;completed_at:string|null}[];
+  requests?: RombonganRequest[];
+  qcVideoOutputs?: QcVideoOutput[];
   laporanTanggal: string[];
   outputTypes: string[];
   contentMetrics?: ContentItemMetric[];
@@ -168,6 +170,16 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
       const n=periodRows.filter(c=>c.content_status==="published").length;
       return {nilai:bulat(n/periodRows.length*100),info:`${n}/${periodRows.length} konten terjadwal sudah published`};
     }
+  }
+
+  // Marketing / YouTube production: final QC ACC, not a completed to-do or a script.
+  if(unified&&/video (iklan|youtube) dealdone/.test(nama)&&d.userId){
+    const n=countFinalVideos(d.qcVideoOutputs,/youtube/.test(nama)?"YouTube":"Iklan",d.start,d.end,new Set([d.userId]));
+    return n===null?null:{nilai:n,info:n+" video final ACC (QC, file unik)"};
+  }
+  if(unified&&/video rombongan dealdone/.test(nama)){
+    const r=rombonganProgress(d.requests,d.start,d.end);
+    return r?{nilai:r.percent,info:r.done+"/"+r.total+" request Video Rombongan selesai di periode"}:null;
   }
 
   // 5. "... dealdone" untuk jenis output yang disebut di nama indikator, disetujui leader.
