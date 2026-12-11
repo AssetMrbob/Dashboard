@@ -9,6 +9,7 @@ import { effectiveFollowerTarget, isFollowerTarget } from "@/lib/follower-target
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import { workLinkKey } from "@/lib/work-link";
 import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
+import { isCurrentValidation,isSystemKpi } from "@/lib/kpi-source-validation";
 
 /** Use the same authenticated RLS scope as the scorecard. Linked values remain proposals
  * until validated; never promote another person's submission automatically.
@@ -32,6 +33,19 @@ export async function loadLinkedRollups(db:SupabaseClient,user:Profile,period:Pe
     if(r.error)throw new Error("Gagal membaca realisasi Linked KPI: "+r.error.message);
     real.push(...(r.data??[]));
   }
+  // Recheck current system sources before using validated staff/leader values in an upstream rollup.
+  // Recursion is bounded by hierarchy: SPV -> leader -> member.
+  const stale=new Set<string>();
+  for(const person of people){
+    const own=source.filter(i=>i.user_id===person.id);
+    const automatic=own.filter(i=>isSystemKpi(i,person.role)&&real.some(r=>r.indicator_id===i.id&&r.status==="valid"));
+    if(!automatic.length)continue;
+    try{
+      const {loadKpiProposals}=await import("@/lib/kpi-proposals");
+      const {usulan}=await loadKpiProposals(db,person,period,own,false);
+      for(const i of automatic)if(!isCurrentValidation(i,person.role,real.find(r=>r.indicator_id===i.id),usulan[i.id],true))stale.add(i.id);
+    }catch{for(const i of automatic)stale.add(i.id);}
+  }
   let readyCount:number|null=null;
   if(wanted.some(w=>w.kind==="ready")&&user.team_id){
     // Existing approved video-output to-dos represent final output, not scripts.
@@ -45,6 +59,6 @@ export async function loadLinkedRollups(db:SupabaseClient,user:Profile,period:Pe
     }
     if(complete)readyCount=keys.size;
   }
-  for(const {i,kind} of wanted){const u=linkedRollup(kind,user,{people,indicators:source,realisasi:real,readyCount});if(u)out[i.id]=u;}
+  for(const {i,kind} of wanted){const u=linkedRollup(kind,user,{people,indicators:source,realisasi:real.filter(r=>!stale.has(r.indicator_id)),readyCount});if(u)out[i.id]=u;}
   return out;
 }

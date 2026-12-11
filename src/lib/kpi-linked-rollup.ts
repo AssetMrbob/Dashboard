@@ -13,7 +13,7 @@ export function linkedRollupKind(name:string, role:Profile["role"]): "lead" | "e
   return null;
 }
 
-const production = (i:KpiIndicator) => /dealdone/i.test(i.name) && Number(i.weight)>0;
+const production = (i:KpiIndicator) => /dealdone/i.test(i.name) && Number(i.target)>0;
 type RollupData={people:Profile[];indicators:KpiIndicator[];realisasi:KpiRealisasi[];readyCount?:number|null};
 
 export function linkedRollup(kind:NonNullable<ReturnType<typeof linkedRollupKind>>, owner:Profile, data:RollupData):Usulan|null {
@@ -43,7 +43,7 @@ export function linkedRollup(kind:NonNullable<ReturnType<typeof linkedRollupKind
   const eligible=staff.map(p=>({p,rows:inds.filter(i=>i.user_id===p.id&&(kind==="department"||production(i)))})).filter(x=>x.rows.length);
   const scores=eligible.map(({rows})=>{
     if(kind==="department"){
-      if(!rows.some(i=>value(i)!==null))return null;
+      if(!rows.some(i=>Number(i.weight)>0&&value(i)!==null)||rows.some(i=>Number(i.weight)>0&&value(i)===null))return null;
       return skorKpi(rows.map(i=>({weight:Number(i.weight),target:Number(i.target),direction:i.direction,realisasi:value(i)})));
     }
     return meanScore(rows.map(i=>skorIndikator({weight:Number(i.weight),target:Number(i.target),direction:i.direction,realisasi:value(i)})));

@@ -16,10 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { skorIndikator, skorAkhir, skorKpi } from "@/lib/skor";
-import { linkedRollupKind } from "@/lib/kpi-linked-rollup";
-import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
-import { isFreshAdKpi } from "@/lib/kpi-fresh-ads";
-import { isCampaignKpi } from "@/lib/kpi-campaign";
+import { activeSourceRules,isSystemKpi,isCurrentValidation } from "@/lib/kpi-source-validation";
+import { validateSystemKpi } from "./validate-system-action";
 import { isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { formatDate } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
@@ -75,8 +73,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const myTeam = teams.find(t => t.id === me.team_id);
   const canFill = !saving && (fixture || (canEditTodoScope(me,user) && (!operational || writable)));
   const linked = (id:string) => {
-    const name=indicators.find(i=>i.id===id)?.name??"";
-    return !fixture&&!!period&&period.status!=="arsip"&&usesLinkedKpi(period.start_date)&&(!!linkedRollupKind(name,user.role)||isFreshAdKpi({name})||isCampaignKpi(name)||/winning content.*youtube|pertumbuhan follower|avg views|rata-rata views|engagement rate rata-rata|er\s*(?:≥|>=)\s*4%|konten viral|konten grafis viral|winning content (?:sosmed|seluruh tim)|konten takedown|penambahan likes tiktok/i.test(name));
+    const i=indicators.find(x=>x.id===id);
+    return !fixture&&activeSourceRules(period)&&!!i&&isSystemKpi(i,user.role);
   };
   const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || (!operational && canValidate));
   const change = (id: string, next: Partial<Draft>) => {
@@ -88,12 +86,16 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     const d = drafts[i.id];
     const manual = numeric(d.value);
     const auto = usulan[i.id]?.nilai;
-    const usesAuto = (operational ? d.stage === "kosong" && !d.dirty : d.stage !== "valid") && typeof auto === "number" && Number.isFinite(auto);
-    const ind = { weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: usesAuto && auto !== undefined ? auto : manual };
-    return { i, d, ind, usesAuto, score: skorIndikator(ind), points: skorAkhir(ind) };
+    const hasAuto=typeof auto==="number"&&Number.isFinite(auto);
+    const usesAuto = linked(i.id)?hasAuto:(operational ? d.stage === "kosong" && !d.dirty : d.stage !== "valid") && hasAuto;
+    const ind = { weight: Number(i.weight), target: Number(i.target), direction: i.direction, realisasi: linked(i.id)?(hasAuto?auto!:null):usesAuto&&auto!==undefined?auto:manual };
+    const current=isCurrentValidation(i,user.role,stored.find(x=>x.indicator_id===i.id),usulan[i.id],!fixture&&activeSourceRules(period));
+    const stale=d.stage==="valid"&&!current&&linked(i.id);
+    return { i, d, ind, usesAuto, stale, current, score: skorIndikator(ind), points: skorAkhir(ind) };
   });
   const total = skorKpi(rows.map(r => r.ind));
-  const verified = skorKpi(rows.filter(r => r.d.stage === "valid").map(r => r.ind));
+  const verifiedRows=rows.filter(r=>r.d.stage==="valid"&&!r.stale);
+  const verified = skorKpi(verifiedRows.map(r => r.ind));
   const timelineOptions = indicators.filter(i => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name) || !!usulan[i.id]);
   const timelineIndicator = timelineOptions.find(i => i.id === timelineFilter);
   const chartData = timelineIndicator ? timeline.flatMap(p => {
@@ -188,7 +190,9 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         const db=createClient();
         const check=await db.from("periods").select("status").eq("id",period.id).single();
         if(check.error||check.data?.status!=="berjalan") throw new Error("Periode tidak aktif");
-        const res=await db.from("kpi_realisasi").update({status:stage,catatan_validasi:note.trim()}).eq("id",original.id).eq("user_id",user.id).eq("indicator_id",id).eq("status","diajukan").eq("updated_at",original.updated_at).select().single<Stored>();
+        const res=stage==="valid"&&linked(id)
+          ?await validateSystemKpi({id:original.id,indicatorId:id,userId:user.id,periodId:period.id,version:original.updated_at})
+          :await db.from("kpi_realisasi").update({status:stage,catatan_validasi:note.trim()}).eq("id",original.id).eq("user_id",user.id).eq("indicator_id",id).eq("status","diajukan").eq("updated_at",original.updated_at).select().single<Stored>();
         if(res.error||!res.data) throw res.error??new Error("Data tidak dikembalikan");
         const saved=res.data;
         setStored(old=>old.map(x=>x.id===saved.id?saved:x));
@@ -219,8 +223,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
       <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card className="flex min-w-0 flex-col p-4 font-sans sm:p-5">
           <div className="flex items-center justify-between"><CardTitle>KPI Score sekarang</CardTitle><Gauge className="size-4 text-[var(--s3-muted)]" /></div>
-          <div className="flex flex-1 items-center justify-center"><KpiGauge score={total} hasData={rows.length > 0} /></div>
-          <div className="flex items-center justify-between border-t border-[var(--s3-border)] pt-3 text-[12px]"><span className="text-[var(--s3-muted)]">Tervalidasi</span><strong className="s3-tnum text-[var(--s3-action-text)]">{rows.length ? fmt(verified) : "—"}</strong></div>
+          <div className="flex flex-1 items-center justify-center"><KpiGauge score={total} hasData={rows.some(r=>r.ind.realisasi!==null&&r.ind.weight>0)} /></div>
+          <div className="flex items-center justify-between border-t border-[var(--s3-border)] pt-3 text-[12px]"><span className="text-[var(--s3-muted)]">Tervalidasi</span><strong className="s3-tnum text-[var(--s3-action-text)]">{verifiedRows.length ? fmt(verified) : "—"}</strong></div>
         </Card>
         <Card className="flex min-w-0 flex-col gap-3 p-4 font-sans sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -253,7 +257,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
           <table className="s3-kpi-table s3-tnum">
             <colgroup><col /><col style={{ width: 60 }} /><col style={{ width: 75 }} /><col style={{ width: 85 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 60 }} /><col style={{ width: 118 }} /><col style={{ width: 40 }} /></colgroup>
             <thead><tr><th scope="col" className="!pl-4 text-left">Indikator</th><th scope="col" className="text-center">Bobot</th><th scope="col" className="s3-kpi-target text-center">Target</th><th scope="col" className="s3-kpi-auto text-center">Otomatis</th><th scope="col" className="s3-kpi-actual text-center">Realisasi</th><th scope="col" className="text-left">Progress</th><th scope="col" className="text-center">Skor</th><th scope="col" className="text-right">Status</th><th scope="col"><span className="sr-only">Detail</span></th></tr></thead>
-            <tbody>{rows.map(({ i,d,score,usesAuto }) => {
+            <tbody>{rows.map(({ i,d,score,usesAuto,stale }) => {
               const st = STATUS[d.stage], StatusIcon = st.icon;
               return <tr key={i.id} ref={i.id === reviewIndicator ? reviewRow : undefined} tabIndex={i.id === reviewIndicator ? -1 : undefined} className={i.id === reviewIndicator ? "outline outline-2 -outline-offset-2 outline-[var(--s3-brand)]" : undefined}>
                 <td className="!pl-4"><span className="block truncate font-semibold" title={i.name}>{i.name}</span></td>
@@ -263,7 +267,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
                 <td className="s3-kpi-actual text-center">{editable(i.id) && !linked(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
                 <td><div className="flex items-center gap-2"><div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{width:`${Math.max(0,Math.min(100,score ?? 0))}%`}} /></div><span className="w-11 shrink-0 text-right text-[11px] text-[var(--s3-muted)]">{score === null ? "—" : fmt(score)+"%"}</span></div></td>
                 <td className="text-center font-bold" title={usesAuto ? "Skor menggunakan nilai otomatis sampai realisasi divalidasi" : "Skor menggunakan realisasi"}>{score === null ? "—" : fmt(score)}</td>
-                <td className="text-right">{canValidate && d.stage === "diajukan" ? <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div> : <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px]" style={{color:st.color}}><StatusIcon className="size-3.5 shrink-0" />{st.label}</span>}</td>
+                <td className="text-right">{canValidate && d.stage === "diajukan" ? <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div> : <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px]" style={{color:stale?"var(--s3-warn)":st.color}}><StatusIcon className="size-3.5 shrink-0" />{stale?"Perlu validasi ulang":st.label}</span>}</td>
                 <td><Button variant="ghost" size="sm" className="size-7 px-0" aria-label={`Detail ${i.name}`} onClick={() => setDetail(i.id)}><Ellipsis className="size-4" /></Button></td>
               </tr>;
             })}</tbody>
@@ -273,6 +277,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         <div className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="status" className="text-[12px] text-[var(--s3-muted)]">{message || `${submitCount} indikator siap diajukan · ${dirtyCount} perubahan lokal`}</p>{canFill && <Button size="sm" disabled={!submitCount} onClick={submit}>Ajukan validasi</Button>}</div>
       </Card>
       <Dialog open={!!selected} onOpenChange={open=>{if(!open)setDetail(null)}}><DialogContent open={!!selected} size="lg" title={selected?.i.name ?? "Detail indikator"} className="lg:w-[620px]">{selected && <div className="space-y-4">
+        {selected.stale&&<p role="status" className="text-xs text-[var(--s3-warn)]">Sumber berubah atau belum tersedia. Nilai lama tidak masuk skor tervalidasi di scorecard ini; buka kembali lalu ajukan nilai terbaru.</p>}
         {selected.d.stage==="valid"&&writable&&canValidate&&<Button size="sm" variant="secondary" onClick={()=>void reopen(selected.i.id)}>Buka kembali untuk koreksi</Button>}
         <p className="text-sm text-[var(--s3-muted)]">Kontribusi KPI: {fmt(selected.points)} poin · {selected.usesAuto ? "Nilai otomatis" : "Realisasi"} · {selected.i.rule || "Tidak ada aturan tambahan."}</p>
         {linked(selected.i.id) && <p className="text-[12px] text-[var(--s3-muted)]">Linked KPI · ambil nilai dari sumber tervalidasi; tidak dapat diisi manual.</p>}
