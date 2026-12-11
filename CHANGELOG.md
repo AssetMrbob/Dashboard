@@ -182,3 +182,5 @@ Tindak lanjut dari laporan inspeksi 21 Nov 2026. Koordinator: **Pak Jatmiko** (L
   template Pull Request dan CODEOWNERS.
 
 - 2026-12-11: To-do — panel verifikasi duplikat dihapus; guard penyelesaian output baru memerlukan link valid dan menolak duplikat. Migration production `20261211070633_todo_future_output_guard`; data lama tetap utuh.
+
+- 2026-12-11: Hapus panel ACC To-do dan hentikan permintaan ACC manual baru; migration `20261211072150_todo_skip_new_manual_approval`. Perbaikan urutan migrasi pada CI lokal, tanpa perubahan fitur QA.

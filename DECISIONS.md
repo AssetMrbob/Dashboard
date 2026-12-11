@@ -42,3 +42,5 @@ node scripts/vercel-ignore-memory-docs.mjs
 - Keputusan owner: output lama dibiarkan; mulai sekarang To-do dengan jenis output wajib link karya valid saat 100%. Tidak ada panel/verifikasi duplikat manual.
 - Duplikat link dicegah untuk PIC yang sama (lintas jenis output) atau tim yang sama dengan jenis output sama; judul dinormalisasi dan dicegah untuk PIC dan jenis output sama. Link publik/Drive dinormalisasi oleh helper existing. To-do tanpa output dan aktivitas QC otomatis tidak dipaksa menyertakan link. Perubahan identitas karya selesai divalidasi, perubahan catatan biasa tidak.
 - Tidak menghapus data lama, review historis, atau menulis ulang nilai KPI tersimpan. Usulan KPI memakai kandidat existing tanpa gate duplikat; klasifikasi platform dan syarat progress/link existing dipertahankan.
+
+- 11 Des 2026 — QC adalah tempat review/ACC; To-do hanya pencatatan progress. Panel ACC manual dan permintaan approval baru di To-do dihapus, riwayat approval lama tetap disimpan. Validasi link dan duplikat saat penyelesaian tetap berlaku; tidak mengubah workflow QC.

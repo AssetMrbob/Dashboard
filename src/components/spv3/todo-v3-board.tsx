@@ -63,7 +63,6 @@ import { Pill } from "@/components/spv3/kit";
 import { EmptyState } from "@/components/spv3/states";
 import { useSort } from "@/lib/use-sort";
 import { SortTh } from "@/components/sort-th";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -79,9 +78,7 @@ export type TodoV3BoardProps = {
   outputTypes: OutputType[];
   categories: string[];
   categoryOptions?:CategoryOption[];
-  pending: Todo[];
   projects: Project[];
-  focusApproval: boolean;
   initialTodo?:string;
   isLive?: boolean;
   fixturePreview?: boolean;
@@ -186,90 +183,6 @@ function DoneBox({
         {t.done && <Check className="size-3" strokeWidth={3.5} aria-hidden />}
       </span>
     </button>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Approval panel
-// ─────────────────────────────────────────────────────────────────────────────
-
-function ApprovalPanel({
-  pending,
-  isLive,
-  onDecide,
-  nameOf,
-}: {
-  pending: Todo[];
-  isLive?: boolean;
-  onDecide: (t: Todo, v: "disetujui" | "ditolak") => void;
-  nameOf: (id: string) => string;
-}) {
-  if (pending.length === 0) return null;
-  return (
-    <motion.section
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="s3-surface p-4"
-      style={{ borderColor: "var(--s3-warn)" }}
-      aria-labelledby="judul-acc"
-    >
-      <div className="flex items-center justify-between pb-3 border-b border-[var(--s3-border)] mb-3">
-        <h2
-          id="judul-acc"
-          className="text-sm font-extrabold text-[var(--s3-warn)] flex items-center gap-2"
-        >
-          <Sparkles className="size-4" />
-          Menunggu Persetujuan ACC
-        </h2>
-        <Pill tone="warn">{pending.length} to-do</Pill>
-      </div>
-      <ul className="divide-y divide-[var(--s3-border)]">
-        {pending.map((t) => (
-          <li
-            key={t.id}
-            className="flex flex-wrap items-center justify-between gap-3 py-2.5"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-bold text-[var(--s3-text)]">{t.title}</div>
-              <div className="text-xs text-[var(--s3-muted)] mt-0.5">
-                {nameOf(t.user_id)} ·{" "}
-                <span className="font-semibold text-[var(--s3-text)]">{t.output_type}</span> ·{" "}
-                {formatDate(t.date)}
-              </div>
-            </div>
-            {isLive ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-[var(--s3-muted)] bg-[var(--s3-nested)] border border-[var(--s3-border)] cursor-not-allowed select-none">
-                    <Lock className="size-3" />
-                    ACC dinonaktifkan
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  Persetujuan dilakukan di halaman To-do
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  className="h-8 px-3 rounded-lg text-xs font-bold border border-[var(--s3-bad)] text-[var(--s3-bad)] hover:bg-[color-mix(in_srgb,var(--s3-bad)_10%,transparent)] transition-colors cursor-pointer"
-                  onClick={() => onDecide(t, "ditolak")}
-                >
-                  Tolak
-                </button>
-                <button
-                  className="h-8 px-3 rounded-lg text-xs font-bold bg-[var(--s3-ok)] text-white hover:brightness-110 transition-all cursor-pointer inline-flex items-center gap-1.5"
-                  onClick={() => onDecide(t, "disetujui")}
-                >
-                  <Check className="size-3.5" strokeWidth={3} />
-                  Setujui
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </motion.section>
   );
 }
 
@@ -412,9 +325,7 @@ export function TodoV3Board({
   outputTypes,
   categories,
   categoryOptions: initialCategoryOptions,
-  pending: initialPending,
   projects: _projects,
-  focusApproval,
   initialTodo,
   isLive = false,
   fixturePreview = false,
@@ -422,7 +333,6 @@ export function TodoV3Board({
 }: TodoV3BoardProps) {
   const router = useRouter();
   const [todos, setTodos] = useState(initial);
-  const [pending, setPending] = useState(initialPending);
   const [openId, setOpenId] = useState<string | null>(()=>initial.some(t=>t.id===initialTodo)?initialTodo??null:null);
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
@@ -439,22 +349,17 @@ export function TodoV3Board({
 
   const newRef = useRef<HTMLInputElement>(null);
   const newMobileRef = useRef<HTMLInputElement>(null);
-  const approvalRef = useRef<HTMLElement>(null);
-  // Keep latest todos/pending in refs for async callbacks (without triggering re-renders)
+  // Keep latest todos in refs for async callbacks (without triggering re-renders)
   const todosRef = useRef<Todo[]>([]);
-  const pendingRef = useRef<Todo[]>([]);
   const newId = useId();
 
   // Sync refs after every render (never during render)
   useEffect(() => { todosRef.current = todos; });
-  useEffect(() => { pendingRef.current = pending; });
 
   // Sync state when server re-fetches (key change on the parent).
   // Pattern yang sama digunakan di todo-board.tsx original (line 89-93).
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
   useEffect(() => { setTodos(initial); }, [initial]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- server refresh replaces local queue
-  useEffect(() => { setPending(initialPending); }, [initialPending]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
   useEffect(() => { setRegOutputs(outputTypes); }, [outputTypes]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: sync local copy when server data changes
@@ -466,12 +371,6 @@ export function TodoV3Board({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [sel.size]);
-
-  useEffect(() => {
-    if (!focusApproval || !approvalRef.current) return;
-    approvalRef.current.scrollIntoView({ block: "start" });
-    approvalRef.current.focus({ preventScroll: true });
-  }, [focusApproval]);
 
   const isOwn = target.id === me.id;
   const writable = canWriteTodoBoard(operational, fixturePreview, isLive);
@@ -579,7 +478,6 @@ export function TodoV3Board({
       if (error || !data) { setNotice("Perubahan belum tersimpan. " + pesanError(error)); return; }
       const rows = data as Todo[];
       setTodos(xs => xs.map(t => rows.find(r => r.id === t.id) ?? t));
-      setPending(xs => { const rest = xs.filter(x => !ids.includes(x.id)); return me.role !== "member" && target.id !== me.id ? [...rest, ...rows.filter(r => r.done && r.approval === "menunggu")] : rest; });
       if (rows.length < ids.length) setNotice(`${ids.length - rows.length} to-do tidak ikut berubah.`);
     } catch (err) { setNotice("Perubahan belum tersimpan. " + pesanError(err)); }
     finally { busyRef.current = false; }
@@ -592,7 +490,7 @@ export function TodoV3Board({
       const { data, error } = await createClient().from("todos").delete().in("id", ids).eq("user_id", target.id).eq("date", date).select("id");
       if (error || !data?.length) { setNotice("To-do tidak terhapus. " + pesanError(error)); return; }
       const gone = new Set((data as { id: string }[]).map(r => r.id));
-      setTodos(xs => xs.filter(t => !gone.has(t.id))); setPending(xs => xs.filter(t => !gone.has(t.id))); setSel(new Set());
+      setTodos(xs => xs.filter(t => !gone.has(t.id))); setSel(new Set());
     } catch (err) { setNotice("Gagal menghapus. " + pesanError(err)); }
     finally { busyRef.current = false; }
   }
@@ -603,7 +501,6 @@ export function TodoV3Board({
       const { data, error } = await createClient().from("todos").update(changes).eq("id", id).eq("user_id", target.id).eq("date", date).select().single<Todo>();
       if (error || !data) { setNotice("Perubahan belum tersimpan. " + pesanError(error)); return; }
       setTodos(xs => xs.map(t => t.id === id ? data : t));
-      setPending(xs => { const rest = xs.filter(x => x.id !== id); return me.role !== "member" && data.user_id !== me.id && data.done && data.approval === "menunggu" ? [...rest, data] : rest; });
     } catch (err) { setNotice("Perubahan belum tersimpan. " + pesanError(err)); }
     finally { busyRef.current = false; }
   }
@@ -613,25 +510,10 @@ export function TodoV3Board({
     try {
       const { data, error } = await createClient().from("todos").delete().eq("id", id).eq("user_id", target.id).eq("date", date).select("id");
       if (error || !data?.length) { setNotice("To-do tidak terhapus. " + pesanError(error)); return; }
-      setTodos(xs => xs.filter(t => t.id !== id)); setPending(xs => xs.filter(t => t.id !== id)); setOpenId(null);
+      setTodos(xs => xs.filter(t => t.id !== id)); setOpenId(null);
     } catch (err) { setNotice("Gagal menghapus. " + pesanError(err)); }
     finally { busyRef.current = false; }
   }
-  async function decide(t: Todo, approval: "disetujui" | "ditolak") {
-    const allowed = me.role !== "member" && t.user_id !== me.id && members.some(m => m.id === t.user_id && canEditTodoScope(me, m)) && pendingRef.current.some(x => x.id === t.id);
-    if (!beginWrite(allowed)) return;
-    try {
-      const { data, error } = await createClient().from("todos").update({ approval }).eq("id", t.id).eq("user_id", t.user_id).eq("approval", "menunggu").eq("done", true).select().single<Todo>();
-      if (error || !data) { setNotice("ACC belum tersimpan. " + pesanError(error)); return; }
-      setPending(xs => xs.filter(x => x.id !== t.id));
-      setTodos(xs => xs.map(x => x.id === t.id ? data : x));
-    } catch (err) { setNotice("ACC belum tersimpan. " + pesanError(err)); }
-    finally { busyRef.current = false; }
-  }
-
-  const nameOf = (id: string) =>
-    members.find((m) => m.id === id)?.nickname ?? id.slice(0, 8);
-
   async function persistCategories(next:CategoryOption[]){
     if(!canEdit)return "Kamu tidak memiliki akses untuk mengubah kategori anggota ini.";
     if(categoryBusy.current)return "Tunggu perubahan kategori sebelumnya.";
@@ -772,22 +654,6 @@ export function TodoV3Board({
           )}
         </div>
       </div>
-
-      {/* ── Approval panel ──────────────────────────────────────────────── */}
-      {(pending.length > 0 || focusApproval) && (
-        <section
-          ref={approvalRef}
-          tabIndex={-1}
-          className="outline-none focus-visible:ring-2 focus-visible:ring-[var(--s3-brand)] scroll-mt-20"
-        >
-          <ApprovalPanel
-            pending={pending}
-            isLive={!writable}
-            onDecide={decide}
-            nameOf={nameOf}
-          />
-        </section>
-      )}
 
       {/* ── Task workspace (Notion-style table) ─────────────────────────── */}
       <div className={cn("transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
