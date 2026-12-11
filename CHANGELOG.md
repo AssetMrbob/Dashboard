@@ -2,6 +2,12 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 11 Des 2026 — Integrasi memori proyek ke GitHub `main` (Codex)
+
+- PR #97 mengintegrasikan delapan file aturan/dokumentasi pada commit `e9626f4`; kedelapannya dibaca ulang langsung dari GitHub. Perubahan source aplikasi, migration, dependency, dan konfigurasi aplikasi tidak terbawa.
+- Vercel membatalkan deployment untuk commit dokumentasi itu karena Ignored Build Step exit 0; log menyatakan hanya dokumen memori yang berubah. Production build terakhir tetap commit script guard `428fa572`; auto-deploy tetap aktif.
+- CI RLS PR #95 dan #97 gagal pada migration `20261210072122_script_mentions.sql` yang tidak diubah. Status ini dicatat terpisah; tidak ada migration/database yang dijalankan oleh pekerjaan memori proyek.
+
 ## 11 Des 2026 — Vercel Ignored Build Step untuk memori proyek (Codex)
 
 - Script `scripts/vercel-ignore-memory-docs.mjs` masuk `main` melalui PR #95 (`428fa572`). Setting Ignored Build Step project `creative-dashboard` memakai `node scripts/vercel-ignore-memory-docs.mjs`; auto-deploy tetap aktif.
