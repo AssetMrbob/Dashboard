@@ -1,6 +1,6 @@
 # Handover operasional terkini
 
-- **Diperbarui:** 11 Desember 2026, 08:27 WIB
+- **Diperbarui:** 11 Desember 2026, 08:30 WIB
 - **Agent terakhir:** Codex
 - **Tujuan:** Konfigurasi Ignored Build Step Vercel dengan allowlist dokumen memori yang fail open, lalu integrasikan aturan/dokumentasi ke GitHub `main` tanpa menimpa pekerjaan agent lain.
 - **Branch aktif:** `codex/project-memory-integration` (worktree `/Users/bayuaji/.codex/worktrees/project-memory-integration/Dashboard`); target `main`.
@@ -18,15 +18,14 @@
 
 - **Perubahan database:** Tidak ada dalam pekerjaan dokumentasi ini.
 - **Migration diterapkan / environment:** Tidak ada migration yang dijalankan di branch ini. Status migration pada staging/production **belum diverifikasi langsung**. SQL public booking pada checkout utama masih untracked saat audit; jangan menerapkannya tanpa mengecek riwayat environment tujuan.
-- **Hasil pengujian:** Enam cherry-pick tanpa konflik; referensi/impor/frontmatter/diff check/pola rahasia lulus. Script versi repository diuji dengan 11 fixture Git: dokumen saja exit 0; aplikasi saja, campuran, migration, dependency, konfigurasi, perubahan script, beberapa commit campuran, SHA hilang/tidak ada, dan rename source→dokumen exit 1. Tes aplikasi/build/visual tidak dijalankan.
-- **Error atau blocker:** Perintah inline 744 karakter ditolak API Vercel karena batas 256 karakter; tidak ada perubahan setting dari percobaan itu. Diganti dengan script repository dan perintah singkat. Owner melarang penonaktifan auto-deploy global.
+- **Hasil pengujian:** Enam cherry-pick tanpa konflik; referensi/impor/frontmatter/diff check/pola rahasia lulus. Script versi repository diuji dengan 11 fixture Git: dokumen saja exit 0; aplikasi saja, campuran, migration, dependency, konfigurasi, perubahan script, beberapa commit campuran, SHA hilang/tidak ada, dan rename source→dokumen exit 1. PR konfigurasi #95: keamanan dan Semgrep lulus; pemeriksaan kode serta preview Vercel masih pending saat checkpoint ini. Tes aplikasi lokal/build/visual tidak dijalankan.
+- **Error atau blocker:** Perintah inline 744 karakter ditolak API Vercel karena batas 256 karakter; tidak ada perubahan setting dari percobaan itu. Setting singkat `node scripts/vercel-ignore-memory-docs.mjs` kemudian diterima Vercel. PR script #95 belum selesai; tunggu checks sebelum integrasi. Owner melarang penonaktifan auto-deploy global.
 - **Risiko belum diselesaikan:** Pada branch tanpa deployment sukses sebelumnya atau shallow clone yang tidak memuat SHA basis, aturan akan membiarkan build berjalan sesuai fail open. Pemuatan aturan dalam sesi nyata Claude Code/Antigravity belum diuji; status database tidak diverifikasi.
-- **Status deployment:** Tidak ada deployment dari pekerjaan ini. Deployment terakhir yang terlihat sebelum integrasi adalah production dari commit `main` sebelumnya; jangan membuat deployment dokumentasi.
+- **Status deployment:** PR script #95 memicu preview build yang diperlukan karena script berada di luar allowlist; status masih pending. Belum ada deployment production dari pekerjaan ini. Dokumentasi murni harus dilewati setelah script aktif di `main`.
 
 ## Langkah berikutnya
 
-1. Simpan checkpoint script dan dokumen; publikasikan script saja melalui feature branch/PR dari HEAD `main`. Perubahan script harus menjalankan build sesuai aturan fail open.
-2. Setel Ignored Build Step Vercel ke `node scripts/vercel-ignore-memory-docs.mjs` setelah script tersedia di `main`, tanpa mematikan auto-deploy global.
-3. Rebase/rekonsiliasi branch dokumentasi ke HEAD `main` terbaru, integrasikan via PR, baca commit/file dari GitHub, dan verifikasi build dokumen dilewati.
+1. Tunggu pemeriksaan PR script #95; integrasikan melalui GitHub setelah lulus, lalu pastikan script ada di `main`. Setting Ignored Build Step singkat sudah diterapkan; auto-deploy tetap aktif.
+2. Rekonsiliasi branch dokumentasi dengan HEAD `main` terbaru, integrasikan via PR, baca commit/file dari GitHub, dan verifikasi build dokumen dilewati.
 
 **Tindakan yang tidak boleh diulang:** Jangan ulang audit seluruh fase desain atau menerapkan migration berdasarkan arsip. Jangan menyalin aturan `AGENTS.md` ke adapter, menimpa perubahan `codex/rebranding`, mengulang subtask MEM-1 sampai MEM-4/COMP-1/COMP-2, memakai `git reset --hard`/force push, mengubah formula KPI, atau deploy production untuk checkpoint dokumentasi.

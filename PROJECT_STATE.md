@@ -19,7 +19,7 @@ Terakhir dicocokkan dengan Git lokal: **11 Desember 2026, 06:20 WIB**. Dokumen i
 
 - Fitur aplikasi, rumus KPI, skema/RLS/autentikasi Supabase, dan UI tidak diubah dalam branch dokumentasi ini.
 - Riwayat lama dalam `CHANGELOG.md` menyebut migration production tertentu, tetapi status migration pada database/environment **belum diverifikasi langsung** dalam audit ini. SQL untracked pada checkout utama **tidak boleh dianggap diterapkan**. Sebelum tindakan database, periksa riwayat migration environment tujuan.
-- Tidak ada deployment manual dari pekerjaan dokumentasi ini. Project Vercel `creative-dashboard` terhubung ke repository GitHub yang sama; commit `main` sebelumnya memicu deployment production otomatis. Periksa statusnya sebelum push/merge dokumentasi.
+- Tidak ada deployment manual dari pekerjaan dokumentasi ini. Project Vercel `creative-dashboard` terhubung ke repository GitHub yang sama. Ignored Build Step `node scripts/vercel-ignore-memory-docs.mjs` telah diterima sebagai setting; script dipublikasikan melalui PR #95 dan preview build sedang berjalan karena perubahan script berada di luar allowlist. Periksa hasil PR dan deployment sebelum integrasi dokumentasi.
 - Verifikasi pada branch ini dibatasi pada konsistensi Markdown, `git diff --check`, status Git, dan pemeriksaan tidak adanya rahasia pada dokumen baru/terubah. Typecheck, tes aplikasi, build, runtime smoke, dan visual QC tidak dijalankan karena tidak ada perubahan aplikasi.
 
 ## Pekerjaan terbuka
