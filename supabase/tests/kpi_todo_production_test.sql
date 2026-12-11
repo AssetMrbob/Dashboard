@@ -13,9 +13,15 @@ select f.id,test.uid('Amar'),u.team_id,p.start_date,
  case when f.label='nolink' then null when f.label='one' then 'https://drive.google.com/file/d/QA_PROD_1/view' else 'https://drive.google.com/file/d/QA_PROD_2/view' end
 from production_fixture f cross join public.periods p cross join public.profiles u
 where p.id=public.current_period_id() and u.id=test.uid('Amar');
+-- Explicit active-period fixture; verify input and normalization before RLS checks.
+do $$begin
+ if (select count(*) from public.todos d join production_fixture f on f.id=d.id)<>4 then raise exception 'Missing fixture rows';end if;
+ if (select count(*) from kpi_phase2_private.todo_production_candidates d join production_fixture f on f.id=d.id)<>2 then
+ raise exception 'Unexpected fixture candidates: %', (select jsonb_agg(jsonb_build_object('label',f.label,'date',d.date,'done_at',d.done_at,'progress',d.progress,'approval',d.approval,'output_type',d.output_type,'link',d.work_url,'qc',d.qc_activity_type)) from public.todos d join production_fixture f on f.id=d.id);end if;
+end $$;
 select test.login('Amar');set role authenticated;
 do $$begin
- if (select count(*) from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where r.decision='pending')<>2 then raise exception 'Duplicate title did not block both outputs';end if;
+ if (select count(*) from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where r.decision='pending')<>2 then raise exception 'Duplicate title did not block both outputs: period %, rows %',public.current_period_id(),(select jsonb_agg(to_jsonb(r)) from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id);end if;
  if exists(select 1 from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where jsonb_array_length(r.matches)>0) then raise exception 'Peer details exposed to staff';end if;
  if exists(select 1 from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where f.label in ('partial','nolink')) then raise exception 'Incomplete/no link counted';end if;
  begin
