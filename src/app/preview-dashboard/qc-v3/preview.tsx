@@ -355,6 +355,7 @@ export function QcDashboardPreview({
               <QcRevisionPanelPreview
                 key={active.id + active.rounds.length + active.status + (shown?.id ?? "")}
                 item={active}
+                viewerId={me.id}
                 shownRound={shown}
                 operational={writable}
                 canReview={bisaMenilai}

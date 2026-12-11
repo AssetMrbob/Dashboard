@@ -177,6 +177,26 @@ export async function reviewQc(input: unknown): Promise<Result> {
   return { ok: true, message: v.decision === "acc" ? (designCleanup&&!designCleanup.ok?"ACC tersimpan. Penghapusan file akan dicoba ulang.":"ACC tersimpan.") : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
 }
 
+const annotationChangeSchema = z.object({
+  round: z.string().uuid(),
+  annotation: z.string().max(64),
+  text: z.string().trim().min(1).max(500).nullable(),
+});
+
+export async function changeQcAnnotation(input: unknown): Promise<Result> {
+  const { supabase } = await getMe();
+  const parsed = annotationChangeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: pesanValidasi(parsed.error) };
+  const { error } = await supabase.rpc("qc_change_annotation", {
+    p_round: parsed.data.round,
+    p_annotation: parsed.data.annotation,
+    p_text: parsed.data.text,
+  });
+  if (error) return { ok: false, message: pesanError(error, "qc.change_annotation") };
+  revalidatePath("/preview-dashboard/qc-v3");
+  return { ok: true, message: parsed.data.text === null ? "Komentar dihapus." : "Komentar diperbarui." };
+}
+
 /** Hapus semua video R2 milik karya ini (video dari setiap putaran revisi). Mengembalikan false bila ada yang gagal. */
 async function deleteItemVideos(supabase: Awaited<ReturnType<typeof getMe>>["supabase"], itemId: string): Promise<boolean> {
   const { data } = await supabase.from("qc_rounds").select("file_url").eq("item_id", itemId);

@@ -122,6 +122,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const [activeAnchor, setAnchor] = useState<Anchor | null>(null);
   const composerInputRef = useRef<HTMLTextAreaElement>(null);
   const [commentText, setCommentText] = useState("");
+  const [editingComment, setEditingComment] = useState<string | null>(null);
+  const [editingBody, setEditingBody] = useState("");
   const [reply, setReply] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState(false);
   const [saveState, setSaveState] = useState(writable?"Naskah dimuat":fixture?"Data contoh · draft lokal":(operational||isAd)?"Akses baca saja":"Pratinjau · perubahan hanya lokal");
@@ -202,6 +204,18 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     }catch(e){setCommentError(e instanceof Error?e.message:"Komentar belum tersimpan.");return false;}
     finally{commentLock.current=false;setCommentBusy(false);}
   }
+  async function changeOwnComment(id:string, body:string|null){
+    if(!liveComments||commentLock.current)return;
+    commentLock.current=true;setCommentBusy(true);setCommentError("");
+    try{
+      const {error}=await db.rpc("change_script_comment",{p_kind:isAd?"ad":"content",p_id:id,p_body:body});
+      if(error)throw Error(error.message);
+      setEditingComment(null);setEditingBody("");await refreshComments();
+    }catch(e){setCommentError(e instanceof Error?e.message:"Komentar belum diperbarui.");}
+    finally{commentLock.current=false;setCommentBusy(false);}
+  }
+  const ownCommentActions=(id:string,authorId:string,text:string)=>liveComments&&authorId===me.id?<div className="mt-1 flex gap-2"><Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>{setEditingComment(id);setEditingBody(text);}}>Edit</Button><Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeOwnComment(id,null)}>Hapus</Button></div>:null;
+  const ownCommentEditor=(id:string)=>editingComment===id?<div className="mt-2 space-y-2"><textarea aria-label="Edit komentar" value={editingBody} onChange={e=>setEditingBody(e.target.value)} maxLength={5000} className="w-full rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-xs"/><div className="flex gap-2"><Button size="sm" disabled={commentBusy||!editingBody.trim()} onClick={()=>void changeOwnComment(id,editingBody.trim())}>Simpan</Button><Button size="sm" variant="ghost" onClick={()=>setEditingComment(null)}>Batal</Button></div></div>:null;
   const [newProperty, setNewProperty] = useState<string | null>(null);
   const [editingProperty, setEditingProperty] = useState<string | null>(null);
   const [newStatus, setNewStatus] = useState("");
@@ -582,7 +596,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           <div className="flex items-start gap-2"><Avatar name={comment.author} src={avatarFor(comment.authorId)} size={24}/><div className="min-w-0 flex-1"><strong className="block break-words">{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div></div>
           <button type="button" onClick={() => document.querySelector(`[data-id="${CSS.escape(comment.blockId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
             className="mt-2 block w-full line-clamp-2 break-words border-l-2 border-[var(--s3-action)] pl-2 text-left text-[12px] text-[var(--s3-muted)]">“{comment.quote}”</button>
-          <p className="mt-2 whitespace-pre-wrap text-[var(--s3-text)]">{comment.text}</p>
+          {editingComment===comment.id?ownCommentEditor(comment.id):<p className="mt-2 whitespace-pre-wrap text-[var(--s3-text)]">{comment.text}</p>}
+          {editingComment!==comment.id&&ownCommentActions(comment.id,comment.authorId,comment.text)}
           {(comment.replies ?? []).map((entry) => <div key={entry.id} className="mt-2 flex items-start gap-2 border-l-2 border-[var(--s3-brand)] pl-2"><Avatar name={entry.author} src={avatarFor(entry.authorId)} size={20}/><div className="min-w-0"><strong>{entry.author}</strong><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
           <p className="mt-2 text-xs font-medium text-[var(--s3-muted)]">{comment.resolved?"Selesai":comment.revisionReady?"Menunggu review":"Belum direvisi"}</p>
           <details className="mt-2"><summary className="cursor-pointer text-xs text-[var(--s3-action-text)]">Before & After</summary>{comparison(comment)}</details>

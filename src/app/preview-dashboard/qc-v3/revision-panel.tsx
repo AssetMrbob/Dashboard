@@ -7,6 +7,7 @@ import { blocksToText } from "@/lib/block-text";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
 import { directReviewScript } from "./qc-actions";
+import { changeQcAnnotation } from "./qc-actions";
 import type { ScriptReviewContextValue } from "@/components/spv3/script-review-context";
 import { QcVideoUpload, type UploadedVideo } from "@/components/qc/video-upload";
 import { effectiveWorkUrl, videoKeyFromUrl } from "@/lib/qc-video-key";
@@ -24,6 +25,7 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
+  Pencil,
 } from "lucide-react";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -61,6 +63,7 @@ export function QcRevisionPanelPreview({
   onSelectRound,
   operational=false,
   directScript,
+  viewerId,
 }: {
   item: QcItem;
   shownRound?: QcRound | null;
@@ -75,6 +78,7 @@ export function QcRevisionPanelPreview({
   onSelectRound?: (roundId: string) => void;
   operational?:boolean;
   directScript?:ScriptReviewContextValue;
+  viewerId: string;
 }) {
   const [pending, start] = useTransition();
   const busy=useRef(false);
@@ -97,6 +101,8 @@ export function QcRevisionPanelPreview({
   const revisionAssets=replacementAssets??bundle.assets;
   const [note, setNote] = useState("");
   const [showHistory, setShowHistory] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
 
   const rondeLapis = item.rounds.filter((r) => r.layer === item.layer);
   const terbuka = rondeLapis.find((r) => r.decision === null);
@@ -105,6 +111,16 @@ export function QcRevisionPanelPreview({
   const jumlahRevisi = rondeLapis.filter((r) => r.decision === "revisi").length;
   const nextNo = (rondeLapis.at(-1)?.round_no ?? 0) + 1;
   const lapisLabel = QC_LAYER_LABEL[item.layer];
+  const changeAnnotation = (id: string, text: string | null) => {
+    if (!shownRound || !operational) return;
+    setError("");
+    start(async () => {
+      const result = await changeQcAnnotation({ round: shownRound.id, annotation: id, text });
+      if (!result.ok) { setError(result.message); return; }
+      setEditingId(null);
+      onDone(result.message);
+    });
+  };
 
   const jalankan = async (fn: () => Promise<{ ok: boolean; message: string }>) => {
     if(busy.current)return;
@@ -226,11 +242,10 @@ export function QcRevisionPanelPreview({
                             {ann.assetId?`${isPinned?`Titik #${idx+1}`:"Catatan umum"}${ann.page?` · Hal. ${ann.page}`:""} · ${bundle.assets.find(a=>a.assetId===ann.assetId)?.name??"Aset"}`:isPinned ? `Titik #${idx + 1}` : "Catatan Footage"} · {ann.author}
                           </span>
                         </div>
-                        <p className="text-[var(--s3-text)] leading-relaxed break-words font-medium text-xs">
-                          {ann.text}
-                        </p>
+                        {editingId === ann.id ? <div className="space-y-1"><textarea aria-label="Edit komentar QC" value={editingText} onClick={(e) => e.stopPropagation()} onChange={(e) => setEditingText(e.target.value)} maxLength={500} className="w-full rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-xs"/><div className="flex gap-2"><button type="button" disabled={pending || !editingText.trim()} onClick={(e) => { e.stopPropagation(); changeAnnotation(ann.id, editingText.trim()); }}>Simpan</button><button type="button" onClick={(e) => { e.stopPropagation(); setEditingId(null); }}>Batal</button></div></div> : <p className="text-[var(--s3-text)] leading-relaxed break-words font-medium text-xs">{ann.text}</p>}
                       </div>
 
+                      {operational && shownRound?.decision && (ann.authorId ?? shownRound.reviewed_by) === viewerId && <div className="flex"><button type="button" title="Edit komentar" onClick={(e) => { e.stopPropagation(); setEditingId(ann.id); setEditingText(ann.text ?? ""); }} className="p-1 text-[var(--s3-muted)]"><Pencil className="size-3.5"/></button><button type="button" title="Hapus komentar" disabled={pending} onClick={(e) => { e.stopPropagation(); changeAnnotation(ann.id, null); }} className="p-1 text-[var(--s3-muted)]"><Trash2 className="size-3.5"/></button></div>}
                       {/* Delete button (if reviewing this open round) */}
                       {canReview && isViewingOpenRound && onDeleteAnnotation && (
                         <button
