@@ -9,8 +9,7 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.publication_content_id is null then return new; end if;
   if tg_op='UPDATE' and new.publication_content_id is not distinct from old.publication_content_id
-     and new.user_id is not distinct from old.user_id and new.output_type is not distinct from old.output_type
-     and new.date is not distinct from old.date then return new; end if;
+     and new.user_id is not distinct from old.user_id and new.output_type is not distinct from old.output_type then return new; end if;
   if new.qc_activity_type is not null or lower(btrim(coalesce(new.output_type,''))) not in ('video','grafis') or not exists (
     select 1 from public.profiles p join public.teams tm on tm.id=p.team_id
     where p.id=new.user_id and p.active and tm.slug='sosmed' and lower(btrim(p.job_title)) in ('social media officer','smo')
