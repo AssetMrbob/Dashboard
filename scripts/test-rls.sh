@@ -56,7 +56,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Migrasi recovery dan migrasi yang merujuk ad_scripts bergantung pada v3_final; dipasang setelahnya (lihat bawah).
-  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing)\.sql$ ]] && continue
+  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing|script_mentions|script_inline_mentions|project_mentions)\.sql$ ]] && continue
   echo "migrasi: $(basename "$f")"
   psql_local -f "$f"
 done
@@ -106,7 +106,7 @@ echo "PASS: V3 collaboration and shared editor RLS."
 
 # Recovery 8 Des dan perubahan yang bergantung pada ad_scripts: pasang berurutan setelah v3_final, lalu uji.
 for f in "$ROOT"/supabase/migrations/*.sql; do
-  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing)\.sql$ ]] || continue
+  [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing|script_mentions|script_inline_mentions|project_mentions)\.sql$ ]] || continue
   echo "migrasi: $(basename "$f")"
   psql_local -f "$f"
 done
@@ -157,3 +157,7 @@ psql_local -f "$ROOT/supabase/tests/qc_activity_context_history_test.sql"
 # Candidate: canonical project task tree progress and editor task blocks.
 psql_local -f "$ROOT/supabase/drafts/editor_task_progress.sql"
 psql_local -f "$ROOT/supabase/tests/editor_task_progress_test.sql"
+
+# Linked winning creative candidate; test schema only on the disposable cluster.
+psql_local -f "$ROOT/supabase/drafts/kpi_fresh_ads.sql"
+psql_local -f "$ROOT/supabase/tests/kpi_fresh_ads_test.sql"

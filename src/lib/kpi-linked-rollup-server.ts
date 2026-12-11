@@ -34,11 +34,15 @@ export async function loadLinkedRollups(db:SupabaseClient,user:Profile,period:Pe
   let readyCount:number|null=null;
   if(wanted.some(w=>w.kind==="ready")&&user.team_id){
     // Existing approved video-output to-dos represent final output, not scripts.
-    const r=await db.from("todos").select("work_url,output_type,user_id").eq("team_id",user.team_id).eq("done",true).eq("approval","disetujui").gte("done_at",period.start_date+"T00:00:00+07:00").lte("done_at",period.end_date+"T23:59:59+07:00").limit(5000);
-    if(!r.error&&r.data&&r.data.length<5000){
-      const staffIds=new Set(people.filter(p=>p.role==="member").map(p=>p.id));
-      readyCount=new Set(r.data.filter(x=>staffIds.has(x.user_id)&&/^video iklan$/i.test(x.output_type??"")).map(x=>workLinkKey(x.work_url)).filter(Boolean)).size;
+    const staffIds=new Set(people.filter(p=>p.role==="member").map(p=>p.id));
+    const keys=new Set<string>();let complete=true;
+    for(let offset=0;;offset+=200){
+      const r=await db.from("todos").select("id,work_url,output_type,user_id").eq("team_id",user.team_id).eq("done",true).eq("approval","disetujui").gte("done_at",period.start_date+"T00:00:00+07:00").lte("done_at",period.end_date+"T23:59:59+07:00").order("id").range(offset,offset+199);
+      if(r.error){complete=false;break;}
+      for(const x of r.data??[]){if(staffIds.has(x.user_id)&&/^video iklan$/i.test(x.output_type??"")){const key=workLinkKey(x.work_url);if(key)keys.add(key);}}
+      if(!r.data||r.data.length<200)break;
     }
+    if(complete)readyCount=keys.size;
   }
   for(const {i,kind} of wanted){const u=linkedRollup(kind,user,{people,indicators:source,realisasi:real,readyCount});if(u)out[i.id]=u;}
   return out;

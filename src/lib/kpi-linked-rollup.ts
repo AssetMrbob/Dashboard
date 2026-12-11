@@ -3,9 +3,10 @@ import { skorIndikator, skorKpi } from "@/lib/skor";
 import { meanScore } from "@/lib/linked-kpi-rules";
 import type { Usulan } from "@/lib/kpi-otomatis";
 
-export function linkedRollupKind(name:string, role:Profile["role"]): "lead" | "event" | "department" | "production" | "ready" | null {
+export function linkedRollupKind(name:string, role:Profile["role"]): "lead" | "event" | "department" | "production" | "ready" | "script" | null {
   if (role==="leader" && /lead campaign/i.test(name)) return "lead";
   if (role==="leader" && /konten iklan siap upload/i.test(name)) return "ready";
+  if (role==="leader" && /naskah konten marketing/i.test(name)) return "script";
   if (role==="super_admin" && /event marketing terlaksana/i.test(name)) return "event";
   if (role==="super_admin" && /rata-rata kpi seluruh divisi/i.test(name)) return "department";
   if (role==="super_admin" && /pemenuhan target produksi konten/i.test(name)) return "production";
@@ -24,6 +25,12 @@ export function linkedRollup(kind:NonNullable<ReturnType<typeof linkedRollupKind
   const valid=new Map(data.realisasi.filter(r=>r.status==="valid"&&r.nilai!=null&&Number.isFinite(Number(r.nilai))).map(r=>[r.indicator_id,r]));
   const value=(i:KpiIndicator)=>{const row=valid.get(i.id);return row && row.user_id===i.user_id ? Number(row.nilai):null;};
   if(kind==="ready") return data.readyCount==null?null:{nilai:data.readyCount,info:"Video iklan final ACC (link karya unik), tanpa menghitung naskah kembali."};
+  if(kind==="script"){
+    const scripts=inds.filter(i=>/naskah (iklan|youtube) dealdone/i.test(i.name)&&Number(i.target)>0&&i.unit==="angka");
+    if(!scripts.length||scripts.some(i=>value(i)===null))return null;
+    const actual=scripts.reduce((n,i)=>n+value(i)!,0),target=scripts.reduce((n,i)=>n+Number(i.target),0);
+    return {nilai:Math.round(actual/target*1000)/10,info:`${actual}/${target} naskah Marketing dari KPI produksi tervalidasi`};
+  }
   if(kind==="lead"||kind==="event"){
     const candidates=inds.filter(i=>kind==="lead" ? /lead campaign/i.test(i.name) : /event\/campaign marketing dieksekusi/i.test(i.name)&&people.some(p=>p.id===i.user_id&&p.role==="leader"));
     // A duplicate source is ambiguous, never silently summed.

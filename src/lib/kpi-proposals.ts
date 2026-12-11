@@ -10,6 +10,8 @@ import { todayWib } from "@/lib/date";
 import { videoRetention } from "@/lib/video-retention";
 import { loadLinkedRollups } from "@/lib/kpi-linked-rollup-server";
 import { loadFreshAdProposals } from "@/lib/kpi-fresh-ads-server";
+import { linkedRollupKind } from "@/lib/kpi-linked-rollup";
+import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
 
 type CalendarRow=CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number];
 const calendarFields="id,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea";
@@ -145,6 +147,10 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
   }
 
 
-  if(period)Object.assign(usulan,await loadLinkedRollups(supabase,user,period,indicators),await loadFreshAdProposals(supabase,user,period,indicators));
+  if(period&&usesLinkedKpi(period.start_date)&&period.status!=="arsip"){
+    // A missing linked source must not silently fall back to an unrelated legacy formula.
+    for(const i of indicators)if(linkedRollupKind(i.name,user.role))delete usulan[i.id];
+    Object.assign(usulan,await loadLinkedRollups(supabase,user,period,indicators),await loadFreshAdProposals(supabase,user,period,indicators));
+  }
   return {usulan,timeline};
 }

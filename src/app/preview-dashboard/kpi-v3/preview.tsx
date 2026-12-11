@@ -73,7 +73,10 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const team = teams.find(t => t.id === user.team_id);
   const myTeam = teams.find(t => t.id === me.team_id);
   const canFill = !saving && (fixture || (canEditTodoScope(me,user) && (!operational || writable)));
-  const linked = (id:string) => !fixture && !!period && period.status!=="arsip" && usesLinkedKpi(period.start_date) && (!!linkedRollupKind(indicators.find(i=>i.id===id)?.name??"",user.role) || isFreshAdKpi({name:indicators.find(i=>i.id===id)?.name??""}));
+  const linked = (id:string) => {
+    const name=indicators.find(i=>i.id===id)?.name??"";
+    return !fixture&&!!period&&period.status!=="arsip"&&usesLinkedKpi(period.start_date)&&(!!linkedRollupKind(name,user.role)||isFreshAdKpi({name})||/pertumbuhan follower|avg views|rata-rata views|engagement rate rata-rata|er\s*(?:≥|>=)\s*4%|konten viral|konten grafis viral|winning content (?:sosmed|seluruh tim)|konten takedown|penambahan likes tiktok/i.test(name));
+  };
   const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || (!operational && canValidate));
   const change = (id: string, next: Partial<Draft>) => {
     if (!editable(id) || (linked(id) && next.value!==undefined && next.value!==String(usulan[id]?.nilai))) return;
@@ -173,6 +176,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   };
   const validate = async (id: string, stage: "valid" | "ditolak", note = "") => {
     if (!canValidate || drafts[id].stage !== "diajukan" || (stage === "ditolak" && !note.trim())) return;
+    if(stage==="valid"&&linked(id)&&(!usulan[id]||numeric(drafts[id].value)!==usulan[id].nilai))return setMessage("Nilai sumber berubah atau belum tersedia. Tolak pengajuan lama dan gunakan nilai terbaru sebelum validasi.");
     if (writable) {
       if (busy.current || !period) return;
       if (!await askConfirm(stage==="valid"?"Validasi realisasi yang tersimpan?":"Tolak realisasi yang tersimpan?")) return;

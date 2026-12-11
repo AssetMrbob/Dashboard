@@ -18,7 +18,7 @@ create table public.kpi_fresh_ads (
 );
 create index kpi_fresh_ads_period_idx on public.kpi_fresh_ads(period_id);
 alter table public.kpi_fresh_ads enable row level security;
-revoke all on public.kpi_fresh_ads from public, anon;
+revoke all on public.kpi_fresh_ads from public, anon, authenticated;
 grant select, insert, update on public.kpi_fresh_ads to authenticated;
 
 create policy kpi_fresh_ads_read on public.kpi_fresh_ads for select to authenticated
@@ -43,10 +43,10 @@ begin
   if tg_op='UPDATE' and (new.period_id is distinct from old.period_id or new.content_key is distinct from old.content_key or new.content_url is distinct from old.content_url) then
     raise exception 'Identitas dan periode creative tidak boleh diubah';
   end if;
-  if new.creator_id is not null and not exists(select 1 from public.profiles p join public.teams t on t.id=p.team_id where p.id=new.creator_id and p.active and t.slug='marketing') then
+  if new.creator_id is not null and not exists(select 1 from public.profiles p join public.teams t on t.id=p.team_id where p.id=new.creator_id and p.active and p.role='member' and t.slug='marketing') then
     raise exception 'Creator harus anggota Marketing';
   end if;
-  if new.editor_id is not null and not exists(select 1 from public.profiles p join public.teams t on t.id=p.team_id where p.id=new.editor_id and p.active and t.slug='marketing') then
+  if new.editor_id is not null and not exists(select 1 from public.profiles p join public.teams t on t.id=p.team_id where p.id=new.editor_id and p.active and p.role='member' and t.slug='marketing') then
     raise exception 'Editor harus anggota Marketing';
   end if;
   new.reviewed_by=auth.uid();
