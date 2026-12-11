@@ -3,7 +3,7 @@ begin;
 select test.login('Ilham');
 set role authenticated;
 insert into public.kpi_fresh_ads(period_id,content_key,content_url,original_published_date,date_source,creator_id,editor_id,leader_confirmed_fresh,leader_marked_winning)
-select id,'ig:QA','https://instagram.com/p/QA',start_date,'manual',test.uid('Reni'),test.uid('Amar'),true,true from public.periods where status='berjalan';
+select id,'ig:QA','https://instagram.com/p/QA',start_date,'manual',test.uid('Reni'),test.uid('Alin'),true,true from public.periods where status='berjalan';
 do $$begin
  if not exists(select 1 from public.kpi_fresh_ads where content_key='ig:QA' and reviewed_by=auth.uid()) then raise exception 'Leader review not persisted';end if;
  if not test.fails($q$insert into public.kpi_fresh_ads(period_id,content_key,content_url,original_published_date,date_source,creator_id,leader_confirmed_fresh,leader_marked_winning) select id,'ig:QA2','https://instagram.com/p/QA2',start_date-1,'manual',test.uid('Reni'),true,true from public.periods where status='berjalan'$q$) then raise exception 'Old creative counted as fresh';end if;
