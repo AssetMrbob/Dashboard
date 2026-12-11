@@ -587,23 +587,32 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Komentar hanya tersimpan di browser ini.</p>}
         {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions.composer ?? 0 }}>
           <div className="flex items-center justify-between gap-2"><strong className="text-[13px]">{liveComments?"Komentar":"Komentar lokal"}</strong><button type="button" aria-label="Tutup komentar" onClick={() => setComposerOpen(false)} className="s3-focus grid size-6 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"><X className="size-3.5"/></button></div>
-          {activeAnchor && <blockquote className="mt-2 line-clamp-3 break-words border-l-2 border-[var(--s3-action)] pl-2 text-[var(--s3-muted)]">“{activeAnchor.quote}”</blockquote>}
+          <div className="script-revision-label mt-3"><MessageSquare className="size-3.5" aria-hidden/>Poin revisi</div>
           <MentionField textareaRef={composerInputRef} label="Tulis komentar" value={commentText} mentions={mentions} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setCommentText(v);setMentions(ids);}} rows={3} placeholder={liveComments?"Tulis komentar atau @nama…":"Tulis komentar…"} className="script-comment-input mt-2 w-full min-w-0 resize-y rounded-md p-1.5 text-[13px] leading-relaxed outline-none"/>
           <div className="mt-3 flex justify-end"><Button size="sm" onClick={()=>void addComment()} disabled={commentBusy||!activeAnchor || !commentText.trim()}>{liveComments?"Kirim komentar":"Simpan komentar lokal"}</Button></div>
         </div>}
         {visibleComments.map((comment) => <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }}
-          className={`script-comment-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions[comment.id] ?? 0 }}>
-          <div className="flex items-start gap-2"><Avatar name={comment.author} src={avatarFor(comment.authorId)} size={24}/><div className="min-w-0 flex-1"><strong className="block break-words">{comment.author}</strong><span className="text-[11px] text-[var(--s3-muted)]">{date(comment.at)}</span></div></div>
-          <button type="button" onClick={() => document.querySelector(`[data-id="${CSS.escape(comment.blockId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            className="mt-2 block w-full line-clamp-2 break-words border-l-2 border-[var(--s3-action)] pl-2 text-left text-[12px] text-[var(--s3-muted)]">“{comment.quote}”</button>
-          {editingComment===comment.id?ownCommentEditor(comment.id):<p className="mt-2 whitespace-pre-wrap text-[var(--s3-text)]">{comment.text}</p>}
-          {editingComment!==comment.id&&ownCommentActions(comment.id,comment.authorId,comment.text)}
-          {(comment.replies ?? []).map((entry) => <div key={entry.id} className="mt-2 flex items-start gap-2 border-l-2 border-[var(--s3-brand)] pl-2"><Avatar name={entry.author} src={avatarFor(entry.authorId)} size={20}/><div className="min-w-0"><strong>{entry.author}</strong><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
-          <p className="mt-2 text-xs font-medium text-[var(--s3-muted)]">{comment.resolved?"Selesai":comment.revisionReady?"Menunggu review":"Belum direvisi"}</p>
-          <details className="mt-2"><summary className="cursor-pointer text-xs text-[var(--s3-action-text)]">Before & After</summary>{comparison(comment)}</details>
-          {liveComments&&!comment.resolved&&threadActions(comment,true)}
-          {liveComments&&<div className="mt-2 flex flex-wrap gap-1">{!comment.resolved&&!comment.revisionReady&&writable&&<Button size="sm" variant="secondary" disabled={commentBusy} onClick={()=>void changeRevision(comment,"ready")}>Sudah direvisi</Button>}{!comment.resolved&&canCloseRevision(comment)&&<Button size="sm" disabled={commentBusy} onClick={()=>void changeRevision(comment,"resolve")}>ACC revisi</Button>}{!comment.resolved&&comment.revisionReady&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"rework")}>Minta perbaikan lagi</Button>}{comment.resolved&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"reopen")}>Buka kembali</Button>}</div>}
-          {!liveComments&&threadActions(comment)}
+          className={`script-comment-card script-revision-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions[comment.id] ?? 0 }}>
+          <div className="flex items-start gap-2"><Avatar name={comment.author} src={avatarFor(comment.authorId)} size={28}/><div className="min-w-0 flex-1"><strong className="block break-words text-sm">{comment.author}</strong><span className="text-xs text-[var(--s3-muted)]">{date(comment.at)}</span></div>
+            {liveComments&&comment.authorId===me.id&&editingComment!==comment.id&&<details className="script-revision-menu"><summary aria-label="Opsi komentar" title="Opsi komentar">···</summary><div className="script-revision-menu-content">{ownCommentActions(comment.id,comment.authorId,comment.text)}</div></details>}
+          </div>
+          <section className="script-revision-section script-revision-point">
+            <div className="script-revision-label"><MessageSquare className="size-3.5" aria-hidden/>Poin revisi</div>
+            {editingComment===comment.id?ownCommentEditor(comment.id):<p className="script-revision-text whitespace-pre-wrap break-words">{comment.text}</p>}
+            <button type="button" onClick={() => document.querySelector(`[data-id="${CSS.escape(comment.blockId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })} className="script-revision-anchor">Lihat di naskah</button>
+          </section>
+          <details className="script-revision-section script-revision-comparison"><summary className="script-revision-summary">Before &amp; After</summary>{comparison(comment)}</details>
+          {((comment.replies??[]).length>0||(liveComments&&!comment.resolved&&canComment)||(!liveComments&&canComment))&&<section className="script-revision-section">
+            <div className="flex items-center justify-between gap-2"><div className="script-revision-label"><MessageSquare className="size-3.5" aria-hidden/>Diskusi</div><span className="text-xs text-[var(--s3-muted)]">{(comment.replies??[]).length} balasan</span></div>
+          {(comment.replies ?? []).map((entry) => <div key={entry.id} className="script-revision-reply"><Avatar name={entry.author} src={avatarFor(entry.authorId)} size={20}/><div className="min-w-0"><strong>{entry.author}</strong><p className="whitespace-pre-wrap break-words">{entry.text}</p></div></div>)}
+            {liveComments&&!comment.resolved&&threadActions(comment,true)}
+            {!liveComments&&threadActions(comment)}
+          </section>}
+          <section className="script-revision-section">
+            <div className="script-revision-label">Status revisi</div>
+            <p className="script-revision-status" data-stage={comment.resolved?"done":comment.revisionReady?"review":"open"}>{comment.resolved?"Selesai":comment.revisionReady?"Menunggu review":"Belum direvisi"}</p>
+          {liveComments&&<div className="script-revision-actions">{!comment.resolved&&!comment.revisionReady&&writable&&<Button size="sm" variant="secondary" disabled={commentBusy} onClick={()=>void changeRevision(comment,"ready")}>Sudah direvisi</Button>}{!comment.resolved&&canCloseRevision(comment)&&<Button size="sm" disabled={commentBusy} onClick={()=>void changeRevision(comment,"resolve")}>ACC revisi</Button>}{!comment.resolved&&comment.revisionReady&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"rework")}>Minta perbaikan lagi</Button>}{comment.resolved&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"reopen")}>Buka kembali</Button>}</div>}
+          </section>
         </div>)}
       </aside>}
     </div>
