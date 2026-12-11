@@ -2,6 +2,12 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 11 Des 2026 — Vercel Ignored Build Step untuk memori proyek (Codex)
+
+- Script `scripts/vercel-ignore-memory-docs.mjs` masuk `main` melalui PR #95 (`428fa572`). Setting Ignored Build Step project `creative-dashboard` memakai `node scripts/vercel-ignore-memory-docs.mjs`; auto-deploy tetap aktif.
+- Aturan hanya melewati build bila diff sejak deployment sukses terakhir terverifikasi dan seluruh path termasuk delapan file aturan/dokumentasi memori yang disebut di `DECISIONS.md`. Jika SHA/diff tidak tersedia atau ada perubahan lain, build tetap berjalan. Sebelas fixture lokal lulus.
+- Build production untuk perubahan script masih berjalan saat entri ini ditulis. CI PR gagal dua kali pada migration RLS lama yang tidak diubah; keamanan, Semgrep, dan preview Vercel lulus. Tidak ada perubahan fitur, database, KPI, atau tampilan.
+
 ## 10 Des 2026 — Kompatibilitas Codex, Claude Code, Antigravity (Codex, `codex/project-memory`)
 
 - Menambahkan adapter `CLAUDE.md` dan aturan workspace `.agents/rules/project-memory.md` yang merujuk ke satu sumber aturan `AGENTS.md`, sesuai format native masing-masing agent.
