@@ -72,7 +72,7 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
   }
 
   const linkedTodoIds=(todosRes.data??[]).filter(t=>t.done&&!!t.work_url?.includes("/naskah-bersama/")).map(t=>t.id);
-  let scriptMetadata: AbsenScriptMeta[]=[];
+  const scriptMetadata: AbsenScriptMeta[]=[];
   let scriptMetadataError=false;
   for(let offset=0;offset<linkedTodoIds.length;offset+=500){
     const result=await supabase.rpc("absen_todo_script_metadata",{p_todo_ids:linkedTodoIds.slice(offset,offset+500)}).returns<AbsenScriptMeta[]>();
