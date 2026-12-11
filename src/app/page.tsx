@@ -6,5 +6,5 @@ import { previewRoleHome } from "@/lib/preview-navigation";
 // halaman ini cadangan (mis. akun pemohon dialihkan getMe ke /tracking-request).
 export default async function Beranda() {
   const { profile } = await getMe();
-  redirect(previewRoleHome(profile.role));
+  redirect(profile.qa_only?"/preview-dashboard/qc-v3?mode=operasional":previewRoleHome(profile.role));
 }
