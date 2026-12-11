@@ -19,6 +19,7 @@ import { pesanError } from "@/lib/errors";
 import { selisihSebelumnya, type CatatanAkun, type RingkasAkun } from "@/lib/absen-sosmed";
 import { formatDate, formatLongDate } from "@/lib/date";
 import { hasProblem } from "@/lib/insight";
+import { summarizeAbsenTodos, type AbsenScriptMeta } from "@/lib/absen-output-summary";
 import { notificationV3Href } from "@/lib/notifications-v3";
 import type { DailyReport, Profile, Project, Todo } from "@/lib/types";
 
@@ -52,10 +53,10 @@ function QcDetails({ todo, role, theme }: { todo: Todo; role: Profile["role"]; t
 
 /** Absen Leader: satu kolom menurun, proporsional seperti tampilan HP. */
 export function AbsenView({
-  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, periodStart, members, todos, reports, absences = [], projects, sosmed, sosmedRows, loadError, theme,
+  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, periodStart, members, todos, scriptMetadata = [], scriptMetadataError = false, reports, absences = [], projects, sosmed, sosmedRows, loadError, theme,
 }: {
   me: Profile; teamSlug?: string; timSlug: string; teamName: string; teamPicker?: { slug: string; name: string; active: boolean }[]; today: string; date: string; dates: string[]; periodStart: string; absences?: Absence[];
-  members: Profile[]; todos: Todo[]; reports: DailyReport[]; projects: Project[]; sosmed: SosmedCard[]; sosmedRows: CatatanAkun[]; loadError: boolean; theme: "light" | "dark";
+  members: Profile[]; todos: Todo[]; scriptMetadata?: AbsenScriptMeta[]; scriptMetadataError?: boolean; reports: DailyReport[]; projects: Project[]; sosmed: SosmedCard[]; sosmedRows: CatatanAkun[]; loadError: boolean; theme: "light" | "dark";
 }) {
   const router = useRouter();
   const href = (q: { tim?: string; tanggal?: string }) => {
@@ -73,7 +74,7 @@ export function AbsenView({
 
   const perOrang = members.map((m) => {
     const list = todos.filter((t) => t.user_id === m.id);
-    return { m, list, done: list.filter((t) => t.done).length };
+    return { m, list, done: list.filter((t) => t.done).length, summary: summarizeAbsenTodos(list,scriptMetadata) };
   });
   const totalDone = todos.filter((t) => t.done).length;
   // Anggota yang tercatat sakit/izin/cuti tidak dihitung belum lapor.
@@ -86,6 +87,8 @@ export function AbsenView({
     for (const p of perOrang) {
       const off = absenceOn(absences, p.m.id, date);
       baris.push("", `- ${nama[p.m.id]} (${p.done}/${p.list.length})${off ? ` · ${ABSENCE_LABEL[off.kind]}${off.note ? `: ${off.note}` : ""}` : ""}`);
+      if(p.summary.items.length)baris.push(`   Ringkasan selesai: ${p.summary.items.map(x=>`${x.count} ${x.label}`).join(" · ")}`);
+      if(p.summary.pending)baris.push(`   Belum selesai: ${p.summary.pending} aktivitas`);
       for (const t of p.list) {
         baris.push(`   ${t.done ? "✓" : "•"} ${t.title}${t.done ? "" : ` (${statusTodo(t).toLowerCase()})`}`);
         if (t.qc_activity_type) {
@@ -152,8 +155,9 @@ export function AbsenView({
         </div>
 
         <Section title="To-do tim">
+          {scriptMetadataError&&<p role="status" className="mb-2 text-[12px] text-[var(--s3-muted)]">Sebagian format naskah belum dapat dimuat. Ringkasan menggunakan jenis aktivitas yang tercatat.</p>}
           <div className="flex flex-col gap-3">
-            {perOrang.length ? perOrang.map(({ m, list, done }) => (
+            {perOrang.length ? perOrang.map(({ m, list, done, summary }) => (
               <section key={m.id} aria-label={`To-do ${nama[m.id]}`} className="s3-surface overflow-hidden">
                 <header className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <Avatar name={m.nickname} src={m.avatar_url} size={36} />
@@ -167,6 +171,11 @@ export function AbsenView({
                     {list.length ? <Meter value={done} total={list.length} label={`To-do ${nama[m.id]}`} /> : null}
                   </span>
                 </header>
+                {list.length>0&&<div aria-label={`Ringkasan aktivitas ${nama[m.id]}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 px-4 pb-3 text-[12px] sm:pl-[64px]">
+                  <span className="text-[var(--s3-muted)]">Selesai:</span>
+                  {summary.items.length?summary.items.map(item=><span key={item.label} className="inline-flex max-w-full items-baseline gap-1 rounded-md border border-[var(--s3-border)] bg-[var(--s3-nested)] px-2 py-1 text-[var(--s3-text)]"><strong className="s3-tnum text-[var(--s3-action-text)]">{item.count}</strong> {item.label}</span>):<span className="text-[var(--s3-muted)]">Belum ada aktivitas selesai</span>}
+                  {summary.pending>0&&<span className="text-[var(--s3-warn)]">{summary.pending} belum selesai</span>}
+                </div>}
                 {list.length ? (
                   <table className="w-full table-fixed border-t border-[var(--s3-border)] text-left text-[14px]">
                     <thead className="bg-[var(--s3-nested)] text-[13px] text-[var(--s3-muted)]">
