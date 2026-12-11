@@ -39,7 +39,7 @@ export async function CreativeIklan({ sp, basePath }: { sp: CreativeSearch; base
     const rentang = rentangHari(Number(sp.hari), todayWib());
     const [hasil, labelsRes, mktRes, members] = await Promise.all([
       muatIklanApi(platform, rentang.start, rentang.end),
-      supabase.from("ads_api_labels").select("platform,ad_id,produk,creator_id,editor_id,catatan").eq("platform", platform).limit(5000).returns<AdLabel[]>(),
+      supabase.from("ads_api_labels").select("*").eq("platform", platform).limit(5000).returns<AdLabel[]>(),
       supabase.from("teams").select("id").eq("slug", "marketing").maybeSingle<{ id: string }>(),
       visibleMembers(supabase, false),
     ]);

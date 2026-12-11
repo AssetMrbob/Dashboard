@@ -20,6 +20,8 @@ import type {
 import { generateStaffInsights } from "./staff-insights";
 import { skorIndikator, skorKpi } from "@/lib/skor";
 import { loadKpiProposals } from "@/lib/kpi-proposals";
+import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
+import { activeSourceRules,isCurrentValidation,isSystemKpi } from "@/lib/kpi-source-validation";
 import { effectiveFollowerTarget,isFollowerTarget } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import type { Usulan } from "@/lib/kpi-otomatis";
@@ -33,12 +35,13 @@ import { todayWib, nowWib, workdaysBetween, REPORT_DEADLINE_MIN } from "@/lib/da
 export function calculateKpiProgress(
   indicators: KpiIndicator[],
   realisasiList: KpiRealisasi[],
-  usulan: Record<string,Usulan> = {}
+  usulan: Record<string,Usulan> = {},
+  sourceContext?:{role:Profile["role"];active:boolean}
 ): { progress: StaffKpiProgress[]; overallScore: number | null } {
   const progressList: StaffKpiProgress[] = indicators.map((ind) => {
     const realisasiRecord = realisasiList.find((r) => r.indicator_id === ind.id);
     const proposal=usulan[ind.id]?.nilai;
-    const val = realisasiRecord?.nilai ?? (typeof proposal==="number"&&Number.isFinite(proposal)?proposal:null);
+    const val = sourceContext?.active&&isSystemKpi(ind,sourceContext.role)?(typeof proposal==="number"&&Number.isFinite(proposal)?proposal:null):realisasiRecord?.nilai ?? (typeof proposal==="number"&&Number.isFinite(proposal)?proposal:null);
 
     const indScore = skorIndikator({
       weight: Number(ind.weight),
@@ -95,11 +98,11 @@ export function calculateKpiProgress(
       weight: Number(ind.weight),
       target: Number(ind.target),
       direction: ind.direction,
-      realisasi: r?.nilai != null ? Number(r.nilai) : Number.isFinite(usulan[ind.id]?.nilai) ? usulan[ind.id].nilai : null,
+      realisasi: sourceContext?.active?(isCurrentValidation(ind,sourceContext.role,r,usulan[ind.id],true)?Number(r!.nilai):null):r?.nilai != null ? Number(r.nilai) : Number.isFinite(usulan[ind.id]?.nilai) ? usulan[ind.id].nilai : null,
     };
   });
 
-  const totalScore = indicators.length > 0 ? skorKpi(skorInput) : null;
+  const totalScore = indicators.length > 0 && (!sourceContext?.active||skorInput.some(i=>i.realisasi!==null&&i.weight>0)) ? skorKpi(skorInput) : null;
 
   return { progress: progressList, overallScore: totalScore };
 }
@@ -262,7 +265,7 @@ export async function loadStaffLiveDashboard(
     const storedIndicators = (kpiRes.data ?? []) as KpiIndicator[];
     if(kpiRes.error)throw Error(kpiRes.error.message);
     const baseline=storedIndicators.some(isFollowerTarget)?await loadFollowerBaseline(supabase,period):null;
-    const indicators=storedIndicators.map(i=>effectiveFollowerTarget(i,baseline));
+    const indicators=applyEffectiveWeights(storedIndicators.map(i=>effectiveFollowerTarget(i,baseline)),await loadEffectiveWeights(supabase,period?.id));
 
     // 3. Ambil realisasi KPI jika ada indikator
     let realisasiList: KpiRealisasi[] = [];
@@ -329,8 +332,8 @@ export async function loadStaffLiveDashboard(
     const rejectedOutputs = outputs.filter((t) => t.approval === "ditolak").length;
 
     // 7. Hitung KPI dinamis
-    const {usulan}=await loadKpiProposals(supabase,currentUser,period,indicators,false);
-    const { progress: kpiProgress, overallScore } = calculateKpiProgress(indicators, realisasiList,usulan);
+    const {usulan,staleIds}=await loadKpiProposals(supabase,currentUser,period,indicators,false);
+    const { progress: kpiProgress, overallScore } = calculateKpiProgress(indicators, realisasiList.map(r=>({...r,source_stale:staleIds.has(r.indicator_id)})),usulan,{role:currentUser.role,active:activeSourceRules(period)});
 
     const summary: StaffPersonalSummary = {
       todayDone,

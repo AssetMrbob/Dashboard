@@ -4,6 +4,7 @@ import { rentangKonten } from "@/lib/periode-konten";
 import { formatDate } from "@/lib/date";
 import { workLinkKey } from "@/lib/work-link";
 import { socialWinning, engagementPassRate } from "@/lib/linked-kpi-rules";
+import { todoProductionProposal,type ProductionTodo,type RombonganRequest } from "@/lib/kpi-todo-production";
 
 /**
  * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, Laporan Harian,
@@ -52,7 +53,8 @@ export type Data = {
   start: string; end: string; // periode, YYYY-MM-DD
   todos: TodoMini[];
   projects: ProjectMini[];
-  requests?: {status:string;review_status:string;requested_deadline:string|null;completed_at:string|null}[];
+  requests?: RombonganRequest[];
+  productionTodos?: ProductionTodo[];
   laporanTanggal: string[];
   outputTypes: string[];
   contentMetrics?: ContentItemMetric[];
@@ -144,19 +146,11 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     return { nilai: n, info: `${n} to-do bertanda ide di periode ini` };
   }
 
-  // Calendar-based production KPIs use their own explicit source, never a fuzzy output name match.
+  // All active-period dealdone output comes from To-do, not QC or Calendar.
+  if(unified&&/dealdone/.test(nama))return todoProductionProposal(nama,d.productionTodos,d.requests,d.start,d.end);
+  // Calendar remains a source of publication and takedown information only.
   if(unified&&d.calendar){
     const periodRows=d.calendar.filter(c=>c.publish_at&&dalam(wib(c.publish_at),d.start,d.end));
-    const mine=periodRows.filter(c=>c.pic_id===d.userId);
-    const accepted=(c:typeof periodRows[number])=>["konten_acc","scheduled","published"].includes(c.content_status??"");
-    if(/naskah (ig|tiktok) dealdone/.test(nama)){
-      const rows=d.calendar.filter(c=>c.created_by===d.userId&&c.platform===(/tiktok/.test(nama)?"tiktok":"instagram")&&c.script_status==="naskah_acc"&&c.script_acc_at&&dalam(wib(c.script_acc_at),d.start,d.end)&&(/tiktok/.test(nama)||["grafis","carousel","reels_video"].includes(c.format??"")));
-      return {nilai:rows.length,info:`${rows.length} naskah ACC dari Kalender`};
-    }
-    if(/video (ig|tiktok) dealdone|konten grafis dealdone|thumbnail ig dealdone/.test(nama)){
-      const rows=mine.filter(c=>c.platform===(/tiktok/.test(nama)?"tiktok":"instagram")&&(/thumbnail/.test(nama)?c.thumbnail_status==="ready":accepted(c)&&(/grafis/.test(nama)?["grafis","carousel"].includes(c.format??""):c.format==="reels_video")));
-      return {nilai:rows.length,info:`${rows.length} output dari Kalender (PIC dan jadwal periode)`};
-    }
     if(/konten takedown|tidak ada konten takedown/.test(nama)){
       const rows=periodRows.filter(c=>["published","takedown"].includes(c.content_status??""));
       if(!rows.length)return null;
@@ -184,6 +178,12 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   }
 
   // 6. Konten viral: IG >= 30K, TikTok >= 100K (Cindy, Mario, Zakki, Sulton, Bayu, Dewi)
+  if(unified&&/winning content.*youtube/.test(nama)){
+    const posts=kontenDinilai().filter(c=>c.platform==="youtube"&&c.pic_id===d.userId);
+    if(!posts.length||posts.some(c=>c.viewsAvailable===false||!Number.isFinite(c.views)||c.views<0))return null;
+    const n=posts.filter(c=>c.views>1000).length;
+    return {nilai:n,info:`${n}/${posts.length} video YouTube PIC dengan views >1.000${ket}`};
+  }
   if(unified&&/winning content|winning ads/.test(nama)&&/iklan|ads|youtube|marketing|ctr/.test(nama))return null;
   if (/konten viral|winning content/.test(nama) || unified && /konten grafis viral/.test(nama)) {
     const all = kontenDinilai();
@@ -201,8 +201,8 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
       cms = cms.filter((c) => c.platform === "instagram");
     }
     if (unified) {
-      // Shared Instagram pass-rate; graphics KPI is restricted to its credited PIC.
-      cms = cms.filter(c => c.platform === "instagram" && (d.socialScope !== "graphics" || (["grafis","carousel"].includes(c.format??"") && c.pic_id === d.userId)));
+      // Shared account-wide Instagram pass-rate, including Zakki. PIC scope remains for winning and views.
+      cms = cms.filter(c => c.platform === "instagram");
       const rate = engagementPassRate(cms);
       if (rate === null) return null;
       const passed = cms.filter(c => c.engagement_rate >= 4).length;

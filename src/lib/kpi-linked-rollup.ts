@@ -13,7 +13,7 @@ export function linkedRollupKind(name:string, role:Profile["role"]): "lead" | "e
   return null;
 }
 
-const production = (i:KpiIndicator) => /dealdone/i.test(i.name) && Number(i.weight)>0;
+const production = (i:KpiIndicator) => /dealdone/i.test(i.name) && Number(i.target)>0;
 type RollupData={people:Profile[];indicators:KpiIndicator[];realisasi:KpiRealisasi[];readyCount?:number|null};
 
 export function linkedRollup(kind:NonNullable<ReturnType<typeof linkedRollupKind>>, owner:Profile, data:RollupData):Usulan|null {
@@ -24,7 +24,7 @@ export function linkedRollup(kind:NonNullable<ReturnType<typeof linkedRollupKind
   const inds=data.indicators.filter(i=>peopleIds.has(i.user_id));
   const valid=new Map(data.realisasi.filter(r=>r.status==="valid"&&r.nilai!=null&&Number.isFinite(Number(r.nilai))).map(r=>[r.indicator_id,r]));
   const value=(i:KpiIndicator)=>{const row=valid.get(i.id);return row && row.user_id===i.user_id ? Number(row.nilai):null;};
-  if(kind==="ready") return data.readyCount==null?null:{nilai:data.readyCount,info:"Video iklan final ACC (link karya unik), tanpa menghitung naskah kembali."};
+  if(kind==="ready") return data.readyCount==null?null:{nilai:data.readyCount,info:"Video iklan To-do 100% dengan link; duplikat harus diverifikasi atasan, tanpa menghitung naskah."};
   if(kind==="script"){
     const scripts=inds.filter(i=>/naskah (iklan|youtube) dealdone/i.test(i.name)&&Number(i.target)>0&&i.unit==="angka");
     if(!scripts.length||scripts.some(i=>value(i)===null))return null;
@@ -43,7 +43,7 @@ export function linkedRollup(kind:NonNullable<ReturnType<typeof linkedRollupKind
   const eligible=staff.map(p=>({p,rows:inds.filter(i=>i.user_id===p.id&&(kind==="department"||production(i)))})).filter(x=>x.rows.length);
   const scores=eligible.map(({rows})=>{
     if(kind==="department"){
-      if(!rows.some(i=>value(i)!==null))return null;
+      if(!rows.some(i=>Number(i.weight)>0&&value(i)!==null)||rows.some(i=>Number(i.weight)>0&&value(i)===null))return null;
       return skorKpi(rows.map(i=>({weight:Number(i.weight),target:Number(i.target),direction:i.direction,realisasi:value(i)})));
     }
     return meanScore(rows.map(i=>skorIndikator({weight:Number(i.weight),target:Number(i.target),direction:i.direction,realisasi:value(i)})));

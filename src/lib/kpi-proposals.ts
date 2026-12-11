@@ -12,6 +12,12 @@ import { loadLinkedRollups } from "@/lib/kpi-linked-rollup-server";
 import { loadFreshAdProposals } from "@/lib/kpi-fresh-ads-server";
 import { linkedRollupKind } from "@/lib/kpi-linked-rollup";
 import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
+import { loadCampaignProposals } from "@/lib/kpi-campaign-server";
+import { isCampaignKpi } from "@/lib/kpi-campaign";
+import { muatYoutubeKpiVideos } from "@/lib/integrasi/sumber";
+import { youtubeVideoId } from "@/lib/youtube-kpi";
+import { loadProductionTodos } from "@/lib/kpi-todo-production-server";
+import { persistStaleChecks } from "@/lib/kpi-stale-server";
 
 type CalendarRow=CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number];
 const calendarFields="id,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea";
@@ -117,8 +123,24 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
         return {platform:post.platform,format:item.format,pic_id:item.pic_id,publish_at:post.published_at,observedAt:post.fetched_at,views:Number(post.views),viewsAvailable:post.views!=null&&Number.isFinite(Number(post.views))&&Number(post.views)>=0,reach:Number(post.reach),likes:Number(post.likes),comments:Number(post.comments),shares:Number(post.shares),saves:Number(post.saves),watch_time_seconds:v.watchSeconds??0,retention_rate_3s:v.hookRate,engagement_rate:erPostingan(post),engagementAvailable:post.reach>0 ? post.engagement_rate_reach!=null&&Number.isFinite(Number(post.engagement_rate_reach)) : post.engagement_rate!=null&&Number.isFinite(Number(post.engagement_rate)),is_viral:Boolean(post.is_viral),kecualikan_kpi:Boolean(post.kecualikan_kpi)};
       });
     }
-    const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime/i.test(i.name))?await supabase.from("marketing_requests").select("status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
+    // YouTube is not present in the social_posts ingestion. Fetch only the credited
+    // video IDs from the calendar, using actual YouTube publication time and cumulative views.
+    if(wajibLinkKalender(period.start_date)&&indicators.some(i=>/winning content.*youtube/i.test(i.name))){
+      const mine=(ci.data??[]).filter(c=>c.platform==="youtube"&&c.pic_id===user.id&&c.post_url&&c.publish_at&&todayWib(new Date(c.publish_at))>=rk.start&&todayWib(new Date(c.publish_at))<=rk.end);
+      const links=new Map<string,typeof mine[number]>();
+      for(const c of mine){const id=youtubeVideoId(c.post_url);if(id)links.set(id,c);}
+      if(links.size&&links.size===mine.length){
+        const yt=await muatYoutubeKpiVideos([...links.keys()].sort());
+        if(yt.ok&&yt.data.length===links.size){
+          contentMetrics=contentMetrics.filter(c=>c.platform!=="youtube");
+          for(const v of yt.data)contentMetrics.push({platform:"youtube",format:links.get(v.id)?.format??null,pic_id:user.id,publish_at:v.publishedAt,observedAt:yt.diambil,views:v.views,viewsAvailable:true,reach:0,likes:0,comments:0,shares:0,saves:0,watch_time_seconds:0,retention_rate_3s:null,engagement_rate:0,engagementAvailable:false,is_viral:false});
+        }
+      }
+    }
+    const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime|video rombongan dealdone/i.test(i.name))?await supabase.from("marketing_requests").select("request_type,status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
+    const productionTodos=wajibLinkKalender(period.start_date)&&period.status!=="arsip"&&indicators.some(i=>/dealdone/i.test(i.name))?await loadProductionTodos(supabase,period.id,user.id):undefined;
     const data = {
+      productionTodos,
       requests:req&&!req.error?req.data??[]:undefined,
       userId:user.id,
       socialScope: user.role === "member" && indicators.some(i=>/konten grafis dealdone/i.test(i.name)) ? "graphics" as const : user.role === "member" && indicators.some(i=>/video ig dealdone/i.test(i.name)) ? "video" as const : undefined,
@@ -149,8 +171,9 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
 
   if(period&&usesLinkedKpi(period.start_date)&&period.status!=="arsip"){
     // A missing linked source must not silently fall back to an unrelated legacy formula.
-    for(const i of indicators)if(linkedRollupKind(i.name,user.role))delete usulan[i.id];
-    Object.assign(usulan,await loadLinkedRollups(supabase,user,period,indicators),await loadFreshAdProposals(supabase,user,period,indicators));
+    for(const i of indicators)if(linkedRollupKind(i.name,user.role)||isCampaignKpi(i.name))delete usulan[i.id];
+    Object.assign(usulan,await loadLinkedRollups(supabase,user,period,indicators),await loadFreshAdProposals(supabase,user,period,indicators),await loadCampaignProposals(supabase,user,period,indicators));
   }
-  return {usulan,timeline};
+  const staleIds=await persistStaleChecks(supabase,user,period,indicators,usulan);
+  return {usulan,timeline,staleIds};
 }

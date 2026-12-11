@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { refreshVisibleValidations,loadStaleIds } from "@/lib/kpi-stale-server";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import { todayWib } from "@/lib/date";
 import { effectiveFollowerTarget, isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
+import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
 import type { KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
 import { KpiManagement, type QueueRow } from "./preview";
 import "@/components/spv3/theme.css";
@@ -35,7 +37,8 @@ export default async function KpiManagementPage({ searchParams }: { searchParams
     const { data: indicators, error: ie } = await supabase.from("kpi_indicators").select("*").eq("period_id", period.id).in("user_id", members.map(m => m.id)).returns<KpiIndicator[]>();
     cekError(ie, "indikator KPI");
     baseline = (indicators ?? []).some(isFollowerTarget) ? await loadFollowerBaseline(supabase, period) : null;
-    const indMap = new Map((indicators ?? []).map(i => [i.id, effectiveFollowerTarget(i, baseline)]));
+    const effective=applyEffectiveWeights((indicators??[]).map(i=>effectiveFollowerTarget(i,baseline)),await loadEffectiveWeights(supabase,period.id));
+    const indMap = new Map(effective.map(i=>[i.id,i]));
     const people = new Map(members.map(m => [m.id, m]));
     const ids = [...indMap.keys()];
     if (ids.length) {
@@ -47,11 +50,13 @@ export default async function KpiManagementPage({ searchParams }: { searchParams
         all.push(...(data ?? []));
         if (!data || data.length < 200) break;
       }
+      await refreshVisibleValidations(supabase,period,members,new Set(all.filter(r=>r.status==="valid").map(r=>r.indicator_id)));
+      const staleIds=await loadStaleIds(supabase,period.id);
       queue = all.flatMap(r => {
         const ind = indMap.get(r.indicator_id);
         const person = people.get(r.user_id);
         if (!ind || !person || ind.user_id !== r.user_id) return [];
-        return [{ id: r.id, indicatorId: ind.id, userId: person.id, periodId: ind.period_id, name: person.nickname, avatar: person.avatar_url, indicator: ind.name, target: Number(ind.target), actual: Number(r.nilai), weight: Number(ind.weight), direction: ind.direction, unit: ind.unit, status: r.status, canReview: profile.role === "super_admin" || (profile.role === "leader" && person.id !== profile.id && !!person.team_id && person.team_id === profile.team_id) }];
+        return [{ id: r.id, indicatorId: ind.id, userId: person.id, periodId: ind.period_id, name: person.nickname, avatar: person.avatar_url, indicator: ind.name, target: Number(ind.target), actual: Number(r.nilai), weight: Number(ind.weight), direction: ind.direction, unit: ind.unit, status: r.status, stale:staleIds.has(r.indicator_id), canReview: profile.role === "super_admin" || (profile.role === "leader" && person.id !== profile.id && !!person.team_id && person.team_id === profile.team_id) }];
       });
     }
   } else if (period && tab === "target") {

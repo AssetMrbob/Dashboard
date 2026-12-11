@@ -221,6 +221,21 @@ async function youtube(start: string, end: string): Promise<YoutubeData> {
   };
 }
 
+/** Fetch actual cumulative views for exact linked video IDs, not the top-15 report. */
+async function youtubeKpiVideos(ids:string[]){
+ const env=wajib(["YOUTUBE_CHANNEL_ID"]);const channelId=env.YOUTUBE_CHANNEL_ID;
+ if(!/^UC[\w-]{22}$/.test(channelId)||ids.length>500||ids.some(id=>! /^[\w-]{11}$/.test(id)))throw new IntegrasiError("ID video KPI tidak valid.");
+ const token=await googleAccessToken();const auth={Authorization:`Bearer ${token}`};const out:{id:string;publishedAt:string;views:number}[]=[];
+ for(let offset=0;offset<ids.length;offset+=50){
+  const r=await ambilJson("YouTube Data",`https://www.googleapis.com/youtube/v3/videos?${new URLSearchParams({part:"snippet,statistics",id:ids.slice(offset,offset+50).join(",")})}`,{method:"GET",headers:auth}) as {items?:{id?:string;snippet?:{channelId?:string;publishedAt?:string};statistics?:{viewCount?:string}}[]};
+  for(const v of r.items??[]){
+   const views=v.statistics?.viewCount===undefined?NaN:Number(v.statistics.viewCount);
+   if(v.id&&v.snippet?.channelId===channelId&&v.snippet.publishedAt&&Number.isFinite(Date.parse(v.snippet.publishedAt))&&Number.isFinite(views)&&views>=0)out.push({id:v.id,publishedAt:v.snippet.publishedAt,views});
+  }
+ }
+ return out;
+}
+
 // ---------------- Pembungkus cache + hasil ramah layar ----------------
 const dicache = <A extends unknown[], T>(kunci: string, fn: (...a: A) => Promise<T>) =>
   unstable_cache(async (...a: A) => ({ data: await fn(...a), diambil: new Date().toISOString() }), [kunci], {
@@ -231,6 +246,7 @@ const dicache = <A extends unknown[], T>(kunci: string, fn: (...a: A) => Promise
 const googleAdsCache = dicache("google-ads-harian-v1", googleAdsHarian);
 const tiktokAdsCache = dicache("tiktok-ads-harian-v1", tiktokAdsHarian);
 const youtubeCache = dicache("youtube-v1", youtube);
+const youtubeKpiCache=dicache("youtube-kpi-video-v1",youtubeKpiVideos);
 
 async function aman<T>(p: Promise<{ data: T; diambil: string }>): Promise<HasilSumber<T>> {
   try {
@@ -247,3 +263,5 @@ export const muatIklanApi = (platform: "google" | "tiktok", start: string, end: 
   aman(platform === "google" ? googleAdsCache(start, end) : tiktokAdsCache(start, end));
 
 export const muatYoutube = (start: string, end: string) => aman(youtubeCache(start, end));
+
+export const muatYoutubeKpiVideos=(ids:string[])=>aman(youtubeKpiCache(ids));

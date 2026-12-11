@@ -196,15 +196,18 @@ function FormLabel({
   const [creator, setCreator] = useState(label?.creator_id ?? "");
   const [editor, setEditor] = useState(label?.editor_id ?? "");
   const [produk, setProduk] = useState(label?.produk ?? "");
+  const [contentUrl,setContentUrl]=useState(label?.content_url??"");
   const [simpan, setSimpan] = useState(false);
   const [pesan, setPesan] = useState<string | null>(null);
 
   const kirim = async () => {
+    if(contentUrl.trim()&&!/^https?:\/\/\S+$/i.test(contentUrl.trim())){setPesan("Link creative asli harus HTTP/HTTPS.");return;}
     setSimpan(true);
     setPesan(null);
     const { error } = await createClient().from("ads_api_labels").upsert({
       platform, ad_id: row.adId, produk: produk || null, creator_id: creator || null, editor_id: editor || null,
       catatan: label?.catatan ?? null,
+      ...(contentUrl.trim()||label?.content_url?{content_url:contentUrl.trim()||null}:{}),
     });
     setSimpan(false);
     if (error) { setPesan("Gagal disimpan. Hanya leader Marketing dan Bayu yang bisa mengisi."); return; }
@@ -228,6 +231,7 @@ function FormLabel({
           {members.map((m) => <option key={m.id} value={m.id}>{m.nickname}</option>)}
         </select>
       </label>
+      <label className="text-xs text-muted">Link konten asli (KPI)<input type="url" maxLength={1000} className="input mt-1 block w-56 text-xs" value={contentUrl} onChange={e=>setContentUrl(e.target.value)} placeholder="https://..." /></label>
       {platform === "google" && (
         <label className="text-xs text-muted">
           Produk
