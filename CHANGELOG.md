@@ -2,6 +2,24 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 11 Des 2026 — Vercel Ignored Build Step untuk memori proyek (Codex)
+
+- Script `scripts/vercel-ignore-memory-docs.mjs` masuk `main` melalui PR #95 (`428fa572`). Setting Ignored Build Step project `creative-dashboard` memakai `node scripts/vercel-ignore-memory-docs.mjs`; auto-deploy tetap aktif.
+- Aturan hanya melewati build bila diff sejak deployment sukses terakhir terverifikasi dan seluruh path termasuk delapan file aturan/dokumentasi memori yang disebut di `DECISIONS.md`. Jika SHA/diff tidak tersedia atau ada perubahan lain, build tetap berjalan. Sebelas fixture lokal lulus.
+- Build production untuk perubahan script READY. CI PR gagal dua kali pada migration RLS lama yang tidak diubah; keamanan, Semgrep, dan preview Vercel lulus. Tidak ada perubahan fitur, database, KPI, atau tampilan.
+
+## 10 Des 2026 — Kompatibilitas Codex, Claude Code, Antigravity (Codex, `codex/project-memory`)
+
+- Menambahkan adapter `CLAUDE.md` dan aturan workspace `.agents/rules/project-memory.md` yang merujuk ke satu sumber aturan `AGENTS.md`, sesuai format native masing-masing agent.
+- `AGENTS.md` kini mewajibkan checkpoint otomatis tiap subtask atau paling lambat 30 menit kerja aktif, dengan isi progress, kode, migration/environment, pengujian, blocker, risiko, dan langkah berikutnya. `HANDOVER.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, dan `DECISIONS.md` diselaraskan.
+- Tidak ada perubahan aplikasi, database, KPI, UI, atau deployment production.
+
+## 10 Des 2026 — Memori proyek dan handover lintas agent (Codex, branch `codex/project-memory`)
+
+- `AGENTS.md` menambahkan checkpoint, recovery, koordinasi file, dan proteksi production untuk seluruh coding agent. `DECISIONS.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, dan `HANDOVER.md` dibuat sebagai konteks bersama; `docs/redesign/HANDOVER.md` tetap menjadi arsip fase desain.
+- Audit menemukan checkout `codex/rebranding` memiliki perubahan aplikasi yang belum di-commit. Dokumentasi dikerjakan di worktree dan feature branch terpisah, dengan checkpoint `a589059` dan `6028b32`. Status database/deployment yang tidak dapat diperiksa ditandai belum diverifikasi.
+- Tidak ada perubahan fitur, KPI, UI, database, atau deployment. Pemeriksaan dokumentasi dicatat di `HANDOVER.md`.
+
 ## 1 Des 2026 — Durasi & completion rate TikTok, jam tayang WIB (database production, Owner SETUJU #1-#3)
 
 - **Pak Slamet (Database)**: migration `0023_tiktok_durasi_completion.sql` (hanya menambah): kolom `social_posts.duration_seconds` dan `social_posts.completion_rate` (kosong = belum ada data, bukan 0) dan `ingest_metricool` menyimpan keduanya. Sudah terpasang di production.
