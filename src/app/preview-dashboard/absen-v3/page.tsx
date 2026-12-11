@@ -10,6 +10,7 @@ import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import { ringkasFollowers, ringkasLikes, type CatatanAkun } from "@/lib/absen-sosmed";
 import type { DailyReport, KpiIndicator, Period, Project, Todo } from "@/lib/types";
 import { AbsenView, type SosmedCard } from "./view";
+import type { AbsenScriptMeta } from "@/lib/absen-output-summary";
 import "@/components/spv3/theme.css";
 
 export const metadata: Metadata = { title: "Absen", robots: { index: false, follow: false } };
@@ -70,6 +71,14 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
     ];
   }
 
+  const linkedTodoIds=(todosRes.data??[]).filter(t=>t.done&&!!t.work_url?.includes("/naskah-bersama/")).map(t=>t.id);
+  let scriptMetadata: AbsenScriptMeta[]=[];
+  let scriptMetadataError=false;
+  for(let offset=0;offset<linkedTodoIds.length;offset+=500){
+    const result=await supabase.rpc("absen_todo_script_metadata",{p_todo_ids:linkedTodoIds.slice(offset,offset+500)}).returns<AbsenScriptMeta[]>();
+    if(result.error)scriptMetadataError=true;
+    else scriptMetadata.push(...(result.data??[]));
+  }
   const absences = await loadAbsences(supabase, ids, date, date);
   const dates = workdaysBetween(addDays(today, -41), today).reverse();
   if (!dates.includes(date)) dates.unshift(date);
@@ -87,6 +96,8 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
       periodStart={mulai}
       members={members}
       todos={todosRes.data ?? []}
+      scriptMetadata={scriptMetadata}
+      scriptMetadataError={scriptMetadataError}
       reports={reportsRes.data ?? []}
       absences={absences}
       projects={projectsRes.data ?? []}
