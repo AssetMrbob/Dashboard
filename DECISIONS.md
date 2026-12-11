@@ -19,10 +19,10 @@ Dokumen ini hanya berisi keputusan lintas sesi yang masih berlaku. Otoritas desa
 - Project: `creative-dashboard` (repository `AssetMrbob/Dashboard`). Auto-deploy tetap aktif. Exit `0` pada Ignored Build Step melewati build; exit selain itu menjalankan build.
 - Allowlist **path persis**: `AGENTS.md`, `CLAUDE.md`, `.agents/rules/project-memory.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, `HANDOVER.md`, `DECISIONS.md`, `CHANGELOG.md`. Tidak ada pola direktori atau ekstensi umum.
 - Bandingkan HEAD dengan `VERCEL_GIT_PREVIOUS_SHA` (deployment sukses terakhir pada branch yang sama). Validasi SHA, ketersediaan commit, dan hubungan ancestor. Pakai `git diff --name-only -z --no-renames --no-ext-diff` agar rename dari path lain tidak luput. Diff kosong atau tidak dapat diverifikasi menghasilkan build. Perubahan source, migration, dependency, dan konfigurasi selalu menghasilkan build.
-- Nilai setting **Ignored Build Step** (satu baris):
+- Nilai setting **Ignored Build Step**:
 
 ```sh
-node -e 'const{spawnSync}=require("node:child_process");const allow=new Set(["AGENTS.md","CLAUDE.md",".agents/rules/project-memory.md","PROJECT_STATE.md","TASK_QUEUE.md","HANDOVER.md","DECISIONS.md","CHANGELOG.md"]);const sha=process.env.VERCEL_GIT_PREVIOUS_SHA;if(!/^[0-9a-f]{40}$/.test(sha||""))process.exit(1);const run=args=>spawnSync("git",args,{encoding:"utf8"});if(run(["cat-file","-e",sha+"^{commit}"]).status!==0||run(["merge-base","--is-ancestor",sha,"HEAD"]).status!==0)process.exit(1);const diff=run(["diff","--name-only","-z","--no-renames","--no-ext-diff",sha,"HEAD","--"]);if(diff.status!==0)process.exit(1);const files=diff.stdout.split("\0").filter(Boolean);process.exit(files.length>0&&files.every(path=>allow.has(path))?0:1)'
+node scripts/vercel-ignore-memory-docs.mjs
 ```
 
-- Uji perubahan aturan dengan fixture Git untuk dokumen saja (skip), aplikasi saja (build), campuran (build), serta failure case. Dokumentasi Vercel: https://vercel.com/docs/project-configuration/project-settings dan https://vercel.com/docs/environment-variables/system-environment-variables.
+- Script tersebut berada di luar allowlist sehingga setiap perubahannya menjalankan build. Uji perubahan aturan dengan fixture Git untuk dokumen saja (skip), aplikasi saja (build), campuran (build), serta failure case. Dokumentasi Vercel: https://vercel.com/docs/project-configuration/project-settings dan https://vercel.com/docs/environment-variables/system-environment-variables.
