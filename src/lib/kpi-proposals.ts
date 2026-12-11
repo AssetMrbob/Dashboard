@@ -110,13 +110,14 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
       const linked=resolveLinkedPosts((ci.data??[]) as CalendarPublication[],(sp.data??[]) as SocialPost[]);
       contentMetrics=[...linked.values()].map(({item,post})=>{
         const v=videoRetention(item.format==="reels_video",post.platform==="instagram",{watchSeconds:post.avg_watch_seconds,skipRate:post.skip_rate});
-        return {platform:post.platform,format:item.format,pic_id:item.pic_id,publish_at:post.published_at,observedAt:post.fetched_at,views:Number(post.views),viewsAvailable:post.views!=null&&Number.isFinite(Number(post.views))&&Number(post.views)>=0,reach:Number(post.reach),likes:Number(post.likes),comments:Number(post.comments),shares:Number(post.shares),saves:Number(post.saves),watch_time_seconds:v.watchSeconds??0,retention_rate_3s:v.hookRate,engagement_rate:erPostingan(post),is_viral:Boolean(post.is_viral),kecualikan_kpi:Boolean(post.kecualikan_kpi)};
+        return {platform:post.platform,format:item.format,pic_id:item.pic_id,publish_at:post.published_at,observedAt:post.fetched_at,views:Number(post.views),viewsAvailable:post.views!=null&&Number.isFinite(Number(post.views))&&Number(post.views)>=0,reach:Number(post.reach),likes:Number(post.likes),comments:Number(post.comments),shares:Number(post.shares),saves:Number(post.saves),watch_time_seconds:v.watchSeconds??0,retention_rate_3s:v.hookRate,engagement_rate:erPostingan(post),engagementAvailable:post.reach>0 ? post.engagement_rate_reach!=null&&Number.isFinite(Number(post.engagement_rate_reach)) : post.engagement_rate!=null&&Number.isFinite(Number(post.engagement_rate)),is_viral:Boolean(post.is_viral),kecualikan_kpi:Boolean(post.kecualikan_kpi)};
       });
     }
     const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime/i.test(i.name))?await supabase.from("marketing_requests").select("status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
     const data = {
       requests:req&&!req.error?req.data??[]:undefined,
       userId:user.id,
+      socialScope: user.role === "member" && indicators.some(i=>/konten grafis dealdone/i.test(i.name)) ? "graphics" as const : user.role === "member" && indicators.some(i=>/video ig dealdone/i.test(i.name)) ? "video" as const : undefined,
       calendar:wajibLinkKalender(period.start_date)?ci.data??[]:undefined,
       start: period.start_date, end: period.end_date,
       todos: t.data ?? [], projects: pr.data ?? [],

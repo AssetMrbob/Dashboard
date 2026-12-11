@@ -3,6 +3,7 @@ import { hitungNilaiRevisi, labelNilaiRevisi, tallyDariItems, type QcItem } from
 import { rentangKonten } from "@/lib/periode-konten";
 import { formatDate } from "@/lib/date";
 import { workLinkKey } from "@/lib/work-link";
+import { socialWinning, engagementPassRate } from "@/lib/linked-kpi-rules";
 
 /**
  * Angka usulan otomatis untuk indikator KPI, dari data To-do, Project, Laporan Harian,
@@ -34,6 +35,7 @@ export type ContentItemMetric = {
   watch_time_seconds: number;
   retention_rate_3s: number | null;
   engagement_rate: number;
+  engagementAvailable?: boolean;
   is_viral: boolean;
   /** Dikecualikan dari KPI oleh Leader Sosmed / SPV (mis. video iklan). */
   kecualikan_kpi?: boolean;
@@ -56,6 +58,8 @@ export type Data = {
   contentMetrics?: ContentItemMetric[];
   calendar?: {id:string;platform:string;format:string|null;pic_id:string|null;created_by:string|null;script_status:string;script_acc_at:string|null;content_status:string|null;thumbnail_status:string|null;publish_at:string|null;published_at:string|null;is_idea:boolean}[];
   userId?:string;
+  /** Scope individual production analytics without changing the team baseline. */
+  socialScope?: "graphics" | "video";
   followers?: FollowerMini[];
   /** Karya QC milik anggota yang di-ACC leader (lapis 1). Difilter per periode di sini. */
   qcItems?: Pick<QcItem, "jenis" | "acc_at">[];
@@ -182,35 +186,35 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   // 6. Konten viral: IG >= 30K, TikTok >= 100K (Cindy, Mario, Zakki, Sulton, Bayu, Dewi)
   if(unified&&/winning content|winning ads/.test(nama)&&/iklan|ads|youtube|marketing|ctr/.test(nama))return null;
   if (/konten viral|winning content/.test(nama) || unified && /konten grafis viral/.test(nama)) {
-    const cms = kontenDinilai().filter(c=>!unified||!/grafis/.test(nama)||c.format==="grafis"||c.format==="carousel");
+    const all = kontenDinilai();
+    const cms = all.filter(c=>!unified || (d.socialScope === "video" ? c.format === "reels_video" && c.pic_id === d.userId : d.socialScope === "graphics" ? ["grafis","carousel"].includes(c.format??"") && c.pic_id === d.userId : !/grafis/.test(nama)||c.format==="grafis"||c.format==="carousel"));
     if(unified&&!cms.length)return null;
-    const viral = cms.filter((c) => c.is_viral);
+    const viral = unified ? socialWinning(all, cms) : cms.filter((c) => c.is_viral);
+    if (viral === null) return null;
     return { nilai: viral.length, info: `${viral.length} dari ${cms.length} konten viral${ket}` };
   }
 
   // 7. Konten dengan ER ≥4% / Posting IG dengan ER ≥4% (Cindy, Mario, Dewi, Zakki)
-  if (/er ≥4%|er >=4%|er ≥ 4%|er >= 4%/.test(nama)) {
+  if (/er ≥4%|er >=4%|er ≥ 4%|er >= 4%/.test(nama) || unified && /engagement rate rata-rata/.test(nama)) {
     let cms = kontenDinilai();
     if (/posting ig|instagram/.test(nama) || unified && /\big\b/.test(nama)) {
       cms = cms.filter((c) => c.platform === "instagram");
     }
-    if(unified&&!cms.length)return null;
+    if (unified) {
+      // Shared Instagram pass-rate; graphics KPI is restricted to its credited PIC.
+      cms = cms.filter(c => c.platform === "instagram" && (d.socialScope !== "graphics" || (["grafis","carousel"].includes(c.format??"") && c.pic_id === d.userId)));
+      const rate = engagementPassRate(cms);
+      if (rate === null) return null;
+      const passed = cms.filter(c => c.engagement_rate >= 4).length;
+      return { nilai: ind.unit === "%" ? rate : passed, info: `${passed}/${cms.length} konten IG ER ≥4% (${rate}%)${ket}` };
+    }
     const passed = cms.filter((c) => c.engagement_rate >= 4);
     return { nilai: unified&&ind.unit==="%"?bulat(passed.length/cms.length*100):passed.length, info: `${passed.length} dari ${cms.length} konten memiliki ER ≥ 4%${ket}` };
   }
 
-  if(unified&&/engagement rate rata-rata/.test(nama)){
-    const cms=kontenDinilai().filter(c=>c.platform==="instagram");
-    if(!cms.length)return null;
-    const reach=cms.reduce((s,c)=>s+c.reach,0),views=cms.reduce((s,c)=>s+c.views,0);
-    const basis=reach>0?reach:views;
-    if(!basis)return null;
-    return {nilai:bulat(cms.reduce((s,c)=>s+c.likes+c.comments+c.shares+c.saves,0)/basis*100),info:`ER agregat Instagram dari ${cms.length} konten terukur${ket}`};
-  }
-
   // 8. Visual impact (save + share ≥30) (Zakki)
   if (/visual impact|save \+ share/.test(nama)) {
-    const cms = kontenDinilai();
+    const cms = kontenDinilai().filter(c => !unified || d.socialScope !== "graphics" || (["grafis","carousel"].includes(c.format??"") && c.pic_id === d.userId));
     if(unified&&!cms.length)return null;
     const passed = cms.filter((c) => (c.saves + c.shares) >= 30);
     return { nilai: passed.length, info: `${passed.length} konten dengan save + share ≥ 30${ket}` };
@@ -246,7 +250,7 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   // 12. Avg views: BLUEPRINT dan seed menetapkan target 100% = benchmark 17k.
   // Jangan memasukkan jumlah views mentah ke indikator persen.
   if (/avg views|rata-rata views/.test(nama)) {
-    const cms = kontenDinilai();
+    const cms = kontenDinilai().filter(c => !unified || d.socialScope !== "video" || (c.format === "reels_video" && c.pic_id === d.userId));
     const avg = (platform: string) => {
       const posts = cms.filter(c => c.platform === platform);
       if (!posts.length || posts.some(c => c.viewsAvailable === false || !Number.isFinite(c.views) || c.views < 0)) return null;
