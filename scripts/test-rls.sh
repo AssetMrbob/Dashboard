@@ -53,6 +53,8 @@ psql_local() {
 }
 psql_local -f "$ROOT/supabase/tests/_local_stub.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do
+  # Test legacy QC broadcast cleanup before applying the recorded migration.
+  [ "$(basename "$f")" = "20261211080725_qc_notification_recipients.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -68,7 +70,7 @@ psql_local -f "$ROOT/supabase/tests/rls_test.sql"
 
 # QC recipient routing and narrowly scoped cleanup (disposable database only).
 psql_local -f "$ROOT/supabase/tests/qc_notification_recipients_test.sql"
-psql_local -f "$ROOT/supabase/drafts/qc_notification_recipients.sql"
+psql_local -f "$ROOT/supabase/migrations/20261211080725_qc_notification_recipients.sql"
 
 # Booking assertions run against the official migration already applied above.
 psql_local -f "$ROOT/supabase/tests/booking_candidate_test.sql"
