@@ -141,9 +141,6 @@ function StatusChips({ t }: { t: Todo }) {
       {t.carried_from && (
         <Pill tone="neutral">dari {formatDate(t.carried_from)}</Pill>
       )}
-      {t.approval === "menunggu" && t.done && <Pill tone="warn">Menunggu ACC</Pill>}
-      {t.approval === "disetujui" && <Pill tone="ok">ACC ✓</Pill>}
-      {t.approval === "ditolak" && <Pill tone="bad">Ditolak</Pill>}
     </>
   );
 }

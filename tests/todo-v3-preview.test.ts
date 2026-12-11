@@ -322,6 +322,12 @@ describe("No duplicate To-do approval panel", () => {
     const loader = readFileSync(new URL("../src/lib/todo-v3-loader.ts", import.meta.url), "utf8");
     expect(board).not.toContain("ApprovalPanel");
     expect(board).not.toContain("Menunggu Persetujuan ACC");
+    expect(board).not.toContain("Menunggu ACC");
+    expect(board).not.toContain("ACC ✓");
+    expect(board).not.toMatch(/t\.approval\s*===/);
+    expect(board).toContain("function StatusChips");
+    expect(board).toContain("t.carried_from");
+    expect(board).toContain("function QcActivityLinks");
     expect(loader).not.toContain('eq("approval", "menunggu")');
   });
 });
