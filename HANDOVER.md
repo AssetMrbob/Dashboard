@@ -1,10 +1,10 @@
 # Handover operasional terkini
 
-- **Diperbarui:** 11 Desember 2026, 08:41 WIB
+- **Diperbarui:** 11 Desember 2026, checkpoint Scoped Autonomy (WIB)
 - **Agent terakhir:** Codex
-- **Tujuan:** Menutup integrasi aturan memori proyek setelah verifikasi GitHub dan Ignored Build Step Vercel.
-- **Branch aktif:** `codex/project-memory-final-handover` (worktree `/Users/bayuaji/.codex/worktrees/project-memory-integration/Dashboard`); target `main`.
-- **Commit terakhir:** HEAD pada branch aktif; ambil SHA aktual dengan `git log -1 --format='%h %s'`. `main` terverifikasi sebelum checkpoint penutup: `e9626f4` (PR dokumentasi #97).
+- **Tujuan:** Terapkan Scoped Autonomy dan edit/hapus komentar QC Naskah, Video, Desain.
+- **Branch aktif:** `codex/qc-comment-edit-delete` (worktree terpisah); basis `main` `48bdd8e`.
+- **Commit terakhir:** `48bdd8e` sebelum checkpoint aturan; ambil SHA aktual dengan `git log -1 --oneline`.
 
 ## Progress aktual
 
@@ -25,7 +25,7 @@
 
 ## Langkah berikutnya
 
-1. Integrasikan checkpoint penutup empat dokumen melalui PR; verifikasi GitHub `main` dan Vercel skip untuk commit penutup.
-2. Agent berikutnya baca `AGENTS.md` dan file ini, cocokan Git/worktree/database bila relevan, lalu ambil hanya subtask terbuka. Investigasi CI RLS hanya sebagai tugas terpisah, tanpa mengulang migration atau audit desain.
+1. Implementasikan edit/hapus komentar Naskah dengan batas pemilik dan RLS; verifikasi schema aktual sebelum migration.
+2. Implementasikan edit/hapus anotasi Video/Desain, lalu jalankan pengujian terarah dan perbarui checkpoint.
 
 **Tindakan yang tidak boleh diulang:** Jangan ulang audit seluruh fase desain atau menerapkan migration berdasarkan arsip. Jangan menyalin aturan `AGENTS.md` ke adapter, menimpa perubahan `codex/rebranding`, mengulang subtask memori/adapter/integrasi yang terverifikasi, memakai `git reset --hard`/force push, mengubah formula KPI, menonaktifkan auto-deploy global, atau membuat deployment production manual untuk checkpoint dokumentasi.
