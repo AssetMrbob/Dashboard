@@ -7,7 +7,7 @@ insert into public.notifications(user_id, kind, title, body, link) values
  (test.uid('Dewi'), 'qc_submission', 'Pengajuan QC: QA recipient legacy', 'Mario mengajukan karya untuk dinilai.', '/qc'),
  (test.uid('Bayu'), 'booking', 'QA recipient unrelated', 'Mario mengajukan karya untuk dinilai. Review awal oleh Leader.', '/booking');
 
-\ir ../drafts/qc_notification_recipients.sql
+\ir ../migrations/20261211080725_qc_notification_recipients.sql
 
 select test.check('qc-recipient: invalid historical broadcast removed',not exists(select 1 from public.notifications where user_id=test.uid('Bayu') and title='Pengajuan QC: QA recipient legacy'));
 select test.check('qc-recipient: legitimate historical notification preserved',exists(select 1 from public.notifications where user_id=test.uid('Dewi') and title='Pengajuan QC: QA recipient legacy'));
