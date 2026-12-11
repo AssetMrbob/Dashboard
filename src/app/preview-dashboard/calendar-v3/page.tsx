@@ -7,13 +7,15 @@ import { todayWib } from "@/lib/date";
 import { CONTENT_FIELDS, type ContentItem, type Person, type Platform } from "@/lib/content";
 import { cekError } from "@/lib/query-error";
 import { CalendarPreview } from "./preview";
+import { ScriptDocumentLoader } from "../scripts-v3/[id]/document-loader";
+import { Suspense } from "react";
 import { fixtureItems, fixturePeople } from "../scripts-v3/fixtures";
 import "@/components/spv3/theme.css";
 
 export const metadata = { title: "Content Calendar", robots: { index: false, follow: false } };
 const PLATFORMS: Platform[] = ["instagram", "tiktok", "ig_story", "youtube"];
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ p?: string; m?: string; tema?: string; mode?: string }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ p?: string; m?: string; tema?: string; mode?: string; peek?: string }> }) {
   const { supabase, profile, team } = await getMe();
   if (profile.role !== "super_admin" && team?.slug !== "sosmed") redirect(previewRoleHome(profile.role));
   const sp = await searchParams;
@@ -27,8 +29,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const last = new Date(first); last.setUTCMonth(last.getUTCMonth() + 1); last.setUTCDate(0);
   const end = new Date(last); end.setUTCDate(last.getUTCDate() + (6 - last.getUTCDay()));
   const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const q = new URLSearchParams({p:platform,m:month});
+  if(sp.mode)q.set("mode",sp.mode);if(sp.tema==="gelap")q.set("tema","gelap");
+  const backHref=`/preview-dashboard/calendar-v3?${q}`;
   if (fixture) return <CalendarPreview role={profile.role} teamSlug={team?.slug} theme={sp.tema === "gelap" ? "dark" : "light"}
     platform={platform} month={month} today={"2026-12-01"} gridStart={iso(start)} gridEnd={iso(end)} fixture
+    peekId={fixtureItems.some(c=>c.id===sp.peek)?sp.peek:undefined} peekBackHref={backHref} peekDocument={sp.peek&&fixtureItems.some(c=>c.id===sp.peek)?<Suspense fallback={<p className="p-4">Memuat naskah…</p>}><ScriptDocumentLoader id={sp.peek} sp={sp} peekBackHref={backHref}/></Suspense>:undefined}
     items={fixtureItems.filter((item) => item.platform === platform && item.publish_at !== null)}
     unscheduled={fixtureItems.filter((item) => item.platform === platform && item.publish_at === null)} people={fixturePeople} />;
   const [scheduled, unscheduled, people] = await Promise.all([
@@ -46,7 +52,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const commentRows = scheduledIds.length ? await supabase.from("script_comments").select("content_id").in("content_id", scheduledIds).is("parent_id", null) : { data: [] };
   const commentCounts: Record<string, number> = {};
   for (const r of (commentRows.data ?? []) as { content_id: string }[]) commentCounts[r.content_id] = (commentCounts[r.content_id] ?? 0) + 1;
-  return <CalendarPreview commentCounts={commentCounts} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} role={profile.role} teamSlug={team?.slug} theme={sp.tema === "gelap" ? "dark" : "light"}
+  const peekId=sp.peek&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sp.peek)?sp.peek:undefined;
+  return <CalendarPreview peekId={peekId} peekBackHref={backHref} peekDocument={peekId?<Suspense fallback={<p className="p-4">Memuat naskah…</p>}><ScriptDocumentLoader id={peekId} sp={sp} peekBackHref={backHref}/></Suspense>:undefined} commentCounts={commentCounts} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} role={profile.role} teamSlug={team?.slug} theme={sp.tema === "gelap" ? "dark" : "light"}
     platform={platform} month={month} today={today} gridStart={iso(start)} gridEnd={iso(end)}
     items={scheduled.data ?? []} unscheduled={unscheduled.data ?? []} people={(people.data ?? []) as Person[]} />;
 }

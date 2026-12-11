@@ -152,3 +152,14 @@ describe("suara notifikasi di banyak tab", () => {
     expect(html).not.toMatch(/Nanti|Lewati|Tutup/); // tanpa jalan keluar kecuali Keluar aplikasi saat gagal
   });
 });
+
+
+describe("desktop tab close button",()=>{
+  it("does not activate a tab before the close click",()=>{
+    const html=readFileSync(join(process.cwd(),"desktop/src/tabbar.html"),"utf8");
+    expect(html).not.toContain("el.onmousedown =");
+    expect(html).toContain("x.onmousedown = (e) => { e.stopPropagation(); }");
+    expect(html).toContain("tabs.close(t.id)");
+    expect(html).toContain('!e.target.closest(".x")');
+  });
+});
