@@ -19,6 +19,7 @@ import { pesanError } from "@/lib/errors";
 import { selisihSebelumnya, type CatatanAkun, type RingkasAkun } from "@/lib/absen-sosmed";
 import { formatDate, formatLongDate } from "@/lib/date";
 import { hasProblem } from "@/lib/insight";
+import { notificationV3Href } from "@/lib/notifications-v3";
 import type { DailyReport, Profile, Project, Todo } from "@/lib/types";
 
 export type SosmedCard = RingkasAkun & {
@@ -31,6 +32,23 @@ const angka = (n: number) => n.toLocaleString("id-ID");
 const tanda = (n: number) => (n > 0 ? "+" : "") + angka(n);
 const progressLabel = (t: Todo) => (t.done ? "100% · Selesai" : t.progress > 0 ? `Berjalan ${t.progress}%` : "0% · Belum mulai");
 const statusTodo = (t: Todo) => (t.done ? "Selesai" : t.progress > 0 ? `Berjalan ${t.progress}%` : "Belum mulai");
+const QC_DECISION = { acc: "ACC", revisi: "Perlu revisi", ditolak: "Ditolak" } as const;
+const QC_TONE = { acc: "text-[var(--s3-ok)]", revisi: "text-[var(--s3-warn)]", ditolak: "text-[var(--s3-bad)]" } as const;
+
+function QcDetails({ todo, role, theme }: { todo: Todo; role: Profile["role"]; theme: "light" | "dark" }) {
+  if (!todo.qc_activity_type) return null;
+  const items = todo.qc_activity_items ?? [];
+  if (!items.length) return <span className="mt-1 block text-[12px] text-[var(--s3-muted)]">Rincian karya QC belum tersedia.</span>;
+  return <ul aria-label="Rincian karya QC" className="mt-2 space-y-1.5 border-l border-[var(--s3-border)] pl-3 text-[13px]">
+    {items.map((entry) => {
+      const url = notificationV3Href(entry.link, role, theme);
+      return <li key={entry.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="min-w-0 flex-1 basis-[140px] break-words">{url ? <Link href={url} className="s3-focus text-[var(--s3-action-text)] hover:underline">{entry.title}</Link> : entry.title}</span>
+        <span className={`shrink-0 text-[12px] font-semibold ${QC_TONE[entry.decision]}`}>{QC_DECISION[entry.decision]}</span>
+      </li>;
+    })}
+  </ul>;
+}
 
 /** Absen Leader: satu kolom menurun, proporsional seperti tampilan HP. */
 export function AbsenView({
@@ -68,7 +86,13 @@ export function AbsenView({
     for (const p of perOrang) {
       const off = absenceOn(absences, p.m.id, date);
       baris.push("", `- ${nama[p.m.id]} (${p.done}/${p.list.length})${off ? ` · ${ABSENCE_LABEL[off.kind]}${off.note ? `: ${off.note}` : ""}` : ""}`);
-      for (const t of p.list) baris.push(`   ${t.done ? "✓" : "•"} ${t.title}${t.done ? "" : ` (${statusTodo(t).toLowerCase()})`}`);
+      for (const t of p.list) {
+        baris.push(`   ${t.done ? "✓" : "•"} ${t.title}${t.done ? "" : ` (${statusTodo(t).toLowerCase()})`}`);
+        if (t.qc_activity_type) {
+          for (const entry of t.qc_activity_items ?? []) baris.push(`      - ${entry.title} · ${QC_DECISION[entry.decision]}`);
+          if (!t.qc_activity_items?.length) baris.push("      - Rincian karya QC belum tersedia.");
+        }
+      }
     }
     if (projects.length) {
       baris.push("", "*Project:*");
@@ -156,12 +180,12 @@ export function AbsenView({
                       {list.map((t) => (
                         <tr key={t.id}>
                           <td className="px-4 py-3 align-top">
-                            <span className="flex items-start gap-2">
+                            <div className="flex items-start gap-2">
                               {t.done ? <Check className="mt-0.5 size-4 shrink-0 text-[var(--s3-ok)]" aria-hidden /> : <Circle className="mt-0.5 size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden />}
-                              <span className="min-w-0 break-words">{t.title}<span className="mt-0.5 block text-[12px] text-[var(--s3-muted)] sm:hidden">{t.category || t.output_type || ""}</span></span>
-                            </span>
+                              <div className="min-w-0 flex-1 break-words"><span>{t.title}</span><span className="mt-0.5 block text-[12px] text-[var(--s3-muted)] sm:hidden">{t.category || t.output_type || (t.qc_activity_type ? "QC otomatis" : "")}</span><QcDetails todo={t} role={me.role} theme={theme} /></div>
+                            </div>
                           </td>
-                          <td className="hidden border-l border-[var(--s3-border)] px-4 py-3 align-top text-[var(--s3-muted)] sm:table-cell">{t.category || t.output_type || "–"}</td>
+                          <td className="hidden border-l border-[var(--s3-border)] px-4 py-3 align-top text-[var(--s3-muted)] sm:table-cell">{t.category || t.output_type || (t.qc_activity_type ? "QC otomatis" : "–")}</td>
                           <td className={`border-l border-[var(--s3-border)] px-4 py-3 align-top font-semibold ${t.done ? "text-[var(--s3-ok)]" : t.progress > 0 ? "text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}`}>{progressLabel(t)}</td>
                         </tr>
                       ))}
