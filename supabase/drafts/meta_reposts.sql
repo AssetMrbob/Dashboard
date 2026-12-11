@@ -1,10 +1,45 @@
 -- Draft migration: apply to a local/test database after generating a migration with Supabase CLI.
 -- Reposts come exclusively from Instagram Graph API. Preserve NULL and existing values when absent.
--- No KPI/ER formula, RLS, or public wrapper changes.
+-- Applied to creative-dashboard 2026-12-11 as native_instagram_reposts_engagement.
+-- Reposts count toward Instagram ER; existing KPI targets, RLS, and public wrappers remain unchanged.
 begin;
 alter table public.meta_ig_posts add column if not exists reposts integer check (reposts >= 0);
 alter table public.social_posts add column if not exists reposts integer check (reposts >= 0);
+alter table public.social_posts alter column engagement_rate set expression as (case when views > 0 then round((likes + comments + shares + saves + case when platform = 'instagram' then coalesce(reposts, 0) else 0 end)::numeric / views * 100, 2) else 0 end), alter column engagement_rate_reach set expression as (case when reach > 0 then round((likes + comments + shares + saves + case when platform = 'instagram' then coalesce(reposts, 0) else 0 end)::numeric / reach * 100, 2) else 0 end);
 insert into public.metric_source_policy (platform, metric, source) values ('instagram','reposts','meta') on conflict (platform, metric) do update set source = excluded.source;
+
+CREATE OR REPLACE FUNCTION public.content_metrics_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  ci public.content_items;
+  base integer;
+  native_reposts integer := 0;
+begin
+  select * into ci from public.content_items where id = new.content_item_id;
+  if not found then raise exception 'Konten tidak ditemukan'; end if;
+  new.team_id := ci.team_id;
+  base := case when new.reach > 0 then new.reach else new.views end;
+  if ci.platform = 'instagram' then
+    select coalesce(max(s.reposts), 0) into native_reposts from public.social_posts s where s.platform = 'instagram' and s.content_item_id = new.content_item_id;
+  end if;
+  if base > 0 then
+    new.engagement_rate := round(((new.likes + new.comments + new.shares + new.saves + native_reposts)::numeric / base * 100), 2);
+  else
+    new.engagement_rate := 0;
+  end if;
+  if ci.platform = 'instagram' and new.views >= 30000 then
+    new.is_viral := true;
+  elsif ci.platform = 'tiktok' and new.views >= 100000 then
+    new.is_viral := true;
+  else
+    new.is_viral := false;
+  end if;
+  return new;
+end $function$;
 
 create or replace function public.ingest_meta_instagram_core(p_secret text, payload jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $fn$
@@ -212,7 +247,8 @@ begin
         views = excluded.views, reach = excluded.reach, likes = excluded.likes, comments = excluded.comments,
         shares = excluded.shares, saves = excluded.saves, sumber = 'api', fetched_at = now()
       where (m.views, m.reach, m.likes, m.comments, m.shares, m.saves, m.sumber)
-            is distinct from (excluded.views, excluded.reach, excluded.likes, excluded.comments, excluded.shares, excluded.saves, 'api');
+            is distinct from (excluded.views, excluded.reach, excluded.likes, excluded.comments, excluded.shares, excluded.saves, 'api')
+          or m.engagement_rate is distinct from (select case when s.reach > 0 then s.engagement_rate_reach else s.engagement_rate end from public.social_posts s where s.post_key = v_key);
     end if;
   end loop;
 
@@ -253,7 +289,7 @@ begin
       case when p->>'engaged' is not null then greatest(round((p->>'engaged')::numeric), 0)::int end, now())
     on conflict (platform, metric_date) do update set
       followers = coalesce(excluded.followers, d.followers), following = coalesce(excluded.following, d.following),
-      gained = coalesce(excluded.gained, d.gained), lost = coalesce(excluded.lost, d.lost), stories = coalesce(excluded.stories, d.stories),
+      gained = coalesce(excluded.gained, d.gained), lost = coalesce(excluded.lost, d.lost), stories = case when excluded.stories is null then d.stories else greatest(excluded.stories, coalesce(d.stories, 0)) end,
       views = coalesce(excluded.views, d.views), reach = coalesce(excluded.reach, d.reach),
       accounts_engaged = coalesce(excluded.accounts_engaged, d.accounts_engaged), fetched_at = now();
     n_daily := n_daily + 1;
@@ -266,7 +302,7 @@ begin
       on conflict (platform, recorded_date) do update set
         followers_count = excluded.followers_count,
         net_growth = case when v_g is not null then excluded.net_growth else f.net_growth end,
-        stories_count = coalesce(excluded.stories_count, f.stories_count),
+        stories_count = case when excluded.stories_count is null then f.stories_count else greatest(excluded.stories_count, coalesce(f.stories_count, 0)) end,
         sumber = 'api', catatan = 'Meta';
     end if;
   end loop;

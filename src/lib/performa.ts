@@ -47,6 +47,7 @@ export interface Konten {
   comments: number;
   shares: number;
   saves: number;
+  reposts?: number | null;
   er: number;
   viral: boolean;
   watchSeconds: number | null;
@@ -385,7 +386,7 @@ export function buatInsight({
   }
 
   // 5. Views besar tetapi hampir tanpa interaksi (sering terjadi pada video iklan).
-  const janggal = dipakai.filter((k) => k.views >= 10000 && (k.likes + k.comments + k.shares + k.saves) / k.views < 0.002);
+  const janggal = dipakai.filter((k) => k.views >= 10000 && (k.likes + k.comments + k.shares + k.saves + (k.reposts ?? 0)) / k.views < 0.002);
   if (janggal.length) {
     const v = janggal.reduce((s, k) => s + k.views, 0);
     out.push({
