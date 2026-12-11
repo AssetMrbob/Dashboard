@@ -16,6 +16,9 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { skorIndikator, skorAkhir, skorKpi } from "@/lib/skor";
+import { linkedRollupKind } from "@/lib/kpi-linked-rollup";
+import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
+import { isFreshAdKpi } from "@/lib/kpi-fresh-ads";
 import { isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { formatDate } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
@@ -70,9 +73,13 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const team = teams.find(t => t.id === user.team_id);
   const myTeam = teams.find(t => t.id === me.team_id);
   const canFill = !saving && (fixture || (canEditTodoScope(me,user) && (!operational || writable)));
+  const linked = (id:string) => {
+    const name=indicators.find(i=>i.id===id)?.name??"";
+    return !fixture&&!!period&&period.status!=="arsip"&&usesLinkedKpi(period.start_date)&&(!!linkedRollupKind(name,user.role)||isFreshAdKpi({name})||/pertumbuhan follower|avg views|rata-rata views|engagement rate rata-rata|er\s*(?:≥|>=)\s*4%|konten viral|konten grafis viral|winning content (?:sosmed|seluruh tim)|konten takedown|penambahan likes tiktok/i.test(name));
+  };
   const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || (!operational && canValidate));
   const change = (id: string, next: Partial<Draft>) => {
-    if (!editable(id)) return;
+    if (!editable(id) || (linked(id) && next.value!==undefined && next.value!==String(usulan[id]?.nilai))) return;
     setDrafts(old => ({ ...old, [id]: { ...old[id], ...next, dirty: true, stage: "draft" } }));
     setMessage("");
   };
@@ -99,8 +106,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const automaticTotal = skorKpi(automatic);
   const selected = rows.find(r => r.i.id === detail);
   const dirtyCount = rows.filter(r => r.d.dirty).length;
-  const canSubmitRow = (d: Draft) => isSubmittableKpi(d.stage,d.dirty,numeric(d.value),operational);
-  const submitCount = rows.filter(r => canSubmitRow(r.d)).length;
+  const canSubmitRow = (d: Draft, id?:string) => (!id || !linked(id) || (usulan[id]!==undefined && numeric(d.value)===usulan[id].nilai)) && isSubmittableKpi(d.stage,d.dirty,numeric(d.value),operational);
+  const submitCount = rows.filter(r => canSubmitRow(r.d,r.i.id)).length;
   const navigate = async (u: string, p: string) => {
     if (busy.current) return;
     if (dirtyCount && !await askConfirm("Buang perubahan yang belum disimpan?")) return;
@@ -115,11 +122,11 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   };
   const submit = async () => {
     if (!canFill || busy.current) return;
-    if (rows.some(r => canSubmitRow(r.d) && numeric(r.d.value) === null)) return setMessage("Isi angka realisasi 0 atau lebih pada setiap perubahan.");
-    if (rows.some(r => canSubmitRow(r.d) && r.d.proof.trim() && !/^https?:\/\/\S+$/i.test(r.d.proof.trim()))) return setMessage("Link bukti harus diawali http:// atau https://.");
+    if (rows.some(r => canSubmitRow(r.d,r.i.id) && numeric(r.d.value) === null)) return setMessage("Isi angka realisasi 0 atau lebih pada setiap perubahan.");
+    if (rows.some(r => canSubmitRow(r.d,r.i.id) && r.d.proof.trim() && !/^https?:\/\/\S+$/i.test(r.d.proof.trim()))) return setMessage("Link bukti harus diawali http:// atau https://.");
     if (writable) {
       if (!period) return;
-      const pending = rows.filter(r=>canSubmitRow(r.d));
+      const pending = rows.filter(r=>canSubmitRow(r.d,r.i.id));
       if (!await askConfirm(`Ajukan ${pending.length} indikator?`)) return;
       if (!pending.length) return;
       busy.current = true; setSaving(true); setMessage("");
@@ -147,7 +154,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
       return;
     }
     if (operational) return;
-    setDrafts(old => Object.fromEntries<Draft>(Object.entries(old).map(([id,d]) => [id, canSubmitRow(d) ? { ...d, stage: "diajukan", dirty: false } : d])));
+    setDrafts(old => Object.fromEntries<Draft>(Object.entries(old).map(([id,d]) => [id, canSubmitRow(d,id) ? { ...d, stage: "diajukan", dirty: false } : d])));
     setMessage("Pengajuan simulasi berhasil. Tidak ada data yang disimpan ke database.");
   };
   const reopen=async(id:string)=>{
@@ -169,6 +176,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   };
   const validate = async (id: string, stage: "valid" | "ditolak", note = "") => {
     if (!canValidate || drafts[id].stage !== "diajukan" || (stage === "ditolak" && !note.trim())) return;
+    if(stage==="valid"&&linked(id)&&(!usulan[id]||numeric(drafts[id].value)!==usulan[id].nilai))return setMessage("Nilai sumber berubah atau belum tersedia. Tolak pengajuan lama dan gunakan nilai terbaru sebelum validasi.");
     if (writable) {
       if (busy.current || !period) return;
       if (!await askConfirm(stage==="valid"?"Validasi realisasi yang tersimpan?":"Tolak realisasi yang tersimpan?")) return;
@@ -250,7 +258,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
                 <td className="text-center text-[var(--s3-muted)]">{fmt(i.weight)}%</td>
                 <td className="s3-kpi-target text-center font-semibold" title={isFollowerTarget(i) ? followerBaseline ? `Otomatis +10% YoY · ${followerBaseline.start} – ${followerBaseline.end} · net ${fmt(followerBaseline.net)}` : "Target manual tersimpan" : undefined}>{i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)}</td>
                 <td className="s3-kpi-auto text-center text-[var(--s3-muted)]">{usulan[i.id] ? fmt(usulan[i.id].nilai)+unit(i) : "—"}</td>
-                <td className="s3-kpi-actual text-center">{editable(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
+                <td className="s3-kpi-actual text-center">{editable(i.id) && !linked(i.id) ? <Input className={editClass+" mx-auto"} aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</td>
                 <td><div className="flex items-center gap-2"><div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{width:`${Math.max(0,Math.min(100,score ?? 0))}%`}} /></div><span className="w-11 shrink-0 text-right text-[11px] text-[var(--s3-muted)]">{score === null ? "—" : fmt(score)+"%"}</span></div></td>
                 <td className="text-center font-bold" title={usesAuto ? "Skor menggunakan nilai otomatis sampai realisasi divalidasi" : "Skor menggunakan realisasi"}>{score === null ? "—" : fmt(score)}</td>
                 <td className="text-right">{canValidate && d.stage === "diajukan" ? <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-8 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div> : <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px]" style={{color:st.color}}><StatusIcon className="size-3.5 shrink-0" />{st.label}</span>}</td>
@@ -265,6 +273,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
       <Dialog open={!!selected} onOpenChange={open=>{if(!open)setDetail(null)}}><DialogContent open={!!selected} size="lg" title={selected?.i.name ?? "Detail indikator"} className="lg:w-[620px]">{selected && <div className="space-y-4">
         {selected.d.stage==="valid"&&writable&&canValidate&&<Button size="sm" variant="secondary" onClick={()=>void reopen(selected.i.id)}>Buka kembali untuk koreksi</Button>}
         <p className="text-sm text-[var(--s3-muted)]">Kontribusi KPI: {fmt(selected.points)} poin · {selected.usesAuto ? "Nilai otomatis" : "Realisasi"} · {selected.i.rule || "Tidak ada aturan tambahan."}</p>
+        {linked(selected.i.id) && <p className="text-[12px] text-[var(--s3-muted)]">Linked KPI · ambil nilai dari sumber tervalidasi; tidak dapat diisi manual.</p>}
         {usulan[selected.i.id] && <div className="s3-nested space-y-2 p-3 text-[13px]"><p>{usulan[selected.i.id].info}</p>{editable(selected.i.id) && <Button size="sm" variant="secondary" onClick={()=>change(selected.i.id,{value:String(usulan[selected.i.id].nilai)})}>Gunakan nilai otomatis</Button>}</div>}
         {selected.d.reason && <p className="text-[13px] text-[var(--s3-bad)]">{selected.d.reason}</p>}
         <label className="block space-y-1 text-[13px]">Link bukti<Input disabled={!editable(selected.i.id)} value={selected.d.proof} placeholder="https://..." onChange={e=>change(selected.i.id,{proof:e.target.value})} /></label>

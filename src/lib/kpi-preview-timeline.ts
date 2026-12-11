@@ -7,7 +7,7 @@ import type { KpiIndicator } from "@/lib/types";
 export type TimelineValue = { value: number; score: number };
 export type TimelinePoint = { date: string; score: number; available: number; total: number; values: Record<string, TimelineValue> };
 type Snapshot = ContentItemMetric & { observedAt: string | null };
-const social = /konten viral|winning content|er ≥4%|er >=4%|er ≥ 4%|er >= 4%|visual impact|save \+ share|hook retention|penambahan likes tiktok|avg views|rata-rata views/i;
+const social = /konten viral|winning content|engagement rate rata-rata|konten grafis viral|er ≥4%|er >=4%|er ≥ 4%|er >= 4%|visual impact|save \+ share|hook retention|penambahan likes tiktok|avg views|rata-rata views/i;
 export const isTimelineIndicator = (i: KpiIndicator) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name);
 const dated = (stamp: string | null | undefined) => stamp ? todayWib(new Date(stamp)) : null;
 const finite = (u: Usulan | null | undefined): u is Usulan => !!u && Number.isFinite(u.nilai);

@@ -361,7 +361,37 @@ select test.check('anon: tidak punya hak EXECUTE fungsi public mana pun',
               -- serta recovery 8 Des: tracking email, hapus booking publik, tautan naskah bersama.
               where n.nspname = 'public' and p.proname not in ('track_marketing_request', 'list_public_take_bookings', 'create_public_take_booking',
                 'delete_public_take_booking', 'requests_for_email', 'get_shared_script', 'save_shared_script')
+                -- QC cleanup RPCs use a server-held token rather than a user session.
+                -- Exempt only these exact signatures, not all QC functions or overloads.
+                and p.oid not in (
+                  'public.qc_claim_design_cleanup(text,timestamptz,timestamptz,integer,boolean)'::regprocedure,
+                  'public.qc_mark_design_cleanup(text,uuid,text,text)'::regprocedure,
+                  'public.qc_final_design_objects(text,uuid)'::regprocedure)
                 and has_function_privilege('anon', p.oid, 'execute')));
+
+-- The three server-token RPCs must reject anonymous callers without a valid token.
+-- Catch only insufficient_privilege: other errors must fail the regression test.
+select test.logout();
+set role anon;
+do $$
+begin
+  begin
+    perform public.qc_claim_design_cleanup(null, null, null, 1, true);
+    raise exception 'QC cleanup accepted missing token';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.qc_mark_design_cleanup(repeat('0',64), null, 'stage', null);
+    raise exception 'QC cleanup accepted invalid token';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.qc_final_design_objects(repeat('0',64), null);
+    raise exception 'QC final objects accepted invalid token';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
 
 -- Data storage uji (dibuat sebagai sistem).
 insert into storage.objects (bucket_id, name) values
