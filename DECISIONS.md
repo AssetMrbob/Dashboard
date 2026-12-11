@@ -37,3 +37,8 @@ node scripts/vercel-ignore-memory-docs.mjs
 ```
 
 - Script tersebut berada di luar allowlist sehingga setiap perubahannya menjalankan build. Uji perubahan aturan dengan fixture Git untuk dokumen saja (skip), aplikasi saja (build), campuran (build), serta failure case. Dokumentasi Vercel: https://vercel.com/docs/project-configuration/project-settings dan https://vercel.com/docs/environment-variables/system-environment-variables.
+
+## To-do — validasi output saat selesai (11 Desember 2026)
+- Keputusan owner: output lama dibiarkan; mulai sekarang To-do dengan jenis output wajib link karya valid saat 100%. Tidak ada panel/verifikasi duplikat manual.
+- Duplikat link dicegah untuk PIC yang sama (lintas jenis output) atau tim yang sama dengan jenis output sama; judul dinormalisasi dan dicegah untuk PIC dan jenis output sama. Link publik/Drive dinormalisasi oleh helper existing. To-do tanpa output dan aktivitas QC otomatis tidak dipaksa menyertakan link. Perubahan identitas karya selesai divalidasi, perubahan catatan biasa tidak.
+- Tidak menghapus data lama, review historis, atau menulis ulang nilai KPI tersimpan. Usulan KPI memakai kandidat existing tanpa gate duplikat; klasifikasi platform dan syarat progress/link existing dipertahankan.

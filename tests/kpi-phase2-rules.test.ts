@@ -30,7 +30,7 @@ describe("To-do production",()=>{
  it("counts only verified or unique rows; pending and excluded duplicates do not count",()=>{
   expect(productionCount([row,{...row,todo_id:"2",decision:"pending"},{...row,todo_id:"3",decision:"excluded"},{...row,todo_id:"4",decision:"verified"}],"video_ads")).toEqual({count:2,pending:1});
   expect(productionCount(undefined,"video_ads")).toBeNull();
-  expect(todoProductionProposal("Video iklan dealdone",[row],undefined,period.start_date,period.end_date)?.nilai).toBe(1);
+  expect(todoProductionProposal("Video iklan dealdone",[row],undefined,period.start_date,period.end_date)).toEqual({nilai:1,info:"1 To-do 100% dengan link karya"});
  });
  it("uses classified To-do outputs, not request completion, for group video numerator",()=>{
   const req={request_type:"Video Rombongan",status:"proses",review_status:"disetujui",requested_deadline:"2026-12-15",completed_at:null};
