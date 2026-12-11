@@ -55,6 +55,8 @@ psql_local -f "$ROOT/supabase/tests/_local_stub.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
+  # This production migration depends on the To-do KPI draft loaded at the end.
+  [ "$(basename "$f")" = "20261211070633_todo_future_output_guard.sql" ] && continue
   # Migrasi recovery dan migrasi yang merujuk ad_scripts bergantung pada v3_final; dipasang setelahnya (lihat bawah).
   [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing|script_mentions|script_inline_mentions|project_mentions)\.sql$ ]] && continue
   echo "migrasi: $(basename "$f")"
@@ -174,6 +176,7 @@ psql_local -f "$ROOT/supabase/tests/kpi_winning_target_sync_test.sql"
 psql_local -f "$ROOT/supabase/drafts/kpi_stale_validation.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_stale_validation_test.sql"
 
-# To-do production source and leader duplicate verification.
+# To-do production source, then the prospective output guard (same order as production).
 psql_local -f "$ROOT/supabase/drafts/kpi_todo_production.sql"
+psql_local -f "$ROOT/supabase/migrations/20261211070633_todo_future_output_guard.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_todo_production_test.sql"
