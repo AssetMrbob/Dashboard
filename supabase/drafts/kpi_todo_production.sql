@@ -79,7 +79,7 @@ from classified;
 revoke all on kpi_phase2_private.todo_production_candidates from public,anon,authenticated;
 
 create function kpi_phase2_private.production_rows(p_period uuid,p_user uuid)
-returns table(todo_id uuid,title text,work_url text,output_type text,bucket text,completed_on date,duplicate_count integer,fingerprint text,decision text)
+returns table(todo_id uuid,title text,work_url text,output_type text,bucket text,completed_on date,duplicate_count integer,fingerprint text,decision text,matches jsonb)
 language sql stable security definer set search_path='' as $$
  with own as (
  select c.*,p.start_date,p.end_date
@@ -88,24 +88,25 @@ language sql stable security definer set search_path='' as $$
  and p.status::text<>'arsip' and p.start_date>='2026-12-08'
  and auth.uid() is not null and public.my_role() is not null and public.can_access(c.user_id,c.team_id)
  ), matches as (
- select o.*,coalesce(d.n,0)::integer as n,md5(concat_ws('|',o.id::text,o.user_id::text,o.title_key,o.link_key,o.bucket,o.completed_on::text,coalesce(d.keys,''))) as fp
+ select o.*,coalesce(d.n,0)::integer as n,md5(concat_ws('|',o.id::text,o.user_id::text,o.title_key,o.link_key,o.bucket,o.completed_on::text,coalesce(d.keys,''))) as fp,coalesce(d.details,'[]'::jsonb) as details
  from own o left join lateral (
- select count(*) as n,string_agg(concat_ws(':',x.id::text,x.title_key,x.link_key,x.bucket,x.completed_on::text),'|' order by x.id) as keys
- from kpi_phase2_private.todo_production_candidates x
+ select count(*) as n,string_agg(concat_ws(':',x.id::text,x.title_key,x.link_key,x.bucket,x.completed_on::text),'|' order by x.id) as keys,
+ jsonb_agg(jsonb_build_object('title',x.title,'work_url',x.work_url,'output_type',x.output_type,'completed_on',x.completed_on,'owner',u.nickname) order by x.id) filter(where public.can_manage_team(o.team_id) and public.can_access(x.user_id,x.team_id)) as details
+ from kpi_phase2_private.todo_production_candidates x join public.profiles u on u.id=x.user_id
  where x.id<>o.id and x.completed_on<=o.end_date
  and (x.user_id=o.user_id or (x.team_id=o.team_id and split_part(x.bucket,'_',1)=split_part(o.bucket,'_',1)))
  and (x.link_key=o.link_key or x.title_key=o.title_key)
  ) d on true
  )
  select m.id,m.title,m.work_url,m.output_type,m.bucket,m.completed_on,m.n,m.fp,
- case when r.count_output is false then 'excluded' when m.n=0 then 'counted' when r.count_output then 'verified' else 'pending' end
+ case when r.count_output is false then 'excluded' when m.n=0 then 'counted' when r.count_output then 'verified' else 'pending' end,m.details
  from matches m left join kpi_phase2_private.todo_production_reviews r on r.todo_id=m.id and r.period_id=p_period and r.fingerprint=m.fp
  order by m.completed_on,m.id
 $$;
 revoke all on function kpi_phase2_private.production_rows(uuid,uuid) from public,anon,authenticated;
 grant execute on function kpi_phase2_private.production_rows(uuid,uuid) to authenticated;
 create function public.kpi_todo_production(p_period uuid,p_user uuid)
-returns table(todo_id uuid,title text,work_url text,output_type text,bucket text,completed_on date,duplicate_count integer,fingerprint text,decision text)
+returns table(todo_id uuid,title text,work_url text,output_type text,bucket text,completed_on date,duplicate_count integer,fingerprint text,decision text,matches jsonb)
 language sql stable security invoker set search_path='' as $$ select * from kpi_phase2_private.production_rows(p_period,p_user) $$;
 revoke all on function public.kpi_todo_production(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.kpi_todo_production(uuid,uuid) to authenticated;

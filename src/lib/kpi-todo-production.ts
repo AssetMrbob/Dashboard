@@ -1,5 +1,5 @@
 import type { Usulan } from "@/lib/kpi-otomatis";
-export type ProductionTodo={todo_id:string;title:string;work_url:string;output_type:string;bucket:string;completed_on:string;duplicate_count:number;fingerprint:string;decision:"counted"|"verified"|"pending"|"excluded"};
+export type ProductionTodo={todo_id:string;title:string;work_url:string;output_type:string;bucket:string;completed_on:string;duplicate_count:number;fingerprint:string;decision:"counted"|"verified"|"pending"|"excluded";ownerLabel?:string;matches?:{title:string;work_url:string;output_type:string;completed_on:string;owner:string}[]};
 export type RombonganRequest={request_type?:string;status:string;review_status:string;requested_deadline:string|null;completed_at:string|null};
 export const productionBucket=(name:string):string|null=>{
  const n=name.toLowerCase();
@@ -20,6 +20,7 @@ export function todoProductionProposal(name:string,rows:ProductionTodo[]|undefin
  const bucket=productionBucket(name);if(!bucket)return null;
  const r=productionCount(rows,bucket);if(!r)return null;
  let nilai=r.count;let info=r.count+" To-do 100% dengan link karya; "+r.pending+" menunggu verifikasi duplikat";
+ const ambiguous=rows?.filter(x=>x.bucket===bucket.split("_")[0]+"_unclassified").length??0;if(ambiguous)info+="; "+ambiguous+" output perlu klasifikasi platform";
  if(bucket==="video_group"){
   if(!requests)return null;
   const total=requests.filter(x=>x.request_type?.trim().toLowerCase()==="video rombongan"&&x.review_status==="disetujui"&&x.status!=="dibatalkan"&&x.requested_deadline&&x.requested_deadline>=start&&x.requested_deadline<=end).length;

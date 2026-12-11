@@ -16,6 +16,7 @@ where p.id=public.current_period_id() and u.id=test.uid('Amar');
 select test.login('Amar');set role authenticated;
 do $$begin
  if (select count(*) from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where r.decision='pending')<>2 then raise exception 'Duplicate title did not block both outputs';end if;
+ if exists(select 1 from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where jsonb_array_length(r.matches)>0) then raise exception 'Peer details exposed to staff';end if;
  if exists(select 1 from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where f.label in ('partial','nolink')) then raise exception 'Incomplete/no link counted';end if;
  begin
  perform public.kpi_review_todo_production(public.current_period_id(),r.todo_id,r.fingerprint,true) from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where f.label='one';
@@ -24,6 +25,7 @@ do $$begin
 end $$;
 reset role;
 select test.login('Ilham');set role authenticated;
+do $$begin if not exists(select 1 from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where jsonb_array_length(r.matches)>0) then raise exception 'Leader comparison unavailable';end if;end $$;
 select public.kpi_review_todo_production(public.current_period_id(),r.todo_id,r.fingerprint,f.label='one') from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where f.label in ('one','two');
 do $$begin
  if (select count(*) from public.kpi_todo_production(public.current_period_id(),test.uid('Amar')) r join production_fixture f on f.id=r.todo_id where r.decision='verified')<>1 then raise exception 'Leader verification did not count one';end if;

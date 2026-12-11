@@ -37,7 +37,8 @@ export default async function TodoV3PreviewPage({
   const data = await loadTodoV3(supabase, profile, userId, date);
   const isOwn = data.me.id === data.target.id;
   const period=await supabase.from("periods").select("id").eq("status","berjalan").maybeSingle<{id:string}>();
-  const productionRows=period.data?await loadProductionTodos(supabase,period.data.id,data.target.id):undefined;
+  const reviewPeople=profile.role!=="member"&&isOwn?data.members.filter(m=>m.role==="member"):[data.target];
+  const productionRows=period.data? (await Promise.all(reviewPeople.map(async m=>(await loadProductionTodos(supabase,period.data!.id,m.id)??[]).map(r=>({...r,ownerLabel:m.nickname}))))).flat():undefined;
 
   return (
     <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/todo" initialTheme={isDark ? "dark" : "light"}>
@@ -63,7 +64,7 @@ export default async function TodoV3PreviewPage({
             </>} /></div>
 
           {/* ── Board ────────────────────────────────────────────────────── */}
-          {period.data&&productionRows&&<TodoProductionPanel periodId={period.data.id} rows={productionRows} canReview={operational&&(profile.role==="super_admin"||(profile.role==="leader"&&!isOwn&&profile.team_id===data.target.team_id))}/>}
+          {period.data&&productionRows&&<TodoProductionPanel periodId={period.data.id} rows={productionRows} canReview={operational&&profile.role!=="member"}/>}
           <TodoV3Board
             key={`${data.target.id}-${date}-${operational}`}
             me={data.me}
