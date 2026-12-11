@@ -7,6 +7,7 @@ Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 - Audit `origin/main` menemukan PR #104 (`c473167`) sudah mengintegrasikan pekerjaan komentar QC yang sebelumnya tercatat terbuka. Atas keterangan owner, checkpoint QC lama ditandai obsolete dan dikeluarkan dari pekerjaan aktif; status migration environment tidak disimpulkan dari Git.
 - `AGENTS.md` menegaskan verifikasi `main` dan environment aktual sebelum handover, koordinasi kerja paralel, checkpoint berkala, serta pemeriksaan sesuai risiko. `PROJECT_STATE.md`, `TASK_QUEUE.md`, dan `HANDOVER.md` diringkas. Adapter Claude Code dan Antigravity tetap merujuk ke satu sumber aturan.
 - Perubahan hanya dokumentasi; tidak ada aplikasi, database, KPI, UI, atau deployment manual yang diubah.
+- PR #106 (`b63bff4`) dan checkpoint #107 (`806b7c0`) masuk `main`. Guard Vercel menjalankan build #106 karena perubahan aplikasi agent lain sejak deployment sukses terakhir; build #106 READY. Build duplikat #107 yang mulai saat #106 masih berjalan dibatalkan. Aturan antrean deployment ditambahkan tanpa mengubah allowlist.
 
 ## 11 Des 2026 — Integrasi memori proyek ke GitHub `main` (Codex)
 

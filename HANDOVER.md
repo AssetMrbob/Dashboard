@@ -1,15 +1,15 @@
 # Handover operasional terkini
 
-- **Diperbarui:** 11 Desember 2026, 12:33 WIB
+- **Diperbarui:** 11 Desember 2026, 12:37 WIB
 - **Agent terakhir:** Codex
 - **Tujuan:** Menutup rekonsiliasi memori proyek dan aturan lintas agent; tanpa pekerjaan fitur QC.
-- **Branch aktif / Git:** `codex/project-memory-final-checkpoint` dari `origin/main` `b63bff4`; PR #106 sudah terintegrasi. Periksa `git status` dan HEAD baru saat mengambil alih. Checkout utama `codex/rebranding` milik pekerjaan lain.
+- **Branch aktif / Git:** `codex/project-memory-deploy-race` dari `origin/main` `806b7c0`; PR #106 dan #107 sudah terintegrasi. Periksa `git status` dan HEAD baru saat mengambil alih. Checkout utama `codex/rebranding` milik pekerjaan lain.
 
 ## Progress dan kepemilikan
 
 - **Selesai:** Audit `main` dan adapter Codex/Claude Code/Antigravity; PR #104 (`c473167`) dan pernyataan owner menunjukkan QC selesai oleh agent lain. Checkpoint QC-2/QC-3/QC-4 lama obsolete, tidak boleh diteruskan.
-- **Selesai:** MEM-REC terintegrasi melalui PR #106 (`b63bff4`), hanya enam dokumen allowlist. Delapan dokumen/adapter berhasil dibaca dari GitHub `main` setelah merge.
-- **File dikerjakan:** `HANDOVER.md`, `TASK_QUEUE.md` untuk checkpoint penutup. Adapter `CLAUDE.md` dan `.agents/rules/project-memory.md` diperiksa, tidak perlu disalin atau diubah.
+- **Selesai:** MEM-REC melalui PR #106 (`b63bff4`); checkpoint penutup PR #107 (`806b7c0`). Kedua PR hanya dokumen allowlist. Delapan dokumen/adapter berhasil dibaca dari GitHub `main` setelah merge.
+- **File dikerjakan:** `AGENTS.md`, `DECISIONS.md`, `HANDOVER.md`, `CHANGELOG.md` untuk aturan antrean deployment. Adapter `CLAUDE.md` dan `.agents/rules/project-memory.md` tidak perlu diubah.
 - **Subtask lain:** OPS-1, PLAN-12, RADAR tetap pada status di `TASK_QUEUE.md`; periksa ulang saat diambil. Jangan mengedit file milik agent lain.
 
 ## Database, pengujian, deployment
@@ -19,11 +19,11 @@
 - **Pengujian:** Referensi adapter, keberadaan delapan dokumen di GitHub, scope PR enam dokumen allowlist, dan `git diff --check` lulus. Typecheck/build/tes aplikasi tidak dijalankan untuk diff dokumentasi.
 - **Error/blocker:** Tidak ada blocker dokumentasi saat checkpoint ini.
 - **Risiko:** Snapshot status bisa usang karena kerja paralel. Verifikasi `origin/main`, Git, dan environment aktual sebelum handover berikutnya.
-- **Deployment:** Tidak ada deployment manual atau perubahan environment. Deployment Vercel untuk `b63bff4` masih QUEUED pada 12:33 WIB; status Ignored Build Step belum terverifikasi. Auto-deploy tetap aktif.
+- **Deployment:** Tidak ada deployment manual atau perubahan environment. Vercel `b63bff4` READY: guard menjalankan build karena sejak deployment sukses sebelumnya ada perubahan aplikasi dari agent lain. Vercel `806b7c0` mulai build duplikat sebelum `b63bff4` READY; build itu dibatalkan pada 12:37 WIB. Auto-deploy tetap aktif dan allowlist/fail-open tidak berubah.
 
 ## Langkah berikutnya
 
-1. Integrasikan checkpoint penutup ini melalui PR dokumentasi, lalu verifikasi `main` dan status Vercel untuk commit dokumentasi.
+1. Integrasikan aturan antrean ini melalui satu PR dokumentasi; verifikasi `main` dan Vercel skip setelah deployment aplikasi terdahulu READY.
 2. Agent berikutnya verifikasi `origin/main` dan keadaan aktual; ambil hanya tugas terbuka di `TASK_QUEUE.md`, tanpa memulai ulang QC.
 
 **Jangan ulangi:** QC yang sudah diselesaikan agent lain, migration yang sudah diterapkan, audit penuh tanpa alasan, pengujian/build/deployment tak perlu, `git reset --hard`, force push, atau perubahan file agent lain.
