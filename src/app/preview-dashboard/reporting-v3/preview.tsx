@@ -12,10 +12,12 @@ import { pesanError } from "@/lib/errors";
 import { DEFAULT_CATEGORIES, mergeCategories, saveCategory } from "@/lib/todo-categories";
 import { CustomDropdown } from "@/components/custom-dropdown";
 import type { DailyReport, Profile, Todo } from "@/lib/types";
+import { isSmo, isPublicationTodo, publicationState, loadPublicationStates, type PublicationContent, type PublicationState } from "@/lib/smo-publication";
 
 type Props = {
   me: Profile; teamSlug?: string; today: string; tomorrow: string; todayTodos: Todo[];
   tomorrowTodos: Todo[]; overdueTodos: Todo[]; report: DailyReport | null;
+  publicationOptions?: PublicationContent[]; publicationOptionsError?: boolean;
   history?: DailyReport[]; picOptions: Profile[]; categories?: string[]; initialTheme: "light" | "dark"; fixture?: boolean; operational?: boolean;
 };
 
@@ -35,7 +37,7 @@ export function parseProblems(text: string) {
 }
 
 /** Laporan harian 3 langkah: to-do (bisa diedit) → kendala → ringkasan satu baris & kirim. */
-export function ReportingPreview({ me, teamSlug, today, todayTodos, report, categories = DEFAULT_CATEGORIES, initialTheme, fixture = false, operational = false }: Props) {
+export function ReportingPreview({ me, teamSlug, today, todayTodos, report, categories = DEFAULT_CATEGORIES, initialTheme, fixture = false, operational = false, publicationOptions = [], publicationOptionsError = false }: Props) {
   const writable = operational && !fixture && me.fills_daily && me.role !== "super_admin";
   const [todos, setTodos] = React.useState(todayTodos);
   const [cats, setCats] = React.useState(categories);
@@ -53,9 +55,35 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
   const [notice, setNotice] = React.useState<{ ok: boolean; text: string } | null>(null);
   const lock = React.useRef(false);
 
+  const smo=isSmo(me,teamSlug);
+  const [publicationStates,setPublicationStates]=React.useState<Record<string,PublicationState>>({});
+  const [publicationBusy,setPublicationBusy]=React.useState(false);
+  const publicationLock=React.useRef(false);
+  const linkedIds=[...new Set(todos.flatMap(t=>t.publication_content_id?[t.publication_content_id]:[]))].sort().join(",");
+  React.useEffect(()=>{
+    if(!smo||fixture||!linkedIds)return;
+    let active=true;
+    const refresh=async()=>{try{const data=await loadPublicationStates(createClient(),linkedIds.split(","));if(active)setPublicationStates(data);}catch{/* Retain last confirmed state. */}};
+    void refresh();const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh();},30000);
+    return()=>{active=false;window.clearInterval(timer);};
+  },[smo,fixture,linkedIds]);
+  const stateFor=(t:Todo)=>t.publication_content_id?(publicationStates[t.publication_content_id]??publicationState(publicationOptions.find(c=>c.id===t.publication_content_id))):null;
+  async function updatePublication(t:Todo,changes:Partial<Todo>){
+    if(!writable||!smo||!isPublicationTodo(t)||publicationLock.current)return;
+    publicationLock.current=true;setPublicationBusy(true);setNotice(null);
+    try{
+      const {data,error}=await createClient().from("todos").update(changes).eq("id",t.id).eq("user_id",me.id).eq("date",today).select().single<Todo>();
+      if(error||!data)throw error??new Error("To-do tidak tersimpan.");
+      setTodos(xs=>xs.map(x=>x.id===t.id?data:x));
+      setNotice({ok:true,text:"Status pekerjaan diperbarui. Laporan yang sudah dikirim tetap tersimpan."});
+    }catch(err){setNotice({ok:false,text:pesanError(err)});}
+    finally{publicationLock.current=false;setPublicationBusy(false);}
+  }
+  const publicationTasks=todos.filter(isPublicationTodo);
+  const pendingPublications=publicationTasks.filter(t=>!t.done&&t.publication_content_id&&["Ready","Scheduled"].includes(stateFor(t)?.label??"")).length;
   const done = todos.filter((t) => t.done).length;
   const kendalaOk = ada === "tidak" || (ada === "ada" && !!kendala.trim() && (belumAda || !!solusi.trim()));
-  const summary = `${done} dari ${todos.length} to-do selesai · ${ada === "ada" ? `Kendala: ${kendala.trim()}${belumAda || !solusi.trim() ? " (belum ada solusi)" : ""}` : "Tanpa kendala"}`;
+  const summary = `${done} dari ${todos.length} to-do selesai${pendingPublications? ` · ${pendingPublications} siap/terjadwal tayang`:""} · ${ada === "ada" ? `Kendala: ${kendala.trim()}${belumAda || !solusi.trim() ? " (belum ada solusi)" : ""}` : "Tanpa kendala"}`;
 
   async function patch(id: string, changes: Partial<Todo>) {
     setTodos((xs) => xs.map((t) => (t.id === id ? { ...t, ...changes } : t)));
@@ -73,7 +101,7 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
   }
 
   async function submit() {
-    if (!writable || !kendalaOk || lock.current) return;
+    if (!writable || !kendalaOk || lock.current || publicationLock.current) return;
     if (todayWib() !== today) { setNotice({ ok: false, text: "Tanggal sudah berganti. Muat ulang halaman." }); return; }
     lock.current = true; setBusy(true); setNotice(null);
     try {
@@ -99,6 +127,24 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
         <PageHeader title="Laporan Harian" date={formatLongDate(today)} />
         {notice ? <p role="status" className={`s3-nested px-3 py-2 text-[13px] ${notice.ok ? "text-[var(--s3-ok)]" : "text-[var(--s3-bad)]"}`}>{notice.text}</p> : null}
 
+        {smo&&publicationTasks.length>0&&<Card className="space-y-3 p-4">
+          <div><strong className="text-sm">Publikasi malam</strong><p className="mt-1 text-xs text-[var(--s3-muted)]">Hubungkan to-do ke konten kalender saat siap tayang. Laporan sore tetap bisa dikirim; status publikasi mengikuti kalender dan data API. Setelah link tersedia, selesaikan to-do tanpa mengirim ulang laporan.</p></div>
+          {publicationOptionsError&&<p className="text-xs text-[var(--s3-warn)]">Jadwal belum dapat dimuat. Muat ulang halaman.</p>}
+          {publicationTasks.map(t=>{
+            const state=stateFor(t);
+            const options=publicationOptions.filter(c=>!todos.some(other=>other.id!==t.id&&other.publication_content_id===c.id));
+            const ownOption=options.some(c=>c.id===t.publication_content_id);
+            return <div key={t.id} className="space-y-2 rounded-lg border border-[var(--s3-border)] p-3 text-[13px]">
+              <div className="flex flex-wrap items-center justify-between gap-2"><strong>{t.title}</strong>{state&&<span className={state.label==="Terhubung"||state.label==="Published"?"text-[var(--s3-ok)]":"text-[var(--s3-warn)]"}>{state.label}</span>}</div>
+              <select aria-label={`Jadwal untuk ${t.title}`} className={field} disabled={!writable||publicationBusy||t.done} value={t.publication_content_id??""} onChange={e=>void updatePublication(t,{publication_content_id:e.target.value||null})}>
+                <option value="">Pilih konten kalender…</option>{t.publication_content_id&&!ownOption&&<option value={t.publication_content_id}>Konten terhubung (di luar jadwal saat ini)</option>}
+                {options.map(c=><option key={c.id} value={c.id}>{c.platform.toUpperCase()} · {c.title}</option>)}
+              </select>
+              {state?.url&&<div className="flex flex-wrap items-center gap-2"><a href={state.url} target="_blank" rel="noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka postingan</a>{!t.done&&<Button size="sm" disabled={!writable||publicationBusy} onClick={()=>void updatePublication(t,{work_url:state.url,progress:100,done:true})}>Selesaikan dengan link</Button>}</div>}
+              {state&&!state.url&&<p className="text-xs text-[var(--s3-muted)]">{state.label==="Published"?"Link postingan belum tersedia.": "Link belum tersedia; tidak menghalangi pengiriman laporan."}</p>}
+            </div>;
+          })}
+        </Card>}
         {!me.fills_daily ? <Card className="p-4 text-[13px] text-[var(--s3-muted)]">Akun ini tidak mengisi laporan harian.</Card>
         : saved && !editing ? (
           <Card className="space-y-3 p-5">
@@ -128,7 +174,7 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
                         {todos.map((t) => (
                           <tr key={t.id} className="border-t border-[var(--s3-border)]">
                             <td className="py-2"><input type="checkbox" className="s3-choice size-5" aria-label={`Selesai: ${t.title}`} checked={t.done} disabled={!writable} onChange={(e) => void patch(t.id, { done: e.target.checked, progress: e.target.checked ? 100 : t.progress === 100 ? 0 : t.progress })} /></td>
-                            <td className={`py-2 pr-3 ${t.done ? "text-[var(--s3-muted)] line-through" : ""}`}>{t.title}</td>
+                            <td className={`py-2 pr-3 ${t.done ? "text-[var(--s3-muted)] line-through" : ""}`}>{t.title}{stateFor(t)&&<span className="ml-2 inline-block text-xs text-[var(--s3-action-text)]">{stateFor(t)?.label}</span>}</td>
                             <td className="py-2 pr-3"><CustomDropdown value={t.category ?? null} onChange={(v) => void patch(t.id, { category: v })} options={mergeCategories(cats, [t.category]).map((c) => ({ value: c, label: c }))} allowCustom customLabelPrefix="Tambah kategori" onRegisterCustom={addCategory} placeholder="Pilih / ketik" clearLabel="Tanpa kategori" disabled={!writable} size="sm" ariaLabel={`Kategori: ${t.title}`} /></td>
                             <td className="py-2">
                               <div className="flex items-center gap-2">
