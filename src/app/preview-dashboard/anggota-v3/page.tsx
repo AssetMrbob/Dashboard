@@ -24,7 +24,7 @@ export default async function MembersPage({searchParams}:{searchParams:Promise<{
   const {tema,mode}=await searchParams;
   const operational=canManageAccounts(todoOperationalEnabled(process.env.NODE_ENV,mode),profile.role);
   const admin=profile.role==="super_admin";
-  let query=supabase.from("profiles").select("*").order("active",{ascending:false}).order("nickname");
+  let query=supabase.from("profiles").select("*").eq("qa_only",false).order("active",{ascending:false}).order("nickname");
   if(!admin)query=profile.team_id?query.eq("team_id",profile.team_id):query.eq("id",profile.id);
   const membersRes=await query.returns<Profile[]>();
   cekError(membersRes.error,"anggota preview");
