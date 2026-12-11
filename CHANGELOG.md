@@ -2,6 +2,12 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 11 Des 2026 — Rekonsiliasi memori proyek (Codex)
+
+- Audit `origin/main` menemukan PR #104 (`c473167`) sudah mengintegrasikan pekerjaan komentar QC yang sebelumnya tercatat terbuka. Atas keterangan owner, checkpoint QC lama ditandai obsolete dan dikeluarkan dari pekerjaan aktif; status migration environment tidak disimpulkan dari Git.
+- `AGENTS.md` menegaskan verifikasi `main` dan environment aktual sebelum handover, koordinasi kerja paralel, checkpoint berkala, serta pemeriksaan sesuai risiko. `PROJECT_STATE.md`, `TASK_QUEUE.md`, dan `HANDOVER.md` diringkas. Adapter Claude Code dan Antigravity tetap merujuk ke satu sumber aturan.
+- Perubahan hanya dokumentasi; tidak ada aplikasi, database, KPI, UI, atau deployment manual yang diubah.
+
 ## 11 Des 2026 — Integrasi memori proyek ke GitHub `main` (Codex)
 
 - PR #97 mengintegrasikan delapan file aturan/dokumentasi pada commit `e9626f4`; kedelapannya dibaca ulang langsung dari GitHub. Perubahan source aplikasi, migration, dependency, dan konfigurasi aplikasi tidak terbawa.
