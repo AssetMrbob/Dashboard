@@ -373,7 +373,7 @@ select test.check('anon: tidak punya hak EXECUTE fungsi public mana pun',
 -- Catch only insufficient_privilege: other errors must fail the regression test.
 select test.logout();
 set role anon;
-do $
+do $$
 begin
   begin
     perform public.qc_claim_design_cleanup(null, null, null, 1, true);
@@ -390,7 +390,7 @@ begin
     raise exception 'QC final objects accepted invalid token';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 reset role;
 
 -- Data storage uji (dibuat sebagai sistem).
