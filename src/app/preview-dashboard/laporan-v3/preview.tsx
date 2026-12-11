@@ -21,19 +21,26 @@ import { formatLongDate, formatTime, isWeekend } from "@/lib/date";
 import { hasProblem } from "@/lib/insight";
 import { ABSENCE_LABEL, absenceOn, type Absence } from "@/lib/absences";
 import type { DailyReport, Profile, Team, Todo } from "@/lib/types";
+import type { PublicationState } from "@/lib/smo-publication";
 import { TeamIssueLive } from "@/components/spv3/team-issue-live";
 
 type TeamFilter = "all" | "sosmed" | "marketing";
 type Props = {
+  publicationStates?: Record<string,PublicationState>;
   me: Profile; teamSlug?: string; teams: Team[]; members: Profile[]; reports: DailyReport[]; absences?: Absence[];
   todos: Todo[]; dates: string[]; today: string; showDesignRef: boolean;
   isPastDeadline: boolean; initialTheme: "light" | "dark";
 };
 
-function ReportCard({ report, member, onDetail }: { report: DailyReport; member: Profile; onDetail: () => void }) {
+function ReportCard({ report, member, onDetail, publicationStates = {} }: { report: DailyReport; member: Profile; onDetail: () => void; publicationStates?: Record<string,PublicationState> }) {
   const snapshot = Array.isArray(report.todo_summary) ? report.todo_summary : [];
   const done = snapshot.filter((todo) => todo.done);
   const unfinished = snapshot.filter((todo) => !todo.done);
+  const publicationDetail=(todo:DailyReport["todo_summary"][number])=>{
+    if(!todo.publication_content_id)return null;
+    const current=publicationStates[todo.publication_content_id];
+    return <span className="mt-1 block text-xs text-[var(--s3-muted)]">Saat laporan: {todo.publication_status_at_report??"Ready"} · Kini: {current?.label??"Belum dapat dimuat"}{current?.url&&<> · <a href={current.url} target="_blank" rel="noreferrer" className="text-[var(--s3-action-text)] underline">Postingan</a></>}</span>;
+  };
   return (
     <details open className="s3-surface group min-w-0 overflow-hidden">
       <summary className="s3-focus flex cursor-pointer list-none items-start gap-3 p-4 [&::-webkit-details-marker]:hidden">
@@ -48,10 +55,10 @@ function ReportCard({ report, member, onDetail }: { report: DailyReport; member:
       <div className="flex flex-col gap-4 border-t border-[var(--s3-border)] px-4 pb-4 pt-3 text-[13px]">
         <div className="grid gap-4 lg:grid-cols-2">
           <Section title={`Selesai (${done.length})`}>
-            {done.length ? <ul className="space-y-1.5">{done.map((todo, index) => <li key={index} className="s3-nested flex gap-2 p-2.5"><Check className="mt-0.5 size-4 shrink-0 text-[var(--s3-action-text)]" /><span>{todo.title}{todo.output_type ? ` · ${todo.output_type}` : ""}</span></li>)}</ul> : <p className="text-[var(--s3-muted)]">Belum ada tugas selesai.</p>}
+            {done.length ? <ul className="space-y-1.5">{done.map((todo, index) => <li key={index} className="s3-nested flex gap-2 p-2.5"><Check className="mt-0.5 size-4 shrink-0 text-[var(--s3-action-text)]" /><span>{todo.title}{todo.output_type ? ` · ${todo.output_type}` : ""}{publicationDetail(todo)}</span></li>)}</ul> : <p className="text-[var(--s3-muted)]">Belum ada tugas selesai.</p>}
           </Section>
           <Section title={`Belum selesai (${unfinished.length})`}>
-            {unfinished.length ? <ul className="space-y-1.5">{unfinished.map((todo, index) => <li key={index} className="s3-nested flex gap-2 p-2.5"><Circle className="mt-0.5 size-4 shrink-0 text-[var(--s3-muted)]" /><span className="min-w-0 flex-1">{todo.title}</span><strong className="s3-tnum">{todo.progress}%</strong></li>)}</ul> : <p className="text-[var(--s3-muted)]">Semua tugas selesai.</p>}
+            {unfinished.length ? <ul className="space-y-1.5">{unfinished.map((todo, index) => <li key={index} className="s3-nested flex gap-2 p-2.5"><Circle className="mt-0.5 size-4 shrink-0 text-[var(--s3-muted)]" /><span className="min-w-0 flex-1">{todo.title}{publicationDetail(todo)}</span><strong className="s3-tnum">{todo.progress}%</strong></li>)}</ul> : <p className="text-[var(--s3-muted)]">Semua tugas selesai.</p>}
           </Section>
         </div>
         <div className="s3-nested p-3"><strong>Kendala</strong><p className="mt-1 whitespace-pre-wrap text-[var(--s3-muted)]">{report.problems || "Tidak ada kendala."}</p></div>
@@ -133,7 +140,7 @@ function PreviewContent(props: Props) {
     </div>
     {me.fills_daily && <ReadOnlyForm me={me} report={ownReport} todos={todos} showDesignRef={showDesignRef} />}
     {me.role !== "member" && <TeamIssueLive me={me} teamFilter={teamFilter}/>}
-    <section id="laporan-anggota" className="space-y-3"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-bold">Laporan anggota</h2><span className="text-[12px] text-[var(--s3-muted)]">{feedReports.length} laporan · {date ? formatLongDate(date) : "14 hari terakhir"}</span></div><div className="flex flex-col gap-3">{feedReports.map((report) => { const member = members.find((item) => item.id === report.user_id); return member ? <ReportCard key={report.id} report={report} member={member} onDetail={() => open({ kind: "report", userId: report.user_id, date: report.date })} /> : null; })}</div>{!feedReports.length && <div className="s3-surface p-5 text-[13px] text-[var(--s3-muted)]">Tidak ada laporan pada pilihan tanggal, tim, dan anggota ini.</div>}</section>
+    <section id="laporan-anggota" className="space-y-3"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-bold">Laporan anggota</h2><span className="text-[12px] text-[var(--s3-muted)]">{feedReports.length} laporan · {date ? formatLongDate(date) : "14 hari terakhir"}</span></div><div className="flex flex-col gap-3">{feedReports.map((report) => { const member = members.find((item) => item.id === report.user_id); return member ? <ReportCard key={report.id} report={report} member={member} publicationStates={props.publicationStates} onDetail={() => open({ kind: "report", userId: report.user_id, date: report.date })} /> : null; })}</div>{!feedReports.length && <div className="s3-surface p-5 text-[13px] text-[var(--s3-muted)]">Tidak ada laporan pada pilihan tanggal, tim, dan anggota ini.</div>}</section>
     <section id="belum-lapor" className="space-y-3"><h2 className="text-[17px] font-bold">{neutralMissing ? "Menunggu laporan" : "Anggota belum lapor"} · {formatLongDate(selectedDate)}</h2><div className="s3-surface p-4 text-[13px]">{offList.length ? <p className="m-0 mb-3 text-[var(--s3-muted)]">Tidak masuk: {offList.map((x) => `${x.member.nickname} (${ABSENCE_LABEL[x.off.kind]})`).join(", ")}</p> : null}{missing.length ? <ul className="flex flex-wrap gap-x-5 gap-y-2">{missing.map((member) => <li key={member.id} className="flex items-center gap-2"><Avatar name={member.nickname} src={member.avatar_url} size={26} /><span>{member.nickname}</span></li>)}</ul> : <p className="text-[var(--s3-muted)]">{isWeekend(selectedDate) ? "Akhir pekan: tidak ada kewajiban laporan." : filteredMembers.length ? "Semua anggota pada filter ini sudah lapor." : "Tidak ada anggota pada filter ini."}</p>}</div></section>
     <DetailHost />
   </div>;
