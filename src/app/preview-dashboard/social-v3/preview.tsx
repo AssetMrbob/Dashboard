@@ -316,6 +316,7 @@ export function PerformaPreview({
           comments: m?.comments ?? 0,
           shares: m?.shares ?? 0,
           saves: m?.saves ?? 0,
+          reposts: ig ? postInfo[item.id]?.reposts ?? null : null,
           er: Number(m?.engagement_rate ?? 0),
           viral: Boolean(m?.is_viral),
           ...videoRetention(item.format==="reels_video",ig,postInfo[item.id],m),
@@ -416,7 +417,9 @@ export function PerformaPreview({
   const totalComments = useMemo(() => dipakai.reduce((s, k) => s + k.comments, 0), [dipakai]);
   const totalShares = useMemo(() => dipakai.reduce((s, k) => s + k.shares, 0), [dipakai]);
   const totalSaves = useMemo(() => dipakai.reduce((s, k) => s + k.saves, 0), [dipakai]);
-  const totalInteraksi = totalLikes + totalComments + totalShares + totalSaves;
+  const kpiRepostValues = dipakai.flatMap(k => k.reposts == null ? [] : [k.reposts]);
+  const totalReposts = kpiRepostValues.length ? kpiRepostValues.reduce((n,v)=>n+v,0) : null;
+  const totalInteraksi = totalLikes + totalComments + totalShares + totalSaves + (totalReposts ?? 0);
 
   const avgER = useMemo(() => {
     const dasar = totalReach > 0 ? totalReach : totalViews;
@@ -623,7 +626,7 @@ export function PerformaPreview({
   const reportIds = new Set(kontenList.map(k=>k.id));
   const reportRows = baris.filter(b=>reportIds.has(b.id));
   const measuredRows = reportRows.filter(b=>b.m!==null);
-  const repostValues = reportRows.flatMap(b => b.reposts == null ? [] : [b.reposts]);
+  const repostValues = measuredRows.flatMap(b => b.reposts == null ? [] : [b.reposts]);
   const reportReposts = repostValues.length ? repostValues.reduce((n,v)=>n+v,0) : null;
   const retentionRows=reportRows.filter(b=>b.format==="reels_video");
   const retentionMean=(values:(number|null|undefined)[])=>{const measured=values.filter((v):v is number=>v!=null&&Number.isFinite(v));return {mean:measured.length?measured.reduce((n,v)=>n+v,0)/measured.length:null,count:measured.length};};
@@ -633,7 +636,7 @@ export function PerformaPreview({
 
   const sumReport = (key:"views"|"reach"|"likes"|"comments"|"shares"|"saves") => measuredRows.reduce((n,b)=>n+(b.m?.[key]??0),0);
   const reportViews=sumReport("views"), reportReach=sumReport("reach"), reportLikes=sumReport("likes"), reportComments=sumReport("comments"), reportShares=sumReport("shares"), reportSaves=sumReport("saves");
-  const reportInteractions=reportLikes+reportComments+reportShares+reportSaves;
+  const reportInteractions=reportLikes+reportComments+reportShares+reportSaves+(reportReposts??0);
   const reportBase=reportReach>0?reportReach:reportViews;
   const reportER=reportBase>0?reportInteractions/reportBase*100:null;
   const reportVal=(n:number)=>measuredRows.length?fmt(n):"—";
@@ -836,7 +839,7 @@ export function PerformaPreview({
               ]}/>}
               {selectedOverviewMetric==="followers"&&!ig&&<GrafikWaktu label="Likes tersimpan dari video KPI menurut tanggal publikasi" x={likeDates.map(tgl)} judulTitik={likeDates.map(hariTgl)} tinggi={240} tampilTabel={false} seri={[{nama:"Likes",warna:"var(--s3-brand)",jenis:"garis",nilai:likesSeries}]}/>}
               {selectedOverviewMetric==="engagement"&&<GrafikWaktu label="Rata-rata ER konten menurut tanggal terbit" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} target={{nilai:TARGET_ER,label:`Target ER ${TARGET_ER}%`}} seri={[{nama:"ER",warna:"var(--s3-brand)",jenis:"garis",nilai:hariKonten.map(h=>rataRata(dipakai.filter(k=>tanggalWib(k.publishAt)===h.date).map(k=>k.er))),format:n=>fmt(n,2)+"%"}]}/>}
-              {selectedOverviewMetric==="interaksi"&&<GrafikWaktu label="Likes, komentar, share dan save konten menurut tanggal terbit" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={([["Likes","likes","var(--s3-brand)"],["Komentar","comments","var(--s3-output-3)"],["Share","shares","var(--s3-social-purple)"],...(ig?[["Save","saves","var(--s3-warn-fill)"]]:[])] as [string,"likes"|"comments"|"shares"|"saves",string][]).map(([nama,key,warna])=>({nama,warna,jenis:"garis" as const,nilai:hariKonten.map(h=>{const ks=dipakai.filter(k=>tanggalWib(k.publishAt)===h.date);return ks.length?ks.reduce((n,k)=>n+k[key],0):null;})}))}/>}
+              {selectedOverviewMetric==="interaksi"&&<GrafikWaktu label="Interaksi konten menurut tanggal terbit" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={([["Likes","likes","var(--s3-brand)"],["Komentar","comments","var(--s3-output-3)"],["Share","shares","var(--s3-social-purple)"],...(ig?[["Save","saves","var(--s3-warn-fill)"],["Repost","reposts","var(--s3-ok)"]]:[])] as [string,"likes"|"comments"|"shares"|"saves"|"reposts",string][]).map(([nama,key,warna])=>({nama,warna,jenis:"garis" as const,nilai:hariKonten.map(h=>{const ks=dipakai.filter(k=>tanggalWib(k.publishAt)===h.date);const vals=ks.flatMap(k=>k[key]==null?[]:[k[key] as number]);return vals.length?vals.reduce((n,v)=>n+v,0):null;})}))}/>}
               {selectedOverviewMetric==="konten"&&<GrafikWaktu label="Jumlah konten terbit per hari" x={hariKonten.map(h=>tgl(h.date))} judulTitik={hariKonten.map(h=>hariTgl(h.date))} tinggi={240} tampilTabel={false} seri={[{nama:"Konten terbit",warna:"var(--s3-brand)",jenis:"garis",nilai:kol(hariKonten,"posts")}]}/>}
             </Card>
           </div>
@@ -896,7 +899,7 @@ export function PerformaPreview({
               <span className="text-[12px] font-semibold" title="Rata-rata per video terukur, termasuk di luar KPI. Retention Rate memerlukan durasi video; Completion Rate memerlukan data penonton sampai akhir.">Video retention</span>
               <div className={clsx("mt-1 grid grid-cols-2 gap-y-2",ig?"sm:grid-cols-3":"sm:grid-cols-4")}>{retentionMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i>0&&"sm:border-l sm:border-[var(--s3-border)]")}><span className="block text-[11px] text-muted">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong><span className="block text-[10px] text-muted">{m.coverage}/{retentionRows.length} video</span></div>)}</div>
             </div>:<p className="border-t border-[var(--s3-border)] pt-2 text-[12px] text-muted"><span className="font-semibold text-[var(--s3-text)]">Video retention</span> · belum tersedia dari sinkronisasi (0/{retentionRows.length} video)</p>}
-            <details className="text-[11px] text-[var(--s3-muted)]"><summary className="s3-focus cursor-pointer select-none font-semibold text-[var(--s3-action-text)]">Cara hitung</summary><p className="mt-1">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (sesuai rumus existing). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p></details>
+            <details className="text-[11px] text-[var(--s3-muted)]"><summary className="s3-focus cursor-pointer select-none font-semibold text-[var(--s3-action-text)]">Cara hitung</summary><p className="mt-1">Akumulasi metrik tersimpan untuk konten terbit dalam periode, bukan aktivitas akun per hari. ER agregat: total interaksi dibagi {reportReach>0?"reach":"views"} (termasuk repost Instagram yang tersedia; jika belum tersedia, ER hanya mencakup interaksi terukur). Konten tanpa metrik tidak dihitung dalam total; jumlah cakupan ditampilkan di atas.</p></details>
           </Card>
 
 
@@ -1164,6 +1167,7 @@ export function PerformaPreview({
               <div style={{ width: `${totalInteraksi ? (totalComments / totalInteraksi) * 100 : 0}%`, background: "var(--s3-social-purple)" }} />
               <div style={{ width: `${totalInteraksi ? (totalShares / totalInteraksi) * 100 : 0}%`, background: "var(--s3-warn)" }} />
               <div style={{ width: `${totalInteraksi ? (totalSaves / totalInteraksi) * 100 : 0}%`, background: "var(--s3-ok)" }} />
+              {ig && totalReposts!==null && <div style={{ width: `${totalInteraksi ? (totalReposts / totalInteraksi) * 100 : 0}%`, background: "var(--s3-output-3)" }} />}
             </div>
             <ul className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
               {[
@@ -1186,7 +1190,7 @@ export function PerformaPreview({
                 );
               })}
             </ul>
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-line bg-sunken p-3"><div><div className="text-xs font-bold text-muted">Repost</div><div className="text-xs text-muted">{ig?`Meta Graph API · ${repostValues.length}/${reportRows.length} konten · terpisah dari total interaksi`:'Tidak tersedia dari API TikTok'}</div></div><strong className="font-semibold tabular-nums">{reportReposts===null?'—':angka(reportReposts)}</strong></div>
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-line bg-sunken p-3"><div><div className="text-xs font-bold text-muted">Repost</div><div className="text-xs text-muted">{ig?`Meta Graph API · ${kpiRepostValues.length}/${dipakai.length} konten KPI · termasuk total interaksi dan ER`:'Tidak tersedia dari API TikTok'}</div></div><strong className="font-semibold tabular-nums">{totalReposts===null?'—':angka(totalReposts)}</strong></div>
           </Kartu>
 
           {/* Like & Komen/Share/Save per Hari Terbit */}
