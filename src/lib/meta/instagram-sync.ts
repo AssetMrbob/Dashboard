@@ -20,7 +20,7 @@ export type InsightsResponse = { data?: InsightRow[] };
 
 export type PostRow = {
   platform: "instagram"; media_id?: string; kind: "feed" | "reel"; url: string; published_at: string; caption: string;
-  views?: number; reach?: number; likes?: number; comments?: number; shares?: number; saves?: number;
+  views?: number; reach?: number; likes?: number; comments?: number; shares?: number; saves?: number; reposts?: number;
   thumbnail?: string; watch_seconds?: number; total_watch_seconds?: number; skip_rate_raw?: number;
 };
 export type AccountRow = { platform: "instagram"; date: string; followers?: number; following?: number; views?: number; reach?: number; engaged?: number; stories?: number; follows?: Record<string, number> };
@@ -65,6 +65,7 @@ export function buildPost(m: IgMedia, ins: Record<string, number>): PostRow | nu
     comments: num(ins.comments ?? m.comments_count),
     shares: num(ins.shares),
     saves: num(ins.saved),
+    reposts: num(ins.reposts),
   };
   const thumb = m.thumbnail_url ?? m.media_url;
   if (thumb) row.thumbnail = thumb;
@@ -143,7 +144,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R
 const ignorable = (e: unknown) => e instanceof MetaApiError && e.code === 100;
 
 async function mediaInsights(cfg: MetaConfig, m: IgMedia, f: Fetch): Promise<Record<string, number>> {
-  const metrics = ["views", "reach", "likes", "comments", "shares", "saved", ...(isReel(m) ? ["ig_reels_avg_watch_time", "ig_reels_video_view_total_time", "reels_skip_rate"] : [])];
+  const metrics = ["views", "reach", "likes", "comments", "shares", "saved", "reposts", ...(isReel(m) ? ["ig_reels_avg_watch_time", "ig_reels_video_view_total_time", "reels_skip_rate"] : [])];
   try {
     return parseInsights(await graphGet<InsightsResponse>(cfg, `${m.id}/insights`, { metric: metrics.join(",") }, f));
   } catch (e) {
@@ -262,7 +263,7 @@ export function toShadowPayload(igId: string, apiVersion: string, r: SyncResult)
     warnings: r.warnings.slice(0, 50),
     posts: r.payload.posts.filter((p) => p.media_id).map((p) => ({
       media_id: p.media_id, kind: p.kind, url: p.url, published_at: p.published_at, caption: p.caption,
-      views: p.views, reach: p.reach, likes: p.likes, comments: p.comments, shares: p.shares, saves: p.saves,
+      views: p.views, reach: p.reach, likes: p.likes, comments: p.comments, shares: p.shares, saves: p.saves, reposts: p.reposts,
       avg_watch_seconds: p.watch_seconds, total_watch_seconds: p.total_watch_seconds,
       skip_rate: typeof p.skip_rate_raw === "number" && p.skip_rate_raw >= 0 && p.skip_rate_raw <= 100 ? p.skip_rate_raw : undefined,
       thumbnail: p.thumbnail,

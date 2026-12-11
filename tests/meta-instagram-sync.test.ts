@@ -49,8 +49,10 @@ describe("pemetaan", () => {
   });
   it("buildPost: kind, saves, watch time (ms ke detik), nilai negatif jadi 0", () => {
     const p = buildPost({ id: "1", media_product_type: "REELS", permalink: "https://www.instagram.com/reel/AbC/", timestamp: "2026-12-05T11:50:06+0000", caption: "hai #A", like_count: 3 },
-      { views: 100, reach: 50, saved: 4, shares: 2, ig_reels_avg_watch_time: 6320, comments: -1 })!;
-    expect(p).toMatchObject({ kind: "reel", views: 100, reach: 50, saves: 4, shares: 2, likes: 3, watch_seconds: 6.32, published_at: "2026-12-05T11:50:06.000Z" });
+      { views: 100, reach: 50, saved: 4, shares: 2, reposts: 3, ig_reels_avg_watch_time: 6320, comments: -1 })!;
+    expect(p).toMatchObject({ kind: "reel", views: 100, reach: 50, saves: 4, shares: 2, reposts: 3, likes: 3, watch_seconds: 6.32, published_at: "2026-12-05T11:50:06.000Z" });
+    expect(buildPost({ id: "3", permalink: "https://www.instagram.com/p/XYZ/", timestamp: "2026-12-05T00:00:00Z" }, {})?.reposts).toBeUndefined();
+    expect(buildPost({ id: "3", permalink: "https://www.instagram.com/p/XYZ/", timestamp: "2026-12-05T00:00:00Z" }, {reposts:0})?.reposts).toBe(0);
     expect(buildPost({ id: "2", timestamp: "2026-12-05T00:00:00+0000" }, {})).toBeNull();
   });
   it("hashtag: unik per postingan, urut views", () => {
@@ -77,7 +79,7 @@ describe("buildInstagramPayload", () => {
       { id: "m2", media_product_type: "FEED", permalink: "https://www.instagram.com/p/BBB/", timestamp: "2026-12-07T04:00:00+0000", caption: "" },
       { id: "m0", media_product_type: "FEED", permalink: "https://www.instagram.com/p/OLD/", timestamp: "2026-10-01T04:00:00+0000" },
     ] });
-    if (p === "m1/insights") return json({ data: [{ name: "views", values: [{ value: 200 }] }, { name: "reach", values: [{ value: 90 }] }, { name: "ig_reels_avg_watch_time", values: [{ value: 5000 }] }] });
+    if (p === "m1/insights") { expect(u.searchParams.get("metric")?.split(",")).toContain("reposts"); return json({ data: [{ name: "reposts", values: [{ value: 9 }] },{ name: "views", values: [{ value: 200 }] }, { name: "reach", values: [{ value: 90 }] }, { name: "ig_reels_avg_watch_time", values: [{ value: 5000 }] }] }); }
     if (p === "m2/insights") return json({ error: { message: "x", code: 100 } }, 400);
     if (p === "1789/insights") {
       const m = u.searchParams.get("metric");
@@ -96,7 +98,7 @@ describe("buildInstagramPayload", () => {
   it("menyusun payload yang cocok dengan ingest_metricool", async () => {
     const r = await buildInstagramPayload(cfg, { now, fetchImpl: fakeFetch });
     expect(r.summary).toMatchObject({ posts: 1, reel: 1, feed: 0, from: "2026-11-18", to: "2026-12-09" });
-    expect(r.payload.posts.find((x) => x.kind === "reel")).toMatchObject({ views: 200, reach: 90, watch_seconds: 5 });
+    expect(r.payload.posts.find((x) => x.kind === "reel")).toMatchObject({ views: 200, reach: 90, watch_seconds: 5, reposts: 9 });
     expect(r.payload.accounts).toHaveLength(7);
     expect(r.payload.accounts.find((a) => a.date === "2026-12-09")?.stories).toBe(2);
     expect(r.payload.accounts.find((a) => a.date === "2026-12-08")?.stories).toBeUndefined();
@@ -118,11 +120,12 @@ describe("buildInstagramPayload", () => {
 import { toShadowPayload } from "@/lib/meta/instagram-sync";
 describe("toShadowPayload", () => {
   it("menghilangkan platform, tidak mengirim 0 untuk metrik kosong, tanpa gained/lost", () => {
-    const r = { payload: { posts: [{ platform: "instagram", media_id: "123456", kind: "reel", url: "https://www.instagram.com/reel/AbC/", published_at: "2026-12-05T00:00:00.000Z", caption: "x", views: 5, skip_rate_raw: 33 }], accounts: [{ platform: "instagram", date: "2026-12-09", reach: 3 }], audience: [] }, warnings: [], summary: { posts: 1, feed: 0, reel: 1, accounts: 1, audience: 0, from: "a", to: "b" } } as never;
+    const r = { payload: { posts: [{ platform: "instagram", media_id: "123456", kind: "reel", url: "https://www.instagram.com/reel/AbC/", published_at: "2026-12-05T00:00:00.000Z", caption: "x", views: 5, reposts: 0, skip_rate_raw: 33 }], accounts: [{ platform: "instagram", date: "2026-12-09", reach: 3 }], audience: [] }, warnings: [], summary: { posts: 1, feed: 0, reel: 1, accounts: 1, audience: 0, from: "a", to: "b" } } as never;
     const out = toShadowPayload("178414", "v25.0", r) as Record<string, unknown>;
     expect(out.ig_id).toBe("178414");
     const post = (out.posts as Record<string, unknown>[])[0];
     expect(post.reach).toBeUndefined();
+    expect(post.reposts).toBe(0);
     expect(post.metrics).toEqual({ reels_skip_rate_raw: 33 });
     expect(post.skip_rate).toBe(33);
     expect(JSON.stringify(out)).not.toMatch(/gained|lost|platform/);

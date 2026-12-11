@@ -19,6 +19,8 @@ export interface SocialPost {
   comments: number;
   shares: number;
   saves: number;
+  /** Native Instagram repost count, independent of shares; null = unavailable. */
+  reposts?: number | null;
   engagement_rate: number;
   engagement_rate_reach: number;
   is_viral: boolean;
@@ -41,6 +43,7 @@ export type PostInfo = {
   thumb: string | null;
   watchSeconds: number | null;
   skipRate: number | null;
+  reposts?: number | null;
   linked?: boolean;
 };
 
@@ -88,6 +91,7 @@ export function mergeSocialPosts(
       thumb: p.thumbnail_url ?? null,
       watchSeconds: angkaAtauNull(p.avg_watch_seconds),
       skipRate: angkaAtauNull(p.skip_rate),
+      reposts: p.platform === "instagram" ? angkaAtauNull(p.reposts) : null,
       linked: Boolean(p.content_item_id),
     };
     if (p.content_item_id) { postInfo[p.content_item_id] = info; continue; } // sudah tampil lewat Kalender Konten

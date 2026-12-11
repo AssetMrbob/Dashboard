@@ -540,6 +540,7 @@ export function PerformaPreview({
       return {
         id: item.id,
         hookRate,watchSeconds,
+        reposts: ig ? info?.reposts ?? null : null,
         title: item.title,
         format: item.format ?? "lainnya",
         formatLabel: item.format ? FORMAT_LABEL[item.format] : ig ? "Instagram" : "TikTok",
@@ -622,6 +623,8 @@ export function PerformaPreview({
   const reportIds = new Set(kontenList.map(k=>k.id));
   const reportRows = baris.filter(b=>reportIds.has(b.id));
   const measuredRows = reportRows.filter(b=>b.m!==null);
+  const repostValues = reportRows.flatMap(b => b.reposts == null ? [] : [b.reposts]);
+  const reportReposts = repostValues.length ? repostValues.reduce((n,v)=>n+v,0) : null;
   const retentionRows=reportRows.filter(b=>b.format==="reels_video");
   const retentionMean=(values:(number|null|undefined)[])=>{const measured=values.filter((v):v is number=>v!=null&&Number.isFinite(v));return {mean:measured.length?measured.reduce((n,v)=>n+v,0)/measured.length:null,count:measured.length};};
   const reportHook=retentionMean(retentionRows.map(b=>b.hookRate));
@@ -637,7 +640,7 @@ export function PerformaPreview({
   const reportMetrics=[
     {label:"Views",value:reportVal(reportViews)}, ...(ig?[{label:"Reach",value:reportVal(reportReach)}]:[]),
     {label:"Likes",value:reportVal(reportLikes)},{label:"Komentar",value:reportVal(reportComments)},
-    {label:"Share",value:reportVal(reportShares)},...(ig?[{label:"Save",value:reportVal(reportSaves)}]:[]),
+    {label:"Share",value:reportVal(reportShares)},...(ig?[{label:"Save",value:reportVal(reportSaves)}]:[]),{label:"Repost",value:reportReposts===null?"—":fmt(reportReposts)},
     {label:"Interaksi",value:reportVal(reportInteractions)},{label:"ER",value:reportER===null?"—":fmt(reportER,2)+"%"},{label:"Konten",value:fmt(reportRows.length)}
   ];
   // KPI averages use the same eligible measured cohort as the existing KPI totals.
@@ -886,8 +889,8 @@ export function PerformaPreview({
       {activeTab === "konten" && (
         <div className="space-y-3">
           <Card className="min-w-0 p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI</span></div>
-            <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-9":"xl:grid-cols-7")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[16px] font-bold">Report performance konten</h3><span className="text-[11px] text-[var(--s3-muted)]">{measuredRows.length}/{reportRows.length} konten punya metrik · termasuk di luar KPI · Repost {repostValues.length}/{reportRows.length}</span></div>
+            <div className={clsx("grid grid-cols-2 gap-y-2 sm:grid-cols-4",ig?"xl:grid-cols-10":"xl:grid-cols-8")}>{reportMetrics.map((m,i)=><div key={m.label} className={clsx("min-w-0 px-2 py-1 text-center",i%2===1&&"border-l border-[var(--s3-border)]",i>0&&"xl:border-l xl:border-[var(--s3-border)]")}><span className="block text-[11px] text-[var(--s3-muted)]">{m.label}</span><strong className="s3-tnum block text-[19px] font-semibold leading-tight">{m.value}</strong></div>)}</div>
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[var(--s3-border)] pt-2 text-[11px] text-muted"><span>Rata-rata views KPI</span>{ig?<><span>Grafis + Carousel <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(grafisKpi)}</strong> · {grafisKpi.length} konten</span><span>Reels <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(reelsKpi)}</strong> · {reelsKpi.length} konten</span></>:<span>Video <strong className="s3-tnum text-[var(--s3-text)]">{avgViews(dipakai)}</strong> · {dipakai.length} konten</span>}</div>
             {retentionMetrics.some(m=>m.coverage>0)?<div className="border-t border-[var(--s3-border)] pt-2">
               <span className="text-[12px] font-semibold" title="Rata-rata per video terukur, termasuk di luar KPI. Retention Rate memerlukan durasi video; Completion Rate memerlukan data penonton sampai akhir.">Video retention</span>
@@ -1183,6 +1186,7 @@ export function PerformaPreview({
                 );
               })}
             </ul>
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-line bg-sunken p-3"><div><div className="text-xs font-bold text-muted">Repost</div><div className="text-xs text-muted">{ig?`Meta Graph API · ${repostValues.length}/${reportRows.length} konten · terpisah dari total interaksi`:'Tidak tersedia dari API TikTok'}</div></div><strong className="font-semibold tabular-nums">{reportReposts===null?'—':angka(reportReposts)}</strong></div>
           </Kartu>
 
           {/* Like & Komen/Share/Save per Hari Terbit */}
