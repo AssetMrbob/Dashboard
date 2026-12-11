@@ -24,7 +24,6 @@ export type TodoV3Data = {
   outputTypes: OutputType[];
   categories: string[];
   categoryOptions: CategoryOption[];
-  pending: Todo[];
   projects: Project[];
   canSwitch: boolean;
   isLive: true;
@@ -67,7 +66,7 @@ export async function loadTodoV3(
   const target = members.find((m) => m.id === resolvedUserId)!;
 
   // All queries are read-only SELECT — NO carry_over_todos, NO mutations
-  const [todosRes, outputRes, catsRes, pendingRes, projectsRes] = await Promise.all([
+  const [todosRes, outputRes, catsRes, projectsRes] = await Promise.all([
     supabase
       .from("todos")
       .select("*")
@@ -90,17 +89,6 @@ export async function loadTodoV3(
       .order("created_at", { ascending: false })
       .limit(200),
 
-    canSwitch && members.length > 1
-      ? supabase
-          .from("todos")
-          .select("*")
-          .eq("approval", "menunggu")
-          .eq("done", true)
-          .in("user_id", members.filter(m => m.id !== profile.id).map(m => m.id))
-          .order("done_at")
-          .returns<Todo[]>()
-      : Promise.resolve({ data: [] as Todo[], error: null }),
-
     supabase
       .from("projects")
       .select(PROJECT_FIELDS)
@@ -112,12 +100,10 @@ export async function loadTodoV3(
   cekError(todosRes.error, "to-do");
   cekError(outputRes.error, "jenis output");
   cekError(catsRes.error, "kategori");
-  cekError(pendingRes.error, "to-do menunggu ACC");
   cekError(projectsRes.error, "project");
   const todos = todosRes.data ?? [];
   const outputTypes = outputRes.data ?? [];
   const cats = catsRes.data ?? [];
-  const pending = pendingRes.data ?? [];
   const projects = projectsRes.data ?? [];
 
   // Merge output types with defaults
@@ -149,7 +135,6 @@ export async function loadTodoV3(
     outputTypes: mergedOutputTypes.filter(o => allowsRequestOutput(o.name, target)),
     categories,
     categoryOptions:options,
-    pending,
     projects,
     canSwitch,
     isLive: true,

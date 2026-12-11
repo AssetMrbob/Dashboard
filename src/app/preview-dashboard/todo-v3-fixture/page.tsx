@@ -35,9 +35,7 @@ export default async function TodoV3FixturePage({
           initial={data.todayTodos}
           outputTypes={[]}
           categories={[]}
-          pending={[]}
           projects={[]}
-          focusApproval={false}
           isLive
           fixturePreview
         />

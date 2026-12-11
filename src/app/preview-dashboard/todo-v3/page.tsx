@@ -70,9 +70,7 @@ export default async function TodoV3PreviewPage({
             outputTypes={operational ? data.outputTypes.filter(o => !o.id.startsWith("def-")) : data.outputTypes}
             categories={data.categories}
             categoryOptions={data.categoryOptions}
-            pending={data.pending}
             projects={data.projects}
-            focusApproval={sp.approval === "1" && data.canSwitch}
             initialTodo={sp.task}
             isLive={!operational}
             operational={operational}
