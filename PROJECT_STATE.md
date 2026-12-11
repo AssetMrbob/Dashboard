@@ -1,6 +1,6 @@
 # Keadaan proyek
 
-Terakhir dicocokkan dengan Git lokal: **11 Desember 2026, 08:37 WIB**. Dokumen ini menggambarkan keadaan yang terverifikasi saat audit, bukan jaminan status semua environment. Periksa ulang `HANDOVER.md` dan Git saat melanjutkan.
+Terakhir dicocokkan dengan Git dan GitHub: **11 Desember 2026, 08:41 WIB**. Dokumen ini menggambarkan keadaan yang terverifikasi saat audit, bukan jaminan status semua environment. Periksa ulang `HANDOVER.md` dan Git saat melanjutkan.
 
 ## Sumber kebenaran
 
@@ -11,15 +11,15 @@ Terakhir dicocokkan dengan Git lokal: **11 Desember 2026, 08:37 WIB**. Dokumen i
 
 ## Git dan pekerjaan paralel
 
-- `origin/main` saat checkpoint terbaru berada pada `428fa572` (`build: add fail-open memory-doc ignore guard`, PR #95, 11 Desember 2026). Branch `codex/project-memory-integration` sudah direkonsiliasi di atasnya; diff terhadap `origin/main` hanya delapan file aturan/dokumentasi. Periksa ulang HEAD remote sebelum integrasi agar perubahan agent lain tidak tertimpa.
+- `origin/main` saat checkpoint terbaru berada pada `e9626f4` (`docs: integrate persistent project memory and agent handover`, PR #97, 11 Desember 2026). PR #97 menambah/mengubah tepat delapan file aturan/dokumentasi; semuanya berhasil dibaca dari GitHub pada SHA itu. PR #95 sebelumnya menambahkan script guard pada `428fa572`. Periksa ulang HEAD remote saat melanjutkan pekerjaan baru.
 - Checkout utama `codex/rebranding` masih memiliki banyak perubahan aplikasi tracked dan file untracked, termasuk SQL migration `supabase/migrations/20261204042048_public_booking_code_access.sql`; semuanya tidak disentuh. Worktree lain yang tercatat: `codex/qa-tester` dan `claude/detail-grafik`; path worktree Claude tidak dapat diakses saat audit. Keberadaan worktree bukan bukti agent sedang aktif.
-- Integrasi ke GitHub `main` dan status Vercel dicatat pada `HANDOVER.md`; jangan mengasumsikan branch lokal otomatis tersedia di GitHub.
+- Integrasi ke GitHub `main` dan hasil Vercel dicatat pada `HANDOVER.md`; selalu cocokkan dengan Git terbaru.
 
 ## Aplikasi, database, dan verifikasi
 
 - Fitur aplikasi, rumus KPI, skema/RLS/autentikasi Supabase, dan UI tidak diubah dalam branch dokumentasi ini.
 - Riwayat lama dalam `CHANGELOG.md` menyebut migration production tertentu, tetapi status migration pada database/environment **belum diverifikasi langsung** dalam audit ini. SQL untracked pada checkout utama **tidak boleh dianggap diterapkan**. Sebelum tindakan database, periksa riwayat migration environment tujuan.
-- Tidak ada deployment manual dari pekerjaan dokumentasi ini. Project Vercel `creative-dashboard` terhubung ke repository GitHub yang sama. Ignored Build Step `node scripts/vercel-ignore-memory-docs.mjs` diterima sebagai setting; script telah masuk `main` melalui PR #95. Build production commit script `428fa572` berstatus READY. Guard lokal dengan basis SHA itu melewati diff delapan dokumen saja (exit 0).
+- Tidak ada deployment manual dari pekerjaan dokumentasi ini. Vercel `creative-dashboard` memakai Ignored Build Step `node scripts/vercel-ignore-memory-docs.mjs`; build production script `428fa572` READY. Deployment docs-only `e9626f4` berstatus CANCELED karena guard exit 0; log menegaskan build dilewati. Production terakhir tetap build script `428fa572`.
 - Verifikasi pada branch ini dibatasi pada konsistensi Markdown, `git diff --check`, status Git, dan pemeriksaan tidak adanya rahasia pada dokumen baru/terubah. Typecheck, tes aplikasi, build, runtime smoke, dan visual QC tidak dijalankan karena tidak ada perubahan aplikasi.
 
 ## Pekerjaan terbuka
