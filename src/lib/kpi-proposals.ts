@@ -8,6 +8,7 @@ import { bolehHitungKonten,wajibLinkKalender } from "@/lib/kpi-kalender";
 import { buildKpiTimeline,type TimelinePoint } from "@/lib/kpi-preview-timeline";
 import { todayWib } from "@/lib/date";
 import { videoRetention } from "@/lib/video-retention";
+import { loadLinkedRollups } from "@/lib/kpi-linked-rollup-server";
 
 type CalendarRow=CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number];
 const calendarFields="id,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea";
@@ -143,5 +144,6 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
   }
 
 
+  if(period)Object.assign(usulan,await loadLinkedRollups(supabase,user,period,indicators));
   return {usulan,timeline};
 }
