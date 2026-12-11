@@ -8,8 +8,8 @@ export function isSystemKpi(i:Pick<KpiIndicator,"name"|"source">,role:Profile["r
  return i.source==="otomatis"||!!linkedRollupKind(i.name,role)||isFreshAdKpi(i)||isCampaignKpi(i.name)||/winning content.*youtube|pertumbuhan follower|avg views|rata-rata views|engagement rate rata-rata|er\s*(?:≥|>=)\s*4%|konten viral|konten grafis viral|winning content (?:sosmed|seluruh tim)|konten takedown|penambahan likes tiktok/i.test(i.name);
 }
 export const activeSourceRules=(p:Period|null|undefined)=>!!p&&p.status!=="arsip"&&usesLinkedKpi(p.start_date);
-export function isCurrentValidation(i:Pick<KpiIndicator,"name"|"source">,role:Profile["role"],r:Pick<KpiRealisasi,"nilai"|"status">|undefined,proposal:Usulan|undefined,active:boolean){
- if(r?.status!=="valid")return false;
+export function isCurrentValidation(i:Pick<KpiIndicator,"name"|"source">,role:Profile["role"],r:Pick<KpiRealisasi,"nilai"|"status"|"source_stale">|undefined,proposal:Usulan|undefined,active:boolean){
+ if(r?.status!=="valid"||r.source_stale)return false;
  if(!active||!isSystemKpi(i,role))return true;
  return !!proposal&&Number.isFinite(proposal.nilai)&&Math.abs(Number(r.nilai)-proposal.nilai)<0.005;
 }

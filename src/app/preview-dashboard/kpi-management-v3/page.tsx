@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { refreshVisibleValidations,loadStaleIds } from "@/lib/kpi-stale-server";
 import { todoOperationalEnabled } from "@/lib/todo-operational";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
@@ -49,11 +50,13 @@ export default async function KpiManagementPage({ searchParams }: { searchParams
         all.push(...(data ?? []));
         if (!data || data.length < 200) break;
       }
+      await refreshVisibleValidations(supabase,period,members,new Set(all.filter(r=>r.status==="valid").map(r=>r.indicator_id)));
+      const staleIds=await loadStaleIds(supabase,period.id);
       queue = all.flatMap(r => {
         const ind = indMap.get(r.indicator_id);
         const person = people.get(r.user_id);
         if (!ind || !person || ind.user_id !== r.user_id) return [];
-        return [{ id: r.id, indicatorId: ind.id, userId: person.id, periodId: ind.period_id, name: person.nickname, avatar: person.avatar_url, indicator: ind.name, target: Number(ind.target), actual: Number(r.nilai), weight: Number(ind.weight), direction: ind.direction, unit: ind.unit, status: r.status, canReview: profile.role === "super_admin" || (profile.role === "leader" && person.id !== profile.id && !!person.team_id && person.team_id === profile.team_id) }];
+        return [{ id: r.id, indicatorId: ind.id, userId: person.id, periodId: ind.period_id, name: person.nickname, avatar: person.avatar_url, indicator: ind.name, target: Number(ind.target), actual: Number(r.nilai), weight: Number(ind.weight), direction: ind.direction, unit: ind.unit, status: r.status, stale:staleIds.has(r.indicator_id), canReview: profile.role === "super_admin" || (profile.role === "leader" && person.id !== profile.id && !!person.team_id && person.team_id === profile.team_id) }];
       });
     }
   } else if (period && tab === "target") {

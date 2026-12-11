@@ -132,6 +132,7 @@ export interface KpiRealisasi {
   status: KpiStatus;
   catatan_validasi: string;
   divalidasi_at: string | null;
+  source_stale?: boolean;
 }
 
 export interface ContentMetrics {

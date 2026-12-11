@@ -17,6 +17,7 @@ import { isCampaignKpi } from "@/lib/kpi-campaign";
 import { muatYoutubeKpiVideos } from "@/lib/integrasi/sumber";
 import { youtubeVideoId } from "@/lib/youtube-kpi";
 import { loadFinalQcVideos } from "@/lib/kpi-qc-outputs-server";
+import { persistStaleChecks } from "@/lib/kpi-stale-server";
 
 type CalendarRow=CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number];
 const calendarFields="id,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea";
@@ -173,5 +174,6 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
     for(const i of indicators)if(linkedRollupKind(i.name,user.role)||isCampaignKpi(i.name))delete usulan[i.id];
     Object.assign(usulan,await loadLinkedRollups(supabase,user,period,indicators),await loadFreshAdProposals(supabase,user,period,indicators),await loadCampaignProposals(supabase,user,period,indicators));
   }
-  return {usulan,timeline};
+  const staleIds=await persistStaleChecks(supabase,user,period,indicators,usulan);
+  return {usulan,timeline,staleIds};
 }

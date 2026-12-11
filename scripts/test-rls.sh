@@ -169,3 +169,7 @@ psql_local -f "$ROOT/supabase/tests/kpi_request_weights_test.sql"
 psql_local -f "$ROOT/supabase/drafts/kpi_ads_api_links.sql"
 psql_local -f "$ROOT/supabase/drafts/kpi_winning_target_sync.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_winning_target_sync_test.sql"
+
+# Shared versioned invalidation receipts; no raw data added to ranking scope.
+psql_local -f "$ROOT/supabase/drafts/kpi_stale_validation.sql"
+psql_local -f "$ROOT/supabase/tests/kpi_stale_validation_test.sql"

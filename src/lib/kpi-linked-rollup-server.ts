@@ -43,8 +43,8 @@ export async function loadLinkedRollups(db:SupabaseClient,user:Profile,period:Pe
     if(!automatic.length)continue;
     try{
       const {loadKpiProposals}=await import("@/lib/kpi-proposals");
-      const {usulan}=await loadKpiProposals(db,person,period,own,false);
-      for(const i of automatic)if(!isCurrentValidation(i,person.role,real.find(r=>r.indicator_id===i.id),usulan[i.id],true))stale.add(i.id);
+      const {usulan,staleIds}=await loadKpiProposals(db,person,period,own,false);
+      for(const i of automatic)if(staleIds.has(i.id)||!isCurrentValidation(i,person.role,real.find(r=>r.indicator_id===i.id),usulan[i.id],true))stale.add(i.id);
     }catch{for(const i of automatic)stale.add(i.id);}
   }
   let readyCount:number|null=null;

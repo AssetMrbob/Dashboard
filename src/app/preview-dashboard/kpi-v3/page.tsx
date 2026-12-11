@@ -53,7 +53,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
     : { data: [] as KpiRealisasi[], error: null };
   cekError(rErr, "realisasi KPI");
 
-  const {usulan,timeline} = await loadKpiProposals(supabase,user,period,indicators);
+  const {usulan,timeline,staleIds} = await loadKpiProposals(supabase,user,period,indicators);
 
   const campaignPanel=period&&period.status==="berjalan"&&usesLinkedKpi(period.start_date)&&profile.role==="leader"&&profile.id===user.id&&teams.some(t=>t.id===profile.team_id&&t.slug==="sosmed")?<CampaignPanel periodId={period.id} rows={await loadCampaigns(supabase,period.id)} people={members.filter(m=>m.role==="member"&&m.team_id===profile.team_id).map(m=>({id:m.id,nickname:m.nickname}))}/>:undefined;
   // Validasi: leader hanya untuk anggota timnya (bukan dirinya); Bayu untuk semua.
@@ -67,7 +67,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
       operational={operational}
       me={profile} members={members} teams={teams} user={user}
       periods={periods ?? []} period={period ?? null}
-      indicators={indicators ?? []} realisasi={realisasi ?? []} usulan={usulan} timeline={timeline}
+      indicators={indicators ?? []} realisasi={(realisasi??[]).map(r=>({...r,source_stale:staleIds.has(r.indicator_id)}))} usulan={usulan} timeline={timeline}
       bisaValidasi={bisaValidasi} initialTheme={initialTheme} followerBaseline={baseline}
       reviewIndicator={sp.from === "validation" && sp.u === user.id && sp.p === period?.id && (indicators ?? []).some(i => i.id === sp.review) ? sp.review : undefined}
       fromValidation={sp.from === "validation"} campaignPanel={campaignPanel}

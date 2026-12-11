@@ -332,8 +332,8 @@ export async function loadStaffLiveDashboard(
     const rejectedOutputs = outputs.filter((t) => t.approval === "ditolak").length;
 
     // 7. Hitung KPI dinamis
-    const {usulan}=await loadKpiProposals(supabase,currentUser,period,indicators,false);
-    const { progress: kpiProgress, overallScore } = calculateKpiProgress(indicators, realisasiList,usulan,{role:currentUser.role,active:activeSourceRules(period)});
+    const {usulan,staleIds}=await loadKpiProposals(supabase,currentUser,period,indicators,false);
+    const { progress: kpiProgress, overallScore } = calculateKpiProgress(indicators, realisasiList.map(r=>({...r,source_stale:staleIds.has(r.indicator_id)})),usulan,{role:currentUser.role,active:activeSourceRules(period)});
 
     const summary: StaffPersonalSummary = {
       todayDone,
