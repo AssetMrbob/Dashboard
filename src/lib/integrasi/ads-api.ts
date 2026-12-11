@@ -36,6 +36,8 @@ export type AdLabel = {
   creator_id: string | null;
   editor_id: string | null;
   catatan: string | null;
+  /** Canonical original creative URL (one-time leader mapping). */
+  content_url?:string|null;
 };
 
 export type ApiAdRow = {

@@ -3,7 +3,7 @@
 create table public.kpi_fresh_ads (
   id uuid primary key default gen_random_uuid(),
   period_id uuid not null references public.periods(id),
-  content_key text not null unique check (length(content_key) between 1 and 1000),
+  content_key text not null check (length(content_key) between 1 and 1000),
   content_url text not null check (length(content_url) <= 1000 and content_url ~* '^https?://[^[:space:]]+$'),
   original_published_date date not null,
   date_source text not null check (date_source in ('social','manual')),
@@ -13,9 +13,11 @@ create table public.kpi_fresh_ads (
   leader_marked_winning boolean not null,
   reviewed_by uuid not null default auth.uid() references public.profiles(id),
   updated_at timestamptz not null default now(),
+  unique(period_id,content_key),
   check (creator_id is not null or editor_id is not null),
   check (not leader_marked_winning or leader_confirmed_fresh)
 );
+create unique index kpi_fresh_ads_once_winning on public.kpi_fresh_ads(content_key) where leader_confirmed_fresh and leader_marked_winning;
 create index kpi_fresh_ads_period_idx on public.kpi_fresh_ads(period_id);
 alter table public.kpi_fresh_ads enable row level security;
 revoke all on public.kpi_fresh_ads from public, anon, authenticated;
