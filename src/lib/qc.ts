@@ -15,6 +15,7 @@ export interface QcAnnotation {
   timestamp?: number; // detik saat frame dipause (video)
   timestampFormatted?: string;
   author: string;
+  authorId?: string;
   createdAt: string;
   resolved: boolean;
 }
@@ -34,6 +35,7 @@ export interface QcRound {
   keterangan: string;
   annotations: QcAnnotation[];
   reviewed_at: string | null;
+  reviewed_by?: string | null;
 }
 
 export interface QcItem {

@@ -55,6 +55,7 @@ const reviewSchema = z.object({
         timestamp: z.number().min(0).max(86400).optional(),
         timestampFormatted: z.string().max(10).optional(),
         author: z.string().max(100),
+        authorId: z.string().uuid().optional(),
         createdAt: z.string().max(40),
         resolved: z.boolean(),
       }),
@@ -116,11 +117,31 @@ export async function reviewQc(input: unknown): Promise<Result> {
     p_jenis: v.decision === "revisi" ? v.jenis : null,
     p_kategori: v.decision === "revisi" ? kategori : [],
     p_keterangan: v.keterangan,
-    p_annotations: v.annotations,
+    p_annotations: v.annotations.map(({ authorId: _authorId, ...annotation }) => annotation),
   });
   if (error) return { ok: false, message: pesanError(error, "qc.review") };
   revalidatePath("/qc");
   return { ok: true, message: v.decision === "acc" ? "ACC tersimpan." : v.decision === "revisi" ? "Revisi dikirim ke tim." : "Karya ditolak." };
+}
+
+const annotationChangeSchema = z.object({
+  round: z.string().uuid(),
+  annotation: z.string().max(64),
+  text: z.string().trim().min(1).max(500).nullable(),
+});
+
+export async function changeQcAnnotation(input: unknown): Promise<Result> {
+  const { supabase } = await getMe();
+  const parsed = annotationChangeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: pesanValidasi(parsed.error) };
+  const { error } = await supabase.rpc("qc_change_annotation", {
+    p_round: parsed.data.round,
+    p_annotation: parsed.data.annotation,
+    p_text: parsed.data.text,
+  });
+  if (error) return { ok: false, message: pesanError(error, "qc.change_annotation") };
+  revalidatePath("/qc");
+  return { ok: true, message: parsed.data.text === null ? "Komentar dihapus." : "Komentar diperbarui." };
 }
 
 const forwardSchema = z.object({ item: z.string().uuid() });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
   Award,
@@ -62,6 +63,7 @@ export function QcDashboard({
   leaders: LeaderOption[];
   loadError: boolean;
 }) {
+  const router = useRouter();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewRound, setViewRound] = useState<string | null>(null);
   const [draftAnn, setDraftAnn] = useState<QcAnnotation[]>([]);
@@ -188,6 +190,7 @@ export function QcDashboard({
               <QcRevisionPanel
                 key={active.id + active.rounds.length + active.status + (shown?.id ?? "")}
                 item={active}
+                viewerId={me.id}
                 shownRound={shown}
                 canReview={
                   active.layer === 1
@@ -210,6 +213,7 @@ export function QcDashboard({
                   setSelectedAnnId(null);
                   setViewRound(null);
                   info(m);
+                  router.refresh();
                 }}
               />
             )}

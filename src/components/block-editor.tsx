@@ -1,6 +1,6 @@
 "use client";
 import "@blocknote/mantine/style.css";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { MessageSquare } from "lucide-react";
 import { filterSuggestionItems, type PartialBlock } from "@blocknote/core";
@@ -27,6 +27,7 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   onReady?: (blocks: unknown[]) => void;
   useSpvTheme?: boolean;
 }) {
+  const lastAnchor = useRef<{ blockId: string; quote: string; start?: number } | null>(null);
   const { resolvedTheme } = useTheme();
   const [spvTheme, setSpvTheme] = useState<"light" | "dark">("light");
   useEffect(() => {
@@ -65,15 +66,16 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
 
   const captureSelection = () => {
     const selection = window.getSelection();
-    const quote = selection?.toString().trim() ?? "";
+    let quote = selection?.toString().trim() ?? "";
     const range = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
     const start = range?.startContainer;
     const end = range?.endContainer;
     const startElement = start instanceof Element ? start : start?.parentElement;
     const endElement = end instanceof Element ? end : end?.parentElement;
     const block = startElement?.closest<HTMLElement>("[data-id]");
-    if (!quote || !range || !block || endElement?.closest("[data-id]") !== block) {
+    if (!quote || !range || !block) {
       onSelection?.(null);
+      lastAnchor.current = null;
       return null;
     }
     const content = block.querySelector(".bn-inline-content") ?? block;
@@ -84,8 +86,13 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
       before.setEnd(range.startContainer, range.startOffset);
       offset = before.toString().length;
     } catch { /* fallback: locate the quote within the block */ }
+    if (endElement?.closest("[data-id]") !== block && offset !== undefined) {
+      quote = (content.textContent ?? "").slice(offset).trim();
+    }
+    if (!quote) return null;
     const anchor = { blockId: block.dataset.id!, quote, start: offset };
     onSelection?.(anchor);
+    lastAnchor.current = anchor;
     return anchor;
   };
 
@@ -111,7 +118,7 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
       {onComment && <FormattingToolbarController formattingToolbar={(props) => <FormattingToolbar {...props}>
         {getFormattingToolbarItems(props.blockTypeSelectItems)}
         <button type="button" className="script-comment-toolbar-button" title="Komentari teks terpilih" aria-label="Comment"
-          onMouseDown={(event) => event.preventDefault()} onClick={() => onComment(captureSelection())}>
+          onMouseDown={(event) => event.preventDefault()} onClick={() => onComment(captureSelection() ?? lastAnchor.current)}>
           <MessageSquare size={15} strokeWidth={2} /> Comment
         </button>
       </FormattingToolbar>} />}

@@ -13,8 +13,9 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
+  Pencil,
 } from "lucide-react";
-import { forwardQc, reviewQc, resubmitQc } from "@/app/(app)/qc/actions";
+import { changeQcAnnotation, forwardQc, reviewQc, resubmitQc } from "@/app/(app)/qc/actions";
 import {
   QC_JENIS_CONFIG,
   QC_KATEGORI,
@@ -45,6 +46,7 @@ export function QcRevisionPanel({
   onSelectAnnotation,
   onDeleteAnnotation,
   onSelectRound,
+  viewerId,
 }: {
   item: QcItem;
   shownRound?: QcRound | null;
@@ -57,6 +59,7 @@ export function QcRevisionPanel({
   onSelectAnnotation?: (ann: QcAnnotation | null) => void;
   onDeleteAnnotation?: (id: string) => void;
   onSelectRound?: (roundId: string) => void;
+  viewerId: string;
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -66,6 +69,8 @@ export function QcRevisionPanel({
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
   const [showHistory, setShowHistory] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
 
   const rondeLapis = item.rounds.filter((r) => r.layer === item.layer);
   const terbuka = rondeLapis.find((r) => r.decision === null);
@@ -74,6 +79,11 @@ export function QcRevisionPanel({
   const jumlahRevisi = rondeLapis.filter((r) => r.decision === "revisi").length;
   const nextNo = (rondeLapis.at(-1)?.round_no ?? 0) + 1;
   const lapisLabel = QC_LAYER_LABEL[item.layer];
+  const changeAnnotation = (id: string, text: string | null) => {
+    if (!shownRound) return;
+    jalankan(() => changeQcAnnotation({ round: shownRound.id, annotation: id, text }));
+    setEditingId(null);
+  };
 
   const jalankan = (fn: () => Promise<{ ok: boolean; message: string }>) => {
     setError("");
@@ -199,12 +209,13 @@ export function QcRevisionPanel({
                             {isPinned ? `Titik #${idx + 1}` : "Catatan Footage"} · {ann.author}
                           </span>
                         </div>
-                        <p className="text-main leading-relaxed break-words font-medium text-xs">
-                          {ann.text}
-                        </p>
+                        {editingId === ann.id ? <div className="space-y-1"><textarea aria-label="Edit komentar QC" value={editingText} onClick={(e) => e.stopPropagation()} onChange={(e) => setEditingText(e.target.value)} maxLength={500} className="input w-full p-2 text-xs"/><div className="flex gap-2"><button type="button" disabled={pending || !editingText.trim()} onClick={(e) => { e.stopPropagation(); changeAnnotation(ann.id, editingText.trim()); }}>Simpan</button><button type="button" onClick={(e) => { e.stopPropagation(); setEditingId(null); }}>Batal</button></div></div> : <p className="text-main leading-relaxed break-words font-medium text-xs">{ann.text}</p>}
                       </div>
 
                       {/* Delete button (if reviewing this open round) */}
+                      {shownRound?.decision && (ann.authorId ?? shownRound.reviewed_by) === viewerId && (
+                        <div className="flex"><button type="button" title="Edit komentar" onClick={(e) => { e.stopPropagation(); setEditingId(ann.id); setEditingText(ann.text ?? ""); }} className="p-1 text-muted"><Pencil className="size-3.5"/></button><button type="button" title="Hapus komentar" disabled={pending} onClick={(e) => { e.stopPropagation(); changeAnnotation(ann.id, null); }} className="p-1 text-muted"><Trash2 className="size-3.5"/></button></div>
+                      )}
                       {canReview && isViewingOpenRound && onDeleteAnnotation && (
                         <button
                           type="button"
