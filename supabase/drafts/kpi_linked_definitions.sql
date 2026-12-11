@@ -1,6 +1,10 @@
 -- DRAFT, NOT production migration. Apply only after test and approval.
 -- Changes target definitions in active/future periods only, aborts if incompatible realizations exist.
 begin;
+create temporary table phase2_weights_before on commit drop as
+select i.user_id,i.period_id,sum(i.weight) as weight
+from public.kpi_indicators i join public.periods p on p.id=i.period_id
+where p.start_date>='2026-12-08' and p.status::text<>'arsip' group by i.user_id,i.period_id;
 do $$
 begin
  if exists(select 1 from public.kpi_indicators i join public.periods p on p.id=i.period_id join public.kpi_realisasi r on r.indicator_id=i.id
@@ -46,8 +50,13 @@ from public.periods p,public.profiles u where p.id=i.period_id and u.id=i.user_i
 -- Safety: no missing or extra weight after consolidation.
 do $$
 begin
- if exists(select 1 from public.kpi_indicators i join public.periods p on p.id=i.period_id where p.start_date>='2026-12-08' and p.status::text<>'arsip' group by i.user_id,i.period_id having sum(i.weight)<>100) then
-   raise exception 'Total bobot KPI tidak sama dengan 100';
+ if exists(
+   select 1 from phase2_weights_before b full join (
+     select i.user_id,i.period_id,sum(i.weight) as weight from public.kpi_indicators i join public.periods p on p.id=i.period_id
+     where p.start_date>='2026-12-08' and p.status::text<>'arsip' group by i.user_id,i.period_id
+   ) a using(user_id,period_id) where b.weight is distinct from a.weight
+ ) then
+   raise exception 'Total bobot KPI berubah saat migrasi';
  end if;
 end $$;
 commit;

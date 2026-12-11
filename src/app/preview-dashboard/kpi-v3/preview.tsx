@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, CircleDashed, XCircle, Ellipsis, Gauge, Check, X, ArrowLeft } from "lucide-react";
@@ -19,6 +19,7 @@ import { skorIndikator, skorAkhir, skorKpi } from "@/lib/skor";
 import { linkedRollupKind } from "@/lib/kpi-linked-rollup";
 import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
 import { isFreshAdKpi } from "@/lib/kpi-fresh-ads";
+import { isCampaignKpi } from "@/lib/kpi-campaign";
 import { isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { formatDate } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
@@ -43,9 +44,9 @@ const periodLabel = (p: Period) => `${formatDate(p.start_date)} – ${formatDate
 const numeric = (v: string) => v.trim() !== "" && Number.isFinite(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) >= 0 ? Number(v.replace(",", ".")) : null;
 const editClass = "h-9 w-full max-w-[90px] px-1.5 s3-kpi-input";
 const textareaClass = "s3-focus min-h-20 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px]";
-type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean; operational?: boolean; reviewIndicator?: string; fromValidation?: boolean; followerBaseline?: FollowerBaseline | null };
+type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean; operational?: boolean; reviewIndicator?: string; fromValidation?: boolean; followerBaseline?: FollowerBaseline | null; campaignPanel?:ReactNode };
 
-export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false, operational = false, reviewIndicator, fromValidation = false, followerBaseline }: Props) {
+export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false, operational = false, reviewIndicator, fromValidation = false, followerBaseline, campaignPanel }: Props) {
   const router = useRouter();
   const writable = canWriteKpi(operational, fixture, period?.status);
   const [saving, setSaving] = useState(false);
@@ -75,7 +76,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const canFill = !saving && (fixture || (canEditTodoScope(me,user) && (!operational || writable)));
   const linked = (id:string) => {
     const name=indicators.find(i=>i.id===id)?.name??"";
-    return !fixture&&!!period&&period.status!=="arsip"&&usesLinkedKpi(period.start_date)&&(!!linkedRollupKind(name,user.role)||isFreshAdKpi({name})||/pertumbuhan follower|avg views|rata-rata views|engagement rate rata-rata|er\s*(?:≥|>=)\s*4%|konten viral|konten grafis viral|winning content (?:sosmed|seluruh tim)|konten takedown|penambahan likes tiktok/i.test(name));
+    return !fixture&&!!period&&period.status!=="arsip"&&usesLinkedKpi(period.start_date)&&(!!linkedRollupKind(name,user.role)||isFreshAdKpi({name})||isCampaignKpi(name)||/winning content.*youtube|pertumbuhan follower|avg views|rata-rata views|engagement rate rata-rata|er\s*(?:≥|>=)\s*4%|konten viral|konten grafis viral|winning content (?:sosmed|seluruh tim)|konten takedown|penambahan likes tiktok/i.test(name));
   };
   const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || (!operational && canValidate));
   const change = (id: string, next: Partial<Draft>) => {
@@ -214,6 +215,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         {fixture && <Button size="sm" variant="secondary" onClick={() => router.push(`/preview-dashboard/kpi-v3${document.documentElement.dataset.spv3 === "dark" ? "?tema=gelap" : ""}`)}>Data aktual</Button>}
         {me.role !== "member" && !fixture && <Button asChild size="sm" variant="secondary"><a href={`/preview-dashboard/kpi-management-v3?tab=target&u=${encodeURIComponent(user.id)}&p=${encodeURIComponent(period?.id ?? "")}${initialTheme === "dark" ? "&tema=gelap" : ""}`}>Pengaturan target</a></Button>}
       </>} />
+      {campaignPanel}
       <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card className="flex min-w-0 flex-col p-4 font-sans sm:p-5">
           <div className="flex items-center justify-between"><CardTitle>KPI Score sekarang</CardTitle><Gauge className="size-4 text-[var(--s3-muted)]" /></div>

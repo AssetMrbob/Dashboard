@@ -9,6 +9,9 @@ import { cekError } from "@/lib/query-error";
 import { type Usulan } from "@/lib/kpi-otomatis";
 import { loadKpiProposals } from "@/lib/kpi-proposals";
 import { KpiPreview } from "./preview";
+import { CampaignPanel } from "./campaign-panel";
+import { loadCampaigns } from "@/lib/kpi-campaign-server";
+import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
 import type { TimelinePoint } from "@/lib/kpi-preview-timeline";
 import { skorIndikator, skorKpi } from "@/lib/skor";
 import { MEMBERS, TEAMS } from "@/components/spv3/fixtures";
@@ -51,6 +54,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
 
   const {usulan,timeline} = await loadKpiProposals(supabase,user,period,indicators);
 
+  const campaignPanel=period&&period.status==="berjalan"&&usesLinkedKpi(period.start_date)&&profile.role==="leader"&&profile.id===user.id&&teams.some(t=>t.id===profile.team_id&&t.slug==="sosmed")?<CampaignPanel periodId={period.id} rows={await loadCampaigns(supabase,period.id)} people={members.filter(m=>m.role==="member"&&m.team_id===profile.team_id).map(m=>({id:m.id,nickname:m.nickname}))}/>:undefined;
   // Validasi: leader hanya untuk anggota timnya (bukan dirinya); Bayu untuk semua.
   const bisaValidasi =
     profile.role === "super_admin" ||
@@ -65,7 +69,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
       indicators={indicators ?? []} realisasi={realisasi ?? []} usulan={usulan} timeline={timeline}
       bisaValidasi={bisaValidasi} initialTheme={initialTheme} followerBaseline={baseline}
       reviewIndicator={sp.from === "validation" && sp.u === user.id && sp.p === period?.id && (indicators ?? []).some(i => i.id === sp.review) ? sp.review : undefined}
-      fromValidation={sp.from === "validation"}
+      fromValidation={sp.from === "validation"} campaignPanel={campaignPanel}
     />
   );
 }
