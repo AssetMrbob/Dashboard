@@ -33,7 +33,7 @@ select test.check('booking: QC submission succeeds',public.qc_submit('QA Notific
 reset role;
 select test.login('Bayu');
 set role authenticated;
-select test.check('booking: initial QC reaches SPV',exists(select 1 from public.notifications where kind='qc_submission' and title='Pengajuan QC: QA Notification QC'));
+select test.check('booking: initial QC does not reach unassigned SPV',not exists(select 1 from public.notifications where kind='qc_submission' and title='Pengajuan QC: QA Notification QC'));
 reset role;
 select test.login('Dewi');
 set role authenticated;

@@ -64,6 +64,10 @@ done
 psql_local -c "grant usage on schema public to authenticated; grant all on all tables in schema public to authenticated; grant all on all sequences in schema public to authenticated;"
 psql_local -f "$ROOT/supabase/tests/rls_test.sql"
 
+# QC recipient routing and narrowly scoped cleanup (disposable database only).
+psql_local -f "$ROOT/supabase/tests/qc_notification_recipients_test.sql"
+psql_local -f "$ROOT/supabase/drafts/qc_notification_recipients.sql"
+
 # Booking assertions run against the official migration already applied above.
 psql_local -f "$ROOT/supabase/tests/booking_candidate_test.sql"
 
