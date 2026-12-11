@@ -4,7 +4,7 @@ Perbarui baris saat subtask berubah status. `HANDOVER.md` mencatat checkpoint te
 
 | ID | Subtask | Status | Owner / branch | File terkait | Acceptance check / langkah berikutnya |
 | --- | --- | --- | --- | --- | --- |
-| QC-1 | Terapkan Scoped Autonomy pada aturan lintas agent | Selesai; checkpoint feature branch | Codex / `codex/qc-comment-edit-delete` | `AGENTS.md`, `DECISIONS.md` | Aturan tunggal, adapter tetap merujuk ke AGENTS; `git diff --check` lulus. |
+| QC-1 | Terapkan Scoped Autonomy pada aturan lintas agent | Selesai; PR #102, `b83b8a5` di `main` | Codex / `codex/qc-comment-edit-delete` | `AGENTS.md`, `DECISIONS.md` | Aturan tunggal, adapter tetap merujuk ke AGENTS; GitHub terverifikasi. |
 | QC-2 | Edit/hapus komentar QC Naskah dengan persistensi dan RLS aman | Sedang dikerjakan di checkout utama; belum diverifikasi | Agent checkout `codex/rebranding` | `scripts-v3/[id]/preview.tsx`, migration komentar belum di-commit | Koordinasikan kepemilikan; uji hak penulis, baca anggota yang berhak, dan persistensi. |
 | QC-3 | Edit/hapus anotasi QC Video dan Desain | Sedang dikerjakan di checkout utama; belum diverifikasi | Agent checkout `codex/rebranding` | `qc/actions.ts`, `qc-revision-panel.tsx`, `qc.ts`, migration komentar belum di-commit | Koordinasikan kepemilikan; uji kepemilikan dan penyimpanan. |
 | QC-4 | Pengujian, checkpoint akhir, dan review integrasi | Terbuka | Codex / `codex/qc-comment-edit-delete` | Dokumen handover dan perubahan fitur | Targeted tests, RLS/security, typecheck, diff check; laporkan batas verifikasi. |
