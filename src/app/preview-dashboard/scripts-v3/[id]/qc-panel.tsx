@@ -30,6 +30,7 @@ export function NaskahQcPanel({ me, item, targetLeaderRole, operational }: { me:
       <QcRevisionPanelPreview
         key={item.id + item.rounds.length + item.status + item.updated_at}
         item={item}
+        viewerId={me.id}
         shownRound={shown}
         operational={operational}
         canReview={bisaMenilai}
