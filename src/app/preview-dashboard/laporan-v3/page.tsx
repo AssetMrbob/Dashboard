@@ -6,6 +6,7 @@ import { addDays, isWeekend, nowWib, REPORT_DEADLINE_MIN, todayWib } from "@/lib
 import { cekError } from "@/lib/query-error";
 import type { DailyReport, Todo } from "@/lib/types";
 import { LaporanPreview } from "./preview";
+import { loadPublicationStates } from "@/lib/smo-publication";
 import "@/components/spv3/theme.css";
 
 export const metadata: Metadata = {
@@ -37,6 +38,7 @@ export default async function LaporanV3Page({
     : { data: [] as DailyReport[], error: null };
   cekError(reportsRes.error, "laporan pratinjau");
   const reports = reportsRes.data ?? [];
+  const publicationStates=await loadPublicationStates(supabase,reports.flatMap(r=>(Array.isArray(r.todo_summary)?r.todo_summary:[]).flatMap(t=>t.publication_content_id?[t.publication_content_id]:[])));
   const ownTodosRes = profile.fills_daily
     ? await supabase.from("todos").select("*").eq("user_id", profile.id).eq("date", today)
         .order("done", { ascending: false }).order("sort_order").returns<Todo[]>()
@@ -53,6 +55,7 @@ export default async function LaporanV3Page({
       teams={teams}
       members={members}
       reports={reports}
+      publicationStates={publicationStates}
       absences={absences}
       todos={ownTodosRes.data ?? []}
       isPastDeadline={nowWib().minutes >= REPORT_DEADLINE_MIN}
