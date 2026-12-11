@@ -6,6 +6,7 @@
  * date handling, metric values, dan feature parity dengan /todo asli.
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import type { Todo, Profile, OutputType } from "@/lib/types";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -312,34 +313,16 @@ describe("Date tab detection", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 7. Approval status filtering (pending ACC panel)
+// 7. To-do is progress tracking; QC owns manual review.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("Pending approval filtering", () => {
-  it("only shows done todos with menunggu status", () => {
-    const todos: Todo[] = [
-      makeTodo({ done: true, approval: "menunggu" }),
-      makeTodo({ done: true, approval: "disetujui" }),
-      makeTodo({ done: false, approval: "menunggu" }),
-      makeTodo({ done: true, approval: "tidak_perlu" }),
-    ];
-    // The page already filters: eq("approval","menunggu").eq("done",true)
-    const pending = todos.filter((t) => t.done && t.approval === "menunggu");
-    expect(pending).toHaveLength(1);
-  });
-
-  it("empty pending list hides panel", () => {
-    const pending: Todo[] = [];
-    const focusApproval = false;
-    const showPanel = pending.length > 0 || focusApproval;
-    expect(showPanel).toBe(false);
-  });
-
-  it("focusApproval=true shows panel even without pending", () => {
-    const pending: Todo[] = [];
-    const focusApproval = true;
-    const showPanel = pending.length > 0 || focusApproval;
-    expect(showPanel).toBe(true);
+describe("No duplicate To-do approval panel", () => {
+  it("does not render or fetch the old approval queue", () => {
+    const board = readFileSync(new URL("../src/components/spv3/todo-v3-board.tsx", import.meta.url), "utf8");
+    const loader = readFileSync(new URL("../src/lib/todo-v3-loader.ts", import.meta.url), "utf8");
+    expect(board).not.toContain("ApprovalPanel");
+    expect(board).not.toContain("Menunggu Persetujuan ACC");
+    expect(loader).not.toContain('eq("approval", "menunggu")');
   });
 });
 
