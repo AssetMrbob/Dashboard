@@ -14,6 +14,7 @@ export interface Profile {
   team_id: string | null;
   fills_daily: boolean;
   active: boolean;
+  qa_only?: boolean;
   avatar_url: string | null;
 }
 

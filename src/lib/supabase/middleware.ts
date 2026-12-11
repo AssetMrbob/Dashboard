@@ -48,8 +48,13 @@ export async function updateSession(request: NextRequest) {
     const path = request.nextUrl.pathname;
     const sasaran = isLogin || path === "/" || classicToV3(path, request.nextUrl.searchParams, "member") !== null;
     if (sasaran) {
-      const { data: profile } = await supabase.from("profiles").select("role,active").eq("id",user.id).maybeSingle();
+      const { data: profile } = await supabase.from("profiles").select("role,active,qa_only").eq("id",user.id).maybeSingle();
       if (profile?.active && ["super_admin","leader","member"].includes(profile.role)) {
+        if(profile.qa_only){
+          const redirect=NextResponse.redirect(new URL("/preview-dashboard/qc-v3?mode=operasional",request.url));
+          response.cookies.getAll().forEach(cookie=>redirect.cookies.set(cookie));
+          return redirect;
+        }
         const tujuan = classicToV3(isLogin ? "/" : path, request.nextUrl.searchParams, profile.role);
         if (tujuan) {
           const redirect = NextResponse.redirect(new URL(tujuan, request.url));

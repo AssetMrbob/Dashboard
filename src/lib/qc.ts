@@ -48,6 +48,7 @@ export interface QcItem {
   format: string;
   creator_id: string;
   creator_name: string;
+  qa_only?: boolean;
   team_id: string | null;
   target_leader_id: string;
   target_leader_name: string;

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { mutateQcPreview } from "./actions";
+import { cleanQaQcData } from "./qa-actions";
 import { canOperateQc, canReviewQcItem } from "@/lib/request-qc-operational";
 import clsx from "clsx";
 import {
@@ -75,7 +76,7 @@ export function QcDashboardPreview({
   me,
   items,
   leaders,
-  loadError, teamSlug, theme, fixture = false, operational = false, naskahOptions = [], initialNaskah, initialItem, designUploadsEnabled=false,
+  loadError, teamSlug, theme, fixture = false, operational = false, naskahOptions = [], initialNaskah, initialItem, designUploadsEnabled=false, testingMode=false,
 }: {
   me: Profile;
   items: QcItem[];
@@ -89,6 +90,7 @@ export function QcDashboardPreview({
   initialNaskah?: string;
   initialItem?: string;
   designUploadsEnabled?:boolean;
+  testingMode?:boolean;
 }) {
   const router=useRouter();
   const writable=canOperateQc(operational,fixture,loadError);
@@ -195,7 +197,7 @@ export function QcDashboardPreview({
     setOpen(true);
   }, [initialNaskah, naskahOptions]);
 
-  const pilihanLeader = leaders.filter((l) => l.id !== me.id);
+  const pilihanLeader = leaders.filter((l) => l.id !== me.id && (!me.qa_only || (l.role === "super_admin" && l.nickname === "Bayu")));
   // Reviewer bawaan: leader tim pengaju (mis. Staff Marketing → Leader Marketing), bukan leader pertama di daftar.
   const defaultLeaderId = (pilihanLeader.find((l) => l.role === "leader" && !!teamSlug && l.team_name?.toLowerCase() === teamSlug) ?? pilihanLeader[0])?.id;
   const active = items.find((i) => i.id === activeId) ?? null;
@@ -255,7 +257,7 @@ export function QcDashboardPreview({
     e.preventDefault();
     if(submitBusy.current)return;
     if(!title.trim())return setFormError("Judul wajib diisi.");
-    if(type==="naskah"&&!naskah)return setFormError("Pilih naskah dari kotak cari.");
+    if(type==="naskah"&&!me.qa_only&&!naskah)return setFormError("Pilih naskah dari kotak cari.");
     const uploadDesign=type==="desain"&&designUploadsEnabled&&designMode==="upload";
     if(uploadDesign&&(designBusy||designAssets.length===0))return setFormError("Selesaikan unggahan desain terlebih dahulu.");
     const workUrl=type==="video"?effectiveWorkUrl("",video?.key,window.location.origin):url.trim();
@@ -325,7 +327,7 @@ export function QcDashboardPreview({
               {shown && naskahFromUrl(shown.file_url) ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-white">
                   <FileText className="size-8 text-[var(--s3-brand)]" aria-hidden />
-                  <p className="max-w-sm text-[14px] font-semibold">{active.title}</p>
+                  <p className="max-w-sm text-[14px] font-semibold">{active.title} {active.qa_only&&<span className="rounded bg-[var(--s3-soft)] px-1 text-[10px] font-bold text-[var(--s3-action-text)]">TEST</span>}</p>
                   <p className="max-w-sm text-[12px] text-white/70">Review naskah dan beri keputusan QC langsung di halaman naskah.</p>
                   <Link href={naskahPath(naskahFromUrl(shown.file_url)!.kind, naskahFromUrl(shown.file_url)!.id) + (writable ? "?mode=operasional" + (theme === "dark" ? "&tema=gelap" : "") : theme === "dark" ? "?tema=gelap" : "")} className="s3-focus inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--s3-action)] px-4 text-[13px] font-semibold text-[var(--s3-on-action)]">
                     Buka naskah &amp; komentar
@@ -416,6 +418,8 @@ export function QcDashboardPreview({
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
         <Input aria-label="Cari karya" placeholder="Cari karya atau anggota..." className="min-w-[160px] flex-1" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {me.role==="super_admin"&&!fixture&&<Button size="sm" variant={testingMode?"primary":"secondary"} aria-pressed={testingMode} onClick={()=>{const u=new URL(window.location.href);if(testingMode)u.searchParams.delete("testing");else u.searchParams.set("testing","1");router.push(u.pathname+u.search);}}>Data Testing</Button>}
+        {me.role==="super_admin"&&testingMode&&writable&&<Button size="sm" variant="danger" onClick={async()=>{if(!await askConfirm({title:"Bersihkan Data Testing?",message:"Seluruh karya, riwayat, anotasi, file, dan notifikasi testing akan dihapus. Audit keamanan tetap disimpan.",confirmLabel:"Hapus data testing",danger:true}))return;const result=await cleanQaQcData();info(result.message);if(result.ok)router.refresh();}}>Bersihkan Data Testing</Button>}
         {me.role!=="member"&&<Select value={creatorFilter} onValueChange={setCreatorFilter}><SelectTrigger aria-label="Filter anggota" className="h-10 min-w-[145px]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="semua">Semua anggota</SelectItem>{creators.map(([id,name])=><SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select>}
         <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger aria-label="Filter tipe" className="h-10 min-w-[125px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua tipe</SelectItem>{TIPE.map((t) => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent></Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="Filter status" className="h-10 min-w-[130px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua status</SelectItem>{Object.entries(QC_STATUS_CONFIG).map(([key, value]) => <SelectItem key={key} value={key}>{value.label}</SelectItem>)}</SelectContent></Select>
@@ -477,7 +481,7 @@ export function QcDashboardPreview({
                       <td className="py-3.5 px-4 font-bold text-[var(--s3-text)] max-w-[280px]">
                         <div className="space-y-1">
                           <p className="font-semibold text-sm text-[var(--s3-text)] group-hover:text-[var(--s3-action-text)] transition-colors line-clamp-1">
-                            {item.title}
+                            {item.title} {item.qa_only&&<span className="rounded bg-[var(--s3-soft)] px-1 py-0.5 text-[10px] font-bold text-[var(--s3-action-text)]">TEST</span>}
                           </p>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--s3-text)]">
@@ -633,7 +637,7 @@ export function QcDashboardPreview({
                   </div>
 
                   {/* Judul Karya */}
-                  <h3 className="font-semibold text-sm line-clamp-2 text-[var(--s3-text)]">{item.title}</h3>
+                  <h3 className="font-semibold text-sm line-clamp-2 text-[var(--s3-text)]">{item.title} {item.qa_only&&<span className="rounded bg-[var(--s3-soft)] px-1 py-0.5 text-[10px] font-bold text-[var(--s3-action-text)]">TEST</span>}</h3>
 
                   {/* Revisi Apa Aja (Kategori) */}
                   {kategoriList.length > 0 && (
@@ -725,7 +729,11 @@ export function QcDashboardPreview({
               </div>
             </div>
             <div>
-              {type === "naskah" ? <>
+              {type === "naskah" && me.qa_only ? <>
+                <label className="mb-2 block text-[13px] font-semibold" htmlFor="qc-qa-script-url">Link naskah uji <span className="text-[var(--s3-action-text)]">*</span></label>
+                <Input id="qc-qa-script-url" type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://..." disabled={pending} />
+                <p className="mt-1.5 text-xs text-[var(--s3-muted)]">Gunakan dokumen uji terpisah. Naskah produksi tidak dapat dipilih.</p>
+              </> : type === "naskah" ? <>
                 <label className="mb-2 block text-[13px] font-semibold" htmlFor="qc-naskah">Naskah <span className="text-[var(--s3-action-text)]">*</span></label>
                 <div className="rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]">
                   <div className="flex items-center gap-3 border-b border-[var(--s3-border)] px-3.5 py-3">

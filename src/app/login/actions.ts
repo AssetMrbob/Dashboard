@@ -39,7 +39,8 @@ export async function login(_: { error: string }, form: FormData) {
   }
   loginEmailLimiter.reset(emailKey);
   if (data.user) {
-    const { data: profile } = await supabase.from("profiles").select("role,active").eq("id",data.user.id).maybeSingle();
+    const { data: profile } = await supabase.from("profiles").select("role,active,qa_only").eq("id",data.user.id).maybeSingle();
+    if(profile?.active&&profile.qa_only)redirect("/preview-dashboard/qc-v3?mode=operasional");
     if (profile?.active && ["super_admin","leader","member"].includes(profile.role)) redirect(previewRoleHome(profile.role));
   }
   redirect("/");
