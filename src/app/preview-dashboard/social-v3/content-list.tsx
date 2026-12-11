@@ -28,6 +28,7 @@ export interface BarisKonten {
   /** Video-only retention measurements; null means unavailable, never zero-filled. */
   hookRate?: number | null;
   watchSeconds?: number | null;
+  reposts?: number | null;
   /** null = metrik belum diisi. */
   m: {
     views: number;
@@ -68,6 +69,8 @@ const videoMetric=(key:string,label:string,get:(b:BarisKonten)=>number|null|unde
 const hookColumn=videoMetric("hook","Hook 3s",b=>b.hookRate,"%");
 const watchColumn=videoMetric("watch","Avg. tonton",b=>b.watchSeconds," dtk");
 
+const repostColumn: Kolom = { key: "reposts", label: "Repost", nilai: b => b.reposts ?? null, teks: b => b.reposts == null ? strip : angka(b.reposts) };
+
 export const KOLOM_IG: Kolom[] = [
   kol("views", "Views", (m) => m.views),
   kol("reach", "Reach", (m) => m.reach, (n) => (n > 0 ? angka(n) : strip)),
@@ -75,11 +78,13 @@ export const KOLOM_IG: Kolom[] = [
   kol("comments", "Komen", (m) => m.comments),
   kol("shares", "Share", (m) => m.shares),
   kol("saves", "Save", (m) => m.saves),
+  repostColumn,
   kol("er", "ER", (m) => m.er, (n) => <ER n={n} />),
   hookColumn,watchColumn,
 ];
 
 export const KOLOM_TIKTOK: Kolom[] = [
+  repostColumn,
   kol("views", "Views", (m) => m.views),
   kol("likes", "Like", (m) => m.likes),
   kol("comments", "Komen", (m) => m.comments),
