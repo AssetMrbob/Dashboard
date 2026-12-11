@@ -21,6 +21,7 @@ import { formatDate, formatLongDate } from "@/lib/date";
 import { hasProblem } from "@/lib/insight";
 import { notificationV3Href } from "@/lib/notifications-v3";
 import type { DailyReport, Profile, Project, Todo } from "@/lib/types";
+import type { PublicationState } from "@/lib/smo-publication";
 
 export type SosmedCard = RingkasAkun & {
   platform: "instagram" | "tiktok";
@@ -52,10 +53,10 @@ function QcDetails({ todo, role, theme }: { todo: Todo; role: Profile["role"]; t
 
 /** Absen Leader: satu kolom menurun, proporsional seperti tampilan HP. */
 export function AbsenView({
-  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, periodStart, members, todos, reports, absences = [], projects, sosmed, sosmedRows, loadError, theme,
+  me, teamSlug, timSlug, teamName, teamPicker = [], today, date, periodStart, members, todos, publicationStates = {}, reports, absences = [], projects, sosmed, sosmedRows, loadError, theme,
 }: {
   me: Profile; teamSlug?: string; timSlug: string; teamName: string; teamPicker?: { slug: string; name: string; active: boolean }[]; today: string; date: string; dates: string[]; periodStart: string; absences?: Absence[];
-  members: Profile[]; todos: Todo[]; reports: DailyReport[]; projects: Project[]; sosmed: SosmedCard[]; sosmedRows: CatatanAkun[]; loadError: boolean; theme: "light" | "dark";
+  members: Profile[]; todos: Todo[]; publicationStates?: Record<string,PublicationState>; reports: DailyReport[]; projects: Project[]; sosmed: SosmedCard[]; sosmedRows: CatatanAkun[]; loadError: boolean; theme: "light" | "dark";
 }) {
   const router = useRouter();
   const href = (q: { tim?: string; tanggal?: string }) => {
@@ -87,7 +88,7 @@ export function AbsenView({
       const off = absenceOn(absences, p.m.id, date);
       baris.push("", `- ${nama[p.m.id]} (${p.done}/${p.list.length})${off ? ` · ${ABSENCE_LABEL[off.kind]}${off.note ? `: ${off.note}` : ""}` : ""}`);
       for (const t of p.list) {
-        baris.push(`   ${t.done ? "✓" : "•"} ${t.title}${t.done ? "" : ` (${statusTodo(t).toLowerCase()})`}`);
+        baris.push(`   ${t.done ? "✓" : "•"} ${t.title}${t.done ? "" : ` (${statusTodo(t).toLowerCase()})`}${t.publication_content_id ? ` · ${publicationStates[t.publication_content_id]?.label??"Status publikasi belum dimuat"}` : ""}`);
         if (t.qc_activity_type) {
           for (const entry of t.qc_activity_items ?? []) baris.push(`      - ${entry.title} · ${QC_DECISION[entry.decision]}`);
           if (!t.qc_activity_items?.length) baris.push("      - Rincian karya QC belum tersedia.");
@@ -110,7 +111,7 @@ export function AbsenView({
       }
     }
     return baris.join("\n");
-  }, [teamName, date, totalDone, todos.length, perOrang, nama, projects, temuan, temuanLeader, sosmed, absences]);
+  }, [teamName, date, totalDone, todos.length, perOrang, nama, projects, temuan, temuanLeader, sosmed, absences, publicationStates]);
 
   const salin = async () => {
     try { await navigator.clipboard.writeText(teks); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); }
@@ -186,7 +187,7 @@ export function AbsenView({
                             </div>
                           </td>
                           <td className="hidden border-l border-[var(--s3-border)] px-4 py-3 align-top text-[var(--s3-muted)] sm:table-cell">{t.category || t.output_type || (t.qc_activity_type ? "QC otomatis" : "–")}</td>
-                          <td className={`border-l border-[var(--s3-border)] px-4 py-3 align-top font-semibold ${t.done ? "text-[var(--s3-ok)]" : t.progress > 0 ? "text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}`}>{progressLabel(t)}</td>
+                          <td className={`border-l border-[var(--s3-border)] px-4 py-3 align-top font-semibold ${t.done ? "text-[var(--s3-ok)]" : t.progress > 0 ? "text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}`}>{progressLabel(t)}{t.publication_content_id&&<span className="mt-1 block text-xs font-normal text-[var(--s3-action-text)]">{publicationStates[t.publication_content_id]?.label??"Status publikasi belum dimuat"}</span>}</td>
                         </tr>
                       ))}
                     </tbody>

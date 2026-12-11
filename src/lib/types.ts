@@ -35,6 +35,7 @@ export interface Todo {
   approval: ApprovalStatus;
   approved_by: string | null;
   work_url?: string | null;
+  publication_content_id?: string | null;
   qc_activity_type?: 'naskah'|'video'|'desain'|null;
   qc_activity_items?: {id:string;title:string;decision:'acc'|'revisi'|'ditolak';link:string}[]|null;
   carried_from: string | null;
@@ -68,7 +69,7 @@ export interface DailyReport {
   on_time: boolean;
   notes: string;
   problems: string;
-  todo_summary: { title: string; done: boolean; progress: number; output_type: string | null }[];
+  todo_summary: { title: string; done: boolean; progress: number; output_type: string | null; todo_id?: string; publication_content_id?: string; publication_status_at_report?: string }[];
   extras: Record<string, unknown>;
 }
 
