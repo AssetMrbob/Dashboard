@@ -10,6 +10,7 @@ import { reportingFixture } from "./fixtures";
 import type { DailyReport, Profile, Todo } from "@/lib/types";
 import { ReportingPreview } from "./preview";
 import { loadCategoryOptions } from "@/lib/todo-categories";
+import { isSmo, publicationFields, type PublicationContent } from "@/lib/smo-publication";
 import "@/components/spv3/theme.css";
 
 export const metadata: Metadata = { title: "Staff & Leader Reporting", robots: { index: false, follow: false } };
@@ -41,7 +42,8 @@ export default async function ReportingV3Page({ searchParams }: { searchParams: 
   const categories = (await loadCategoryOptions(supabase,profile.id,(todayRes.data??[]).map(t=>t.category).filter((x):x is string=>!!x))).filter(o=>!o.hidden).map(o=>o.value);
   const loadFailed = [todayRes, tomorrowRes, overdueRes, reportRes, picRes, historyRes].some((result) => result.error);
   if (loadFailed) return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/laporan" initialTheme={initialTheme}><div className="flex flex-col gap-5 py-1"><PageHeader title={profile.role === "leader" ? "Team Report" : "Daily Report"} /><Card className="p-5 text-[13px] text-[var(--s3-muted)]">Data laporan belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.</Card></div></AppShell>;
-  return <ReportingPreview key={`${profile.id}-${today}-${operational}`} operational={operational} me={profile} teamSlug={team?.slug} today={today} tomorrow={tomorrow}
+  const publicationOptionsRes=isSmo(profile,team?.slug)?await supabase.from("content_items").select(publicationFields).in("platform",["instagram","tiktok"]).gte("publish_at",`${today}T00:00:00+07:00`).lt("publish_at",`${tomorrow}T00:00:00+07:00`).order("publish_at").returns<PublicationContent[]>():{data:[],error:null};
+  return <ReportingPreview publicationOptions={publicationOptionsRes.data??[]} publicationOptionsError={!!publicationOptionsRes.error} key={`${profile.id}-${today}-${operational}`} operational={operational} me={profile} teamSlug={team?.slug} today={today} tomorrow={tomorrow}
     todayTodos={todayRes.data ?? []} tomorrowTodos={tomorrowRes.data ?? []} overdueTodos={overdueRes.data ?? []}
     report={reportRes.data ?? null} history={historyRes.data ?? []} picOptions={picRes.data ?? []} categories={categories} initialTheme={initialTheme} />;
 }
