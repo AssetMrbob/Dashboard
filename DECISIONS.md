@@ -1,5 +1,10 @@
 # Keputusan permanen
 
+## 2026-12-11 — Scoped Autonomy
+
+- `AGENTS.md` bagian 2.6 menjadi aturan otorisasi tunggal bagi Codex, Claude Code, Antigravity, dan agent lain. Permintaan fitur atau perbaikan bug owner mengizinkan perubahan teknis yang langsung diperlukan, termasuk frontend, backend, database schema, migration, RPC, RLS, dan API, tanpa konfirmasi berulang.
+- Batas yang memerlukan izin tambahan serta syarat keamanan database tercantum di bagian tersebut. Adapter agent tetap mengacu ke `AGENTS.md` tanpa menyalin aturan.
+
 Dokumen ini hanya berisi keputusan lintas sesi yang masih berlaku. Otoritas desain, komponen, warna, dan protokol visual tetap di `AGENTS.md` serta `docs/design-system/spv-v3.md`; riwayat keputusan desain lama ada di `docs/redesign/HANDOVER.md`.
 
 ## 2026-12-10 — Protokol memori proyek

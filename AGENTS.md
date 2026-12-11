@@ -52,7 +52,9 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
    - Full QA dilakukan pada milestone dan sebelum production release, termasuk desktop 1920px/1440px/1280px, mobile 360px/390px/430px, serta tema terang dan gelap.
 6. **Integritas Bisnis & Keamanan Data**:
    - Dilarang mengubah rumus KPI resmi aplikasi (`src/lib/dashboard.ts`, `src/lib/skor.ts`, `src/lib/kpi.ts`).
-   - Dilarang memodifikasi skema basis data, kebijakan RLS, atau autentikasi Supabase saat melakukan pekerjaan frontend tanpa izin eksplisit.
+   - Terapkan **Scoped Autonomy**: permintaan implementasi fitur atau perbaikan bug dari owner mengotorisasi perubahan frontend, backend, schema, migration, RPC, RLS, API, dan komponen pendukung yang secara langsung diperlukan. Ambil keputusan teknis dalam scope tanpa konfirmasi berulang; catat keputusan dan hasilnya.
+   - Minta izin tambahan hanya untuk penghapusan data production di luar permintaan, perubahan formula KPI atau penilaian, hierarki role/permission utama, workflow bisnis di luar scope, migration destruktif atau berisiko kehilangan data, biaya tambahan, perluasan akses data di luar kebutuhan fitur, atau dampak besar yang sulit dikembalikan.
+   - Perubahan database dalam scope wajib aman, backward compatible, berprinsip least privilege, dan diuji sebelum diterapkan. Periksa riwayat migration environment tujuan agar tidak menjalankan migration dua kali.
    - Dilarang melakukan `git reset --hard` atau `git merge` ke branch `main`.
 
 ---
@@ -124,6 +126,7 @@ Dokumen akar repository adalah konteks bersama Codex, Claude Code, Antigravity, 
 ### Recovery dan proteksi
 
 - Agent penerus membaca `HANDOVER.md`, mencocokkannya dengan Git dan keadaan database aktual bila relevan, memverifikasi checkpoint terakhir, lalu melanjutkan subtask terbuka tanpa mengulang pekerjaan yang terverifikasi. Jika akses database/environment tidak tersedia, tulis **belum diverifikasi**, bukan menebak status migration atau deployment.
+- Terapkan Scoped Autonomy pada bagian 2.6 untuk seluruh agent. Permintaan fitur/bug owner adalah otorisasi atas pekerjaan teknis yang langsung diperlukan; jangan meminta konfirmasi ulang bila scope jelas. Dokumentasikan keputusan teknis di `DECISIONS.md` bila berlaku permanen dan laporkan hasil setelah selesai.
 - Sebelum migration, periksa riwayat migration pada environment tujuan agar tidak diterapkan dua kali. Jangan menimpa perubahan agent lain, mengubah formula KPI tanpa instruksi owner, mengaktifkan fitur tanpa acceptance test, atau deploy production pada setiap checkpoint.
 - Jangan menyimpan credential, API key, token, atau password dalam dokumen. Pertahankan workflow dan sistem desain yang disetujui. Pemeriksaan keamanan tetap wajib untuk bagian yang terdampak; visual QC oleh owner bersama ChatGPT, tanpa screenshot otomatis kecuali diminta.
 - Vercel Ignored Build Step hanya boleh melewati build bila diff dari deployment sukses terakhir dapat diverifikasi dan **semua** path berubah persis ada dalam allowlist dokumen memori/aturan agent di `DECISIONS.md`. Jika SHA/diff tidak tersedia, kosong, atau ada satu path lain (termasuk source, migration, dependency, atau konfigurasi), build wajib berjalan. Jangan menonaktifkan auto-deploy secara global; uji kasus dokumen saja, aplikasi saja, dan campuran setiap kali aturan ini berubah.
