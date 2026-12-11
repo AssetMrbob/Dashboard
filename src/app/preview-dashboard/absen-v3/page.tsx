@@ -77,7 +77,8 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
   for(let offset=0;offset<linkedTodoIds.length;offset+=500){
     const result=await supabase.rpc("absen_todo_script_metadata",{p_todo_ids:linkedTodoIds.slice(offset,offset+500)}).returns<AbsenScriptMeta[]>();
     if(result.error)scriptMetadataError=true;
-    else scriptMetadata.push(...(result.data??[]));
+    else if(Array.isArray(result.data))scriptMetadata.push(...result.data);
+    else if(result.data!==null)scriptMetadataError=true;
   }
   const absences = await loadAbsences(supabase, ids, date, date);
   const dates = workdaysBetween(addDays(today, -41), today).reverse();
