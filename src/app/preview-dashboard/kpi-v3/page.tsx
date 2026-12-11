@@ -8,6 +8,7 @@ import type { KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
 import { cekError } from "@/lib/query-error";
 import { type Usulan } from "@/lib/kpi-otomatis";
 import { loadKpiProposals } from "@/lib/kpi-proposals";
+import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
 import { KpiPreview } from "./preview";
 import { CampaignPanel } from "./campaign-panel";
 import { loadCampaigns } from "@/lib/kpi-campaign-server";
@@ -44,7 +45,7 @@ export default async function KpiV3Page({ searchParams }: { searchParams: Promis
     : { data: [] as KpiIndicator[], error: null };
   cekError(error, "target KPI");
   const baseline = (storedIndicators ?? []).some(isFollowerTarget) ? await loadFollowerBaseline(supabase, period) : null;
-  const indicators = (storedIndicators ?? []).map(i => effectiveFollowerTarget(i, baseline));
+  const indicators = applyEffectiveWeights((storedIndicators ?? []).map(i => effectiveFollowerTarget(i, baseline)),await loadEffectiveWeights(supabase,period?.id));
 
   const ids = (indicators ?? []).map((i) => i.id);
   const { data: realisasi, error: rErr } = ids.length

@@ -1,6 +1,7 @@
 import { getMe } from "@/lib/auth";
 import { cekError } from "@/lib/query-error";
 import { susunPeringkat } from "@/lib/leaderboard";
+import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
 import { effectiveFollowerTarget, isFollowerTarget } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import { formatDate } from "@/lib/date";
@@ -31,7 +32,7 @@ export default async function LeaderboardPage({searchParams}:{searchParams:Promi
   const members=allMembers.filter(m=>selectedTeam==="all"||m.team_id===selectedTeam);
   const stored=lb.filter(r=>r.indicator_id).map(r=>({id:r.indicator_id!,user_id:r.user_id,name:r.name??"",unit:r.unit??"",direction:r.direction,weight:Number(r.weight),target:Number(r.target),nilai:r.nilai,valid:r.valid}) as unknown as KpiIndicator&{nilai:number|null;valid:boolean});
   const baseline=stored.some(isFollowerTarget)?await loadFollowerBaseline(supabase,period):null;
-  const indicators=stored.map(i=>effectiveFollowerTarget(i,baseline));
+  const indicators=applyEffectiveWeights(stored.map(i=>effectiveFollowerTarget(i,baseline)),await loadEffectiveWeights(supabase,period?.id));
   const ranks=susunPeringkat(members.map(m=>({
     id:m.id,nama:m.nickname,tim:teams.find(t=>t.id===m.team_id)?.name??"Tanpa tim",
     indikator:indicators.filter(i=>i.user_id===m.id).map(i=>({weight:Number(i.weight),target:Number(i.target),direction:i.direction,realisasi:i.nilai==null?null:Number(i.nilai),valid:i.valid})),

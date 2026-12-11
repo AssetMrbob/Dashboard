@@ -20,6 +20,7 @@ import type {
 import { generateStaffInsights } from "./staff-insights";
 import { skorIndikator, skorKpi } from "@/lib/skor";
 import { loadKpiProposals } from "@/lib/kpi-proposals";
+import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
 import { effectiveFollowerTarget,isFollowerTarget } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import type { Usulan } from "@/lib/kpi-otomatis";
@@ -262,7 +263,7 @@ export async function loadStaffLiveDashboard(
     const storedIndicators = (kpiRes.data ?? []) as KpiIndicator[];
     if(kpiRes.error)throw Error(kpiRes.error.message);
     const baseline=storedIndicators.some(isFollowerTarget)?await loadFollowerBaseline(supabase,period):null;
-    const indicators=storedIndicators.map(i=>effectiveFollowerTarget(i,baseline));
+    const indicators=applyEffectiveWeights(storedIndicators.map(i=>effectiveFollowerTarget(i,baseline)),await loadEffectiveWeights(supabase,period?.id));
 
     // 3. Ambil realisasi KPI jika ada indikator
     let realisasiList: KpiRealisasi[] = [];

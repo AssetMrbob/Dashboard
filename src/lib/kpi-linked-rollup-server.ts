@@ -8,6 +8,7 @@ import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
 import { effectiveFollowerTarget, isFollowerTarget } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import { workLinkKey } from "@/lib/work-link";
+import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
 
 /** Use the same authenticated RLS scope as the scorecard. Linked values remain proposals
  * until validated; never promote another person's submission automatically.
@@ -23,7 +24,7 @@ export async function loadLinkedRollups(db:SupabaseClient,user:Profile,period:Pe
   if(query.error)throw new Error("Gagal membaca sumber Linked KPI: "+query.error.message);
   const raw=query.data??[];
   const baseline=raw.some(isFollowerTarget)?await loadFollowerBaseline(db,period):null;
-  const source=raw.map(i=>effectiveFollowerTarget(i,baseline));
+  const source=applyEffectiveWeights(raw.map(i=>effectiveFollowerTarget(i,baseline)),await loadEffectiveWeights(db,period.id));
   const real:KpiRealisasi[]=[];
   const ids=source.map(i=>i.id);
   for(let offset=0;offset<ids.length;offset+=100){

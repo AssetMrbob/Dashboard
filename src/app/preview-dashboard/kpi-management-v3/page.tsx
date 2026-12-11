@@ -6,6 +6,7 @@ import { cekError } from "@/lib/query-error";
 import { todayWib } from "@/lib/date";
 import { effectiveFollowerTarget, isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
+import { loadEffectiveWeights,applyEffectiveWeights } from "@/lib/kpi-effective-weights";
 import type { KpiIndicator, KpiRealisasi, Period } from "@/lib/types";
 import { KpiManagement, type QueueRow } from "./preview";
 import "@/components/spv3/theme.css";
@@ -35,7 +36,8 @@ export default async function KpiManagementPage({ searchParams }: { searchParams
     const { data: indicators, error: ie } = await supabase.from("kpi_indicators").select("*").eq("period_id", period.id).in("user_id", members.map(m => m.id)).returns<KpiIndicator[]>();
     cekError(ie, "indikator KPI");
     baseline = (indicators ?? []).some(isFollowerTarget) ? await loadFollowerBaseline(supabase, period) : null;
-    const indMap = new Map((indicators ?? []).map(i => [i.id, effectiveFollowerTarget(i, baseline)]));
+    const effective=applyEffectiveWeights((indicators??[]).map(i=>effectiveFollowerTarget(i,baseline)),await loadEffectiveWeights(supabase,period.id));
+    const indMap = new Map(effective.map(i=>[i.id,i]));
     const people = new Map(members.map(m => [m.id, m]));
     const ids = [...indMap.keys()];
     if (ids.length) {
