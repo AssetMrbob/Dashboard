@@ -43,7 +43,7 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
    - Hindari blank space berlebihan: ukuran container mengikuti isi, jangan menambah tinggi/ruang kosong hanya untuk dekorasi. Semua elemen terkait harus berdekatan, mudah dipindai, dan proporsional.
    - Kelompokkan metrik sejenis dalam satu strip compact bila lebih efisien; gunakan container terpisah untuk metrik berbeda. Panel satu baris harus stretch dan sama tinggi, dengan isi terpusat vertikal. Jangan memaksa banyak donut atau kartu terpisah jika angka saja sudah cukup.
    - Default gap elemen terkait 6–12px, padding compact 10–16px (sesuaikan isi dan aksesibilitas); hindari justify-between tanpa batas untuk pasangan angka/visual. Desktop fluid, mobile responsif tanpa overflow halaman; jangan mengorbankan keterbacaan atau target sentuh.
-   - Owner harus melihat prototype visual langsung untuk perubahan layout yang memerlukan ACC; hindari penjelasan panjang sebagai pengganti prototype. Pertahankan workflow, data, dan logika existing kecuali ada izin eksplisit.
+   - Owner harus melihat prototype visual langsung untuk perubahan layout yang memerlukan ACC; hindari penjelasan panjang sebagai pengganti prototype. Pertahankan workflow, data, dan logika existing di luar scope permintaan owner.
 5. **Protokol Visual QC & Pengujian**:
    - Visual QC dilakukan oleh owner bersama ChatGPT; Codex fokus pada implementasi.
    - Revisi UI minor cukup `npm run typecheck`, `git diff --check`, dan satu targeted runtime smoke test. Gunakan output terminal dan laporan singkat.
@@ -51,7 +51,7 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
    - Pengujian keamanan dan business logic tetap wajib jika bagian tersebut terdampak.
    - Full QA dilakukan pada milestone dan sebelum production release, termasuk desktop 1920px/1440px/1280px, mobile 360px/390px/430px, serta tema terang dan gelap.
 6. **Integritas Bisnis & Keamanan Data**:
-   - Dilarang mengubah rumus KPI resmi aplikasi (`src/lib/dashboard.ts`, `src/lib/skor.ts`, `src/lib/kpi.ts`).
+   - Jangan mengubah rumus KPI resmi aplikasi (`src/lib/dashboard.ts`, `src/lib/skor.ts`, `src/lib/kpi.ts`) tanpa instruksi owner.
    - Terapkan **Scoped Autonomy**: permintaan implementasi fitur atau perbaikan bug dari owner mengotorisasi perubahan frontend, backend, schema, migration, RPC, RLS, API, dan komponen pendukung yang secara langsung diperlukan. Ambil keputusan teknis dalam scope tanpa konfirmasi berulang; catat keputusan dan hasilnya.
    - Minta izin tambahan hanya untuk penghapusan data production di luar permintaan, perubahan formula KPI atau penilaian, hierarki role/permission utama, workflow bisnis di luar scope, migration destruktif atau berisiko kehilangan data, biaya tambahan, perluasan akses data di luar kebutuhan fitur, atau dampak besar yang sulit dikembalikan.
    - Perubahan database dalam scope wajib aman, backward compatible, berprinsip least privilege, dan diuji sebelum diterapkan. Periksa riwayat migration environment tujuan agar tidak menjalankan migration dua kali.
@@ -100,9 +100,9 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
 ## 5. INSTRUKSI UNTUK AGEN SELANJUTNYA
 
 Ketika Anda menerima tugas terkait dashboard ini:
-1. Baca file ini (`AGENTS.md`) dan `docs/design-system/spv-v3.md` sebelum menulis kode.
+1. Baca file ini (`AGENTS.md`) dan `HANDOVER.md` sebelum bekerja; baca `docs/design-system/spv-v3.md` bila subtask menyentuh UI/desain.
 2. Jangan mengimpor komponen dari prototype versi lama (`v1`, `v2`, atau Figma mentah).
-3. Ikuti protokol pengujian pada bagian 2.4 sesuai risiko dan cakupan perubahan.
+3. Ikuti protokol pengujian pada bagian 2.5 sesuai risiko dan cakupan perubahan.
 4. Semua commit harus deskriptif dan menjaga kestabilan build produksi.
 
 ## 6. Standar PageHeader global (Phase 09B.2 hotfix)
@@ -117,16 +117,16 @@ Dokumen akar repository adalah konteks bersama Codex, Claude Code, Antigravity, 
 
 ### Sebelum dan selama pekerjaan
 
-1. Cocokkan `HANDOVER.md` dengan `git status`, branch aktif, commit terakhir, dan perubahan yang belum di-commit. Periksa `git worktree list` serta status worktree terkait; koordinasikan kepemilikan file dengan agent lain. Git tidak membuktikan bahwa suatu file sedang diedit oleh agent lain, jadi jangan menganggap file aman hanya karena statusnya bersih.
+1. Sebelum melanjutkan handover, `git fetch` lalu verifikasi commit terbaru `origin/main`, branch aktif, `git status`, commit terakhir, dan perubahan belum di-commit. Bandingkan fakta repository dengan `HANDOVER.md`; checkpoint adalah petunjuk pemulihan, bukan otoritas yang mengalahkan Git atau status database/deployment aktual. Periksa `git worktree list` dan status worktree terkait; koordinasikan kepemilikan file saat beberapa agent bekerja bersamaan. Git yang bersih tidak membuktikan file bebas dikerjakan agent lain.
 2. Bagi pekerjaan besar menjadi subtask kecil di `TASK_QUEUE.md` dengan owner/agent, branch, file, status, dan acceptance check. Kerjakan pada feature branch; jangan commit perubahan milik agent lain. Jangan melakukan `git reset --hard`, force push, atau merge langsung ke `main`.
 3. **Simpan checkpoint mandiri tanpa menunggu instruksi owner:** segera setelah setiap subtask, dan selama subtask panjang paling lambat tiap 30 menit kerja aktif. Simpan juga sebelum pekerjaan besar/berisiko, perpindahan agent, pause, penutupan sesi, atau saat context/usage limit mendekat. Verifikasi sesuai risiko, commit perubahan kode/dokumen yang sudah koheren pada feature branch dengan pesan deskriptif, lalu perbarui `TASK_QUEUE.md` dan `HANDOVER.md` saat itu juga. Jika kode belum aman untuk di-commit, catat file/perubahan yang belum di-commit beserta alasannya; jangan mengklaim subtask selesai. Bila terputus mendadak, checkpoint berkala terakhir menjadi titik pemulihan.
 4. Setiap checkpoint `HANDOVER.md` wajib mencatat waktu dan agent, tujuan, branch/commit/status Git, perubahan kode dan file, progress/subtask selesai-belum selesai, perubahan database, migration beserta environment dan status penerapannya, perintah serta hasil pengujian (atau belum dijalankan), blocker/error, risiko, langkah berikutnya yang spesifik, status deployment, dan tindakan yang tidak boleh diulang. Perbarui nilai yang ada, bukan menumpuk catatan sesi. Jangan menulis rahasia.
-5. Pisahkan keputusan yang berlaku terus-menerus ke `DECISIONS.md`, perubahan historis ke `CHANGELOG.md`, dan hanya status terkini ke `PROJECT_STATE.md`/`HANDOVER.md`. Ringkas atau ganti status lama; jangan menumpuk log sesi berulang. Catat hasil tes hanya jika benar-benar dijalankan, termasuk perintah dan cakupannya.
+5. Pisahkan keputusan permanen ke `DECISIONS.md`, riwayat ke `CHANGELOG.md`, dan status terkini ke `PROJECT_STATE.md`/`HANDOVER.md`. Tandai checkpoint atau antrean yang obsolete, ganti status lama, dan hapus rincian sesi yang tidak lagi membantu pemulihan. Catat hasil tes hanya jika dijalankan. Jalankan pengujian, build, dan deployment hanya bila diperlukan oleh risiko perubahan atau milestone; untuk dokumentasi saja, pemeriksaan dokumen dan diff cukup.
 
 ### Recovery dan proteksi
 
-- Agent penerus membaca `HANDOVER.md`, mencocokkannya dengan Git dan keadaan database aktual bila relevan, memverifikasi checkpoint terakhir, lalu melanjutkan subtask terbuka tanpa mengulang pekerjaan yang terverifikasi. Jika akses database/environment tidak tersedia, tulis **belum diverifikasi**, bukan menebak status migration atau deployment.
+- Agent penerus membaca `HANDOVER.md` setelah memeriksa `main` terbaru, mencocokkannya dengan Git serta keadaan database/deployment aktual bila relevan, lalu memverifikasi checkpoint terakhir. Jika pekerjaan sudah selesai oleh agent lain, tandai selesai dan jangan implementasikan ulang. Jika checkpoint tidak relevan, tandai obsolete dan perbarui langkah berikutnya. Jika environment tidak dapat diperiksa, tulis **belum diverifikasi**, bukan menebak status migration atau deployment.
 - Terapkan Scoped Autonomy pada bagian 2.6 untuk seluruh agent. Permintaan fitur/bug owner adalah otorisasi atas pekerjaan teknis yang langsung diperlukan; jangan meminta konfirmasi ulang bila scope jelas. Dokumentasikan keputusan teknis di `DECISIONS.md` bila berlaku permanen dan laporkan hasil setelah selesai.
-- Sebelum migration, periksa riwayat migration pada environment tujuan agar tidak diterapkan dua kali. Jangan menimpa perubahan agent lain, mengubah formula KPI tanpa instruksi owner, mengaktifkan fitur tanpa acceptance test, atau deploy production pada setiap checkpoint.
+- Sebelum migration, periksa riwayat migration pada environment tujuan; migration yang sudah diterapkan tidak boleh dijalankan lagi. Jangan menimpa perubahan agent lain, mengubah formula KPI tanpa instruksi owner, mengaktifkan fitur tanpa acceptance test, atau deploy production pada setiap checkpoint.
 - Jangan menyimpan credential, API key, token, atau password dalam dokumen. Pertahankan workflow dan sistem desain yang disetujui. Pemeriksaan keamanan tetap wajib untuk bagian yang terdampak; visual QC oleh owner bersama ChatGPT, tanpa screenshot otomatis kecuali diminta.
 - Vercel Ignored Build Step hanya boleh melewati build bila diff dari deployment sukses terakhir dapat diverifikasi dan **semua** path berubah persis ada dalam allowlist dokumen memori/aturan agent di `DECISIONS.md`. Jika SHA/diff tidak tersedia, kosong, atau ada satu path lain (termasuk source, migration, dependency, atau konfigurasi), build wajib berjalan. Jangan menonaktifkan auto-deploy secara global; uji kasus dokumen saja, aplikasi saja, dan campuran setiap kali aturan ini berubah.

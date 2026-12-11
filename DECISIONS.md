@@ -1,5 +1,10 @@
 # Keputusan permanen
 
+## 2026-12-11 — Rekonsiliasi checkpoint lintas agent
+
+- Saat recovery, verifikasi `origin/main`, status branch/worktree, dan environment relevan sebelum mengikuti `HANDOVER.md`; fakta aktual mengoreksi checkpoint yang usang. Tandai pekerjaan yang diselesaikan agent lain sebagai selesai, checkpoint lama sebagai obsolete, dan jangan implementasikan ulang atau menerapkan migration yang sudah diterapkan.
+- Koordinasikan kepemilikan file pada pekerjaan paralel. Scoped Autonomy tetap mengizinkan keputusan teknis dalam scope tanpa konfirmasi ulang. Checkpoint berkala dan pemeriksaan sesuai risiko menjaga kelanjutan kerja tanpa tes, build, atau deployment yang tidak perlu. Rincian prosedur hanya di `AGENTS.md`.
+
 ## 2026-12-11 — Scoped Autonomy
 
 - `AGENTS.md` bagian 2.6 menjadi aturan otorisasi tunggal bagi Codex, Claude Code, Antigravity, dan agent lain. Permintaan fitur atau perbaikan bug owner mengizinkan perubahan teknis yang langsung diperlukan, termasuk frontend, backend, database schema, migration, RPC, RLS, dan API, tanpa konfirmasi berulang.
