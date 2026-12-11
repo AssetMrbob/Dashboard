@@ -9,6 +9,10 @@ import { muatIklanApi } from "@/lib/integrasi/sumber";
 import { pisahMarketing, rentangHari, ringkasIklan, type AdLabel } from "@/lib/integrasi/ads-api";
 import { SumberBelumSiap, WaktuAmbil, PilihHari } from "@/components/integrasi/status-sumber";
 import { formatDate, todayWib } from "@/lib/date";
+import { FreshAdsPanel } from "./fresh-ads-panel";
+import { loadFreshReviews } from "@/lib/kpi-fresh-ads-server";
+import type { Period } from "@/lib/types";
+import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
 
 
 type SnapshotMeta = Omit<AdsSnapshot, "rows">;
@@ -23,6 +27,12 @@ export async function CreativeIklan({ sp, basePath }: { sp: CreativeSearch; base
   }
   const platform = parsePlatform(sp.platform);
   const canEdit = profile.role === "super_admin" || profile.role === "leader";
+  const periodResult=await supabase.from("periods").select("*").eq("status","berjalan").order("start_date",{ascending:false}).limit(1).maybeSingle<Period>();
+  const activePeriod=periodResult.data;
+  const freshReview=activePeriod&&usesLinkedKpi(activePeriod.start_date)?await loadFreshReviews(supabase,activePeriod):null;
+  const marketingTeam=await supabase.from("teams").select("id").eq("slug","marketing").maybeSingle<{id:string}>();
+  const freshPeople=canEdit?(await visibleMembers(supabase,false)).filter(m=>m.role==="member"&&m.team_id===marketingTeam.data?.id).map(m=>({id:m.id,nickname:m.nickname})):[];
+  const freshPanel=activePeriod&&freshReview?<FreshAdsPanel period={activePeriod} rows={freshReview.rows} ready={freshReview.ready} people={freshPeople} canEdit={canEdit}/>:null;
 
   // ---- Google Ads / TikTok Ads: dibaca langsung dari API (read only, cache 1 jam) ----
   if (platform !== "meta") {
@@ -52,6 +62,7 @@ export async function CreativeIklan({ sp, basePath }: { sp: CreativeSearch; base
           <PilihHari hari={rentang.hari} href={href} />
         </div>
         <PlatformTabs active={platform} basePath={basePath} />
+        {freshPanel}
         {hasil.ok ? (
           <>
             <WaktuAmbil diambil={hasil.diambil} />
@@ -161,6 +172,7 @@ export async function CreativeIklan({ sp, basePath }: { sp: CreativeSearch; base
   return (
     <div className="space-y-4">
     <PlatformTabs active="meta" basePath={basePath} />
+    {freshPanel}
     <CreativeDashboard
       snapshot={snapshot}
       history={history ?? []}

@@ -18,6 +18,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { skorIndikator, skorAkhir, skorKpi } from "@/lib/skor";
 import { linkedRollupKind } from "@/lib/kpi-linked-rollup";
 import { usesLinkedKpi } from "@/lib/linked-kpi-rules";
+import { isFreshAdKpi } from "@/lib/kpi-fresh-ads";
 import { isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { formatDate } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
@@ -72,7 +73,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   const team = teams.find(t => t.id === user.team_id);
   const myTeam = teams.find(t => t.id === me.team_id);
   const canFill = !saving && (fixture || (canEditTodoScope(me,user) && (!operational || writable)));
-  const linked = (id:string) => !fixture && !!period && period.status!=="arsip" && usesLinkedKpi(period.start_date) && !!linkedRollupKind(indicators.find(i=>i.id===id)?.name??"",user.role);
+  const linked = (id:string) => !fixture && !!period && period.status!=="arsip" && usesLinkedKpi(period.start_date) && (!!linkedRollupKind(indicators.find(i=>i.id===id)?.name??"",user.role) || isFreshAdKpi({name:indicators.find(i=>i.id===id)?.name??""}));
   const editable = (id: string) => canFill && (drafts[id].stage !== "valid" || (!operational && canValidate));
   const change = (id: string, next: Partial<Draft>) => {
     if (!editable(id) || (linked(id) && next.value!==undefined && next.value!==String(usulan[id]?.nilai))) return;
