@@ -1,3 +1,12 @@
+import type { Format } from "@/lib/content";
+
+/** Native publication kind wins over calendar metadata for analytics only. */
+export function analyticsFormat(format: Format | null | undefined, kind?: "feed" | "reel" | "video"): Format | null {
+  if (kind === "reel" || kind === "video") return "reels_video";
+  if (kind === "feed" && (!format || format === "reels_video")) return "carousel";
+  return format ?? null;
+}
+
 /** Nullable display values only. Never treat legacy metric defaults as measured zero. */
 export type VideoRetentionSource={watchSeconds?:number|null;skipRate?:number|null};
 export type LegacyRetentionSource={sumber?:"api"|"manual";watch_time_seconds?:number|null;retention_rate_3s?:number|null};
