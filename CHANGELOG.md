@@ -6,7 +6,8 @@ Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
 - Pembatas local-only Deep Insight (file kuota di folder Mac) diganti layanan server `src/lib/ai/*` dengan ledger database: saklar, cache bersama per scope, cegah request ganda, rate limit per user, kuota/anggaran bulanan, pencatatan token dan biaya estimasi.
 - Akses sesuai keputusan owner 13 Des: SPV (divisi) dan Leader Sosmed (tim sendiri); Staff tetap Smart Insight. Halaman SPV baru `/preview-dashboard/ai-usage` untuk pengaturan dan monitoring.
-- Migration `20261213083540_ai_core_usage_cache.sql` (additive) lulus uji rollback, lalu diterapkan di production setelah ACC owner (versi `20261213083540`).
+- Migration `20261213083540_ai_core_usage_cache.sql` (additive) lulus uji rollback, lalu diterapkan di production setelah ACC owner.
+- PR #124 masuk `main` (`ba3f8eb`) dan terbit di production. Uji SPV: analisis OpenAI aktual berhasil, klik ulang memakai cache, key tidak terlihat di browser, halaman Penggunaan AI menampilkan biaya dan pemakaian.
 
 ## 11 Des 2026 — Rekonsiliasi memori proyek (Codex)
 
