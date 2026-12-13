@@ -8,6 +8,7 @@
 - **Uji production (akun SPV, creative.lkbimrbob.com):** percobaan pertama ditolak OpenAI (key salah ketik, sudah diperbaiki owner) — Smart Insight tetap tampil, error tercatat. Setelah redeploy: analisis OpenAI aktual berhasil (gpt-5.4-mini, 703 token); klik ulang memakai cache ("dari cache, tanpa biaya"); halaman `/preview-dashboard/ai-usage` menampilkan 2 request berbayar, 1 cache, 1 gagal, estimasi $0.10. Pemindaian HTML + 23 bundle JS: tidak ada key OpenAI atau nama env key di browser.
 - **Uji role:** SPV online lulus. Leader Sosmed, Leader Marketing, Staff diuji di level database (uji rollback RPC sebelum migration: scope, spoofing, cache lintas scope, rate limit, kuota, anggaran, akses settings). Uji online dengan login akun-akun itu **belum** — menunggu owner login di Chrome.
 - **Sebelumnya:** typecheck lulus, eslint bersih, vitest `tests/ai-service.test.ts` 6/6, CI PR (Cek kode, Keamanan, Semgrep) lulus.
+- **Anggaran:** Deep Insight US$3/bulan disimpan SPV lewat halaman Penggunaan AI (ACC owner, 13 Des 17:05 WIB); global belum diatur.
 - **Langkah berikutnya:** uji online Leader Sosmed (harus bisa, scope tim), Leader Marketing & Staff (tidak ada tombol Deep Insight; aksi server ditolak). Owner menetapkan anggaran USD bila mau. Codex mengintegrasikan Meeting AI ke `src/lib/ai/*` (lihat `docs/ai/README.md`, komentar di PR #123).
 - **Jangan ulangi:** migration `ai_core_usage_cache`; pemakaian kuota file lokal; perubahan file Meeting AI dari branch Claude.
 
