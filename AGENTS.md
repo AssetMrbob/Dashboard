@@ -25,10 +25,10 @@
 3. **Identitas visual saat ini**:
    - Token Turkish Blue dan komponen SPV V3 masih dipakai pada bagian aplikasi tertentu. Nilai dan pola aktual di source production berlaku sampai digantikan oleh perubahan owner yang disetujui dan dirilis.
    - Jangan hardcode alternatif visual yang tidak konsisten. Status semantik harus tetap menyampaikan makna dengan kontras memadai.
-4. **Density & Proportion — Aturan Utama UI (owner approved, Phase 09F)**:
+4. **Density & Proportion — panduan saat ini (Phase 09F, bukan layout lock)**:
    - Hindari blank space berlebihan: ukuran container mengikuti isi, jangan menambah tinggi/ruang kosong hanya untuk dekorasi. Semua elemen terkait harus berdekatan, mudah dipindai, dan proporsional.
    - Kelompokkan metrik sejenis dalam satu strip compact bila lebih efisien; gunakan container terpisah untuk metrik berbeda. Panel satu baris harus stretch dan sama tinggi, dengan isi terpusat vertikal. Jangan memaksa banyak donut atau kartu terpisah jika angka saja sudah cukup.
-   - Default gap elemen terkait 6–12px, padding compact 10–16px (sesuaikan isi dan aksesibilitas); hindari justify-between tanpa batas untuk pasangan angka/visual. Desktop fluid, mobile responsif tanpa overflow halaman; jangan mengorbankan keterbacaan atau target sentuh.
+   - Pada halaman yang masih mengikuti pola Phase 09F, gap elemen terkait sekitar 6–12px dan padding compact 10–16px (sesuaikan isi dan aksesibilitas); hindari justify-between tanpa batas untuk pasangan angka/visual. Desktop fluid, mobile responsif tanpa overflow halaman; jangan mengorbankan keterbacaan atau target sentuh.
    - Owner harus melihat prototype visual langsung untuk perubahan layout yang memerlukan ACC; hindari penjelasan panjang sebagai pengganti prototype. Pertahankan workflow, data, dan logika existing di luar scope permintaan owner.
 5. **Protokol Visual QC & Pengujian**:
    - Visual QC dilakukan oleh owner bersama ChatGPT; Codex fokus pada implementasi.

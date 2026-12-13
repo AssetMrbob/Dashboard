@@ -55,6 +55,7 @@ psql_local -f "$ROOT/supabase/tests/_local_stub.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do
   # Test legacy QC broadcast cleanup before applying the recorded migration.
   [ "$(basename "$f")" = "20261211080725_qc_notification_recipients.sql" ] && continue
+  [ "$(basename "$f")" = "20261213073526_meeting_ai.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -195,3 +196,7 @@ done
 # QC is the review workspace; new To-do outputs no longer request manual ACC.
 psql_local -f "$ROOT/supabase/migrations/20261211072150_todo_skip_new_manual_approval.sql"
 psql_local -f "$ROOT/supabase/tests/todo_skip_new_manual_approval_test.sql"
+
+# Meeting AI depends on the QA-only account guard loaded above.
+psql_local -f "$ROOT/supabase/migrations/20261213073526_meeting_ai.sql"
+psql_local -f "$ROOT/supabase/tests/meeting_ai_test.sql"
