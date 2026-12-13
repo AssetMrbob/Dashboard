@@ -44,3 +44,7 @@ OpenAI documentation checked 13 Dec 2026: [`gpt-transcribe`](https://developers.
 - [ ] Validate a real OpenAI transcription, structured analysis, section regeneration, Q&A, credit/rate-limit failures, and retry after process interruption.
 - [ ] Owner visual QC on preview for desktop/mobile and light/dark. No screenshot captured automatically.
 - [ ] Before production release, resolve remaining capabilities listed above, run full browser regression, check migration history, and obtain owner approval.
+
+## AI prompt and output contract
+
+The server gives a higher-priority instruction to treat transcript, notes, and related records as untrusted data. The model may output only `executive_summary`, `detailed_summary`, `discussions`, `decisions`, `pending_decisions`, `actions`, `risks`, `open_issues`, `ideas`, `recommendations`, `next_agenda`, and `follow_up`. Each action requires `title`, `description`, nullable `pic` and `deadline`, `priority`, and nullable `source_reference`. A missing PIC or deadline remains null; the UI requires the user to choose a database member ID before a To-do conversion. The exact JSON Schema and Zod validation are in `src/lib/meeting-ai/schema.ts`; section prompts and model calls are in `src/lib/meeting-ai/openai.ts`. No provider conversation history is used for memory.

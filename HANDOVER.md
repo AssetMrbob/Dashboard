@@ -1,14 +1,13 @@
 # Handover operasional terkini
 
-- **Diperbarui:** 13 Desember 2026 WIB
-- **Agent/tujuan:** Codex; Meeting AI, dimulai dengan pembaruan Dynamic Design Authority.
-- **Branch/commit:** `codex/meeting-ai`, base `origin/main` `8ba4793`; commit checkpoint desain menyusul. Worktree terpisah; checkout utama `codex/rebranding` dengan perubahan tidak tersentuh.
-- **Selesai:** Audit source production via Vercel (`creative-dashboard`, deployment READY `dpl_DFN1EQ2cpFJaXKM12qck45UtutHh`, commit `8ba4793`); aturan global, adapter Claude/Antigravity, keputusan, design docs, dan baseline diperbarui untuk Production First. Skill `premium-ui-ux` dipakai; `mrbob-ui` tidak wajib.
-- **Berjalan:** MEET-AI. Berikutnya audit kontrak schema/API/permission terkait, implementasi frontend/backend/database/AI, pengujian, dan handover.
-- **File berubah:** `AGENTS.md`, `CLAUDE.md`, `.agents/rules/project-memory.md`, `DECISIONS.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, `HANDOVER.md`, `docs/design-system/spv-v3.md`, `docs/design-system/baseline/README.md`, `docs/redesign/HANDOVER.md`.
-- **Database/migration:** Belum ada perubahan atau penerapan; status environment belum diverifikasi. Jangan menerapkan migration production tanpa cek riwayat.
-- **API:** OpenAI internal key existing ditemukan; nilai kredensial tidak dibaca atau dicatat. Model dan harga perlu mengikuti dokumentasi terkini.
-- **Pengujian:** `git diff --check` untuk perubahan aturan; tes aplikasi belum relevan pada checkpoint ini.
-- **Blocker/risiko:** Tidak ada blocker aturan. Full Meeting AI belum diverifikasi; perubahan belum boleh diklaim siap rilis.
-- **Deployment:** Tidak ada deploy baru; production tetap `8ba4793`. Jangan deploy production atau merge ke main tanpa approval sesuai permintaan owner.
-- **Jangan ulangi:** Audit desain lama, migration yang sudah diterapkan, pekerjaan OPS-1, atau build/deploy duplikat.
+- **Diperbarui:** 13 Desember 2026, 15:00 WIB. Agent Codex, branch `codex/meeting-ai`, worktree `/Users/bayuaji/.codex/worktrees/meeting-ai/Dashboard`.
+- **Git/checkpoint:** base `origin/main` `8ba4793`; aturan desain `4057509`; implementasi `d5b5d79` dan `ffbf444`; checkpoint memori ini tercatat pada commit dokumentasi terakhir (`git log -1 --oneline`). Checkout utama `codex/rebranding` tidak disentuh.
+- **Tujuan/progress:** Dynamic Design Authority — Production First selesai dan permanen untuk Codex, Claude, Antigravity. Meeting AI berjalan dalam satu phase. Workspace, rekaman lokal, upload privat, input manual, AI server, analisis/editor, konversi project/to-do atomik, follow-up, pencarian, brief, export, RLS, dan usage/budget guard sudah dikodekan. Detail pada `docs/meeting-ai/README.md`.
+- **File berubah:** `AGENTS.md`, `CLAUDE.md`, `.agents/rules/project-memory.md`, `DECISIONS.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, `CHANGELOG.md`, `docs/design-system/*`, `docs/redesign/HANDOVER.md`, `.env.example`, `docs/meeting-ai/README.md`, `src/app/api/meeting-ai/[id]/route.ts`, `src/app/preview-dashboard/meeting-ai/*`, `src/lib/meeting-ai/*`, navigasi, migration SQL, RLS test, schema test, test harness.
+- **Database:** Migration `20261213073526_meeting_ai.sql` dibuat dan lulus suite lokal; **belum diterapkan** ke Supabase production atau staging. Riwayat production diperiksa, migration ini belum ada. Jangan terapkan ke production sebelum QA/staging dan approval rilis.
+- **API/config:** OpenAI utama; model `gpt-transcribe` dan `gpt-5-mini` dapat diganti melalui env. Inventaris nama env Vercel tidak memuat internal OpenAI key, service role key, atau budget Meeting AI; nilai secret tidak dibaca. Real API test terblokir konfigurasi tersebut.
+- **Pengujian:** Typecheck lulus; targeted ESLint lulus; 2 schema tests lulus; SQL parser lulus; local `npm run test:rls` lulus (baseline 345/0 gagal plus assertions Meeting AI); final `npm run build` lulus dan merender API, workspace, serta cetak/PDF Meeting AI. Browser UI/recording, real OpenAI, dan preview deployment belum diuji.
+- **Known issues/remaining:** Tidak ada speaker diarization/timestamp dari model aktif; upload >25 MB/chunking, progress byte upload, background worker, dedicated PDF generator, dan beberapa kemampuan lanjut belum diimplementasikan. Lihat checklist fitur. Belum siap production.
+- **Deployment:** Production Vercel aktif saat audit `dpl_DFN1EQ2cpFJaXKM12qck45UtutHh`, commit `8ba4793`; tidak ada deploy Meeting AI. Tidak ada screenshot; owner bersama ChatGPT melakukan visual QC.
+- **Langkah berikutnya:** Commit checkpoint terkini, amankan branch remote bila perlu; sediakan staging database dan secret/budget server, uji integrasi nyata dan UI, lengkapi gap, buat preview, minta ACC sebelum merge/release.
+- **Jangan ulangi:** Audit desain lama, migration lama yang sudah diterapkan, pekerjaan OPS-1, build/deploy duplikat, atau perubahan KPI dan role utama.
