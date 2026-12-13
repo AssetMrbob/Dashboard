@@ -19,15 +19,17 @@ create table public.meetings (
   process_status text not null default 'idle' check (process_status in ('idle','uploaded','queued','transcribing','transcribed','analyzing','completed','failed')),
   process_error text,
   recording_path text,
+  recording_parts jsonb not null default '[]'::jsonb,
   recording_mime text,
-  recording_bytes bigint check (recording_bytes between 0 and 26214400),
+  recording_bytes bigint check (recording_bytes between 0 and 4294967296),
   transcript_segments jsonb not null default '[]'::jsonb,
   speaker_map jsonb not null default '{}'::jsonb,
   recording_consent boolean not null default false,
   private boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint meeting_audio_path check (recording_path is null or starts_with(recording_path, id::text || '/'))
+  constraint meeting_audio_path check (recording_path is null or starts_with(recording_path, id::text || '/')),
+  constraint meeting_audio_parts check (jsonb_typeof(recording_parts)='array' and jsonb_array_length(recording_parts)<=24)
 );
 create index meetings_owner_date on public.meetings(owner_id, starts_at desc);
 create index meetings_team_date on public.meetings(team_id, starts_at desc) where private = false;
@@ -202,10 +204,12 @@ revoke all on public.meeting_ai_reservations from public,anon,authenticated;
 grant all on public.meeting_ai_reservations to service_role;
 create or replace function public.meeting_ai_reserve(p_meeting uuid,p_user uuid,p_estimated numeric,p_budget numeric)
 returns uuid language plpgsql security invoker set search_path = public as $$
-declare month_date date := date_trunc('month', now() at time zone 'UTC')::date; spent numeric; reserve numeric; result uuid;
+declare month_date date := date_trunc('month', now() at time zone 'UTC')::date; spent numeric; reserve numeric; recent_count integer; result uuid;
 begin
   if p_estimated < 0 or p_budget <= 0 then raise exception 'Budget tidak valid'; end if;
   perform pg_advisory_xact_lock(hashtext('meeting-ai-budget'), extract(year from month_date)::integer*100+extract(month from month_date)::integer);
+  select count(*) into recent_count from public.meeting_ai_reservations where user_id=p_user and created_at>now()-interval '15 minutes';
+  if recent_count>=60 then raise exception 'Batas request AI tercapai. Coba lagi nanti'; end if;
   select coalesce(sum(estimated_usd),0) into spent from public.meeting_ai_usage where created_at >= month_date::timestamptz;
   select coalesce(sum(estimated_usd),0) into reserve from public.meeting_ai_reservations where month_start=month_date and finished_at is null and created_at > now()-interval '10 minutes';
   if p_budget > 0 and spent+reserve+p_estimated>p_budget then raise exception 'Anggaran Meeting AI bulan ini tidak cukup'; end if;
@@ -214,6 +218,71 @@ begin
 end $$;
 revoke all on function public.meeting_ai_reserve(uuid,uuid,numeric,numeric) from public,anon,authenticated;
 grant execute on function public.meeting_ai_reserve(uuid,uuid,numeric,numeric) to service_role;
+
+-- Durable queue: authenticated enqueue is transactional; a server worker claims one
+-- short unit of work at a time. Scheduling is configured only after staging is isolated.
+create table public.meeting_ai_jobs (
+  id uuid primary key default gen_random_uuid(),
+  meeting_id uuid not null references public.meetings(id) on delete cascade,
+  user_id uuid not null references public.profiles(id),
+  operation text not null check (operation in ('transcribe','analyze')),
+  status text not null default 'queued' check (status in ('queued','running','completed','failed')),
+  attempts integer not null default 0 check (attempts between 0 and 3),
+  next_attempt_at timestamptz not null default now(),
+  lease_until timestamptz,
+  result jsonb,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+alter table public.meeting_ai_usage add column job_id uuid references public.meeting_ai_jobs(id) on delete set null;
+create unique index meeting_ai_usage_job on public.meeting_ai_usage(job_id);
+create unique index meeting_ai_one_active_job on public.meeting_ai_jobs(meeting_id) where status in ('queued','running');
+create index meeting_ai_jobs_ready on public.meeting_ai_jobs(next_attempt_at,created_at) where status in ('queued','running');
+alter table public.meeting_ai_jobs enable row level security;
+revoke all on public.meeting_ai_jobs from public,anon,authenticated;
+grant select on public.meeting_ai_jobs to authenticated;
+grant all on public.meeting_ai_jobs to service_role;
+create policy meeting_job_read on public.meeting_ai_jobs for select to authenticated using (public.can_view_meeting(meeting_id));
+
+create or replace function public.meeting_ai_enqueue_job(p_meeting uuid,p_operation text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare m public.meetings; existing uuid; created uuid;
+begin
+  if not public.can_edit_meeting(p_meeting) then raise exception 'Tidak berwenang'; end if;
+  if p_operation not in ('transcribe','analyze') then raise exception 'Operasi tidak valid'; end if;
+  select * into m from public.meetings where id=p_meeting for update;
+  if not found then raise exception 'Meeting tidak ditemukan'; end if;
+  select id into existing from public.meeting_ai_jobs where meeting_id=p_meeting and status in ('queued','running');
+  if existing is not null then return existing; end if;
+  if p_operation='transcribe' and (not m.recording_consent or m.recording_path is null) then raise exception 'Audio dan persetujuan diperlukan'; end if;
+  if p_operation='analyze' and length(btrim(m.transcript||m.notes))=0 then raise exception 'Transkrip atau catatan diperlukan'; end if;
+  insert into public.meeting_ai_jobs(meeting_id,user_id,operation) values(p_meeting,(select auth.uid()),p_operation) returning id into created;
+  update public.meetings set process_status='queued',process_error=null where id=p_meeting;
+  return created;
+end $$;
+revoke all on function public.meeting_ai_enqueue_job(uuid,text) from public,anon;
+grant execute on function public.meeting_ai_enqueue_job(uuid,text) to authenticated;
+
+create or replace function public.meeting_ai_claim_job()
+returns setof public.meeting_ai_jobs language plpgsql security invoker set search_path = public as $$
+begin
+  with expired as (
+    update public.meeting_ai_jobs set status='failed',error='Worker timeout',updated_at=now()
+    where status='running' and lease_until<now() and attempts>=3 returning meeting_id
+  ) update public.meetings set process_status='failed',process_error='Worker timeout'
+    where id in (select meeting_id from expired);
+  return query
+  update public.meeting_ai_jobs j set status='running',attempts=j.attempts+1,lease_until=now()+interval '2 minutes',updated_at=now()
+  where j.id=(
+    select q.id from public.meeting_ai_jobs q
+    where (q.status='queued' and q.next_attempt_at<=now()) or (q.status='running' and q.lease_until<now() and q.attempts<3)
+    order by q.created_at for update skip locked limit 1
+  ) returning j.*;
+end $$;
+revoke all on function public.meeting_ai_claim_job() from public,anon,authenticated;
+grant execute on function public.meeting_ai_claim_job() to service_role;
 
 create or replace function public.meeting_convert_todos(p_meeting uuid, p_action_ids uuid[])
 returns integer language plpgsql security definer set search_path = public as $$

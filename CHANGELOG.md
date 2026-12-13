@@ -1,3 +1,5 @@
+- 2026-12-13: Supabase lokal E2E lulus Auth, RLS, Storage privat, OpenAI dua potongan, analisis, usage, To-do dan project conversion. Chrome headless membagi audio 12 menit menjadi dua WAV aman. Worker menerima checkpoint tiap potongan; typecheck, 676 unit tests, RLS suite, build lulus. Belum ada migration/deploy production.
+- 2026-12-13: Tambah leased Meeting AI job queue, worker dengan checkpoint dan retry, saran project terstruktur, serta panduan aktivasi Supabase Cron hanya setelah staging terisolasi.
 - 2026-12-13: Tambah uji shared AI budget dan koreksi nullability migration sebelum penerapan hosted; local RLS suite lulus.
 - 2026-12-13: Local RLS suite now covers normalized duplicate project task and To-do titles; full local Supabase remains unavailable because Colima VM image download stalled.
 - 2026-12-13: Shared server-side AI, Deep Insight Vercel enablement, key existing dan budget $5 khusus Preview branch; real API audio diarization dan model teks existing terverifikasi. TUS progress/resume, duplicate guard, dan workload hint ditambahkan. Staging cloud dan release production tetap tertahan.

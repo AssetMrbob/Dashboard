@@ -1,0 +1,147 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { aiAdmin, reserveAiUsage } from "@/lib/ai-service";
+import { meetingAiConfig, structuredAnalysis, transcribe } from "@/lib/meeting-ai/openai";
+import { AnalysisSchema } from "@/lib/meeting-ai/schema";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+type Job = { id:string;meeting_id:string;user_id:string;operation:"transcribe"|"analyze";attempts:number;result:Record<string,unknown>|null };
+type RecordingPart = {path:string;offset_seconds:number;duration_seconds:number};
+type TranscriptPart = {text:string;segments:Array<{speaker:string|null;start:number;end:number;text:string}>;duration_seconds:number};
+type Meeting = { id:string;title:string;kind:string;agenda:string;notes:string;transcript:string;recording_path:string|null;recording_parts:unknown;recording_consent:boolean;duration_seconds:number|null;analysis:unknown;actions_seeded:boolean;owner_id:string;team_id:string|null;private:boolean };
+function recordingParts(meeting:Meeting):RecordingPart[]{
+  const raw=Array.isArray(meeting.recording_parts)&&meeting.recording_parts.length?meeting.recording_parts:[{path:meeting.recording_path,offset_seconds:0,duration_seconds:meeting.duration_seconds||0}];
+  if(raw.length>24)throw new Error("Terlalu banyak potongan audio.");
+  let previousEnd=0;
+  return raw.map((value,index)=>{
+    const part=value as Partial<RecordingPart>;
+    if(typeof part.path!=="string"||!part.path.startsWith(`${meeting.id}/`)||!/^[-\w/]+\.(wav|webm|mp4|mp3|mpeg|ogg|flac)$/i.test(part.path)||typeof part.offset_seconds!=="number"||!Number.isFinite(part.offset_seconds)||part.offset_seconds<0||typeof part.duration_seconds!=="number"||!Number.isFinite(part.duration_seconds)||part.duration_seconds<0||part.duration_seconds>600.1||index>0&&part.offset_seconds<previousEnd-1)throw new Error("Manifest audio tidak valid.");
+    previousEnd=part.offset_seconds+part.duration_seconds;
+    return part as RecordingPart;
+  });
+}
+function authorized(request:NextRequest){
+  const secret=process.env.MEETING_AI_WORKER_SECRET;
+  const supplied=request.headers.get("authorization")?.replace(/^Bearer /i,"")||"";
+  if(!secret||secret.length<16)return false;
+  const candidate=Buffer.from(supplied),expected=Buffer.from(secret);
+  return candidate.length===expected.length&&timingSafeEqual(candidate,expected);
+}
+function errorText(error:unknown){return error instanceof Error?error.message.slice(0,160):"Worker gagal"}
+
+export async function POST(request:NextRequest){
+  if(!authorized(request))return NextResponse.json({error:"Tidak berwenang."},{status:401});
+  if(!meetingAiConfig.enabled)return NextResponse.json({error:"Meeting AI dinonaktifkan."},{status:503});
+  const admin=aiAdmin();
+  const {data:claimed,error:claimError}=await admin.rpc("meeting_ai_claim_job");
+  if(claimError)return NextResponse.json({error:"Job queue tidak tersedia."},{status:503});
+  const job=(claimed as Job[]|null)?.[0];
+  if(!job)return NextResponse.json({status:"idle"});
+  let reservation:Awaited<ReturnType<typeof reserveAiUsage>>|null=null;
+  let providerAttempted=false;
+  const model=job.operation==="transcribe"?(meetingAiConfig.diarizeModel||meetingAiConfig.transcribeModel):meetingAiConfig.textModel;
+  try{
+    const {data:meeting,error:meetingError}=await admin.from("meetings").select("id,title,kind,agenda,notes,transcript,recording_path,recording_parts,recording_consent,duration_seconds,analysis,actions_seeded,owner_id,team_id,private").eq("id",job.meeting_id).single<Meeting>();
+    if(meetingError||!meeting)throw new Error("Meeting tidak tersedia.");
+    const {data:profile}=await admin.from("profiles").select("active,qa_only,role,team_id").eq("id",job.user_id).single();
+    if(!profile?.active||profile.qa_only||!(meeting.owner_id===job.user_id||(!meeting.private&&(profile.role==="super_admin"||(profile.role==="leader"&&profile.team_id===meeting.team_id)))))throw new Error("Akses pemohon tidak lagi berlaku.");
+    if(job.operation==="transcribe"){
+      if(!meeting.recording_consent||!meeting.recording_path)throw new Error("Audio dan persetujuan diperlukan.");
+      const parts=recordingParts(meeting);
+      const {data:stage,error:stageError}=await admin.from("meetings").update({process_status:"transcribing",process_error:null}).eq("id",meeting.id).select("updated_at").single();
+      if(stageError||!stage)throw new Error("Status transkripsi gagal disimpan.");
+      const contextHash=createHash("sha256").update(JSON.stringify([meeting.title,meeting.agenda,parts])).digest("hex");
+      let result=job.result as {parts?:TranscriptPart[];contextHash?:string}|null;
+      if(result?.parts?.length&&result.contextHash!==contextHash)throw new Error("Rekaman atau konteks berubah setelah checkpoint transkrip.");
+      if(!result)result={parts:[],contextHash};
+      const completed=result.parts||[];
+      if(completed.length<parts.length){
+        const next=parts[completed.length];
+        reservation=await reserveAiUsage(job.user_id,job.meeting_id,next.duration_seconds>0?Math.max(0.05,Math.ceil(next.duration_seconds)/60*0.01):3);
+        const {data:audio,error:downloadError}=await admin.storage.from("meeting-audio").download(next.path);
+        if(downloadError||!audio)throw new Error("Audio privat tidak dapat dibaca.");
+        if(audio.size>meetingAiConfig.maxBytes)throw new Error("Potongan audio melebihi batas provider.");
+        providerAttempted=true;
+        const output=await transcribe(audio,next.path.split("/").at(-1)||"meeting.webm",`${meeting.title}. ${meeting.agenda}`);
+        result={parts:[...completed,{...output,duration_seconds:next.duration_seconds||Math.ceil(output.segments.at(-1)?.end||0)}],contextHash};
+        const {error:persistError}=await admin.from("meeting_ai_jobs").update({result,updated_at:new Date().toISOString()}).eq("id",job.id);
+        if(persistError)throw new Error("Checkpoint transkrip gagal disimpan.");
+      }
+      const completedNow=result.parts||[];
+      const seconds=Math.ceil(completedNow.reduce((n,part)=>n+part.duration_seconds,0));
+      const estimatedUsd=completedNow.reduce((n,part)=>n+(part.duration_seconds>0?Math.max(0.05,part.duration_seconds/60*0.01):3),0);
+      const {error:usageError}=await admin.from("meeting_ai_usage").upsert({job_id:job.id,meeting_id:meeting.id,user_id:job.user_id,provider:"openai",model,operation:"transcribe",success:true,audio_seconds:seconds||null,estimated_usd:Number(estimatedUsd.toFixed(6))},{onConflict:"job_id"});
+      if(usageError)throw new Error("Pencatatan penggunaan AI gagal.");
+      providerAttempted=false;
+      if(completedNow.length<parts.length){
+        const {error:requeueError}=await admin.from("meeting_ai_jobs").update({status:"queued",attempts:0,lease_until:null,next_attempt_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",job.id);
+        if(requeueError)throw new Error("Potongan berikutnya gagal dijadwalkan.");
+        return NextResponse.json({status:"progress",jobId:job.id,completed:completedNow.length,total:parts.length});
+      }
+      const transcript=completedNow.map(part=>part.text).join(" ").trim();
+      const segments=completedNow.flatMap((part,index)=>part.segments.map(segment=>({...segment,speaker:segment.speaker?`P${index+1}-${segment.speaker}`:null,start:segment.start+parts[index].offset_seconds,end:segment.end+parts[index].offset_seconds})));
+      const {data:saved,error:saveError}=await admin.from("meetings").update({transcript,transcript_segments:segments,process_status:"transcribed",status:"ready"}).eq("id",meeting.id).eq("updated_at",stage.updated_at).select("id").maybeSingle();
+      if(saveError||!saved)throw new Error("Meeting berubah selama transkripsi; hasil tidak diterapkan.");
+    }else{
+      const {data:stage,error:stageError}=await admin.from("meetings").update({process_status:"analyzing",process_error:null}).eq("id",meeting.id).select("updated_at").single();
+      if(stageError||!stage)throw new Error("Status analisis gagal disimpan.");
+      const sourceHash=createHash("sha256").update(JSON.stringify([meeting.title,meeting.kind,meeting.agenda,meeting.transcript,meeting.notes])).digest("hex");
+      const source=meeting.transcript||meeting.notes;
+      if(!source.trim())throw new Error("Transkrip atau catatan diperlukan.");
+      const chunkChars=Math.min(20_000,meetingAiConfig.maxTranscriptChars);
+      const chunks=source.length<=meetingAiConfig.maxTranscriptChars?[source]:Array.from({length:Math.ceil(source.length/chunkChars)},(_,i)=>source.slice(i*chunkChars,(i+1)*chunkChars));
+      let result=job.result as {analysis?:unknown;partials?:unknown[];usage?:{input_tokens:number;output_tokens:number};sourceHash?:string;calls?:number}|null;
+      if((result?.analysis||result?.partials?.length)&&result.sourceHash!==sourceHash)throw new Error("Transkrip atau catatan berubah setelah checkpoint analisis.");
+      if(!result)result={partials:[],sourceHash,calls:0,usage:{input_tokens:0,output_tokens:0}};
+      if(!result.analysis){
+        const partials=result.partials||[];
+        const isPartial=chunks.length>1&&partials.length<chunks.length;
+        const summaryLimit=Math.max(100,Math.min(4000,Math.floor((meetingAiConfig.maxTranscriptChars-partials.length)/Math.max(1,partials.length))));
+        const input=isPartial?chunks[partials.length]:chunks.length===1?source:partials.map(value=>{const item=AnalysisSchema.parse(value);return JSON.stringify({summary:item.executive_summary,decisions:item.decisions,actions:item.actions,risks:item.risks}).slice(0,summaryLimit)}).join("\n");
+        reservation=await reserveAiUsage(job.user_id,job.meeting_id,0.1);
+        providerAttempted=true;
+        const output=await structuredAnalysis(input,`${meeting.title}. ${meeting.agenda}${chunks.length>1&&!isPartial?' Gabungkan hasil analisis bagian tanpa menambah fakta.':''}`,meeting.kind);
+        result={...result,partials:isPartial?[...partials,output.analysis]:partials,analysis:isPartial?undefined:output.analysis,calls:(result.calls||0)+1,usage:{input_tokens:(result.usage?.input_tokens||0)+(output.usage?.input_tokens||0),output_tokens:(result.usage?.output_tokens||0)+(output.usage?.output_tokens||0)}};
+        const {error:persistError}=await admin.from("meeting_ai_jobs").update({result,updated_at:new Date().toISOString()}).eq("id",job.id);
+        if(persistError)throw new Error("Checkpoint analisis gagal disimpan.");
+      }
+      const {error:usageError}=await admin.from("meeting_ai_usage").upsert({job_id:job.id,meeting_id:meeting.id,user_id:job.user_id,provider:"openai",model,operation:"analyze",success:true,input_tokens:result.usage?.input_tokens,output_tokens:result.usage?.output_tokens,estimated_usd:Number(((result.calls||1)*0.1).toFixed(6))},{onConflict:"job_id"});
+      if(usageError)throw new Error("Pencatatan penggunaan AI gagal.");
+      providerAttempted=false;
+      if(!result.analysis){
+        const {error:requeueError}=await admin.from("meeting_ai_jobs").update({status:"queued",attempts:0,lease_until:null,next_attempt_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",job.id);
+        if(requeueError)throw new Error("Bagian analisis berikutnya gagal dijadwalkan.");
+        return NextResponse.json({status:"progress",jobId:job.id,completed:result.partials?.length||0,total:chunks.length+1});
+      }
+      const analysis=AnalysisSchema.parse(result.analysis);
+      analysis.actions=analysis.actions.map(action=>({...action,source_reference:action.source_reference&&source.includes(action.source_reference)?action.source_reference:null}));
+      const {data:saved,error:saveError}=await admin.from("meetings").update({analysis,process_status:"completed",status:"ready"}).eq("id",meeting.id).eq("updated_at",stage.updated_at).select("id").maybeSingle();
+      if(saveError||!saved)throw new Error("Meeting berubah selama analisis; hasil tidak diterapkan.");
+      if(!meeting.actions_seeded){
+        const {count}=await admin.from("meeting_actions").select("id",{count:"exact",head:true}).eq("meeting_id",meeting.id);
+        if(!count&&analysis.actions.length){
+          const rows=analysis.actions.map(a=>({meeting_id:meeting.id,title:a.title,description:a.description,priority:a.priority,source_reference:a.source_reference,deadline:/^\d{4}-\d{2}-\d{2}$/.test(a.deadline??"")?a.deadline:null}));
+          const {error:actionError}=await admin.from("meeting_actions").insert(rows);
+          if(actionError)throw new Error("Action item gagal disimpan.");
+        }
+        const {error:seedError}=await admin.from("meetings").update({actions_seeded:true}).eq("id",meeting.id);
+        if(seedError)throw new Error("Checkpoint action item gagal disimpan.");
+      }
+    }
+    const {error:doneError}=await admin.from("meeting_ai_jobs").update({status:"completed",lease_until:null,completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",job.id);
+    if(doneError)throw new Error("Job selesai tetapi checkpoint gagal.");
+    return NextResponse.json({status:"completed",jobId:job.id});
+  }catch(error){
+    if(providerAttempted){
+      await admin.from("meeting_ai_usage").insert({meeting_id:job.meeting_id,user_id:job.user_id,provider:"openai",model,operation:job.operation,success:false,estimated_usd:job.operation==="transcribe"?3:0.1,error_code:errorText(error)});
+    }
+    const failed=job.attempts>=3;
+    await admin.from("meeting_ai_jobs").update({status:failed?"failed":"queued",lease_until:null,next_attempt_at:new Date(Date.now()+Math.min(60_000*2**job.attempts,300_000)).toISOString(),error:errorText(error),updated_at:new Date().toISOString()}).eq("id",job.id);
+    await admin.from("meetings").update({process_status:failed?"failed":"queued",process_error:failed?errorText(error):null}).eq("id",job.meeting_id);
+    return NextResponse.json({status:failed?"failed":"retry",jobId:job.id});
+  }finally{
+    if(reservation)await reservation.admin.from("meeting_ai_reservations").update({finished_at:new Date().toISOString()}).eq("id",reservation.reservationId);
+  }
+}

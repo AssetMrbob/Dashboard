@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { reserveAiUsage } from "@/lib/ai-service";
-import { meetingAiConfig, transcribe, structuredAnalysis, answerQuestion } from "@/lib/meeting-ai/openai";
+import { meetingAiConfig, transcribe, structuredAnalysis, answerQuestion, suggestProject } from "@/lib/meeting-ai/openai";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
 import { createLimiter } from "@/lib/rate-limit";
 const requestLimiter = createLimiter({max:20,windowMs:15*60_000});
@@ -26,13 +26,24 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { data: meeting, error } = await db.from("meetings").select("id,title,kind,agenda,notes,transcript,recording_path,recording_consent,process_status,duration_seconds,analysis,actions_seeded,updated_at,team_id,project_id").eq("id", id).single<Meeting>();
   if (error || !meeting) return NextResponse.json({ error: "Meeting tidak tersedia." }, { status: 404 });
   const operation = body.operation;
-  if (!["transcribe", "analyze", "ask", "brief", "regenerate_section"].includes(operation ?? "")) return NextResponse.json({ error: "Operasi tidak valid." }, { status: 400 });
+  if (!["transcribe", "analyze", "ask", "brief", "regenerate_section", "project_suggestion"].includes(operation ?? "")) return NextResponse.json({ error: "Operasi tidak valid." }, { status: 400 });
   const { data: canEdit } = await db.rpc("can_edit_meeting", { p_meeting: id });
-  if ((operation === "transcribe" || operation === "analyze" || operation === "regenerate_section") && !canEdit) return NextResponse.json({ error: "Tidak berwenang." }, { status: 403 });
+  if ((operation === "transcribe" || operation === "analyze" || operation === "regenerate_section" || operation === "project_suggestion") && !canEdit) return NextResponse.json({ error: "Tidak berwenang." }, { status: 403 });
   if (!meetingAiConfig.enabled) return NextResponse.json({ error: "Meeting AI dinonaktifkan." }, { status: 503 });
+  if(operation==="transcribe"||operation==="analyze"){
+    if(process.env.MEETING_AI_BACKGROUND_ENABLED!=="1"||!process.env.MEETING_AI_WORKER_SECRET)return NextResponse.json({error:"Worker Meeting AI belum dikonfigurasi."},{status:503});
+    const {data:jobId,error:enqueueError}=await db.rpc("meeting_ai_enqueue_job",{p_meeting:id,p_operation:operation});
+    if(enqueueError)return NextResponse.json({error:enqueueError.message},{status:400});
+    requestLimiter.fail(userId);
+    return NextResponse.json({jobId,status:"queued"},{status:202});
+  }
   if (operation === "regenerate_section" && (!body.section || !["executive_summary","detailed_summary","discussions","decisions","pending_decisions","risks","open_issues","ideas","recommendations","next_agenda","follow_up"].includes(body.section))) return NextResponse.json({error:"Bagian analisis tidak valid."},{status:400});
   if (operation === "ask" && (!body.question?.trim() || body.question.length > 1000)) return NextResponse.json({ error:"Pertanyaan wajib diisi (maksimal 1000 karakter)." },{status:400});
-  if (["transcribing","analyzing"].includes(meeting.process_status) && Date.now()-new Date(meeting.updated_at).getTime() < 10*60_000) return NextResponse.json({error:"Meeting sedang diproses. Segarkan halaman."},{status:409});
+  if(operation==="transcribe"||operation==="analyze"){
+    const {count:activeJobs}=await db.from("meeting_ai_jobs").select("id",{count:"exact",head:true}).eq("meeting_id",id).in("status",["queued","running"]);
+    if(activeJobs)return NextResponse.json({error:"Meeting sedang diproses di background."},{status:409});
+  }
+  if (["queued","transcribing","analyzing"].includes(meeting.process_status) && Date.now()-new Date(meeting.updated_at).getTime() < 10*60_000) return NextResponse.json({error:"Meeting sedang diproses. Segarkan halaman."},{status:409});
   const maxPerMeeting = Math.max(1,Number(process.env.MEETING_AI_MAX_REQUESTS_PER_MEETING)||50);
   const {count:priorCount}=await db.from("meeting_ai_usage").select("id",{count:"exact",head:true}).eq("meeting_id",id);
   if((priorCount??0)>=maxPerMeeting)return NextResponse.json({error:"Batas request meeting ini tercapai."},{status:429});
@@ -99,6 +110,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if(!meeting.actions_seeded){const {error:seedError}=await db.from("meetings").update({actions_seeded:true}).eq("id",id);if(seedError)throw seedError;}
       await finish(true,result.usage);
       return NextResponse.json({ analysis: result.analysis });
+    }
+    if(operation==="project_suggestion"){
+      providerAttempted=true;
+      const result=await suggestProject(meeting.title,[meeting.agenda,meeting.notes,meeting.transcript,JSON.stringify(meeting.analysis??{})].join("\n"));
+      await finish(true,result.usage);
+      return NextResponse.json({project:result.project});
     }
     const question = body.question?.trim();
     if (operation === "ask" && (!question || question.length > 1000)) return NextResponse.json({ error:"Pertanyaan wajib diisi (maksimal 1000 karakter)." },{status:400});

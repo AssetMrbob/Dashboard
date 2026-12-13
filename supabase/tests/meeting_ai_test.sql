@@ -51,6 +51,17 @@ reset role;
 select test.check('shared AI budget accepts Deep Insight without meeting',exists(select 1 from public.meeting_ai_reservations where id=:'rid' and meeting_id is null));
 select test.check('shared AI budget rejects over-limit reservation',test.fails(format('select public.meeting_ai_reserve(null,%L,6,5)',:'mario')));
 update public.meeting_ai_reservations set finished_at=now() where id=:'rid';
+select test.login('Mario');
+set local role authenticated;
+update public.meetings set notes='Catatan untuk worker' where id=:'mid';
+select public.meeting_ai_enqueue_job(:'mid','analyze') as jid \gset
+select test.check('meeting worker job queued transactionally',exists(select 1 from public.meeting_ai_jobs where id=:'jid' and status='queued') and exists(select 1 from public.meetings where id=:'mid' and process_status='queued'));
+select test.check('meeting worker enqueue idempotent',public.meeting_ai_enqueue_job(:'mid','analyze')=:'jid');
+reset role;
+set local role service_role;
+select id as claimed_jid,attempts as claimed_attempts from public.meeting_ai_claim_job() \gset
+reset role;
+select test.check('meeting worker claim creates a lease',:'claimed_jid'=:'jid' and :'claimed_attempts'::integer=1 and exists(select 1 from public.meeting_ai_jobs where id=:'jid' and lease_until>now()));
 do $$ begin
   if exists(select 1 from test.results where (name like 'meeting %' or name like 'shared AI %' or name like 'normalized %') and not ok) then raise exception 'Meeting AI RLS checks failed'; end if;
 end $$;

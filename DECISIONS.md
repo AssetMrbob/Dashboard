@@ -1,9 +1,15 @@
 # Keputusan permanen
 
+## 2026-12-13 — Meeting AI worker dan audio panjang
+
+- Audio di atas 25 MB atau 10 menit dipotong di browser menjadi WAV mono 16 kHz maksimal 10 menit per file. Worker memproses satu potongan per invokasi dan menyimpan checkpoint. Label speaker antar potongan dipisahkan karena provider tidak membuktikan identitas yang sama.
+- Token worker khusus wajib; `CRON_SECRET` bukan fallback. Supabase hosted hanya default `main`, sehingga migration/worker Meeting AI belum boleh diterapkan di cloud sebelum staging terisolasi tersedia. Supabase lokal terisolasi menjadi tempat uji integrasi sementara.
+
 ## 2026-12-13 — Shared server-side AI untuk seluruh perangkat
 
 - Deep Insight, Meeting AI, dan fitur AI berikutnya memakai credential OpenAI internal existing melalui `src/lib/ai-service.ts`. Tidak ada key, project, kredit, atau provider baru. Key hanya di server dan tidak pernah dikirim ke client; `OPENAI_PUBLIC_API_KEY` dilarang sebagai fallback.
 - Batas aplikasi Preview Meeting AI $5/bulan disetujui owner dan bukan pembelian kredit. Shared reservation/usage di Supabase membatasi permintaan produksi setelah migration dan service role terkonfigurasi; Deep Insight tetap hanya untuk super admin. Production env/deploy menunggu staging, final QC, dan ACC owner.
+- Job Meeting AI memakai antrean PostgreSQL dan worker Vercel yang dipanggil melalui Supabase Cron (`pg_cron`/`pg_net` yang sudah terpasang), dengan token worker terpisah di Vault. Aktifkan jadwal hanya pada staging terisolasi setelah worker/env diverifikasi; production menunggu ACC. Workflow SDK dievaluasi tetapi tidak dipakai karena membawa kerentanan dependency tingkat tinggi.
 - Database production tidak boleh menjadi staging. Tanpa staging cloud terisolasi, gunakan PostgreSQL lokal dan jangan menerapkan migration hosted atau mengklaim Preview siap E2E. Keputusan teknis dalam scope Meeting AI dapat dilanjutkan otonom.
 
 ## 2026-12-13 — Dynamic Design Authority — Production First
