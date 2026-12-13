@@ -6,6 +6,7 @@
 - Role dan team ID dibaca dari database (`profiles`, `teams`), bukan nama orang. Otorisasi dan scope ditegakkan di server/RPC (`ai_allowed_scope`, `ai_begin`), bukan hanya frontend. Akses data tidak diperluas: Social Performance hanya milik SPV dan tim Sosmed, sehingga Leader Marketing belum punya permukaan Deep Insight.
 - Satu key OpenAI internal dan satu saldo untuk semua pengguna berwenang. Cache bersama hanya untuk data, periode, dan scope akses identik. Pemakaian dicatat per user, role, tim, dan fitur. Pengaturan anggaran dan monitoring biaya hanya SPV.
 - Semua fitur AI baru memakai layanan `src/lib/ai/*` dan tabel `ai_*` (kontrak di `docs/ai/README.md`). Anggaran aplikasi bukan batas tagihan OpenAI. Batas $5 Meeting AI tidak dijadikan anggaran global tanpa ACC owner.
+- 13 Des 2026 (ACC owner): anggaran aplikasi Deep Insight US$3/bulan, tetap dengan batas 100 request berbayar/bulan, 6/jam dan 20/hari per user. Anggaran global belum diatur. Diubah hanya oleh SPV lewat `/preview-dashboard/ai-usage`.
 
 ## 2026-12-11 — Rekonsiliasi checkpoint lintas agent
 
