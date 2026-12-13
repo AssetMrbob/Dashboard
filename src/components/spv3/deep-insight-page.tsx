@@ -17,7 +17,7 @@ function headline(item:InsightEntry){
   return null;
 }
 
-export function DeepInsightPage({items,period,scope,onBack,request,renderPost}:{items:InsightEntry[];period:string;scope:string;onBack:()=>void;request?:(facts:DeepFacts)=>Promise<DeepReply>;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode}){
+export function DeepInsightPage({items,period,scope,onBack,request,renderPost,usageHref}:{items:InsightEntry[];period:string;scope:string;onBack:()=>void;request?:(facts:DeepFacts)=>Promise<DeepReply>;renderPost?:(post:NonNullable<InsightEntry["post"]>)=>ReactNode;usageHref?:string}){
   const facts=prepareDeepFacts(items);
   const factsKey=JSON.stringify(facts);
   const [reply,setReply]=useState<{key:string;result:DeepReply}|null>(null);
@@ -34,11 +34,11 @@ export function DeepInsightPage({items,period,scope,onBack,request,renderPost}:{
   return <div className="min-w-0 space-y-3 pb-3">
     <Button type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft className="size-4"/>Social Media Performance</Button>
     <PageHeader title="Deep Insight" date={period} action={<Button type="button" size="sm" onClick={run} disabled={!request||!facts.length||busy||!!result?.ok}><Sparkles className="size-4"/>{busy?"Menganalisis…":result?.ok?"Analisis tersedia":"Jalankan AI"}</Button>}/>
-    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12px] text-[var(--s3-muted)]"><span>{scope}</span><span role="status" className="flex items-center gap-1">{result?.ok?<><CircleCheck className="size-3.5 text-[var(--s3-ok)]"/>AI tersedia</>:request?busy?"Sedang menganalisis":"Klik Jalankan AI · memakai kuota API":"Smart Insight · AI belum aktif"}</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12px] text-[var(--s3-muted)]"><span>{scope}</span><span role="status" className="flex items-center gap-1">{result?.ok?<><CircleCheck className="size-3.5 text-[var(--s3-ok)]"/>{result.cached?"AI tersedia · dari cache, tanpa biaya":"AI tersedia"}</>:request?busy?"Sedang menganalisis":"Klik Jalankan AI · memakai kuota API":"Smart Insight · AI belum aktif"}{usageHref&&<a href={usageHref} className="s3-focus ml-2 text-[var(--s3-action-text)] underline-offset-2 hover:underline">Penggunaan AI</a>}</span></div>
     {result&&!result.ok&&<p role="status" className="s3-surface px-3 py-2 text-[13px] text-[var(--s3-warn)]">{result.error}</p>}
     {!items.length&&<p className="s3-surface p-4 text-[13px] text-[var(--s3-muted)]">Belum ada data untuk dianalisis.</p>}
     {items.map((item,index)=><Topic key={index+":"+item.context} item={item} ai={result?.ok?result.data.sections.find(s=>s.index===index):undefined} renderPost={renderPost}/>)}
-    <details className="px-1 text-[11px] text-[var(--s3-muted)]"><summary className="cursor-pointer">Sumber & batasan analisis</summary><p className="mt-2">{result?.ok?result.model+" · Interpretasi AI berdasarkan metrik agregat yang dikirim dari laporan.":"Smart Insight berdasarkan aturan sistem."} Angka KPI tetap dihitung sistem; AI tidak memverifikasi sumber atau menonton video. Panggilan API hanya saat tombol Jalankan AI ditekan.</p></details>
+    <details className="px-1 text-[11px] text-[var(--s3-muted)]"><summary className="cursor-pointer">Sumber & batasan analisis</summary><p className="mt-2">{result?.ok?result.model+" · Interpretasi AI berdasarkan metrik agregat yang dikirim dari laporan.":"Smart Insight berdasarkan aturan sistem."} Angka KPI tetap dihitung sistem; AI tidak memverifikasi sumber atau menonton video. Panggilan API hanya saat tombol Jalankan AI ditekan; hasil untuk data, periode, dan akses yang sama memakai cache bersama.</p></details>
   </div>;
 }
 

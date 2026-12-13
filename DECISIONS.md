@@ -1,5 +1,12 @@
 # Keputusan permanen
 
+## 2026-12-13 — Akses Deep Insight OpenAI dan layanan AI terpusat (keputusan owner)
+
+- Owner menyetujui Deep Insight OpenAI untuk SPV dan seluruh Leader. SPV: seluruh data divisi sesuai permission existing. Leader: hanya data tim dan anggota di bawah tanggung jawabnya; tanpa analisis tim lain atau perbandingan lintas tim. Staff tetap Smart Insight tanpa generate OpenAI. Persetujuan ini tidak perlu diminta ulang selama batas data existing dipatuhi.
+- Role dan team ID dibaca dari database (`profiles`, `teams`), bukan nama orang. Otorisasi dan scope ditegakkan di server/RPC (`ai_allowed_scope`, `ai_begin`), bukan hanya frontend. Akses data tidak diperluas: Social Performance hanya milik SPV dan tim Sosmed, sehingga Leader Marketing belum punya permukaan Deep Insight.
+- Satu key OpenAI internal dan satu saldo untuk semua pengguna berwenang. Cache bersama hanya untuk data, periode, dan scope akses identik. Pemakaian dicatat per user, role, tim, dan fitur. Pengaturan anggaran dan monitoring biaya hanya SPV.
+- Semua fitur AI baru memakai layanan `src/lib/ai/*` dan tabel `ai_*` (kontrak di `docs/ai/README.md`). Anggaran aplikasi bukan batas tagihan OpenAI. Batas $5 Meeting AI tidak dijadikan anggaran global tanpa ACC owner.
+
 ## 2026-12-11 — Rekonsiliasi checkpoint lintas agent
 
 - Saat recovery, verifikasi `origin/main`, status branch/worktree, dan environment relevan sebelum mengikuti `HANDOVER.md`; fakta aktual mengoreksi checkpoint yang usang. Tandai pekerjaan yang diselesaikan agent lain sebagai selesai, checkpoint lama sebagai obsolete, dan jangan implementasikan ulang atau menerapkan migration yang sudah diterapkan.
