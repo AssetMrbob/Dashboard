@@ -1,5 +1,18 @@
 # Handover operasional terkini
 
+## Checkpoint — OpenAI production integration / AI-1 (13 Desember 2026, 15:30 WIB, Claude Code)
+
+- **Tujuan:** Deep Insight menjalankan OpenAI dari website online untuk SPV dan Leader (keputusan owner 13 Des, lihat `DECISIONS.md`), di atas layanan AI terpusat yang juga dipakai Meeting AI.
+- **Git:** branch `claude/openai-deep-insight-prod` dari `origin/main` `8ba4793`; PR draft ke `main` (nomor di `TASK_QUEUE.md`/PR). Checkout utama Mac (`codex/rebranding`, banyak perubahan belum di-commit) dan PR #123 Codex **tidak disentuh**.
+- **Kode:** baru `src/lib/ai/{openai,service,deep-insight}.ts`, `src/app/preview-dashboard/ai-usage/*`, `tests/ai-service.test.ts`, `docs/ai/README.md`; ubah `social-v3/{page,preview,deep-insight-action}`, `spv3/deep-insight-page.tsx`, `deep-insight-contract.ts` (`cached?`), `.env.example`; hapus `src/lib/deep-insight-local.ts`.
+- **Database:** migration `20261213083540_ai_core_usage_cache.sql` (tabel `ai_settings`, `ai_usage_events`, `ai_response_cache` + RPC). **Sudah diterapkan** di production 13 Des 15:35 WIB setelah ACC owner (versi `20261213083540`, nama `ai_core_usage_cache`; file repo disamakan). Uji rollback penuh sebelumnya lulus.
+- **Uji:** `npm run typecheck` lulus; eslint file terkait bersih; `vitest tests/ai-service.test.ts` 6/6 lulus. Uji rollback RLS/RPC: scope SPV=division, Leader Sosmed=tim sendiri, Leader Marketing & Staff ditolak, spoof scope ditolak, request ganda `in_progress`, cache hit, cache tidak lintas scope, Leader tidak bisa menyelesaikan reservasi SPV, rate limit per jam, kuota & anggaran bulanan, saklar off, settings/summary hanya SPV. Uji OpenAI aktual & preview online **belum** (butuh migration + env).
+- **Environment (nama saja):** `OPENAI_INTERNAL_API_KEY` sudah dipasang owner untuk **Production** (Sensitive). Preview umum belum (hanya branch `codex/meeting-ai`).
+- **Langkah berikutnya:** (1) selesai; (2) Production selesai, Preview menunggu; (3) redeploy preview branch, uji 4 akun dengan 1–2 request hemat; (4) ACC final, merge, verifikasi production.
+- **Jangan ulangi:** migration `ai_core_usage_cache` SUDAH diterapkan — jangan jalankan lagi; jangan pakai lagi kuota file lokal; jangan ubah file Meeting AI dari branch ini.
+
+## Checkpoint sebelumnya (Codex, 11 Desember 2026)
+
 - **Diperbarui:** 11 Desember 2026, 12:37 WIB
 - **Agent terakhir:** Codex
 - **Tujuan:** Menutup rekonsiliasi memori proyek dan aturan lintas agent; tanpa pekerjaan fitur QC.

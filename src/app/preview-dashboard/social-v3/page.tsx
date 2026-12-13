@@ -3,7 +3,7 @@ import { getMe } from "@/lib/auth";
 // Tombol "Ambil data" menjalankan sinkron Meta lewat server action pada rute ini.
 export const maxDuration = 60;
 import { previewRoleHome } from "@/lib/preview-navigation";
-import { deepInsightLocalEnabled } from "@/lib/deep-insight-local";
+import { deepInsightAvailable } from "@/lib/ai/deep-insight";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import type { ContentMetrics, FollowerMetric, Period, KpiIndicator } from "@/lib/types";
@@ -50,7 +50,10 @@ export default async function SocialPreviewPage({
   // Semua anggota tim Sosmed (bukan hanya Leader) boleh melihat performa; data sosmed terbaca semua akun (RLS *_read).
   if (profile.role !== "super_admin" && team?.slug !== "sosmed") redirect(previewRoleHome(profile.role));
 
-  const deepView=sp.view==="deep"&&profile.role==="super_admin";
+  // Deep Insight: SPV (divisi) dan Leader Sosmed (tim sendiri). Staff tetap Smart Insight.
+  // Tampilan hanya gerbang UI; otorisasi & scope AI diperiksa ulang server lewat RPC ai_allowed_scope.
+  const deepInsightAccess=profile.role==="super_admin"||(profile.role==="leader"&&team?.slug==="sosmed");
+  const deepView=sp.view==="deep"&&deepInsightAccess;
   const overviewMetric=sp.metric==="followers"||sp.metric==="engagement"||sp.metric==="konten"?sp.metric:"reach";
   const rawPlatform = sp.platform === "tiktok" ? "tiktok" : "instagram";
   const platform = rawPlatform as Jaringan;
@@ -181,7 +184,8 @@ export default async function SocialPreviewPage({
         key={`${platform}:${currentPeriod?.id ?? ""}:${deepView?"deep":"social"}`}
         theme={sp.tema === "gelap" ? "dark" : "light"}
         me={profile}
-        deepInsightEnabled={profile.role==="super_admin"&&deepInsightLocalEnabled()}
+        deepInsightAccess={deepInsightAccess}
+        deepInsightEnabled={deepInsightAccess&&await deepInsightAvailable(supabase)}
         team={team}
         members={members}
         teams={teams}

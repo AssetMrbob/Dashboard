@@ -2,6 +2,12 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 13 Des 2026 — Deep Insight OpenAI online & layanan AI terpusat (Claude Code, `claude/openai-deep-insight-prod`)
+
+- Pembatas local-only Deep Insight (file kuota di folder Mac) diganti layanan server `src/lib/ai/*` dengan ledger database: saklar, cache bersama per scope, cegah request ganda, rate limit per user, kuota/anggaran bulanan, pencatatan token dan biaya estimasi.
+- Akses sesuai keputusan owner 13 Des: SPV (divisi) dan Leader Sosmed (tim sendiri); Staff tetap Smart Insight. Halaman SPV baru `/preview-dashboard/ai-usage` untuk pengaturan dan monitoring.
+- Migration `20261213083540_ai_core_usage_cache.sql` (additive) lulus uji rollback, lalu diterapkan di production setelah ACC owner (versi `20261213083540`).
+
 ## 11 Des 2026 — Rekonsiliasi memori proyek (Codex)
 
 - Audit `origin/main` menemukan PR #104 (`c473167`) sudah mengintegrasikan pekerjaan komentar QC yang sebelumnya tercatat terbuka. Atas keterangan owner, checkpoint QC lama ditandai obsolete dan dikeluarkan dari pekerjaan aktif; status migration environment tidak disimpulkan dari Git.

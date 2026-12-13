@@ -9,7 +9,7 @@ export const deepFactsSchema=z.array(section).min(1).max(10).refine(xs=>new Set(
 export type DeepFacts=z.infer<typeof deepFactsSchema>;
 export const deepResultSchema=z.object({sections:z.array(z.object({index:z.number().int().min(0).max(9),interpretation:z.string().min(1).max(1400),recommendations:z.array(z.string().min(1).max(650)).min(1).max(4)}).strict()).min(1).max(10)}).strict();
 export type DeepResult=z.infer<typeof deepResultSchema>;
-export type DeepReply={ok:true;data:DeepResult;model:string}|{ok:false;error:string};
+export type DeepReply={ok:true;data:DeepResult;model:string;cached?:boolean}|{ok:false;error:string};
 
 export function prepareDeepFacts(items:{context:string;metrics?:{label:string;value:string}[];comparison?:{label:string;display:string}[]}[]):DeepFacts {
   const candidates=items.slice(0,10).flatMap((item,index)=>{
