@@ -21,6 +21,8 @@ create table public.meetings (
   recording_path text,
   recording_mime text,
   recording_bytes bigint check (recording_bytes between 0 and 26214400),
+  transcript_segments jsonb not null default '[]'::jsonb,
+  speaker_map jsonb not null default '{}'::jsonb,
   recording_consent boolean not null default false,
   private boolean not null default false,
   created_at timestamptz not null default now(),
@@ -42,7 +44,7 @@ create trigger meeting_identity_guard before update on public.meetings for each 
 revoke execute on function public.meeting_identity_guard() from public,anon,authenticated;
 
 create table public.meeting_participants (
-  meeting_id uuid not null references public.meetings(id) on delete cascade,
+  meeting_id uuid references public.meetings(id) on delete cascade,
   user_id uuid not null references public.profiles(id),
   primary key (meeting_id,user_id)
 );
@@ -165,6 +167,10 @@ begin
     target:=p_project;
   end if;
   for a in select * from public.meeting_actions where meeting_id=p_meeting and id=any(p_action_ids) order by created_at for update loop
+    if exists (
+      select 1 from public.project_tasks t where t.project_id=target
+        and regexp_replace(lower(btrim(t.title)),'[[:space:]]+',' ','g')=regexp_replace(lower(btrim(a.title)),'[[:space:]]+',' ','g')
+    ) then raise exception 'Task serupa sudah ada di project. Tinjau duplikasi sebelum konversi'; end if;
     if a.pic_id is not null and not exists (select 1 from public.profiles p where p.id=a.pic_id and p.active) then raise exception 'PIC tidak aktif'; end if;
     if a.pic_id is not null and a.pic_id <> (select user_id from public.projects where id=target) and not exists (select 1 from public.project_members where project_id=target and user_id=a.pic_id) then
       perform public.project_add_member(target,a.pic_id,'anggota');
@@ -198,9 +204,9 @@ create or replace function public.meeting_ai_reserve(p_meeting uuid,p_user uuid,
 returns uuid language plpgsql security invoker set search_path = public as $$
 declare month_date date := date_trunc('month', now() at time zone 'UTC')::date; spent numeric; reserve numeric; result uuid;
 begin
-  if p_estimated < 0 or p_budget < 0 then raise exception 'Budget tidak valid'; end if;
+  if p_estimated < 0 or p_budget <= 0 then raise exception 'Budget tidak valid'; end if;
   perform pg_advisory_xact_lock(hashtext('meeting-ai-budget'), extract(year from month_date)::integer*100+extract(month from month_date)::integer);
-  select coalesce(sum(estimated_usd),0) into spent from public.meeting_ai_usage where created_at >= month_date::timestamptz and success;
+  select coalesce(sum(estimated_usd),0) into spent from public.meeting_ai_usage where created_at >= month_date::timestamptz;
   select coalesce(sum(estimated_usd),0) into reserve from public.meeting_ai_reservations where month_start=month_date and finished_at is null and created_at > now()-interval '10 minutes';
   if p_budget > 0 and spent+reserve+p_estimated>p_budget then raise exception 'Anggaran Meeting AI bulan ini tidak cukup'; end if;
   insert into public.meeting_ai_reservations(month_start,meeting_id,user_id,estimated_usd) values(month_date,p_meeting,p_user,p_estimated) returning id into result;
@@ -224,6 +230,9 @@ begin
     if a.pic_id is null then raise exception 'PIC wajib diisi sebelum menjadi To-do'; end if;
     select team_id into pic_team from public.profiles where id=a.pic_id and active;
     if not found or (a.pic_id <> auth.uid() and not public.can_manage_team(pic_team)) then raise exception 'PIC tidak valid atau tidak berwenang'; end if;
+    if exists (select 1 from public.todos t where t.user_id=a.pic_id and t.date=public.today_wib()
+      and regexp_replace(lower(btrim(t.title)),'[[:space:]]+',' ','g')=regexp_replace(lower(btrim(a.title)),'[[:space:]]+',' ','g'))
+    then raise exception 'To-do serupa sudah ada untuk PIC hari ini'; end if;
     insert into public.todos(user_id,team_id,date,title,notes,deadline,category)
       values(a.pic_id,pic_team,public.today_wib(),a.title,a.description,a.deadline,'Meeting AI') returning id into a.todo_id;
     update public.meeting_actions set todo_id=a.todo_id,review_status='approved' where id=a.id;

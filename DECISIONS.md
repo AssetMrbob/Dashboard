@@ -1,5 +1,11 @@
 # Keputusan permanen
 
+## 2026-12-13 — Shared server-side AI untuk seluruh perangkat
+
+- Deep Insight, Meeting AI, dan fitur AI berikutnya memakai credential OpenAI internal existing melalui `src/lib/ai-service.ts`. Tidak ada key, project, kredit, atau provider baru. Key hanya di server dan tidak pernah dikirim ke client; `OPENAI_PUBLIC_API_KEY` dilarang sebagai fallback.
+- Batas aplikasi Preview Meeting AI $5/bulan disetujui owner dan bukan pembelian kredit. Shared reservation/usage di Supabase membatasi permintaan produksi setelah migration dan service role terkonfigurasi; Deep Insight tetap hanya untuk super admin. Production env/deploy menunggu staging, final QC, dan ACC owner.
+- Database production tidak boleh menjadi staging. Tanpa staging cloud terisolasi, gunakan PostgreSQL lokal dan jangan menerapkan migration hosted atau mengklaim Preview siap E2E. Keputusan teknis dalam scope Meeting AI dapat dilanjutkan otonom.
+
 ## 2026-12-13 — Dynamic Design Authority — Production First
 
 - Source commit deployment production aktif adalah single source of truth identitas visual. Audit sebelum implementasi fitur UI; perubahan owner yang sudah disetujui tetapi belum terdeploy dicatat dan tidak dikembalikan secara sembarangan.

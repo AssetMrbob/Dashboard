@@ -1,3 +1,4 @@
+- 2026-12-13: Shared server-side AI, Deep Insight Vercel enablement, key existing dan budget $5 khusus Preview branch; real API audio diarization dan model teks existing terverifikasi. TUS progress/resume, duplicate guard, dan workload hint ditambahkan. Staging cloud dan release production tetap tertahan.
 - 2026-12-13: PR draft #123 dan Vercel preview Meeting AI READY; seluruh pemeriksaan PR lulus. Migration dan secret/budget belum diterapkan, jadi belum siap rilis.
 - 2026-12-13: Meeting AI workspace, schema/RLS, OpenAI server service, konversi project/to-do, dan uji lokal pada branch `codex/meeting-ai`; belum dirilis.
 - 2026-12-13: Ubah otoritas desain menjadi Dynamic Design Authority — Production First; pertahankan protokol memori dan keamanan. Meeting AI dimulai pada branch terpisah.

@@ -3,6 +3,7 @@ import { mkdir, open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { deepFactsSchema, validateDeepResult, type DeepReply } from "@/lib/deep-insight-contract";
+import { aiAdmin, aiAvailable, openAiJson, reserveAiUsage } from "@/lib/ai-service";
 
 const MODEL="gpt-5.4-mini-2026-03-17";
 const MAX_MONTHLY_REQUESTS=100;
@@ -11,11 +12,11 @@ const MAX_PAYLOAD_BYTES=12000;
 // Reserve US$0.05 per attempt: deliberately above the estimated token
 // cost of this bounded text request at the documented model rates.
 // This is a local application allowance, not a provider-wide billing cap.
-import { resolveInternalInsightKey } from "@/lib/insight-credentials";
-
-export function deepInsightLocalEnabled(){
-  return process.env.NODE_ENV==="development" && !process.env.VERCEL &&
-    process.env.MRBOB_DEEP_INSIGHT_LOCAL==="1" && !!resolveInternalInsightKey(process.env);
+export function deepInsightEnabled(){
+  if (!aiAvailable()) return false;
+  if (process.env.NODE_ENV==="development" && !process.env.VERCEL)
+    return process.env.MRBOB_DEEP_INSIGHT_LOCAL==="1";
+  return !!process.env.SUPABASE_SERVICE_ROLE_KEY && Number(process.env.MEETING_AI_MONTHLY_BUDGET_USD)>0;
 }
 
 async function reserveLocalAttempt():Promise<boolean>{
@@ -46,10 +47,8 @@ const schema={
   }}}
 };
 
-export async function requestLocalDeepInsight(input:unknown):Promise<DeepReply>{
-  if(!deepInsightLocalEnabled())return {ok:false,error:"AI lokal belum diaktifkan. Smart Insight tetap tersedia."};
-  const apiKey=resolveInternalInsightKey(process.env);
-  if(!apiKey)return {ok:false,error:"Konfigurasi key internal belum valid."};
+export async function requestDeepInsight(input:unknown,userId:string):Promise<DeepReply>{
+  if(!deepInsightEnabled())return {ok:false,error:"Deep Insight belum dikonfigurasi. Smart Insight tetap tersedia."};
   const parsed=deepFactsSchema.safeParse(input);
   if(!parsed.success)return {ok:false,error:"Metrik untuk analisis belum valid atau belum lengkap."};
   const facts=parsed.data;
@@ -60,21 +59,29 @@ export async function requestLocalDeepInsight(input:unknown):Promise<DeepReply>{
     input:JSON.stringify(facts),
     text:{format:{type:"json_schema",name:"deep_insight",strict:true,schema}}
   });
-  if(Buffer.byteLength(body,"utf8")>MAX_PAYLOAD_BYTES)return {ok:false,error:"Data terlalu besar untuk satu analisis lokal."};
+  if(Buffer.byteLength(body,"utf8")>MAX_PAYLOAD_BYTES)return {ok:false,error:"Data terlalu besar untuk satu analisis."};
+  const local = process.env.NODE_ENV==="development" && !process.env.VERCEL;
+  let reservation:Awaited<ReturnType<typeof reserveAiUsage>>|null=null;
+  let logged=false;
   try{
-    if(!await reserveLocalAttempt())return {ok:false,error:"Kuota Deep Insight lokal bulan ini sudah habis."};
-    const response=await fetch("https://api.openai.com/v1/responses",{
-      method:"POST",headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
-      body,cache:"no-store",signal:AbortSignal.timeout(45000)
-    });
-    if(!response.ok)return {ok:false,error:"OpenAI belum dapat memberikan analisis (HTTP "+response.status+"). Smart Insight tetap tersedia."};
-    const result=await response.json() as {status?:string;output?:{type:string;content?:{type:string;text?:string}[]}[]};
+    if(local){if(!await reserveLocalAttempt())return {ok:false,error:"Kuota Deep Insight lokal bulan ini sudah habis."};}
+    else {
+      const admin = aiAdmin();
+      const {count}=await admin.from("meeting_ai_usage").select("id",{count:"exact",head:true}).eq("user_id",userId).eq("operation","deep_insight").gte("created_at",new Date(Date.now()-15*60_000).toISOString());
+      if((count??0)>=5)return {ok:false,error:"Batas Deep Insight tercapai. Coba lagi nanti."};
+      reservation=await reserveAiUsage(userId,null,0.05);
+    }
+    const result=await openAiJson("https://api.openai.com/v1/responses",body,"application/json") as {status?:string;output?:{type:string;content?:{type:string;text?:string}[]}[];usage?:{input_tokens?:number;output_tokens?:number}};
     if(result.status!=="completed")return {ok:false,error:"Respons AI belum lengkap. Smart Insight tetap tersedia."};
     const raw=result.output?.filter(o=>o.type==="message").flatMap(o=>o.content??[]).filter(o=>o.type==="output_text").map(o=>o.text??"").join("")??"";
     const data=validateDeepResult(JSON.parse(raw),facts);
     if(!data)return {ok:false,error:"Format hasil AI tidak valid. Smart Insight tetap tersedia."};
+    if(reservation){const {error}=await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:true,input_tokens:result.usage?.input_tokens,output_tokens:result.usage?.output_tokens,estimated_usd:0.05});if(error)throw error;logged=true;}
     return {ok:true,data,model:MODEL};
-  }catch{
-    return {ok:false,error:"Analisis AI gagal atau kuota lokal tidak dapat dicatat. Tidak ada retry otomatis."};
+  }catch(error){
+    if(reservation&&!logged){await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:false,estimated_usd:0.05,error_code:error instanceof Error?error.message.slice(0,100):"unknown"});logged=true;}
+    return {ok:false,error:"Analisis AI gagal atau anggaran tidak tersedia. Smart Insight tetap tersedia."};
+  }finally{
+    if(reservation){if(!logged)await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:false,estimated_usd:0.05,error_code:"incomplete"});await reservation.admin.from("meeting_ai_reservations").update({finished_at:new Date().toISOString()}).eq("id",reservation.reservationId);}
   }
 }

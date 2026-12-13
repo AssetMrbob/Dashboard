@@ -1,53 +1,30 @@
 import "server-only";
-import { resolveInternalInsightKey } from "@/lib/insight-credentials";
+import { openAiJson } from "@/lib/ai-service";
 import { AnalysisSchema, analysisJsonSchema } from "./schema";
 
 export const meetingAiConfig = {
   enabled: process.env.MEETING_AI_ENABLED !== "0",
   transcribeModel: process.env.MEETING_AI_TRANSCRIBE_MODEL || "gpt-transcribe",
-  textModel: process.env.MEETING_AI_TEXT_MODEL || "gpt-5-mini",
+  diarizeModel: process.env.MEETING_AI_DIARIZE_MODEL || null,
+  textModel: process.env.MEETING_AI_TEXT_MODEL || "gpt-5.4-mini-2026-03-17",
   maxBytes: Math.min(Number(process.env.MEETING_AI_MAX_BYTES) || 25_000_000, 25_000_000),
   maxTranscriptChars: Math.min(Number(process.env.MEETING_AI_MAX_TRANSCRIPT_CHARS) || 120_000, 120_000),
 };
-function key() {
-  if (!meetingAiConfig.enabled) throw new Error("Meeting AI dinonaktifkan.");
-  const value = resolveInternalInsightKey(process.env);
-  if (!value) throw new Error("OPENAI_INTERNAL_API_KEY belum tersedia atau tidak aman.");
-  return value;
-}
-async function call(url: string, body: BodyInit, contentType?: string) {
-  const token = key();
-  const maxAttempts = Math.min(Math.max(Number(process.env.MEETING_AI_MAX_RETRY_ATTEMPTS) || 2, 1), 3);
-  for (let attempt=1;attempt<=maxAttempts;attempt++) {
-    try {
-      const response = await fetch(url, {
-        method: "POST", headers: { Authorization: `Bearer ${token}`, ...(contentType ? { "Content-Type": contentType } : {}) },
-        body, signal: AbortSignal.timeout(45_000), cache: "no-store",
-      });
-      if (response.ok) return response.json();
-      if ((response.status === 429 || response.status >= 500) && attempt<maxAttempts) {
-        await new Promise(resolve=>setTimeout(resolve,Math.min(400*2**(attempt-1),1600)));
-        continue;
-      }
-      if (response.status === 429) throw new Error("Batas request OpenAI tercapai. Coba lagi nanti.");
-      if (response.status === 402 || response.status === 403) throw new Error("Kredit atau akses OpenAI tidak mencukupi.");
-      throw new Error(`OpenAI gagal (${response.status}). Coba ulang dari checkpoint terakhir.`);
-    } catch (error) {
-      if (attempt>=maxAttempts || (error instanceof Error && /^(Batas request|Kredit|OpenAI gagal)/.test(error.message))) throw error;
-      await new Promise(resolve=>setTimeout(resolve,Math.min(400*2**(attempt-1),1600)));
-    }
-  }
-  throw new Error("OpenAI tidak tersedia.");
-}
-export async function transcribe(audio: Blob, filename: string, context: string) {
+const call = openAiJson;
+export type TranscriptSegment = { speaker: string | null; start: number; end: number; text: string };
+export async function transcribe(audio: Blob, filename: string, context: string): Promise<{text:string;segments:TranscriptSegment[]}> {
   if (audio.size > meetingAiConfig.maxBytes) throw new Error("Audio melebihi batas 25 MB.");
   const form = new FormData();
-  form.append("model", meetingAiConfig.transcribeModel);
+  form.append("model", meetingAiConfig.diarizeModel || meetingAiConfig.transcribeModel);
   form.append("file", audio, filename);
-  if (context) form.append("prompt", context.slice(0, 1000));
-  const result = await call("https://api.openai.com/v1/audio/transcriptions", form) as { text?: string };
-  if (!result.text?.trim()) throw new Error("Transkripsi kosong atau respons tidak valid.");
-  return result.text.trim();
+  const diarized = !!meetingAiConfig.diarizeModel;
+  if (diarized) { form.append("response_format", "diarized_json"); form.append("chunking_strategy", "auto"); }
+  else if (context) form.append("prompt", context.slice(0, 1000));
+  const result = await call("https://api.openai.com/v1/audio/transcriptions", form) as { text?: string; segments?: Array<{speaker?:unknown;start?:unknown;end?:unknown;text?:unknown}> };
+  const segments:TranscriptSegment[] = diarized ? (result.segments ?? []).filter(s=>typeof s.text === "string" && typeof s.start === "number" && typeof s.end === "number" && Number.isFinite(s.start) && Number.isFinite(s.end) && s.end >= s.start).map(s=>({speaker:typeof s.speaker === "string" ? s.speaker : null,start:s.start as number,end:s.end as number,text:(s.text as string).trim()})) : [];
+  const text = result.text?.trim() || segments.map(s=>s.text).join(" ").trim();
+  if (!text) throw new Error("Transkripsi kosong atau respons tidak valid.");
+  return {text,segments};
 }
 const templateFocus:Record<string,string>={
   general:"Tujuan, keputusan, tindak lanjut",

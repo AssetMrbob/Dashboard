@@ -3,7 +3,7 @@ import { getMe } from "@/lib/auth";
 // Tombol "Ambil data" menjalankan sinkron Meta lewat server action pada rute ini.
 export const maxDuration = 60;
 import { previewRoleHome } from "@/lib/preview-navigation";
-import { deepInsightLocalEnabled } from "@/lib/deep-insight-local";
+import { deepInsightEnabled } from "@/lib/deep-insight-local";
 import { visibleMembers } from "@/lib/members";
 import { cekError } from "@/lib/query-error";
 import type { ContentMetrics, FollowerMetric, Period, KpiIndicator } from "@/lib/types";
@@ -181,7 +181,7 @@ export default async function SocialPreviewPage({
         key={`${platform}:${currentPeriod?.id ?? ""}:${deepView?"deep":"social"}`}
         theme={sp.tema === "gelap" ? "dark" : "light"}
         me={profile}
-        deepInsightEnabled={profile.role==="super_admin"&&deepInsightLocalEnabled()}
+        deepInsightEnabled={profile.role==="super_admin"&&deepInsightEnabled()}
         team={team}
         members={members}
         teams={teams}
