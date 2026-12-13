@@ -1,3 +1,4 @@
+- 2026-12-13: Tambah uji shared AI budget dan koreksi nullability migration sebelum penerapan hosted; local RLS suite lulus.
 - 2026-12-13: Local RLS suite now covers normalized duplicate project task and To-do titles; full local Supabase remains unavailable because Colima VM image download stalled.
 - 2026-12-13: Shared server-side AI, Deep Insight Vercel enablement, key existing dan budget $5 khusus Preview branch; real API audio diarization dan model teks existing terverifikasi. TUS progress/resume, duplicate guard, dan workload hint ditambahkan. Staging cloud dan release production tetap tertahan.
 - 2026-12-13: PR draft #123 dan Vercel preview Meeting AI READY; seluruh pemeriksaan PR lulus. Migration dan secret/budget belum diterapkan, jadi belum siap rilis.

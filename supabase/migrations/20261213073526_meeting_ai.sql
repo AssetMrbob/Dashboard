@@ -44,7 +44,7 @@ create trigger meeting_identity_guard before update on public.meetings for each 
 revoke execute on function public.meeting_identity_guard() from public,anon,authenticated;
 
 create table public.meeting_participants (
-  meeting_id uuid references public.meetings(id) on delete cascade,
+  meeting_id uuid not null references public.meetings(id) on delete cascade,
   user_id uuid not null references public.profiles(id),
   primary key (meeting_id,user_id)
 );
@@ -190,7 +190,7 @@ grant execute on function public.meeting_convert_actions(uuid,uuid[],uuid,text,t
 create table public.meeting_ai_reservations (
   id uuid primary key default gen_random_uuid(),
   month_start date not null,
-  meeting_id uuid not null references public.meetings(id) on delete cascade,
+  meeting_id uuid references public.meetings(id) on delete cascade,
   user_id uuid not null references public.profiles(id),
   estimated_usd numeric(12,6) not null check (estimated_usd >= 0),
   created_at timestamptz not null default now(),

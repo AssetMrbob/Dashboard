@@ -44,7 +44,14 @@ select test.login('Reni');
 set local role authenticated;
 select test.check('meeting QA-only account cannot insert',test.fails(format('insert into public.meetings(title,owner_id,team_id) values(%L,auth.uid(),public.my_team_id())','QA forbidden')));
 reset role;
+select test.uid('Mario') as mario \gset
+set local role service_role;
+select public.meeting_ai_reserve(null,:'mario',0.05,5) as rid \gset
+reset role;
+select test.check('shared AI budget accepts Deep Insight without meeting',exists(select 1 from public.meeting_ai_reservations where id=:'rid' and meeting_id is null));
+select test.check('shared AI budget rejects over-limit reservation',test.fails(format('select public.meeting_ai_reserve(null,%L,6,5)',:'mario')));
+update public.meeting_ai_reservations set finished_at=now() where id=:'rid';
 do $$ begin
-  if exists(select 1 from test.results where name like 'meeting %' and not ok) then raise exception 'Meeting AI RLS checks failed'; end if;
+  if exists(select 1 from test.results where (name like 'meeting %' or name like 'shared AI %' or name like 'normalized %') and not ok) then raise exception 'Meeting AI RLS checks failed'; end if;
 end $$;
 rollback;
