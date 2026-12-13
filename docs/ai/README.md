@@ -10,7 +10,7 @@ Branch asal: `claude/openai-deep-insight-prod` (Claude Code, 13 Des 2026).
 | Credential | `src/lib/insight-credentials.ts` | `resolveInternalInsightKey()` — `OPENAI_INTERNAL_API_KEY`, fallback legacy `OPENAI_API_KEY`; tidak pernah memakai `OPENAI_PUBLIC_API_KEY`. |
 | Klien OpenAI | `src/lib/ai/openai.ts` | `callResponses(body)` ke Responses API, `store:false`, timeout 45 dtk, **tanpa retry otomatis**. Error dipetakan ke kode aman: `insufficient_credit`, `rate_limit`, `timeout`, `auth`, `provider_error`, `incomplete`, `invalid_output`, `network`, `not_configured`. |
 | Orkestrasi | `src/lib/ai/service.ts` | `runAiJson(db, {feature, scopeKey, hashParts, model, estimatedUsd, body, validate})` → begin (DB) → OpenAI → finish (DB). `aiAllowedScope()`, `aiErrorMessage()`, `aiRequestHash()`. |
-| Database | `supabase/migrations/20261213090000_ai_core_usage_cache.sql` | `ai_settings`, `ai_usage_events`, `ai_response_cache`; RPC `ai_allowed_scope`, `ai_begin`, `ai_finish`, `ai_settings_update`, `ai_usage_summary`. |
+| Database | `supabase/migrations/20261213083540_ai_core_usage_cache.sql` | `ai_settings`, `ai_usage_events`, `ai_response_cache`; RPC `ai_allowed_scope`, `ai_begin`, `ai_finish`, `ai_settings_update`, `ai_usage_summary`. |
 | Fitur | `src/lib/ai/deep-insight.ts` | Prompt, schema output, validasi, scope Deep Insight. |
 | Monitoring | `/preview-dashboard/ai-usage` | SPV saja: biaya estimasi, request berbayar, cache, per user/role/tim/fitur, pengaturan. |
 
