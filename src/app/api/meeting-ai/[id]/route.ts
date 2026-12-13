@@ -8,7 +8,7 @@ const requestLimiter = createLimiter({max:20,windowMs:15*60_000});
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-type Meeting = { id: string; title: string; kind: string; agenda: string; notes: string; transcript: string; recording_path: string | null; recording_consent: boolean; process_status: string; duration_seconds: number | null; analysis: unknown; updated_at: string; team_id: string|null; project_id: string|null };
+type Meeting = { id: string; title: string; kind: string; agenda: string; notes: string; transcript: string; recording_path: string | null; recording_consent: boolean; process_status: string; duration_seconds: number | null; analysis: unknown; actions_seeded:boolean; updated_at: string; team_id: string|null; project_id: string|null };
 async function session() {
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (requestLimiter.blocked(userId)) return NextResponse.json({error:"Terlalu banyak request AI. Coba lagi nanti."},{status:429});
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "ID tidak valid." }, { status: 400 });
   const body = await request.json().catch(() => ({})) as { operation?: string; question?: string; section?: string };
-  const { data: meeting, error } = await db.from("meetings").select("id,title,kind,agenda,notes,transcript,recording_path,recording_consent,process_status,duration_seconds,analysis,updated_at,team_id,project_id").eq("id", id).single<Meeting>();
+  const { data: meeting, error } = await db.from("meetings").select("id,title,kind,agenda,notes,transcript,recording_path,recording_consent,process_status,duration_seconds,analysis,actions_seeded,updated_at,team_id,project_id").eq("id", id).single<Meeting>();
   if (error || !meeting) return NextResponse.json({ error: "Meeting tidak tersedia." }, { status: 404 });
   const operation = body.operation;
   if (!["transcribe", "analyze", "ask", "brief", "regenerate_section"].includes(operation ?? "")) return NextResponse.json({ error: "Operasi tidak valid." }, { status: 400 });
@@ -90,22 +90,32 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const { data:saved, error: saveError } = await db.from("meetings").update({ analysis: result.analysis, process_status:"completed", status:"ready" }).eq("id",id).eq("updated_at",claimedAt).select("id").maybeSingle();
       if (saveError || !saved) throw new Error("Meeting berubah selama analisis. Hasil tidak disimpan.");
       const { count } = await db.from("meeting_actions").select("id",{count:"exact",head:true}).eq("meeting_id",id);
-      if (!count && result.analysis.actions.length) {
+      if (!meeting.actions_seeded && !count && result.analysis.actions.length) {
         const actions = result.analysis.actions.map(a => ({ meeting_id:id,title:a.title,description:a.description,priority:a.priority,source_reference:a.source_reference,deadline:/^\d{4}-\d{2}-\d{2}$/.test(a.deadline ?? "")?a.deadline:null }));
         const { error: actionError } = await db.from("meeting_actions").insert(actions);
         if (actionError) throw actionError;
       }
+      if(!meeting.actions_seeded){const {error:seedError}=await db.from("meetings").update({actions_seeded:true}).eq("id",id);if(seedError)throw seedError;}
       await finish(true,result.usage);
       return NextResponse.json({ analysis: result.analysis });
     }
     const question = body.question?.trim();
     if (operation === "ask" && (!question || question.length > 1000)) return NextResponse.json({ error:"Pertanyaan wajib diisi (maksimal 1000 karakter)." },{status:400});
-    let context = `${meeting.title}\nAgenda: ${meeting.agenda}\nCatatan: ${meeting.notes}\nTranskrip: ${meeting.transcript}\nAnalisis: ${JSON.stringify(meeting.analysis ?? {})}`;
-    if (operation === "brief") {
-      const { data: related } = await db.from("meetings").select("title,starts_at,analysis,notes").eq("team_id",meeting.team_id).neq("id",id).order("starts_at",{ascending:false}).limit(5);
-      context += `\nMeeting terkait yang dapat diakses:\n${JSON.stringify(related ?? [])}`;
-      if(meeting.project_id){const {data:tasks}=await db.from("project_tasks").select("title,status,deadline,pic_id").eq("project_id",meeting.project_id).limit(50);context+=`\nTask project aktual:\n${JSON.stringify(tasks??[])}`;}
+    let context = `${meeting.title}\nAgenda: ${meeting.agenda}\nCatatan: ${meeting.notes}\nAnalisis: ${JSON.stringify(meeting.analysis ?? {})}`;
+    if (meeting.team_id && (operation === "brief" || operation === "ask")) {
+      const { data: related } = await db.from("meetings").select("id,title,starts_at,analysis,notes").eq("team_id",meeting.team_id).neq("id",id).order("starts_at",{ascending:false}).limit(5);
+      const safeRelated=(related??[]).map(row=>({title:row.title,starts_at:row.starts_at,analysis:row.analysis,notes:row.notes}));
+      context += `\nMeeting terkait yang dapat diakses (maksimal 5):\n${JSON.stringify(safeRelated)}`;
+      if(operation==="brief" && related?.length){
+        const {data:pending}=await db.from("meeting_actions").select("title,deadline,project_tasks(status),todos(done)").in("meeting_id",related.map(row=>row.id)).limit(50);
+        context += `\nTindak lanjut historis yang dapat diakses:\n${JSON.stringify(pending??[])}`;
+      }
     }
+    if(operation==="brief" && meeting.project_id){
+      const {data:tasks}=await db.from("project_tasks").select("title,status,deadline,pic_id").eq("project_id",meeting.project_id).limit(50);
+      context+=`\nTask project aktual:\n${JSON.stringify(tasks??[])}`;
+    }
+    context += `\nTranskrip meeting ini:\n${meeting.transcript.slice(0,60000)}`;
     const result = await answerQuestion(operation === "brief" ? "Buat pre-meeting brief: keputusan sebelumnya, pekerjaan tertunda, hal yang perlu perhatian, dan agenda usulan. Hanya dari data tersedia." : question!,context);
     await finish(true,result.usage);
     return NextResponse.json({ answer:result.answer });

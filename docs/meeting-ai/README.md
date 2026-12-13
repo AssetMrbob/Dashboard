@@ -33,3 +33,14 @@ OpenAI documentation checked 13 Dec 2026: [`gpt-transcribe`](https://developers.
 - Typecheck passed; targeted analysis schema tests passed (2); SQL parsed (62 statements); `git diff --check` passed. Production Supabase migration history was read; Meeting AI migration is absent. Local RLS suite passed with Meeting AI access, storage, search, conversion and QA-only checks; production migration is not applied. No live AI request, browser visual QC, or preview deployment yet. Production build passed.
 - Audio chunking beyond 25 MB, speaker diarization/timestamps, upload byte progress/retry, a dedicated PDF file generator, workload recommendations, duplicate-title preflight, and background jobs need additional implementation. AI route requires a request to finish within 60 seconds; multi-stage checkpoint allows resume after an analysis failure but not a guaranteed background completion.
 - Before release: apply migration to a nonproduction database, run RLS and conversion integration tests, verify environment keys without logging them, test recording and upload on desktop/mobile, perform owner visual QC against production, run final regression/build, and create preview deployment. Do not merge or release production without owner approval.
+
+## Implementation checklist and test plan
+
+- [x] Production source and role/schema audit; isolated branch and Dynamic Design Authority checkpoint.
+- [x] Authenticated meeting history, templates, create/edit, private recording, manual input, AI analysis, editing, Ask AI, related history, project/to-do conversion, follow-up, usage display, copy/export.
+- [x] Local schema/RLS checks: meeting access, private audio metadata, QA-only account exclusion, atomic conversion and duplicate submission. OpenAI response schema unit tests, typecheck, targeted lint, and production build passed.
+- [ ] Deploy migration to an isolated staging database and run real Storage upload, signed download, RLS, and RPC integration tests with user sessions. Production database was inspected read-only; migration not applied there.
+- [ ] Configure server secrets and a positive monthly budget. Vercel `creative-dashboard` environment key inventory on 13 Dec 2026 did not list `OPENAI_INTERNAL_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, or `MEETING_AI_MONTHLY_BUDGET_USD`; values were not requested or viewed.
+- [ ] Validate a real OpenAI transcription, structured analysis, section regeneration, Q&A, credit/rate-limit failures, and retry after process interruption.
+- [ ] Owner visual QC on preview for desktop/mobile and light/dark. No screenshot captured automatically.
+- [ ] Before production release, resolve remaining capabilities listed above, run full browser regression, check migration history, and obtain owner approval.
