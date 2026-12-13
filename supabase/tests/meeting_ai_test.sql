@@ -16,6 +16,10 @@ select test.check('To-do conversion creates actual linked task',public.meeting_c
 select test.check('duplicate submission rejected',test.fails(format('select public.meeting_convert_todos(%L,array[%L]::uuid[])',:'mid',:'aid_todo')));
 select public.meeting_convert_actions(:'mid',array[:'aid_project']::uuid[],null,'Project dari Meeting AI','Ringkasan project') as pid \gset
 select test.check('project task linked to source',exists(select 1 from public.meeting_actions a join public.project_tasks t on t.id=a.project_task_id where a.id=:'aid_project' and t.project_id=:'pid'));
+insert into public.meeting_actions(meeting_id,title,pic_id) values(:'mid','  TUGAS   project ',auth.uid()) returning id as aid_duplicate_project \gset
+select test.check('normalized project title duplicate rejected',test.fails(format('select public.meeting_convert_actions(%L,array[%L]::uuid[],%L,null,null)',:'mid',:'aid_duplicate_project',:'pid')));
+insert into public.meeting_actions(meeting_id,title,pic_id) values(:'mid','TUGAS  To-do',auth.uid()) returning id as aid_duplicate_todo \gset
+select test.check('normalized To-do title duplicate rejected',test.fails(format('select public.meeting_convert_todos(%L,array[%L]::uuid[])',:'mid',:'aid_duplicate_todo')));
 reset role;
 select test.login('Reni');
 set local role authenticated;
