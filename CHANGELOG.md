@@ -1,3 +1,4 @@
+- 2026-12-13: Ubah otoritas desain menjadi Dynamic Design Authority — Production First; pertahankan protokol memori dan keamanan. Meeting AI dimulai pada branch terpisah.
 # Catatan Perubahan (Changelog)
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.

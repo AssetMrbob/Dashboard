@@ -1,5 +1,11 @@
 # Keputusan permanen
 
+## 2026-12-13 — Dynamic Design Authority — Production First
+
+- Source commit deployment production aktif adalah single source of truth identitas visual. Audit sebelum implementasi fitur UI; perubahan owner yang sudah disetujui tetapi belum terdeploy dicatat dan tidak dikembalikan secara sembarangan.
+- Skill `premium-ui-ux` menjadi panduan utama. `mrbob-ui`, SPV V3, token, komponen, layout, dan baseline lama bukan aturan wajib permanen. Reuse pola production yang sesuai; improvement UI/UX diizinkan dalam scope fitur tanpa redesign global.
+- Aturan lintas agent tetap di `AGENTS.md`; `CLAUDE.md` dan aturan Antigravity tetap adapter. Memori proyek, keamanan, testing, business logic, dan protokol approval tetap berlaku.
+
 ## 2026-12-11 — Rekonsiliasi checkpoint lintas agent
 
 - Saat recovery, verifikasi `origin/main`, status branch/worktree, dan environment relevan sebelum mengikuti `HANDOVER.md`; fakta aktual mengoreksi checkpoint yang usang. Tandai pekerjaan yang diselesaikan agent lain sebagai selesai, checkpoint lama sebagai obsolete, dan jangan implementasikan ulang atau menerapkan migration yang sudah diterapkan.

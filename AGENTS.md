@@ -1,44 +1,30 @@
-# AGENTS.md — PERMANENT DESIGN SYSTEM LOCK & PROTOCOLS
+# AGENTS.md — DYNAMIC DESIGN AUTHORITY & PROTOCOLS
 
-> **STATUS: LOCKED & OFFICIALLY APPROVED (PHASE 08C, commit `ec78887`)**
-> Tanggal Kunci: 1 Desember 2026
-> Visual Authority: **Creative Marketing SPV Dashboard v3** (`/preview-dashboard/spv-v3`)  
-> Standar Desain: Desain SPV V3 berbasis shadcn/ui adalah **Single Source of Truth** untuk seluruh aplikasi Creative Marketing Dashboard. Tidak boleh ada eksplorasi visual atau konsep alternatif baru.
+> **STATUS: Dynamic Design Authority — Production First (13 Desember 2026)**
+> Source code deployment production aktif adalah single source of truth identitas visual aplikasi. Versi prototype, palet, layout, komponen, dan screenshot lama adalah referensi historis, bukan penguncian permanen.
 
 ---
 
-## 1. HIERARKI OTORITAS DESAIN (DESIGN AUTHORITY HIERARCHY)
+## 1. OTORITAS DESAIN DINAMIS
 
-Setiap agen AI (Claude, Antigravity, Cursor, dsb.) atau pengembang yang mengerjakan aplikasi ini **WAJIB** mengikuti hierarki prioritas absolut berikut:
-
-1. **Implementasi Terkini SPV V3** (`src/components/spv3/*`, `src/components/ui/*`, `src/app/preview-dashboard/spv-v3/*`).
-2. **Token Desain & Reusable Components** (`src/components/spv3/theme.css`, `globals.css`).
-3. **Dokumentasi Resmi Desain Sistem** (`docs/design-system/spv-v3.md`).
-4. **Baseline Visual Acceptance Screenshot** (`docs/design-system/baseline/*`).
-5. *Referensi Figma / desain lama*: Hanya untuk inspirasi historis, **TIDAK BOLEH** menimpa implementasi yang telah disetujui.
-
-Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi SPV V3 yang sudah disetujui, **implementasi SPV V3 adalah pemenang mutlak**.
+1. Sebelum mengimplementasikan fitur UI, identifikasi deployment production aktif dan commit sumbernya; audit halaman, token, komponen, tipografi, navigasi, interaksi, light/dark, dan responsivitas yang relevan. Catat jika checkout lebih lama atau lebih baru.
+2. Reuse visual language dan komponen production yang sesuai. Gunakan skill `premium-ui-ux` sebagai panduan utama UI/UX. Skill `mrbob-ui` bukan aturan wajib.
+3. Improvement dan eksplorasi UI/UX diizinkan dalam scope fitur jika meningkatkan usability serta konsisten dengan identitas aplikasi. Jangan memaksakan komponen lama bila solusi yang lebih baik diperlukan.
+4. Perubahan desain yang disetujui owner dan masuk production otomatis menjadi referensi terbaru. Jika production tertinggal dari perubahan yang sudah disetujui owner, catat perbedaannya; jangan mengembalikan desain ke versi lama secara sembarangan.
+5. Jangan redesign global atau mengubah halaman di luar scope tanpa persetujuan owner. Dokumen `docs/design-system/spv-v3.md` dan baseline visual mencatat implementasi pada masanya; keduanya tidak mengalahkan production atau keputusan owner terbaru.
 
 ---
 
 ## 2. ATURAN & BATASAN KETAT (NON-NEGOTIABLE CONSTRAINTS)
 
-1. **Dilarang Mendesain Ulang (No Redesign)**:
-   - Eksplorasi konsep telah selesai. Jangan membuat tata letak, palet warna, tipografi, atau gaya kartu baru.
-   - Semua halaman baru atau migrasi halaman lama wajib menggunakan komponen yang sudah ada di `@/components/spv3/*` dan `@/components/ui/*`.
-2. **Fondasi Teknis Wajib**:
-   - **shadcn/ui** (dengan penyesuaian token SPV v3, bukan default styling shadcn abu-abu/hitam).
-   - **Recharts** (kurva monotone halus, sumbu Y mulai dari 0, kontras tinggi di mode terang & gelap).
-   - **Motion** (`motion/react` dengan durasi dan kurva easing terstandarisasi di `src/components/spv3/motion.ts`).
-   - **Lucide Icons** (stroke 1.8–2.2, seragam).
-   - **Tailwind CSS**.
-   - **Centralized Light & Dark Theme Tokens** via `data-spv3` di `src/components/spv3/theme.css`.
-3. **Identitas Warna Turkish Blue**:
-   - Brand Utama: `#13C4E9` (`--s3-brand`) pada kedua tema; disetujui owner pada Phase 08C.
-   - Action / CTA: `#13C4E9` (`--s3-action`) dengan teks gelap `--s3-on-action`; tautan menggunakan `--s3-action-text` yang kontras.
-   - Status Semantik: Hijau `#15803d` (Aman/Valid), Oranye `#b45309` (Peringatan/Telat), Merah `#b42318` (Bahaya/Kosong).
-   - Seluruh grafik komposisi output memakai palet brand monokromatik dari `#13C4E9` melalui `src/lib/output-composition-colors.ts`. Warna semantik hanya dipakai untuk status yang relevan, bukan segmen grafik komposisi.
-   - Implementasi portabel resmi: `@mrbob/design-system` v1.1.0, `mrbob-web-starter` v1.1.0, dan skill global `mrbob-ui`. Analitik operasional memakai label ringkas dan hanya menampilkan grafik yang membantu keputusan.
+1. **Konsistensi UI dalam scope**:
+   - Audit production terbaru sebelum fitur baru. Ikuti pola yang berlaku dan dokumentasikan penyimpangan yang disengaja.
+   - Boleh membuat atau memperbaiki komponen dalam scope bila reuse komponen lama tidak memenuhi kebutuhan.
+2. **Fondasi teknis yang tersedia**:
+   - shadcn/ui, Recharts, Motion, Lucide, Tailwind, dan token tema existing adalah pilihan implementasi saat ini, bukan kontrak desain permanen. Gunakan sesuai kebutuhan fitur dan production terbaru.
+3. **Identitas visual saat ini**:
+   - Token Turkish Blue dan komponen SPV V3 masih dipakai pada bagian aplikasi tertentu. Nilai dan pola aktual di source production berlaku sampai digantikan oleh perubahan owner yang disetujui dan dirilis.
+   - Jangan hardcode alternatif visual yang tidak konsisten. Status semantik harus tetap menyampaikan makna dengan kontras memadai.
 4. **Density & Proportion — Aturan Utama UI (owner approved, Phase 09F)**:
    - Hindari blank space berlebihan: ukuran container mengikuti isi, jangan menambah tinggi/ruang kosong hanya untuk dekorasi. Semua elemen terkait harus berdekatan, mudah dipindai, dan proporsional.
    - Kelompokkan metrik sejenis dalam satu strip compact bila lebih efisien; gunakan container terpisah untuk metrik berbeda. Panel satu baris harus stretch dan sama tinggi, dengan isi terpusat vertikal. Jangan memaksa banyak donut atau kartu terpisah jika angka saja sudah cukup.
@@ -59,7 +45,7 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
 
 ---
 
-## 3. REGISTRI KOMPONEN RESMI
+## 3. INVENTARIS KOMPONEN EXISTING (REFERENSI, BUKAN KEWAJIBAN)
 
 | Kategori | Komponen | Lokasi File | Fungsi & Penggunaan |
 |---|---|---|---|
@@ -101,19 +87,19 @@ Jika ada instruksi atau spesifikasi lama yang bertentangan dengan implementasi S
 
 Ketika Anda menerima tugas terkait dashboard ini:
 1. Baca file ini (`AGENTS.md`) dan `HANDOVER.md` sebelum bekerja; baca `docs/design-system/spv-v3.md` bila subtask menyentuh UI/desain.
-2. Jangan mengimpor komponen dari prototype versi lama (`v1`, `v2`, atau Figma mentah).
+2. Audit production terbaru dan gunakan skill `premium-ui-ux`; prototype dan Figma lama hanya dipakai bila relevan dan tidak mengalahkan production atau persetujuan owner terbaru.
 3. Ikuti protokol pengujian pada bagian 2.5 sesuai risiko dan cakupan perubahan.
 4. Semua commit harus deskriptif dan menjaga kestabilan build produksi.
 
-## 6. Standar PageHeader global (Phase 09B.2 hotfix)
+## 6. Catatan PageHeader historis (Phase 09B.2 hotfix)
 
-- Gunakan header bersama `src/components/spv3/page-header.tsx` pada halaman preview SPV V3; terapkan standar yang sama saat halaman lain dimigrasi. Jangan ubah layout yang sudah ACC atau rute produksi hanya untuk penyeragaman ini.
+- `src/components/spv3/page-header.tsx` dipakai pada preview SPV V3 saat Phase 09B.2. Saat mengembangkan halaman baru, pilih header sesuai source production terbaru. Jangan ubah halaman lain hanya untuk penyeragaman.
 - Judul harus singkat (1–3 kata), misalnya **Daily Report**, **Team Report**, **Dashboard**, **To-do List**, **KPI Target**, **Weekly Target**. Hilangkan eyebrow seperti “KERJA HARIAN · DATA AKTUAL”.
 - Subtitle hanya tanggal bila relevan. Status development, fixture, dan live masuk `PreviewIndicator` terpisah dari judul/subtitle. Gunakan tipografi dan spacing `PageHeader` yang sama di semua preview.
 
 ## 7. Memori proyek dan handover lintas agent
 
-Dokumen akar repository adalah konteks bersama Codex, Claude Code, Antigravity, ChatGPT, dan pengembang lain. Baca `AGENTS.md` dan `HANDOVER.md` sebelum bekerja; baca dokumen lain sesuai subtask. **File ini satu-satunya sumber aturan proyek.** `CLAUDE.md` dan `.agents/rules/project-memory.md` hanya penghubung untuk pemuatan aturan oleh agent masing-masing; jangan menyalin aturan ke sana. `PROJECT_STATE.md` memuat status terverifikasi, `TASK_QUEUE.md` pekerjaan terbuka, `HANDOVER.md` checkpoint operasional terkini, `DECISIONS.md` keputusan permanen, dan `CHANGELOG.md` riwayat perubahan. `docs/redesign/HANDOVER.md` adalah arsip fase desain, bukan status sesi terkini. Aturan desain tetap mengacu pada hierarki di bagian 1 dan `docs/design-system/spv-v3.md`.
+Dokumen akar repository adalah konteks bersama Codex, Claude Code, Antigravity, ChatGPT, dan pengembang lain. Baca `AGENTS.md` dan `HANDOVER.md` sebelum bekerja; baca dokumen lain sesuai subtask. **File ini satu-satunya sumber aturan proyek.** `CLAUDE.md` dan `.agents/rules/project-memory.md` hanya penghubung untuk pemuatan aturan oleh agent masing-masing; jangan menyalin aturan ke sana. `PROJECT_STATE.md` memuat status terverifikasi, `TASK_QUEUE.md` pekerjaan terbuka, `HANDOVER.md` checkpoint operasional terkini, `DECISIONS.md` keputusan permanen, dan `CHANGELOG.md` riwayat perubahan. `docs/redesign/HANDOVER.md` adalah arsip fase desain, bukan status sesi terkini. Aturan desain mengacu pada otoritas dinamis di bagian 1; `docs/design-system/spv-v3.md` adalah catatan historis yang dapat membantu audit.
 
 ### Sebelum dan selama pekerjaan
 
@@ -128,5 +114,5 @@ Dokumen akar repository adalah konteks bersama Codex, Claude Code, Antigravity, 
 - Agent penerus membaca `HANDOVER.md` setelah memeriksa `main` terbaru, mencocokkannya dengan Git serta keadaan database/deployment aktual bila relevan, lalu memverifikasi checkpoint terakhir. Jika pekerjaan sudah selesai oleh agent lain, tandai selesai dan jangan implementasikan ulang. Jika checkpoint tidak relevan, tandai obsolete dan perbarui langkah berikutnya. Jika environment tidak dapat diperiksa, tulis **belum diverifikasi**, bukan menebak status migration atau deployment.
 - Terapkan Scoped Autonomy pada bagian 2.6 untuk seluruh agent. Permintaan fitur/bug owner adalah otorisasi atas pekerjaan teknis yang langsung diperlukan; jangan meminta konfirmasi ulang bila scope jelas. Dokumentasikan keputusan teknis di `DECISIONS.md` bila berlaku permanen dan laporkan hasil setelah selesai.
 - Sebelum migration, periksa riwayat migration pada environment tujuan; migration yang sudah diterapkan tidak boleh dijalankan lagi. Jangan menimpa perubahan agent lain, mengubah formula KPI tanpa instruksi owner, mengaktifkan fitur tanpa acceptance test, atau deploy production pada setiap checkpoint.
-- Jangan menyimpan credential, API key, token, atau password dalam dokumen. Pertahankan workflow dan sistem desain yang disetujui. Pemeriksaan keamanan tetap wajib untuk bagian yang terdampak; visual QC oleh owner bersama ChatGPT, tanpa screenshot otomatis kecuali diminta.
+- Jangan menyimpan credential, API key, token, atau password dalam dokumen. Pertahankan workflow dan visual language production terbaru serta keputusan owner yang sudah disetujui. Pemeriksaan keamanan tetap wajib untuk bagian yang terdampak; visual QC oleh owner bersama ChatGPT, tanpa screenshot otomatis kecuali diminta.
 - Vercel Ignored Build Step hanya boleh melewati build bila diff dari deployment sukses terakhir dapat diverifikasi dan **semua** path berubah persis ada dalam allowlist dokumen memori/aturan agent di `DECISIONS.md`. Jika SHA/diff tidak tersedia, kosong, atau ada satu path lain (termasuk source, migration, dependency, atau konfigurasi), build wajib berjalan. Jangan menonaktifkan auto-deploy secara global; uji kasus dokumen saja, aplikasi saja, dan campuran setiap kali aturan ini berubah. Simpan checkpoint dokumentasi berkala di feature branch, tetapi kelompokkan integrasinya; saat deployment aplikasi terdahulu masih berjalan, tunggu statusnya sebelum merge dokumentasi agar guard tidak membangun ulang perubahan aplikasi yang sama.

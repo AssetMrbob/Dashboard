@@ -1,25 +1,12 @@
 # Design System SPV v3 (Creative Marketing Dashboard)
 
-> **STATUS: PERMANENT DESIGN SYSTEM LOCK (PHASE 08C — OWNER APPROVED, portable v1.1.0)**<br />
-> Tanggal Penguncian: 30 November 2026<br />
-> Otoritas Visual: **Creative Marketing SPV Dashboard v3** (`/preview-dashboard/spv-v3`)<br />
-> Katalog Komponen: `/dev/design-system` (khusus lingkungan pengembangan)<br />
-> Visual Baseline: `docs/design-system/baseline/` (Commit Hash: `691412861c1349bdac2fbc55275ebb3f879303c6`)
+ > **STATUS: Arsip implementasi SPV V3, bukan design lock global.**<br />
+> Snapshot historis: Phase 08C, commit `ec78887`; baseline `691412861c1349bdac2fbc55275ebb3f879303c6`.<br />
+> Otoritas desain terkini: `AGENTS.md` — **Dynamic Design Authority — Production First**.
 
-> **Final Lock Phase 08C (disetujui owner):** Commit Dashboard `ec78887` menetapkan brand kanonikal `#13C4E9`, rail tinggi penuh, layout fluid, dan palet komposisi monokromatik. Implementasi portabel disinkronkan ke `@mrbob/design-system` v1.1.0 serta `mrbob-web-starter` v1.1.0.
+## 01. Cara menggunakan dokumen ini
 
----
-
-## 01. Hierarki Otoritas Desain (Design Authority Hierarchy)
-
-1. **Implementasi Terkini SPV V3** (`src/components/spv3/*`, `src/components/ui/*`, `src/app/preview-dashboard/spv-v3/*`).
-2. **Token Desain & Reusable Components** (`src/components/spv3/theme.css`, `globals.css`).
-3. **Dokumentasi Desain Sistem Resmi** (Dokumen ini: `docs/design-system/spv-v3.md`).
-4. **Baseline Visual Acceptance Screenshot** (`docs/design-system/baseline/*`).
-5. *Referensi Figma / Desain Lama*: Untuk acuan historis saja, tidak boleh menimpa implementasi yang telah disetujui.
-
-> [!IMPORTANT]
-> Tahap eksplorasi visual telah selesai secara resmi. Desain SPV V3 berbasis **shadcn/ui** dengan identitas Turkish Blue adalah acuan tunggal (*Single Source of Truth*) untuk seluruh aplikasi Creative Marketing Dashboard. Tidak boleh membuat konsep alternatif baru.
+Rincian di bawah mendokumentasikan implementasi SPV V3 pada masanya. Untuk fitur baru, audit source commit deployment production aktif terlebih dahulu. Gunakan skill `premium-ui-ux`, reuse pola production yang relevan, dan izinkan improvement dalam scope. Nilai warna, layout, komponen, dan screenshot di dokumen ini bukan kewajiban permanen. Perubahan yang disetujui owner dan masuk production menggantikan referensi sebelumnya; perubahan owner yang belum terdeploy jangan dibatalkan tanpa audit.
 
 ---
 
@@ -78,7 +65,7 @@ Tema diaktifkan pada atribut `<html data-spv3="light|dark">` agar seluruh elemen
 ### Aturan utama: Compact & Proportional (Owner ACC, Phase 09F)
 - Minimalkan blank space yang tidak memiliki fungsi; tinggi panel mengikuti isi, elemen terkait berdekatan, dan komposisi proporsional. Jangan menambah dekorasi atau visual repetitif untuk memenuhi ruang.
 - Untuk halaman operasional, gunakan satu container strip berisi angka status sejenis, tanpa donut berulang. Metrik kualitas berbeda boleh memiliki container tersendiri. Panel sejajar harus stretch sama tinggi, isi rata tengah vertikal, tanpa menambah tinggi hanya untuk visual.
-- Gunakan gap 6–12px untuk pasangan label/angka/visual dan padding compact 10–16px sebagai titik awal; ukuran mengikuti kebutuhan isi, aksesibilitas, serta breakpoint. Hindari penyebaran angka dan grafik ke ujung kartu tanpa pembatas lebar. Tetap gunakan token SPV v3 dan kontrol shared; mobile tanpa overflow halaman.
+- Gunakan gap 6–12px untuk pasangan label/angka/visual dan padding compact 10–16px sebagai titik awal; ukuran mengikuti kebutuhan isi, aksesibilitas, serta breakpoint. Hindari penyebaran angka dan grafik ke ujung kartu tanpa pembatas lebar. Gunakan token dan kontrol production yang relevan; mobile tanpa overflow halaman.
 - Referensi yang telah disetujui owner: QC summary dengan empat angka status dalam satu strip, divider vertikal, serta kartu nilai revisi terpisah dengan label di kiri dan satu radial ring di kanan. Dua container sama tinggi desktop. Ditolak hanya disembunyikan dari ringkasan, bukan dihapus dari workflow.
 - Untuk perubahan tata letak yang memerlukan persetujuan, tampilkan prototype visual secara langsung; jangan mengganti prototype dengan uraian panjang.
 
@@ -159,8 +146,8 @@ Seluruh grafik komposisi output SPV, Leader, dan halaman produksi menggunakan ko
 
 ## 08. Panduan Migrasi Halaman Masa Depan (Future Migration Guidelines)
 
-Ketika mengimplementasikan halaman produksi berbasis design system SPV v3:
-1. **Langkah 1 (Audit Komponen)**: Pastikan semua elemen UI dipetakan ke registri komponen yang ada di `@/components/spv3/*` atau `@/components/ui/*`. Jangan menulis kartu atau styling manual baru.
+Ketika mengimplementasikan halaman produksi:
+1. **Langkah 1 (Audit Komponen)**: Audit source production terkini dan pilih komponen yang sesuai; buat komponen baru dalam scope bila meningkatkan usability dan tetap konsisten.
 2. **Langkah 2 (Aktivasi Token Tema)**: Pastikan atribut `data-spv3="light"` atau `data-spv3="dark"` terpasang pada elemen induk halaman atau `html` agar semua komponen dan portal Dialog/Select/Tooltip mewarisi token warna seragam.
 3. **Langkah 3 (Koneksi Data)**: Sambungkan hook data riil (Supabase / server action) ke props komponen tanpa memodifikasi formula kalkulasi KPI atau skema data yang ada.
 4. **Langkah 4 (Verifikasi)**: Ikuti protokol pada bagian 09 menurut risiko perubahan. Full QA pada milestone dan sebelum production release mencakup desktop 1920px/1440px/1280px, mobile 360px/390px/430px, dan kedua tema.
