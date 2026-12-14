@@ -10,6 +10,7 @@ import { loadFollowerBaseline } from "@/lib/follower-target-yoy-server";
 import { ringkasFollowers, ringkasLikes, type CatatanAkun } from "@/lib/absen-sosmed";
 import type { DailyReport, KpiIndicator, Period, Project, Todo } from "@/lib/types";
 import { AbsenView, type SosmedCard } from "./view";
+import { loadPublicationStates } from "@/lib/smo-publication";
 import type { AbsenScriptMeta } from "@/lib/absen-output-summary";
 import "@/components/spv3/theme.css";
 
@@ -80,6 +81,7 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
     else if(Array.isArray(result.data))scriptMetadata.push(...result.data);
     else if(result.data!==null)scriptMetadataError=true;
   }
+  const publicationStates=await loadPublicationStates(supabase,(todosRes.data??[]).flatMap(t=>t.publication_content_id?[t.publication_content_id]:[]));
   const absences = await loadAbsences(supabase, ids, date, date);
   const dates = workdaysBetween(addDays(today, -41), today).reverse();
   if (!dates.includes(date)) dates.unshift(date);
@@ -97,6 +99,7 @@ export default async function AbsenPage({ searchParams }: { searchParams: Promis
       periodStart={mulai}
       members={members}
       todos={todosRes.data ?? []}
+      publicationStates={publicationStates}
       scriptMetadata={scriptMetadata}
       scriptMetadataError={scriptMetadataError}
       reports={reportsRes.data ?? []}

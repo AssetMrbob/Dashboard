@@ -23,7 +23,7 @@
   .tab .spin { width:12px; height:12px; flex:none; border:2px solid var(--line); border-top-color:var(--brand); border-radius:50%; animation:s .8s linear infinite; }
   @keyframes s { to { transform:rotate(360deg) } }
   .tab .t { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .tab .x { flex:none; width:20px; height:20px; border:0; border-radius:5px; background:transparent; color:var(--muted); font-size:15px; line-height:20px; padding:0; cursor:pointer; visibility:hidden; }
+  .tab .x { -webkit-app-region:no-drag; flex:none; width:20px; height:20px; border:0; border-radius:5px; background:transparent; color:var(--muted); font-size:15px; line-height:20px; padding:0; cursor:pointer; visibility:hidden; }
   .tab:hover .x, .tab.active .x { visibility:visible; }
   .tab .x:hover { background:var(--tab-hover); color:var(--text); }
   .only .tab .x { display:none; }
@@ -63,12 +63,15 @@
       else { icon = document.createElement("span"); icon.className = "dot"; }
       const label = document.createElement("span"); label.className = "t"; label.textContent = t.title;
       const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.title = "Tutup tab"; x.setAttribute("aria-label", "Tutup tab " + t.title);
+      x.type = "button"; x.draggable = false;
+      x.onmousedown = (e) => { e.stopPropagation(); };
       x.onclick = (e) => { e.stopPropagation(); tabs.close(t.id); };
       el.append(icon, label, x);
-      el.onmousedown = (e) => { if (e.button === 0) tabs.activate(t.id); };
+      // Activate on click, not mousedown: IPC state updates replace tab DOM before close click can arrive.
+      el.onclick = (e) => { if (e.button === 0 && !e.target.closest(".x") && t.id !== s.active) tabs.activate(t.id); };
       el.onauxclick = (e) => { if (e.button === 1) { e.preventDefault(); tabs.close(t.id); } }; // klik tengah = tutup tab
       el.oncontextmenu = (e) => { e.preventDefault(); tabs.menu(t.id); };
-      el.ondragstart = (e) => { dragId = t.id; e.dataTransfer.effectAllowed = "move"; };
+      el.ondragstart = (e) => { if(e.target.closest(".x")) { e.preventDefault(); return; } dragId = t.id; e.dataTransfer.effectAllowed = "move"; };
       el.ondragover = (e) => { if (dragId !== null) { e.preventDefault(); el.classList.add("drag-over"); } };
       el.ondragleave = () => el.classList.remove("drag-over");
       el.ondrop = (e) => { e.preventDefault(); el.classList.remove("drag-over"); if (dragId !== null && dragId !== t.id) tabs.move(dragId, i); dragId = null; };

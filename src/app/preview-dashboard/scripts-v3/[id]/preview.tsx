@@ -12,7 +12,7 @@ import { DetailSummary, DetailSummaryField, DetailProperties, DetailPropertyRow 
 import { NaskahQcBar, QC_STATUS_LABEL } from "./qc-bar";
 import type { NaskahQcInfo } from "@/lib/naskah-qc";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft, CalendarDays, Check, CircleDot, Copy, ImageIcon, Link2, List, MessageSquare, Paperclip, Users, Target, Crosshair, Plus, Loader, Pencil, Trash2, X, ChevronDown } from "lucide-react";
 import { Tag, scriptTone, contentTone, thumbTone, productionTone, toneStyle } from "@/components/spv3/content-chips";
 import { AppShell } from "@/components/spv3/app-shell";
@@ -24,6 +24,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { blocksToText } from "@/lib/block-text";
 import { revisionBlocks, revisionText, revisionStage } from "@/lib/script-revision";
 import { ScriptReviewContext } from "@/components/spv3/script-review-context";
+import { ScriptPeekContext } from "@/components/spv3/script-peek-context";
 import { isHttpUrl, PLATFORM_LABEL, PRODUCTION_LABEL, THUMB_LABEL, CONTENT_LABEL, type ContentItem, type Person, type ScriptStatus, type ProductionStatus, type ThumbnailStatus, type ContentStatus } from "@/lib/content";
 import { createClient } from "@/lib/supabase/client";
 import { useVersionedSave, useLeaveGuard } from "@/lib/use-autosave";
@@ -82,10 +83,12 @@ function ChipSelect({ label, value, options, tone, onChange, disabled, property 
   return <NotionSelect property={property} label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
-export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc }: { requestDoc?: { requestId: string; info?: ReactNode; embedded?: boolean }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform;picId?:string|null} }) {
+export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc, peekBackHref }: { peekBackHref?: string; requestDoc?: { requestId: string; info?: ReactNode; embedded?: boolean }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform;picId?:string|null} }) {
   const router=useRouter();
   const isAd=!!ad;
   const embedded=!!requestDoc?.embedded;
+  const peek=!!peekBackHref;
+  const registerPeekGuard=useContext(ScriptPeekContext);
   const writable=isAd ? operational&&!fixture&&(me.role==="super_admin"||me.id===item.created_by||(me.role==="leader"&&me.team_id===item.team_id)) : canOperateContent(operational,fixture,teamSlug,me.role,item.platform)&&canEditOperationalScript(me,item);
   const [adPlatform,setAdPlatform]=useState<AdPlatform>(ad?.platform??"instagram");
   const [adPic,setAdPic]=useState<string|null>(ad?.picId??null);
@@ -379,7 +382,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   };
   const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${blocksToText(blocks)}`); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
   // Dokumen request kembali ke detail request, bukan daftar naskah iklan.
-  const back = requestDoc ? `/preview-dashboard/request-v3${theme==="dark"?"?tema=gelap":""}` : `/preview-dashboard/scripts-v3${isAd?"/ads":""}${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : operational?`?mode=operasional${theme==="dark"?"&tema=gelap":""}`:theme === "dark" ? "?tema=gelap" : ""}`;
+  const back = peekBackHref ?? (requestDoc ? `/preview-dashboard/request-v3${theme==="dark"?"?tema=gelap":""}` : `/preview-dashboard/scripts-v3${isAd?"/ads":""}${fixture ? `?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}` : operational?`?mode=operasional${theme==="dark"?"&tema=gelap":""}`:theme === "dark" ? "?tema=gelap" : ""}`);
   const pic = people.find((entry) => entry.id === properties.picId);
   const picOptions = operational?eligiblePeople:people.some((entry) => entry.id === me.id) ? people : [...people, me];
   const persistProperties = (next: LocalProperties) => {
@@ -423,6 +426,20 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     return()=>clearTimeout(t);
   },[metaTick,writable]);
 
+  useEffect(()=>{
+    if(!peek||!registerPeekGuard)return;
+    registerPeekGuard(async()=>{
+      if(commentLock.current||metaLock.current||busy())return false;
+      if(writable){
+        if((pendingDraft.current||flushInFlight.current)&&!(await flushActual()))return false;
+        if(metaDirty.current){await saveMetaRef.current();if(metaDirty.current||metaLock.current)return false;}
+      }else if(!operational&&pendingDraft.current){
+        try{if(timer.current)clearTimeout(timer.current);localStorage.setItem(`${base}:draft`,JSON.stringify(pendingDraft.current));pendingDraft.current=null;}catch{return false;}
+      }
+      return !commentLock.current&&!metaLock.current&&!busy()&&!pendingDraft.current;
+    });
+    return()=>registerPeekGuard(null);
+  },[peek,registerPeekGuard,writable,operational,base,busy,flushActual]);
   const addDiscussion = async () => {
     const text = discussionText.trim();
     if (!canComment||!text) return;
@@ -492,9 +509,9 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
   const body = <>
     <LinkPreviewLayer />
-    <div className={qcPanel ? (embedded?"flex min-w-0 flex-col":"flex min-w-0 flex-col lg:flex-row lg:items-start") : "contents"}>
-    <div className={`${qcPanel ? "min-w-0 flex-1 " : ""}script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${!embedded&&(visibleComments.length || composerOpen) ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"} ${embedded?"!bg-transparent":""}`}>
-      <article ref={documentRef} data-link-preview className={`script-document-canvas min-w-0 ${embedded?"px-0 py-2":"min-h-[calc(100dvh-150px)] px-5 py-10 sm:px-8 lg:py-14"} ${!embedded&&(visibleComments.length || composerOpen) ? "2xl:col-start-2" : ""}`}>
+    <div className={qcPanel ? (embedded||peek?"flex min-w-0 flex-col":"flex min-w-0 flex-col lg:flex-row lg:items-start") : "contents"}>
+    <div className={`${qcPanel ? "min-w-0 flex-1 " : ""}script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${!embedded&&!peek&&(visibleComments.length || composerOpen) ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"} ${embedded?"!bg-transparent":""}`}>
+      <article ref={documentRef} data-link-preview className={`script-document-canvas min-w-0 ${(embedded||peek)?"px-0 py-2":"min-h-[calc(100dvh-150px)] px-5 py-10 sm:px-8 lg:py-14"} ${!embedded&&!peek&&(visibleComments.length || composerOpen) ? "2xl:col-start-2" : ""}`}>
         <div className="mx-auto w-full max-w-[740px]">
         {operational&&!fixture&&<div className="mb-4 flex justify-end"><ShareScriptButton kind={isAd?"ad":"content"} id={item.id} canShare={writable}/></div>}
         {!embedded&&<textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
@@ -598,17 +615,17 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           onReady={editorReady} onChange={(next) => { setBlocks(next); saveDraft(title, next); }} />}</div>
         </div>
       </article>
-      {(visibleComments.length > 0 || composerOpen) && <aside className={`script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 ${embedded?"!h-auto !max-w-none":"2xl:w-full 2xl:max-w-[320px]"}`}
+      {(visibleComments.length > 0 || composerOpen) && <aside className={`script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 ${(embedded||peek)?"!h-auto !max-w-none":"2xl:w-full 2xl:max-w-[320px]"}`}
         style={{ "--script-comment-rail-height": `${railHeight + 24}px` } as CSSProperties} aria-label="Komentar naskah">
         {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Komentar hanya tersimpan di browser ini.</p>}
-        {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions.composer ?? 0 }}>
+        {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card mb-3 p-3 text-[13px] ${(embedded||peek)?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded||peek?undefined:{ top: positions.composer ?? 0 }}>
           <div className="flex items-center justify-between gap-2"><strong className="text-[13px]">{liveComments?"Komentar":"Komentar lokal"}</strong><button type="button" aria-label="Tutup komentar" onClick={() => setComposerOpen(false)} className="s3-focus grid size-6 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"><X className="size-3.5"/></button></div>
           <div className="script-revision-label mt-3"><MessageSquare className="size-3.5" aria-hidden/>Poin revisi</div>
           <MentionField textareaRef={composerInputRef} label="Tulis komentar" value={commentText} mentions={mentions} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setCommentText(v);setMentions(ids);}} rows={3} placeholder={liveComments?"Tulis komentar atau @nama…":"Tulis komentar…"} className="script-comment-input mt-2 w-full min-w-0 resize-y rounded-md p-1.5 text-[13px] leading-relaxed outline-none"/>
           <div className="mt-3 flex justify-end"><Button size="sm" onClick={()=>void addComment()} disabled={commentBusy||!activeAnchor || !commentText.trim()}>{liveComments?"Kirim komentar":"Simpan komentar lokal"}</Button></div>
         </div>}
         {visibleComments.map((comment) => {const expanded=expandedCorrections.has(comment.id);const stage=comment.resolved?"done":comment.revisionReady?"review":"open";const status=comment.resolved?"Selesai":comment.revisionReady?"Menunggu review":"Belum direvisi";return <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }}
-          className={`script-comment-card script-revision-card mb-3 p-3 text-[13px] ${embedded?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded?undefined:{ top: positions[comment.id] ?? 0 }}>
+          className={`script-comment-card script-revision-card mb-3 p-3 text-[13px] ${(embedded||peek)?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded||peek?undefined:{ top: positions[comment.id] ?? 0 }}>
           <button type="button" aria-expanded={expanded} aria-controls={`correction-${comment.id}`} onClick={()=>toggleCorrection(comment.id)} className="s3-focus flex w-full min-w-0 items-center gap-2 rounded-md text-left">
             <MessageSquare className="size-4 shrink-0 text-[var(--s3-action-text)]" aria-hidden/>
             <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold">1 koreksi{comment.replies.length? ` · ${comment.replies.length} balasan`:""}</span><span className="mt-0.5 block break-words text-[11px] text-[var(--s3-muted)]">{comment.author} · <span className={stage==="done"?"text-[var(--s3-ok)]":stage==="review"?"text-[var(--s3-action-text)]":"text-[var(--s3-warn)]"}>{status}</span></span></span>
@@ -639,8 +656,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         </div>;})}
       </aside>}
     </div>
-    {qcPanel && <div className={embedded?"min-w-0":"min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0"}><ScriptReviewContext.Provider value={{id:item.id,kind:isAd?"ad":"content",version:actual.updated_at,ready:!pendingDraft.current&&!busy()&&!metaDirty.current&&!conflict&&blocksToText(actual.content)===blocksToText(blocks)}}>{qcPanel}</ScriptReviewContext.Provider></div>}
+    {qcPanel && <div className={embedded||peek?"min-w-0":"min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0"}><ScriptReviewContext.Provider value={{id:item.id,kind:isAd?"ad":"content",version:actual.updated_at,ready:!pendingDraft.current&&!busy()&&!metaDirty.current&&!conflict&&blocksToText(actual.content)===blocksToText(blocks)}}>{qcPanel}</ScriptReviewContext.Provider></div>}
     </div>
   </>;
-  return embedded?body:<AppShell role={me.role} teamSlug={teamSlug} activeHref={requestDoc?"/request":"/naskah"} initialTheme={theme} dataFixture={fixture}>{body}</AppShell>;
+  return embedded||peek?body:<AppShell role={me.role} teamSlug={teamSlug} activeHref={requestDoc?"/request":"/naskah"} initialTheme={theme} dataFixture={fixture}>{body}</AppShell>;
 }
