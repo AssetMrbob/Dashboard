@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { meetingAudioAccept, normalizeProviderAudio, prepareAudioUpload } from '@/lib/meeting-ai/audio-chunks';
+import { isMeetingAudioObjectPath } from '@/lib/meeting-ai/audio-formats';
 
 describe('Meeting AI audio upload formats', () => {
   it('accepts M4A browser MIME variants with the Storage and provider MIME', async () => {
@@ -23,5 +24,13 @@ describe('Meeting AI audio upload formats', () => {
   it('rejects a non-audio file before attempting conversion', async () => {
     await expect(prepareAudioUpload(new File(['x'], 'notes.txt', { type: 'text/plain' }), 0))
       .rejects.toThrow('Pilih file audio yang valid.');
+  });
+
+  it('lets the worker read and clean up M4A/MPGA while rejecting other meeting paths', () => {
+    const meetingId = '441df5d0-3ee4-4b19-9a05-db7b1e5ba0b0';
+    expect(isMeetingAudioObjectPath(`${meetingId}/abc.m4a`, meetingId)).toBe(true);
+    expect(isMeetingAudioObjectPath(`${meetingId}/abc.mpga`, meetingId)).toBe(true);
+    expect(isMeetingAudioObjectPath(`${meetingId}/abc.exe`, meetingId)).toBe(false);
+    expect(isMeetingAudioObjectPath('other/abc.m4a', meetingId)).toBe(false);
   });
 });

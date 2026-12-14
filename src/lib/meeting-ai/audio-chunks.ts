@@ -1,9 +1,5 @@
-/** The provider accepts these containers; Storage accepts their canonical MIME types. */
-const providerFormats: Record<string, string> = {
-  flac: 'audio/flac', mp3: 'audio/mpeg', mp4: 'audio/mp4',
-  mpeg: 'audio/mpeg', mpga: 'audio/mpeg', m4a: 'audio/mp4',
-  ogg: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm',
-};
+import { providerAudioMimeByExtension } from './audio-formats';
+export { meetingAudioAccept } from './audio-formats';
 
 const mimeFormats: Record<string, string> = {
   'audio/flac': 'flac', 'audio/x-flac': 'flac',
@@ -13,16 +9,14 @@ const mimeFormats: Record<string, string> = {
   'audio/wave': 'wav', 'audio/webm': 'webm',
 };
 
-export const meetingAudioAccept = 'audio/*,.m4a,.mp3,.mp4,.mpeg,.mpga,.flac,.ogg,.wav,.webm,.aac,.aif,.aiff,.caf,.3gp,.wma';
-
 /** Normalize browser-specific MIME labels without changing the audio bytes. */
 export function normalizeProviderAudio(file: File): File | null {
   const extension = file.name.split('.').at(-1)?.toLowerCase();
   const mime = file.type.toLowerCase().split(';')[0].trim();
-  const format = extension && providerFormats[extension] ? extension : !file.name.includes('.') ? mimeFormats[mime] : undefined;
+  const format = extension && providerAudioMimeByExtension[extension] ? extension : !file.name.includes('.') ? mimeFormats[mime] : undefined;
   if (!format) return null;
   const name = file.name.includes('.') ? file.name : `${file.name}.${format}`;
-  return new File([file], name, { type: providerFormats[format], lastModified: file.lastModified });
+  return new File([file], name, { type: providerAudioMimeByExtension[format], lastModified: file.lastModified });
 }
 
 /** Other audio containers are converted locally when the browser can decode them. */
