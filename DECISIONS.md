@@ -1,5 +1,9 @@
 # Keputusan permanen
 
+## 2026-12-14 — Shortcut izin mikrofon lintas platform
+
+- UI menjelaskan cara mengizinkan mikrofon saat ditolak, menyediakan retry tanpa membuat meeting baru, dan membuka pengaturan OS hanya melalui aplikasi desktop dengan IPC yang memverifikasi origin serta route Meeting AI. Browser/HP menampilkan langkah manual karena halaman web tidak boleh mengubah izin perangkat secara otomatis. Akses kamera dan origin lain tetap tertutup.
+
 ## 2026-12-14 — Izin mikrofon Meeting AI
 
 - `Permissions-Policy` hanya mengizinkan `microphone=(self)` pada route Meeting AI; kamera, geolokasi, dan mikrofon halaman lain tetap ditolak. Electron mengizinkan permission check media audio atau tipe kosong pada route yang sama dan origin aplikasi, sedangkan permission request hanya menerima satu tipe `audio`. Permintaan video, screen capture, subframe, dan origin lain tetap ditolak.

@@ -1,5 +1,9 @@
 # Keadaan proyek
 
+## 14 Desember 2026 — Shortcut izin mikrofon
+
+Meeting AI menyiapkan bantuan izin sesuai platform, retry pada draft yang sama, dan bridge desktop 1.3.6 untuk membuka pengaturan Mac/Windows secara aman. Izin tidak dapat diaktifkan otomatis oleh situs. Browser dan HP memakai panduan kontekstual. Distribusi paket desktop ke perangkat lain masih perlu kanal yang menerima file >100 MB.
+
 ## 14 Desember 2026 — Rekaman Meeting AI
 
 PR #141 mengaktifkan izin mikrofon terbatas pada route Meeting AI di website dan handler audio di desktop. Website production READY. Aplikasi desktop Mac lokal 1.3.5 berhasil merekam setelah penyesuaian check Electron untuk tipe media kosong; koreksi akhir dan distribusi aplikasi ke perangkat lain masih berjalan. Tidak ada migration atau perubahan OpenAI.

@@ -79,6 +79,12 @@ const closedTabs = []; // url tab yang baru ditutup, untuk Cmd/Ctrl+Shift+T
 function isOwnUrl(u) {
   try { return new URL(u).origin === ORIGIN; } catch { return false; }
 }
+function isMeetingAiUrl(u) {
+  try {
+    const url = new URL(u);
+    return url.origin === ORIGIN && url.pathname === "/preview-dashboard/meeting-ai";
+  } catch { return false; }
+}
 function openExternal(u) {
   try {
     const p = new URL(u).protocol;
@@ -800,20 +806,23 @@ ipcMain.on("update:install", (e) => {
 });
 ipcMain.on("gate:ready", (e) => { if (gate && e.sender === gate.webContents) e.sender.send("update:state", update); });
 ipcMain.on("gate:quit", (e) => { if (gate && e.sender === gate.webContents) { quitting = true; app.quit(); } });
+ipcMain.handle("meeting:microphone-settings", async (e) => {
+  if (!isMeetingAiUrl(e.sender.getURL()) || !isMeetingAiUrl(e.senderFrame?.url)) return false;
+  const target = IS_MAC
+    ? "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+    : process.platform === "win32" ? "ms-settings:privacy-microphone" : null;
+  if (!target) return false;
+  await shell.openExternal(target);
+  return true;
+});
 
 /* ---------------- Izin browser ---------------- */
 function setupPermissions() {
   const allowed = new Set(["notifications", "clipboard-sanitized-write", "clipboard-read", "fullscreen"]);
   const fromOwn = (u) => !u || isOwnUrl(u);
-  const meetingAudio = (u) => {
-    try {
-      const url = new URL(u);
-      return url.origin === ORIGIN && url.pathname === "/preview-dashboard/meeting-ai";
-    } catch { return false; }
-  };
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
     if (perm === "media") {
-      return cb(meetingAudio(details?.requestingUrl || wc.getURL()) &&
+      return cb(isMeetingAiUrl(details?.requestingUrl || wc.getURL()) &&
         details?.mediaTypes?.length === 1 && details.mediaTypes[0] === "audio");
     }
     cb(allowed.has(perm) && fromOwn(details?.requestingUrl || wc.getURL()));
@@ -821,7 +830,7 @@ function setupPermissions() {
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin, details) => {
     if (perm === "media") return details?.mediaType !== "video" &&
       details?.isMainFrame !== false && isOwnUrl(origin) &&
-      meetingAudio(details?.requestingUrl || wc?.getURL());
+      isMeetingAiUrl(details?.requestingUrl || wc?.getURL());
     return allowed.has(perm) && fromOwn(origin);
   });
 }
