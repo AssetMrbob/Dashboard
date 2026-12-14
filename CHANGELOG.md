@@ -1,3 +1,8 @@
+## 14 Des 2026 — Meeting AI visual QC correction (lokal, belum rilis)
+
+- Setelah owner menolak visual production PR #134/#135, panel landing diganti fokus terpusat dengan tombol “Mulai Rekam” lebar. Report reading mode mempertahankan Center Peek/Editor Naskah; Action Plan menampilkan tugas, PIC, deadline; edit tugas, Ask AI, dan edit transkrip dipindah ke menu/dialog.
+- Hanya presentasi `workspace.tsx` berubah. Typecheck, `git diff --check`, dan preview lokal SPV lulus; report sintetis existing serta editor kontekstual dibuka. Mobile 390px tanpa overflow halaman/dialog. Menunggu ACC visual owner; belum push/merge/deploy.
+
 - 2026-12-14: Follow-up Meeting AI menampilkan status/deadline/dependensi aktual dan saran PIC dari peserta, job title, serta pekerjaan terlihat. Brief menambah laporan dan pekerjaan terlambat yang boleh diakses; Ask AI memvalidasi kutipan sumber. Browser recovery IndexedDB lulus setelah reload dan selective cleanup; worker melanjutkan dari checkpoint setelah lease disimulasikan kedaluwarsa. TUS lokal menguji progress dan download privat. Retry OpenAI dalam invokasi Vercel dibatasi satu percobaan agar tidak melewati 60 detik. Kontrak capability provider, estimasi harga configurable, monthly usage UI, dan retensi audio opsional default nonaktif ditambahkan.
 - 2026-12-13: Supabase lokal E2E lulus Auth, RLS, Storage privat, OpenAI dua potongan, analisis bertahap, usage, To-do dan project conversion. Chrome headless membagi audio 12 menit menjadi dua WAV aman. Belum ada migration/deploy production.
 - 2026-12-13: Tambah leased Meeting AI job queue, worker dengan checkpoint dan retry, saran project terstruktur, serta panduan aktivasi Supabase Cron hanya setelah staging terisolasi.

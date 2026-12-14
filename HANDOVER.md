@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## Checkpoint — Meeting AI visual QC rejected; revisi lokal menunggu ACC (14 Desember 2026, Codex)
+
+- Owner menolak visual production setelah PR #134/#135. Hero horizontal, ukuran CTA, dan form report/action masih tidak memenuhi arahan terakhir. Jangan menganggap visual QC production lulus.
+- Revisi presentasi khusus `workspace.tsx` dilakukan di branch lokal `codex/meeting-ai-visual-qc` dari `origin/main`: panel “Mulai Meeting” terpusat, report Center Peek reading mode, Action Plan hanya tugas/PIC/deadline, editor tugas/Ask AI/edit transkrip melalui menu atau dialog. Backend, database, AI, worker, dan business logic tidak diubah.
+- Local preview aktif di `http://localhost:3001/preview-dashboard/meeting-ai`, memakai konfigurasi Supabase existing dan akun SPV browser. Report sintetis existing dibuka tanpa menambah data; menu dan dialog edit tugas terverifikasi. Pada viewport 390px, lebar body dan dialog sama-sama 390px. Typecheck dan `git diff --check` lulus.
+- **Status:** menunggu ACC visual owner. Jangan merge, push, atau deploy revisi ini sebelum ACC. Production tetap memakai PR #134.
+
 ## Checkpoint — Meeting AI UX released (14 Desember 2026, Codex)
 
 - PR #134 merged ke `main` (`3acbc619d5540948926ba2d32c10a23e3b8f4491`) atas permintaan owner. Vercel Production `dpl_7rpXhb1V2QQpdApsiU8z1nhJXCAr` READY dan alias `creative.lkbimrbob.com` aktif. Tidak ada migration baru atau perubahan data existing.
