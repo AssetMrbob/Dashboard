@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## Checkpoint — Meeting AI visual correction released (14 Desember 2026, Codex)
+
+- Atas instruksi owner “merge langsung ke main terus kita test”, PR #136 di-squash ke `main` (`b0677e66519d7eb780cf0e5aafa83ac04b35d433`). Seluruh check PR lulus: Cek kode, Keamanan, Semgrep, Vercel Preview. Vercel Production `dpl_9WL46YzPx3vtGXY3mL58L7VEHEEc` READY dan alias `creative.lkbimrbob.com` aktif.
+- Perubahan hanya UI Meeting AI dan project memory; tidak ada migration, API, worker, atau data yang diubah. Preview lokal akun SPV membuktikan landing, consent rekam, report existing, menu report, Ask AI, edit transkrip, dan editor tugas dapat dibuka. Tidak ada permintaan AI atau rekaman baru dalam smoke revisi ini.
+- Akun browser production yang tersedia adalah `qa_only` dan diarahkan ke QC oleh guard existing; verifikasi visual dan alur Meeting AI di production dengan akun SPV masih memerlukan sesi owner. Jangan klaim production end-to-end lulus dari check deployment saja.
+- Checkpoint “menunggu ACC visual” di bawah adalah riwayat sebelum owner menginstruksikan merge. Lanjutkan test visual owner pada `https://creative.lkbimrbob.com/preview-dashboard/meeting-ai`.
+
 ## Checkpoint — Meeting AI visual QC rejected; revisi lokal menunggu ACC (14 Desember 2026, Codex)
 
 - Owner menolak visual production setelah PR #134/#135. Hero horizontal, ukuran CTA, dan form report/action masih tidak memenuhi arahan terakhir. Jangan menganggap visual QC production lulus.

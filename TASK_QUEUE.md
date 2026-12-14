@@ -1,6 +1,6 @@
 # Antrean kerja aktif
 
-## Koreksi visual QC Meeting AI — 14 Desember 2026
+## Riwayat koreksi visual QC Meeting AI sebelum rilis — 14 Desember 2026
 
 `MEET-AI-UX` dibuka kembali setelah owner menolak visual production PR #134/#135. Revisi terarah ada di branch lokal `codex/meeting-ai-visual-qc`; preview `http://localhost:3001/preview-dashboard/meeting-ai` menunggu ACC visual. Jangan merge/deploy sampai ACC; production masih versi PR #134. Baris status lama di bawah adalah riwayat release sebelumnya.
 
@@ -8,7 +8,7 @@ Cocokkan setiap baris dengan `origin/main`, worktree, dan keadaan environment se
 
 | ID | Subtask | Status | Owner / branch | File terkait | Langkah berikutnya / acceptance |
 | --- | --- | --- | --- | --- | --- |
-| MEET-AI-UX | Penyederhanaan UX Meeting AI setelah visual QC owner | Rilis production selesai; PR #134 merged | Codex / `main` | `src/app/preview-dashboard/meeting-ai/workspace.tsx`, worker, dokumentasi | Owner dapat memakai website. Pantau laporan masalah rekam/upload dan visual mobile/light/dark; audio/transkripsi versi UX belum diuji end-to-end di production. Jangan ulang migration. |
+| MEET-AI-UX | Koreksi visual Meeting AI setelah QC ditolak | PR #136 merged; production READY; test owner berjalan | Codex / `main` | `src/app/preview-dashboard/meeting-ai/workspace.tsx`, dokumentasi | CI dan UI smoke lokal SPV lulus. Owner uji visual production dengan akun SPV; sesi QA-only yang tersedia redirect ke QC. Audio/transkripsi production pada revisi ini belum diuji ulang. Jangan ulang migration. |
 | MEET-AI | Meeting Intelligence & Execution System | Production aktif; PR #123 merged | Codex / `main` | `docs/meeting-ai/`, `src/lib/meeting-ai/`, `src/lib/ai/*` | Migration, CI, server env, cron, dan analisis OpenAI production lulus. Uji audio/transkripsi, Ask AI, konversi, recovery pada sesi SPV production serta visual QC owner masih perlu bukti; akun `qa_only` diarahkan ke QC. Jika gagal, nonaktifkan gate database dan cron tanpa mengganggu Deep Insight. |
 | OPS-1 | Rekonsiliasi rebranding dan public booking | Terbuka; kepemilikan checkout utama | Agent `codex/rebranding` | Perubahan checkout utama | Pemilik pekerjaan memeriksa Git dan environment sebelum melanjutkan; jangan ambil alih. |
 | PLAN-12 | Integrasi Phase 12 | Menunggu scope owner | Belum ditetapkan | `docs/redesign/PHASE-12-INTEGRATION.md` | Bandingkan rencana dengan implementasi aktual saat diotorisasi. |

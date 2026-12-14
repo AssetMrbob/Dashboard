@@ -1,3 +1,7 @@
+## 14 Des 2026 — Meeting AI visual correction released (PR #136)
+
+- Atas instruksi owner, PR #136 merged ke `main` (`b0677e6`); Vercel Production READY. CI kode, keamanan, Semgrep, dan Preview lulus. Local SPV browser smoke membuka landing, consent rekam, report, menu, Ask AI, edit transkrip, dan editor tugas tanpa mutasi data. Production QA-only redirect ke QC; test visual SPV production masih perlu sesi owner. Tidak ada migration/API/worker/AI baru.
+
 ## 14 Des 2026 — Meeting AI visual QC correction (lokal, belum rilis)
 
 - Setelah owner menolak visual production PR #134/#135, panel landing diganti fokus terpusat dengan tombol “Mulai Rekam” lebar. Report reading mode mempertahankan Center Peek/Editor Naskah; Action Plan menampilkan tugas, PIC, deadline; edit tugas, Ask AI, dan edit transkrip dipindah ke menu/dialog.

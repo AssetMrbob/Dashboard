@@ -1,5 +1,9 @@
 # Keadaan proyek
 
+## 14 Desember 2026 — Meeting AI visual correction live
+
+Owner menginstruksikan merge revisi visual lalu testing. PR #136 merged ke `main` (`b0677e6`); Vercel Production `dpl_9WL46YzPx3vtGXY3mL58L7VEHEEc` READY. CI/security/preview lulus. Smoke UI akun SPV lokal lulus; akun production QA-only redirect ke QC, sehingga visual/rekam/transkripsi production dengan akun SPV belum terverifikasi. Tidak ada perubahan backend, migration, atau AI. Status checkpoint “menunggu ACC” di bawah adalah riwayat sebelum instruksi merge terbaru.
+
 ## 14 Desember 2026 — Meeting AI visual QC rejected
 
 Owner menolak tampilan Meeting AI production dari PR #134/#135. Revisi UI terarah sedang tersedia hanya di branch lokal `codex/meeting-ai-visual-qc` dan local preview port 3001. Center Peek, panel landing, dan action editor telah diperbaiki; typecheck serta browser preview lokal lulus. Belum ada merge/deployment, perubahan backend, atau migration. Tunggu ACC visual owner sebelum release.
