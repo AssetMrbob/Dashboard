@@ -11,6 +11,10 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 14 Des 2026 — Meeting AI UX production release (Codex, PR #134)
+
+- PR #134 merged ke `main` (`3acbc61`), deployment Production READY. CI kode, keamanan, Semgrep, Preview, 706 unit tests lokal, RLS, typecheck, lint, dan build lulus. Worker dan budget guard existing tetap aktif; tidak ada migration baru. Browser lokal SPV membuka laporan existing; QA-only production tetap diarahkan ke QC. Rekaman/transkripsi baru pada versi UX dan visual QC production belum diverifikasi.
+
 ## 14 Des 2026 — Meeting AI UX simplification preview (Codex)
 
 - Setelah preview lokal dan pemeriksaan teknis lulus, owner meminta merge langsung ke `main` agar dapat memakai versi UX; release melalui PR sedang berjalan. Visual QC tambahan pada versi baru belum tercatat.

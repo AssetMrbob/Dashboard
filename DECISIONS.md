@@ -2,6 +2,7 @@
 
 ## 2026-12-14 — Meeting AI UX setelah visual QC owner
 
+- PR #134 sudah di-merge ke `main` (`3acbc61`) dan production READY atas ACC owner. Tidak ada migration baru. Verifikasi release memakai CI, local functional preview, dan worker health; audio/transkripsi baru serta visual QC versi UX pada production tetap dicatat sebagai belum terverifikasi, bukan dianggap lulus otomatis.
 - Owner pada 14 Desember 2026 meminta implementasi UX ini di-merge ke `main` agar dapat dipakai tanpa menunggu putaran QC preview tambahan. Ini adalah ACC untuk integrasi/deployment versi UX dalam scope Meeting AI; catat batas verifikasi visual yang belum teruji, dan lakukan smoke production setelah deployment.
 - Owner meminta UI Meeting AI mengikuti **Record → Process → Read → Execute** dengan skill `premium-ui-ux`, Dynamic Design Authority — Production First, dan pola Center Peek/Editor Naskah production. Halaman awal sederhana; detail, ekspor, biaya, brief, dan konversi kontekstual. Data meeting dan backend existing dipertahankan.
 - Audio yang disetujui dan diunggah memulai transkripsi otomatis; worker menjadwalkan analisis setelah transkripsi tersimpan. Retry manual, checkpoint, budget guard, permission, dan linked action rows tetap berlaku. Edit rich text report disimpan sebagai `analysis.report_blocks` tanpa mengubah struktur action item.

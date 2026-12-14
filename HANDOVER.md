@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## Checkpoint — Meeting AI UX released (14 Desember 2026, Codex)
+
+- PR #134 merged ke `main` (`3acbc619d5540948926ba2d32c10a23e3b8f4491`) atas permintaan owner. Vercel Production `dpl_7rpXhb1V2QQpdApsiU8z1nhJXCAr` READY dan alias `creative.lkbimrbob.com` aktif. Tidak ada migration baru atau perubahan data existing.
+- CI PR lulus kode, keamanan, Semgrep, dan Vercel Preview. Sebelum merge: 706 unit tests, RLS lokal, typecheck, lint, dan build lulus. Browser lokal dengan akun SPV membuka workspace, laporan existing dan action plan. Browser production akun QA-only diarahkan ke QC sesuai desain; belum ada smoke rekaman/transkripsi baru memakai akun SPV pada versi production ini.
+- Database `meeting_ai` tetap enabled dengan budget aplikasi $5/bulan; `deep_insight` tetap enabled dengan $3/bulan. Supabase Cron `meeting-ai-worker` aktif dan respons terakhir HTTP 200 `idle`. Worker UX baru menyambung transkripsi ke analisis otomatis. Bila ada error pemrosesan, gunakan retry pada report; bila masalah kritis, nonaktifkan gate database Meeting AI dan cron tanpa mengganggu Deep Insight, lalu rollback Vercel ke deployment READY sebelum UX `dpl_6CWn4FUgBBJBZypHehRhW2UZSZjL` bila perlu.
+- Owner dapat memakai website production sekarang. Pantau rekam/upload serta visual mobile/light/dark saat penggunaan; visual QC versi UX oleh owner belum dicatat sebagai lulus. Jangan menyatakan transkripsi production versi UX telah diuji end-to-end hingga bukti tersedia.
+
 ## Checkpoint — Meeting AI UX simplification (14 Desember 2026, Codex)
 
 - **Release instruction:** owner pada 14 Desember 2026 meminta versi UX ini langsung di-merge ke `main` agar dapat dipakai. Persetujuan ini menggantikan penantian visual QC tambahan pada preview; jangan menyatakan visual QC versi baru sudah lulus. Jalankan PR/CI dan verifikasi deployment production.
