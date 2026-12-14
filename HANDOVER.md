@@ -1,5 +1,13 @@
 # Handover operasional terkini
 
+## Checkpoint — Meeting AI production active (14 Desember 2026, Codex)
+
+- PR #123 di-squash ke `main` (`2e7c5b0`); Vercel Production `dpl_8thUFtUJheDBb2KACHtg6TKks1ZM` READY. Dua migration additive `20261214011807` dan `20261214011814` sudah terpasang; jangan terapkan ulang. Database `ai_settings('meeting_ai')` aktif dengan budget aplikasi $5/bulan; Deep Insight tetap aktif dengan budget tersendiri $3/bulan.
+- Production Vercel mempunyai `OPENAI_INTERNAL_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, dan `MEETING_AI_WORKER_SECRET` sebagai server-side Sensitive, serta flag Meeting/background aktif. Jangan baca atau cetak nilainya. Supabase Cron `meeting-ai-worker` aktif tiap menit memakai URL/token Vault; respons terakhir HTTP 200 `idle`. Retensi audio otomatis tetap nonaktif.
+- Smoke aman: meeting sintetis privat `4ab4e2cd-59cc-40c1-b0ac-042897e68727` diproses worker pada satu attempt; analisis OpenAI nyata selesai, satu action tersimpan tanpa PIC rekaan, satu event usage sukses tercatat. Pengujian audio/transkripsi dan konversi telah lulus lokal, tetapi belum terbukti lewat sesi browser production. Browser production terbuka, namun dialog suara global tidak tertutup melalui otomasi; visual QC owner masih diperlukan. Jangan klaim seluruh alur hosted telah lulus.
+- Jika ada kegagalan production: nonaktifkan `ai_settings('meeting_ai')`, hentikan cron `meeting-ai-worker`, lalu rollback Vercel ke deployment READY sebelumnya `dpl_Agk2gdULzXJwNhZgk9XmGvyP9S8Q` bila kode perlu dipulihkan. Simpan tabel dan data additive untuk diagnosis. Jangan ganggu Deep Insight.
+- Tindak lanjut: uji audio pendek, Ask AI, konversi, recovery, dan tampilan dengan akun SPV pada website production; akun `qa_only` memang diarahkan ke QC. Bersihkan fixture sintetis setelah verifikasi sesuai kebijakan data. Jangan membuat deployment ulang untuk SHA aplikasi yang sama.
+
 ## Checkpoint — Meeting AI production integration (14 Desember 2026, Codex)
 
 - **Update 08:14 WIB:** Meeting AI kini memakai `ai_usage_events`/`ai_settings` AI core melalui migration additive baru; ledger dan reservasi duplikat dihapus dari migration Meeting yang belum diterapkan. Fitur database awalnya disabled dengan budget $5. Local RLS suite, 688 unit tests, typecheck, dan production build lulus. Vercel Production diberi budget=5 serta flag Meeting AI/background=0 saat migration; OpenAI key existing tetap ada. Owner mengizinkan release tanpa verifikasi backup; service-role key Production Sensitive sudah terverifikasi dari metadata.
