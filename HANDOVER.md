@@ -1,5 +1,11 @@
 # Handover operasional terkini
 
+## Checkpoint — Upload M4A production (14 Desember 2026, Codex)
+
+- Owner meminta `.m4a` dan format audio lain dapat diunggah. PR #138 (`86c0b07`) memperbaiki pemilihan file, MIME, jalur upload kecil dan besar, serta konversi audio yang dapat didekode browser ke WAV. PR #139 (`6e78a33`) menyamakan daftar ekstensi dengan validasi manifest worker. Keduanya merged ke `main`; deployment terakhir `dpl_FD3ZcJyuejHFyvW5mQzDccQNvpD1` READY.
+- Browser lokal akun SPV mengunggah M4A sintetis 4,8 detik sampai 100%. Smoke production pada meeting privat sintetis `441df5d0-3ee4-4b19-9a05-db7b1e5ba0b0` membuktikan transkripsi OpenAI, analisis, dan satu action selesai. Tidak ada migration atau konfigurasi secret baru. Format lain memerlukan codec yang dapat didekode browser; file rusak atau codec proprietary tetap menampilkan error.
+- Temuan smoke: durasi pecahan berhasil ditranskripsi melalui checkpoint, tetapi RPC usage bertipe integer menandai event pertama sebagai `error`; budget tetap menghitung estimasi $0,05. Koreksi pembulatan detik dan pembersihan error job sedang dirilis. Jangan klaim usage sukses sebelum smoke setelah koreksi. Visual QC owner dan playback M4A pada native app belum dinyatakan lulus.
+
 ## Checkpoint — Meeting AI visual correction released (14 Desember 2026, Codex)
 
 - Atas instruksi owner “merge langsung ke main terus kita test”, PR #136 di-squash ke `main` (`b0677e66519d7eb780cf0e5aafa83ac04b35d433`). Seluruh check PR lulus: Cek kode, Keamanan, Semgrep, Vercel Preview. Vercel Production `dpl_9WL46YzPx3vtGXY3mL58L7VEHEEc` READY dan alias `creative.lkbimrbob.com` aktif.

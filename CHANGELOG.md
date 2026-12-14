@@ -1,3 +1,7 @@
+## 14 Des 2026 — Upload M4A production (PR #138/#139)
+
+- Picker menerima audio, MIME M4A dinormalisasi, upload kecil memakai Storage standar, upload besar memakai TUS, dan audio browser-decodable dikonversi ke WAV. Worker menerima manifest M4A/MPGA. Production smoke M4A sintetis menyelesaikan transkrip OpenAI, analisis, dan satu action. Perbaikan lanjutan membulatkan detik usage dan menghapus pesan error job setelah retry berhasil.
+
 ## 14 Des 2026 — Meeting AI visual correction released (PR #136)
 
 - Atas instruksi owner, PR #136 merged ke `main` (`b0677e6`); Vercel Production READY. CI kode, keamanan, Semgrep, dan Preview lulus. Local SPV browser smoke membuka landing, consent rekam, report, menu, Ask AI, edit transkrip, dan editor tugas tanpa mutasi data. Production QA-only redirect ke QC; test visual SPV production masih perlu sesi owner. Tidak ada migration/API/worker/AI baru.

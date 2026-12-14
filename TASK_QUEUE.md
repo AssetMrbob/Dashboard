@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## Update upload audio — 14 Desember 2026
+
+PR #138/#139 memperbaiki upload M4A dan worker; smoke M4A production mencapai transkrip, analisis, dan action. Koreksi usage untuk durasi pecahan sedang dirilis. Setelah itu pantau upload audio lain dan visual QC owner; jangan mengulang migration.
+
 ## Riwayat koreksi visual QC Meeting AI sebelum rilis — 14 Desember 2026
 
 `MEET-AI-UX` dibuka kembali setelah owner menolak visual production PR #134/#135. Revisi terarah ada di branch lokal `codex/meeting-ai-visual-qc`; preview `http://localhost:3001/preview-dashboard/meeting-ai` menunggu ACC visual. Jangan merge/deploy sampai ACC; production masih versi PR #134. Baris status lama di bawah adalah riwayat release sebelumnya.
