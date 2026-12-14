@@ -1,5 +1,13 @@
 # Keputusan permanen
 
+## 2026-12-14 — Deployment Efficiency Protocol
+
+- Latar: Deployment Storage team `creative-mrbob` mencapai sekitar 75% dari 10 GB. Audit 14 Des 2026 (Pak Jatmiko/Claude): 2 project (`creative-dashboard`, `bobfest`); di 200 deployment terbaru `creative-dashboard` terdapat 67 production READY, 88 preview READY, 39 CANCELED, 5 ERROR; `bobfest` 51 deployment (42 READY, 9 ERROR), semuanya production.
+- Sumber pemborosan yang ditemukan: SHA production yang sama dibangun 2–3 kali; branch non-`main` dideploy ke target production (`codex/qa-tester*`); push beruntun ke satu branch; branch baru berisi dokumen saja tetap membangun preview karena `VERCEL_GIT_PREVIOUS_SHA` belum ada; Dependabot membangun preview untuk setiap bump.
+- Aturan kerja ada di `AGENTS.md` bagian 8. Ignored Build Step existing tetap dipakai tanpa dilonggarkan.
+- Retention Policy usulan (menunggu ACC owner; diatur di Vercel Project Settings): canceled 1 minggu, errored 1 minggu, preview 2 minggu, production 30 hari. Deployment production aktif dan yang beralias tetap dilindungi.
+- Status pembersihan dan daftar kandidat: lihat `HANDOVER.md` dan laporan owner; penghapusan hanya setelah ACC.
+
 ## 2026-12-13 — Akses Deep Insight OpenAI dan layanan AI terpusat (keputusan owner)
 
 - Owner menyetujui Deep Insight OpenAI untuk SPV dan seluruh Leader. SPV: seluruh data divisi sesuai permission existing. Leader: hanya data tim dan anggota di bawah tanggung jawabnya; tanpa analisis tim lain atau perbandingan lintas tim. Staff tetap Smart Insight tanpa generate OpenAI. Persetujuan ini tidak perlu diminta ulang selama batas data existing dipatuhi.
