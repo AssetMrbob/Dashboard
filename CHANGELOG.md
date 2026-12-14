@@ -11,6 +11,10 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 14 Des 2026 — Meeting AI production activation (Codex, PR #123)
+
+- PR #123 merged ke `main` (`2e7c5b0`); deployment Production READY. Dua migration Meeting additive, server env Sensitive, database gate $5/bulan, dan worker Supabase Cron aktif. Analisis OpenAI nyata pada meeting sintetis privat selesai dengan satu action tanpa PIC rekaan dan satu usage event sukses. Audio/transkripsi serta konversi lulus lokal; uji browser production dan visual QC owner belum lengkap.
+
 ## 14 Des 2026 — Meeting AI integrasi ke AI core (Codex, PR #123)
 
 - Merge `origin/main` terbaru ke branch Meeting tanpa mengubah Deep Insight yang sudah live. Meeting AI memakai transport OpenAI internal dan ledger/budget `ai_*` bersama; migrasi Meeting duplikat dihapus sebelum production. Migration additive baru memulai fitur disabled dengan budget $5/bulan, rate guard, dan metadata penggunaan per meeting.

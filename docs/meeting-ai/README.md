@@ -1,6 +1,6 @@
-# Meeting AI — implementation checkpoint
+# Meeting AI — production status
 
-Status: production release preparation on `codex/meeting-ai`, PR #123. Owner approved bypassing cloud staging and production release on 14 Dec 2026. Production now includes Deep Insight AI core (#124/#126); Meeting AI integrates with that core. UI remains scoped to Meeting AI and follows Production First authority.
+Status: PR #123 merged to `main` (`2e7c5b0`) and deployed to Vercel Production on 14 Dec 2026. The Meeting AI database gate and Supabase Cron worker are active. Owner approved bypassing cloud staging and backup confirmation. Meeting AI shares the Deep Insight AI core and follows Dynamic Design Authority — Production First. The production OpenAI analysis path passed a safe synthetic smoke test; hosted audio/UI, conversion, recovery, and owner visual QC remain unverified.
 
 ## Scope and architecture
 
@@ -9,7 +9,7 @@ Status: production release preparation on `codex/meeting-ai`, PR #123. Owner app
 - Server route `/api/meeting-ai/[id]` uses existing internal OpenAI key selection; client never receives the key. File transcription defaults to current `gpt-transcribe`; optional `MEETING_AI_DIARIZE_MODEL` uses a verified provider model for speaker labels and second timestamps. Preview branch selects the available but deprecated `gpt-4o-transcribe-diarize`. Text uses the Deep Insight model `gpt-5.4-mini-2026-03-17`, both configurable. Labels are anonymous until a user explicitly renames or maps them to an actual meeting participant; timestamp buttons seek the saved audio. Response JSON Schema plus Zod validates analysis. Transcript/notes are treated as untrusted data. Source references not found verbatim in transcript are discarded.
 - Analysis writes to `meetings.analysis`; long transcripts use checkpointed partial analyses and final synthesis across worker invocations. Action rows are independent so reanalysis does not overwrite manually reviewed action rows. Regenerating the executive summary changes only that section with an optimistic version check.
 - Duplicate normalized titles are checked in the UI and transactionally in RPC; workload suggestions count visible open project tasks and To-dos, prioritize meeting participants, and show each candidate's real job title. The user chooses the PIC and saves it. AI project title/description suggestion is schema validated and remains editable before conversion. Conversion to existing or new `projects` + `project_tasks`, or `todos`, occurs in one Postgres RPC transaction after explicit user confirmation. Each linked action reads status and deadline from its actual project task or to-do; parent task and revision state produce attention warnings. Existing project assignment guards and notifications are reused.
-- RLS protects meetings, participants, actions, shared AI usage, and private audio. Confidential meetings remain limited to owner and explicit participants. Server-only service role records Meeting usage in the shared `ai_usage_events` ledger and reserves its feature budget atomically. Both additive migrations are applied in production with the feature disabled (14 Dec 2026).
+- RLS protects meetings, participants, actions, shared AI usage, and private audio. Confidential meetings remain limited to owner and explicit participants. Server-only service role records Meeting usage in the shared `ai_usage_events` ledger and reserves its feature budget atomically. Both additive migrations are applied in production and the feature is enabled (14 Dec 2026).
 
 ## Database and API contracts
 
@@ -26,17 +26,17 @@ Migration `20261214011807_meeting_ai.sql` adds meetings, participants, actions, 
 
 ## Pricing and operational limits
 
-OpenAI documentation checked 13 Dec 2026: [file transcription guide](https://developers.openai.com/api/docs/guides/speech-to-text) lists a 25 MB limit; the accessible diarization model is deprecated and scheduled to shut down 26 Feb 2027. Model pricing and the estimate formula must be rechecked before release. Usage shown in UI is **estimated**, not provider billing. The $5 Preview application guard is approved; it is not a purchase or provider billing cap.
+OpenAI documentation checked 13 Dec 2026: [file transcription guide](https://developers.openai.com/api/docs/guides/speech-to-text) lists a 25 MB limit; the accessible diarization model is deprecated and scheduled to shut down 26 Feb 2027. Recheck model availability and pricing before future changes. Usage shown in UI is **estimated**, not provider billing. The production $5 application guard is approved; it is not a purchase or provider billing cap.
 
 The usage panel shows per-meeting requests and the signed-in user's estimated month-to-date requests/cost. Failed attempts and provider/model are retained in shared `ai_usage_events`; job claim attempts are retained in `meeting_ai_jobs`. The budget guard serializes concurrent Meeting reservations and retains conservative estimates for failures/timeouts.
 
 ## Verification and remaining work
 
-- Branch-specific Vercel Preview environment now has existing `OPENAI_INTERNAL_API_KEY` (sensitive), approved `MEETING_AI_MONTHLY_BUDGET_USD=5` (encrypted), and optional `MEETING_AI_DIARIZE_MODEL` (encrypted), verified by metadata only. Vercel CLI account did not have this project; the connected Vercel service configured it without displaying a value. Production environment was not changed.
+- Production Vercel has the existing internal OpenAI key, Sensitive service-role and worker credentials, the approved `MEETING_AI_MONTHLY_BUDGET_USD=5`, and enabled Meeting/background flags. Secret values were not displayed. Supabase Cron invokes the worker using Vault credentials and has returned HTTP 200 `idle` after activation.
 - Local credential produced HTTP 200 from a short synthesized audio transcription with real speaker/start/end segments, and from the existing Deep Insight text model. A real Meeting AI Structured Outputs response passed the exact Zod analysis schema. `gpt-5-mini` appeared in model inventory but a real Responses request returned 404, so Meeting AI default was changed to the verified working model. The credential value was never displayed.
-- Supabase `creative-dashboard` has only default `main`; no isolated staging cloud exists. Local PostgreSQL RLS suite passed, including normalized duplicate project task and To-do rejection, plus a meeting-free Deep Insight budget reservation and over-limit rejection. Isolated local Supabase via Colima passed authenticated meeting insert, private Storage upload/download and anonymous denial, real TUS upload progress/private download, two-part OpenAI transcription, recovery from an expired worker lease using the saved first-part checkpoint, checkpointed multi-invocation analysis, usage, and actual To-do/project conversion. Browser Chrome split a 12-minute audio file into two provider-safe WAV files and recovered IndexedDB recording chunks across reload, including selective cleanup. Preview points to production Supabase. The owner explicitly approved skipping cloud staging and backup confirmation. Production migrations were applied with Meeting AI disabled.
-- Typecheck, targeted lint, `git diff --check`, and the local RLS suite passed after the shared AI service, diarization, TUS upload, duplicate guard, and workload changes. Owner browser visual QC has not occurred.
-- Remaining release gates: final CI for migration filename alignment, PR integration, deployment, worker setup, controlled activation, and safe production smoke tests. Owner production ACC is recorded.
+- Supabase `creative-dashboard` has only default `main`; no isolated staging cloud exists. Local PostgreSQL RLS suite passed, including normalized duplicate project task and To-do rejection, plus a meeting-free Deep Insight budget reservation and over-limit rejection. Isolated local Supabase via Colima passed authenticated meeting insert, private Storage upload/download and anonymous denial, real TUS upload progress/private download, two-part OpenAI transcription, recovery from an expired worker lease using the saved first-part checkpoint, checkpointed multi-invocation analysis, usage, and actual To-do/project conversion. Browser Chrome split a 12-minute audio file into two provider-safe WAV files and recovered IndexedDB recording chunks across reload, including selective cleanup. Preview points to production Supabase. The owner explicitly approved skipping cloud staging and backup confirmation.
+- Final PR CI passed 702 tests, typecheck, lint, RLS, build, security, and Semgrep. Production worker processed private synthetic meeting `4ab4e2cd-59cc-40c1-b0ac-042897e68727` on one attempt: OpenAI analysis completed, one action was seeded without an invented PIC, and one successful shared usage event was recorded. Deep Insight remains enabled with a separate $3 budget.
+- Remaining verification: production browser audio upload/transcription, Ask AI, conversion and recovery through an authorized SPV session, plus owner visual QC. The available Chrome session was blocked by its global notification-sound dialog during automation. `qa_only` accounts intentionally redirect to QC. Do not claim those checks passed until observed.
 
 ## Acceptance audit against original 24-section request
 
@@ -44,7 +44,7 @@ The usage panel shows per-meeting requests and the signed-in user's estimated mo
 |---|---|---|
 | 1–3 Audit, visual authority, workspace | Coded | Owner visual QC and live staging workspace |
 | 4 Recorder/input | Partial | 12-minute browser split and reload recovery passed; target-device memory test remains |
-| 5–6 OpenAI/transcription | Local E2E pass | Two-part chunk merge passed locally; hosted worker path untested |
+| 5–6 OpenAI/transcription | Local E2E pass | Two-part chunk merge passed locally; hosted audio path untested |
 | 7–8 Intelligence/editor | Coded | Authenticated live analysis/edit/retry test |
 | 9 Project integration | Local E2E pass | Hosted transaction, notification, and cross-role test |
 | 10 Assignment/workload | Partial | Participant-first suggestion uses visible workload and real job title; deeper competence/project fit and hosted access review remain |
@@ -52,12 +52,12 @@ The usage panel shows per-meeting requests and the signed-in user's estimated mo
 | 13 Brief | Partial | Authorized reports and overdue tasks added; KPI context and hosted verification remain |
 | 14 Follow-up | Partial | Live status, overdue, revision and parent-dependency counts added; notification deduplication validation remains |
 | 15 Export/sharing | Partial | PDF visual QC and sharing permission test; external integrations intentionally inactive |
-| 16 Reliability | Partial | Two-part checkpoint and expired-lease recovery passed locally; hosted schedule activation remains |
+| 16 Reliability | Partial | Two-part checkpoint and expired-lease recovery passed locally; hosted schedule activated and analysis passed |
 | 17 Multi-provider architecture | Coded | Capability interfaces and OpenAI-only selection added; no alternate provider authorized |
 | 18 Usage/cost | Partial | Shared reservation, month-to-date UI, rate guard, configurable estimates coded; hosted budget/rate failure test and bill reconciliation remain |
-| 19 Database/security | Local RLS and Storage pass | Optional audio retention is disabled; production migration and hosted session tests remain |
+| 19 Database/security | Local RLS and Storage pass; production migration applied | Optional audio retention is disabled; hosted session tests remain |
 | 20–21 Execution/memory | Checkpointed | Keep current until final delivery |
-| 22–24 QA/DoD/delivery | Partial | final release tests, controlled activation, and delivery |
+| 22–24 QA/DoD/delivery | Partial | Production activation passed; hosted audio/UI and owner visual QC remain |
 
 ## AI prompt and output contract
 
