@@ -4,6 +4,7 @@ Cocokkan setiap baris dengan `origin/main`, worktree, dan keadaan environment se
 
 | ID | Subtask | Status | Owner / branch | File terkait | Langkah berikutnya / acceptance |
 | --- | --- | --- | --- | --- | --- |
+| MEET-AI-UX | Penyederhanaan UX Meeting AI setelah visual QC owner | Owner meminta merge ke `main`; release sedang berjalan | Codex / `codex/meeting-ai-ux` | `src/app/preview-dashboard/meeting-ai/workspace.tsx`, worker, dokumentasi | Push sekali, PR/CI, merge lewat PR, verifikasi deployment production dan smoke aman. Pantau rekam/upload serta visual mobile/light/dark saat owner memakai; jangan ulang migration. |
 | MEET-AI | Meeting Intelligence & Execution System | Production aktif; PR #123 merged | Codex / `main` | `docs/meeting-ai/`, `src/lib/meeting-ai/`, `src/lib/ai/*` | Migration, CI, server env, cron, dan analisis OpenAI production lulus. Uji audio/transkripsi, Ask AI, konversi, recovery pada sesi SPV production serta visual QC owner masih perlu bukti; akun `qa_only` diarahkan ke QC. Jika gagal, nonaktifkan gate database dan cron tanpa mengganggu Deep Insight. |
 | OPS-1 | Rekonsiliasi rebranding dan public booking | Terbuka; kepemilikan checkout utama | Agent `codex/rebranding` | Perubahan checkout utama | Pemilik pekerjaan memeriksa Git dan environment sebelum melanjutkan; jangan ambil alih. |
 | PLAN-12 | Integrasi Phase 12 | Menunggu scope owner | Belum ditetapkan | `docs/redesign/PHASE-12-INTEGRATION.md` | Bandingkan rencana dengan implementasi aktual saat diotorisasi. |

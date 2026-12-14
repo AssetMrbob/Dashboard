@@ -11,6 +11,11 @@
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 
+## 14 Des 2026 — Meeting AI UX simplification preview (Codex)
+
+- Setelah preview lokal dan pemeriksaan teknis lulus, owner meminta merge langsung ke `main` agar dapat memakai versi UX; release melalui PR sedang berjalan. Visual QC tambahan pada versi baru belum tercatat.
+- Setelah visual QC owner, workspace Meeting AI disederhanakan menjadi rekam, upload, catatan, dan recent meetings. Perekaman memakai tampilan fokus, upload otomatis memulai transkripsi dan worker menjadwalkan analisis, laporan menggunakan Center Peek/Editor Naskah, action plan tampil ringkas, dan konversi pindah ke dialog review. Backend, RLS, budget, serta data production tidak dimigrasi ulang. Local preview siap di port 3100; typecheck, lint, tes Meeting AI dan build lulus; visual QC owner atas versi baru menunggu.
+
 ## 14 Des 2026 — Meeting AI production activation (Codex, PR #123)
 
 - PR #123 merged ke `main` (`2e7c5b0`); deployment Production READY. Dua migration Meeting additive, server env Sensitive, database gate $5/bulan, dan worker Supabase Cron aktif. Analisis OpenAI nyata pada meeting sintetis privat selesai dengan satu action tanpa PIC rekaan dan satu usage event sukses. Audio/transkripsi serta konversi lulus lokal; uji browser production dan visual QC owner belum lengkap.
