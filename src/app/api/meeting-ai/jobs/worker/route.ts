@@ -5,6 +5,7 @@ import { meetingAiConfig } from "@/lib/meeting-ai/openai";
 import { selectedMeetingAiProvider } from "@/lib/meeting-ai/provider";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
 import { enqueueFollowupAnalysis } from "@/lib/meeting-ai/auto-chain";
+import { isMeetingAudioObjectPath } from "@/lib/meeting-ai/audio-formats";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,7 +20,7 @@ function recordingParts(meeting:Meeting):RecordingPart[]{
   let previousEnd=0;
   const parts=raw.map((value,index)=>{
     const part=value as Partial<RecordingPart>;
-    if(typeof part.path!=="string"||!part.path.startsWith(`${meeting.id}/`)||!/^[-\w/]+\.(wav|webm|mp4|mp3|mpeg|ogg|flac)$/i.test(part.path)||typeof part.offset_seconds!=="number"||!Number.isFinite(part.offset_seconds)||part.offset_seconds<0||typeof part.duration_seconds!=="number"||!Number.isFinite(part.duration_seconds)||part.duration_seconds<0||part.duration_seconds>600.1||index>0&&part.offset_seconds<previousEnd-1)throw new Error("Manifest audio tidak valid.");
+    if(typeof part.path!=="string"||!isMeetingAudioObjectPath(part.path,meeting.id)||typeof part.offset_seconds!=="number"||!Number.isFinite(part.offset_seconds)||part.offset_seconds<0||typeof part.duration_seconds!=="number"||!Number.isFinite(part.duration_seconds)||part.duration_seconds<0||part.duration_seconds>600.1||index>0&&part.offset_seconds<previousEnd-1)throw new Error("Manifest audio tidak valid.");
     previousEnd=part.offset_seconds+part.duration_seconds;
     return part as RecordingPart;
   });
@@ -41,7 +42,7 @@ async function cleanupOldAudio(admin:ReturnType<typeof aiAdmin>){
   const {data:old,error}=await admin.from("meetings").select("id,recording_path,recording_parts").not("recording_path","is",null).in("process_status",["transcribed","completed"]).lt("updated_at",cutoff).order("updated_at").limit(1).maybeSingle();
   if(error||!old)return null;
   const raw=[old.recording_path,...(Array.isArray(old.recording_parts)?old.recording_parts.map((part:{path?:unknown})=>part?.path):[])];
-  const paths=[...new Set(raw)].filter((path):path is string=>typeof path==="string"&&path.startsWith(`${old.id}/`)&&/^[-\w/]+\.(wav|webm|mp4|mp3|mpeg|ogg|flac)$/i.test(path));
+  const paths=[...new Set(raw)].filter((path):path is string=>typeof path==="string"&&isMeetingAudioObjectPath(path,old.id));
   if(paths.length!==new Set(raw).size)throw new Error("Manifest retensi audio tidak valid.");
   const {error:removeError}=await admin.storage.from("meeting-audio").remove(paths);
   if(removeError)throw new Error("Penghapusan audio retensi gagal.");
