@@ -16,6 +16,29 @@ export function aiKeyConfigured(): boolean {
   return !!resolveInternalInsightKey(process.env);
 }
 
+/** Shared server-side provider transport for JSON and multipart audio requests. */
+export async function callOpenAiJson(url: string, body: BodyInit, contentType?: string): Promise<unknown> {
+  const apiKey = resolveInternalInsightKey(process.env);
+  if (!apiKey) throw new Error("OPENAI_INTERNAL_API_KEY belum tersedia atau tidak aman.");
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, ...(contentType ? { "Content-Type": contentType } : {}) },
+      body,
+      cache: "no-store",
+      signal: AbortSignal.timeout(45_000),
+    });
+  } catch {
+    throw new Error("OpenAI tidak tersedia atau melewati batas waktu.");
+  }
+  if (response.status === 429) throw new Error("Batas request OpenAI tercapai. Coba lagi nanti.");
+  if (response.status === 401 || response.status === 403) throw new Error("Akses OpenAI ditolak.");
+  if (response.status === 402) throw new Error("Kredit OpenAI tidak mencukupi.");
+  if (!response.ok) throw new Error(`OpenAI gagal (${response.status}). Coba ulang dari checkpoint terakhir.`);
+  return response.json();
+}
+
 /**
  * Satu panggilan OpenAI Responses API. Tanpa retry otomatis: provider bisa saja
  * sudah menagih request yang timeout, jadi pengulangan diputuskan pengguna.

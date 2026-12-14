@@ -2,6 +2,7 @@
 
 ## Checkpoint — Meeting AI production integration (14 Desember 2026, Codex)
 
+- **Update 08:14 WIB:** Meeting AI kini memakai `ai_usage_events`/`ai_settings` AI core melalui migration additive baru; ledger dan reservasi duplikat dihapus dari migration Meeting yang belum diterapkan. Fitur database awalnya disabled dengan budget $5. Local RLS suite, 688 unit tests, typecheck, dan production build lulus. Vercel Production diberi budget=5 serta flag Meeting AI/background=0; OpenAI key existing tetap ada. Backup yang dapat dipulihkan dan service-role key Production masih menunggu verifikasi/konfigurasi owner melalui dashboard; belum ada migration/merge/deploy production.
 - **Status:** owner memberi ACC untuk melewati staging cloud dan rilis Meeting AI lewat PR #123/main. Branch `codex/meeting-ai` disinkronkan dengan `origin/main` `38af6d3`; konflik dengan AI-1 Claude Code diselesaikan di branch fitur. PR masih draft, belum merge.
 - **Production existing:** Deep Insight aktif; migration `20261213083540_ai_core_usage_cache` sudah diterapkan dan jangan diulang. `OPENAI_INTERNAL_API_KEY` Production sudah ada. Budget Deep Insight $3/bulan, global belum diatur.
 - **Meeting AI:** E2E lokal sebelumnya lulus OpenAI, Supabase Storage/RLS/TUS, transkripsi audio dua potongan, analisis bertahap, konversi project/To-do, recovery rekaman dan lease. Migration Meeting AI belum diterapkan production. Sinkronkan implementasi ke `src/lib/ai/*`/tabel `ai_*` sebelum production.

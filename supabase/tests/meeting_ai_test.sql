@@ -45,12 +45,17 @@ set local role authenticated;
 select test.check('meeting QA-only account cannot insert',test.fails(format('insert into public.meetings(title,owner_id,team_id) values(%L,auth.uid(),public.my_team_id())','QA forbidden')));
 reset role;
 select test.uid('Mario') as mario \gset
+select test.login('Mario');
 set local role service_role;
-select public.meeting_ai_reserve(null,:'mario',0.05,5) as rid \gset
+update public.ai_settings set enabled=true where feature='meeting_ai';
+select public.meeting_ai_reserve(:'mid',:'mario','ask','gpt-5.4-mini-2026-03-17',0.05,5) as rid \gset
 reset role;
-select test.check('shared AI budget accepts Deep Insight without meeting',exists(select 1 from public.meeting_ai_reservations where id=:'rid' and meeting_id is null));
-select test.check('shared AI budget rejects over-limit reservation',test.fails(format('select public.meeting_ai_reserve(null,%L,6,5)',:'mario')));
-update public.meeting_ai_reservations set finished_at=now() where id=:'rid';
+select test.check('Meeting usage enters shared AI ledger',exists(select 1 from public.ai_usage_events where id=:'rid' and feature='meeting_ai' and meeting_id=:'mid' and status='pending'));
+select test.check('Meeting feature budget is five USD',exists(select 1 from public.ai_settings where feature='meeting_ai' and monthly_budget_usd=5));
+set local role service_role;
+select public.meeting_ai_finish(:'rid',true,10,20,null,null) as finished \gset
+reset role;
+select test.check('Meeting usage finishes in shared ledger',:'finished'::boolean and exists(select 1 from public.ai_usage_events where id=:'rid' and status='success'));
 select test.login('Mario');
 set local role authenticated;
 update public.meetings set notes='Catatan untuk worker' where id=:'mid';

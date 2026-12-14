@@ -80,23 +80,6 @@ end $$;
 create trigger meeting_action_link_guard before update on public.meeting_actions for each row execute function public.meeting_action_link_guard();
 revoke execute on function public.meeting_action_link_guard() from public,anon,authenticated;
 
-create table public.meeting_ai_usage (
-  id uuid primary key default gen_random_uuid(),
-  meeting_id uuid references public.meetings(id) on delete set null,
-  user_id uuid not null references public.profiles(id),
-  provider text not null default 'openai',
-  model text not null,
-  operation text not null,
-  input_tokens integer,
-  output_tokens integer,
-  audio_seconds integer,
-  estimated_usd numeric(12,6),
-  success boolean not null,
-  error_code text,
-  created_at timestamptz not null default now()
-);
-create index meeting_ai_usage_month on public.meeting_ai_usage(created_at, user_id);
-
 create or replace function public.can_view_meeting(p_meeting uuid) returns boolean
 language sql volatile security definer set search_path = '' as $$
   select exists (
@@ -120,10 +103,8 @@ grant execute on function public.can_view_meeting(uuid), public.can_edit_meeting
 alter table public.meetings enable row level security;
 alter table public.meeting_participants enable row level security;
 alter table public.meeting_actions enable row level security;
-alter table public.meeting_ai_usage enable row level security;
 grant select,insert,update,delete on public.meetings, public.meeting_participants to authenticated;
 grant select,delete on public.meeting_actions to authenticated;
-grant select on public.meeting_ai_usage to authenticated;
 create policy meeting_read on public.meetings for select to authenticated using (not public.is_qa_only() and (owner_id=(select auth.uid()) or public.can_view_meeting(id)));
 create policy meeting_insert on public.meetings for insert to authenticated with check (not public.is_qa_only() and owner_id=(select auth.uid()) and (team_id=public.my_team_id() or public.is_super_admin()) and (project_id is null or public.can_view_project(project_id)));
 create policy meeting_update on public.meetings for update to authenticated using (public.can_edit_meeting(id)) with check (public.can_edit_meeting(id) and (project_id is null or public.can_view_project(project_id)));
@@ -135,9 +116,6 @@ revoke insert,update on public.meeting_actions from authenticated;
 grant insert (meeting_id,title,description,pic_id,deadline,priority,source_reference,review_status) on public.meeting_actions to authenticated;
 grant update (title,description,pic_id,deadline,priority,source_reference,review_status) on public.meeting_actions to authenticated;
 create policy meeting_actions_write on public.meeting_actions for all to authenticated using (public.can_edit_meeting(meeting_id)) with check (public.can_edit_meeting(meeting_id));
-create policy meeting_usage_read on public.meeting_ai_usage for select to authenticated using (user_id=(select auth.uid()) or (meeting_id is not null and public.can_view_meeting(meeting_id)));
--- Usage rows are written by authenticated server requests under the caller JWT, with ownership checked.
-revoke insert, update, delete on public.meeting_ai_usage from authenticated;
 
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('meeting-audio','meeting-audio',false,26214400,array['audio/webm','audio/mp4','audio/mpeg','audio/wav','audio/x-wav','audio/ogg','audio/flac'])
@@ -188,39 +166,8 @@ end $$;
 revoke all on function public.meeting_convert_actions(uuid,uuid[],uuid,text,text) from public,anon;
 grant execute on function public.meeting_convert_actions(uuid,uuid[],uuid,text,text) to authenticated;
 
--- Server-only budget reservations serialize concurrent requests for the same month.
-create table public.meeting_ai_reservations (
-  id uuid primary key default gen_random_uuid(),
-  month_start date not null,
-  meeting_id uuid references public.meetings(id) on delete cascade,
-  user_id uuid not null references public.profiles(id),
-  estimated_usd numeric(12,6) not null check (estimated_usd >= 0),
-  created_at timestamptz not null default now(),
-  finished_at timestamptz
-);
-create index meeting_ai_reservations_month on public.meeting_ai_reservations(month_start) where finished_at is null;
-alter table public.meeting_ai_reservations enable row level security;
-revoke all on public.meeting_ai_reservations from public,anon,authenticated;
-grant all on public.meeting_ai_reservations to service_role;
-create or replace function public.meeting_ai_reserve(p_meeting uuid,p_user uuid,p_estimated numeric,p_budget numeric)
-returns uuid language plpgsql security invoker set search_path = public as $$
-declare month_date date := date_trunc('month', now() at time zone 'UTC')::date; spent numeric; reserve numeric; recent_count integer; result uuid;
-begin
-  if p_estimated < 0 or p_budget <= 0 then raise exception 'Budget tidak valid'; end if;
-  perform pg_advisory_xact_lock(hashtext('meeting-ai-budget'), extract(year from month_date)::integer*100+extract(month from month_date)::integer);
-  select count(*) into recent_count from public.meeting_ai_reservations where user_id=p_user and created_at>now()-interval '15 minutes';
-  if recent_count>=60 then raise exception 'Batas request AI tercapai. Coba lagi nanti'; end if;
-  select coalesce(sum(estimated_usd),0) into spent from public.meeting_ai_usage where created_at >= month_date::timestamptz;
-  select coalesce(sum(estimated_usd),0) into reserve from public.meeting_ai_reservations where month_start=month_date and finished_at is null and created_at > now()-interval '10 minutes';
-  if p_budget > 0 and spent+reserve+p_estimated>p_budget then raise exception 'Anggaran Meeting AI bulan ini tidak cukup'; end if;
-  insert into public.meeting_ai_reservations(month_start,meeting_id,user_id,estimated_usd) values(month_date,p_meeting,p_user,p_estimated) returning id into result;
-  return result;
-end $$;
-revoke all on function public.meeting_ai_reserve(uuid,uuid,numeric,numeric) from public,anon,authenticated;
-grant execute on function public.meeting_ai_reserve(uuid,uuid,numeric,numeric) to service_role;
-
 -- Durable queue: authenticated enqueue is transactional; a server worker claims one
--- short unit of work at a time. Scheduling is configured only after staging is isolated.
+-- short unit of work at a time. Scheduling is configured after production checks.
 create table public.meeting_ai_jobs (
   id uuid primary key default gen_random_uuid(),
   meeting_id uuid not null references public.meetings(id) on delete cascade,
@@ -236,8 +183,6 @@ create table public.meeting_ai_jobs (
   updated_at timestamptz not null default now(),
   completed_at timestamptz
 );
-alter table public.meeting_ai_usage add column job_id uuid references public.meeting_ai_jobs(id) on delete set null;
-create unique index meeting_ai_usage_job on public.meeting_ai_usage(job_id);
 create unique index meeting_ai_one_active_job on public.meeting_ai_jobs(meeting_id) where status in ('queued','running');
 create index meeting_ai_jobs_ready on public.meeting_ai_jobs(next_attempt_at,created_at) where status in ('queued','running');
 alter table public.meeting_ai_jobs enable row level security;

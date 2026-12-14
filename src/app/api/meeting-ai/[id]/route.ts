@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { reserveAiUsage } from "@/lib/ai-service";
+import { reserveAiUsage, finishAiUsage } from "@/lib/ai-service";
 import { meetingAiConfig } from "@/lib/meeting-ai/openai";
 import { selectedMeetingAiProvider } from "@/lib/meeting-ai/provider";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
@@ -49,21 +49,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   if (["queued","transcribing","analyzing"].includes(meeting.process_status) && Date.now()-new Date(meeting.updated_at).getTime() < 10*60_000) return NextResponse.json({error:"Meeting sedang diproses. Segarkan halaman."},{status:409});
   const maxPerMeeting = Math.max(1,Number(process.env.MEETING_AI_MAX_REQUESTS_PER_MEETING)||50);
-  const {count:priorCount}=await db.from("meeting_ai_usage").select("id",{count:"exact",head:true}).eq("meeting_id",id);
+  const {count:priorCount}=await db.from("ai_usage_events").select("id",{count:"exact",head:true}).eq("feature","meeting_ai").eq("meeting_id",id);
   if((priorCount??0)>=maxPerMeeting)return NextResponse.json({error:"Batas request meeting ini tercapai."},{status:429});
   requestLimiter.fail(userId);
   const model = operation === "transcribe" ? (meetingAiConfig.diarizeModel || meetingAiConfig.transcribeModel) : meetingAiConfig.textModel;
   let reserved: Awaited<ReturnType<typeof reserveAiUsage>>;
-  try { reserved = await reserveAiUsage(userId,id,operation === "transcribe" ? meetingAiConfig.unknownAudioReserveUsd : meetingAiConfig.textEstimateUsd); }
+  try { reserved = await reserveAiUsage(userId,id,operation!,model,operation === "transcribe" ? meetingAiConfig.unknownAudioReserveUsd : meetingAiConfig.textEstimateUsd); }
   catch (error) { return NextResponse.json({error:message(error)},{status:503}); }
-  const {admin,reservationId:reservation}=reserved;
   let providerAttempted = false;
   async function finish(success: boolean, usage?: { input_tokens?: number; output_tokens?: number }, audioSeconds?: number, code?: string) {
-    const cost = operation === "transcribe" ? (audioSeconds == null ? meetingAiConfig.unknownAudioReserveUsd : audioSeconds/60*meetingAiConfig.audioUsdPerMinute) : meetingAiConfig.textEstimateUsd;
-    const {error:logError}=await admin.from("meeting_ai_usage").insert({ meeting_id:id,user_id:userId,provider:"openai",model,operation,success,input_tokens:usage?.input_tokens,output_tokens:usage?.output_tokens,audio_seconds:audioSeconds,estimated_usd:success||providerAttempted?Number(cost.toFixed(6)):null,error_code:code });
-    if(logError)throw new Error("Pencatatan penggunaan AI gagal.");
-    const {error:releaseError}=await admin.from("meeting_ai_reservations").update({finished_at:new Date().toISOString()}).eq("id",reservation);
-    if(releaseError)throw new Error("Reservasi anggaran AI gagal ditutup.");
+    await finishAiUsage(reserved, success, usage, audioSeconds, code ?? (success ? undefined : providerAttempted ? "provider_error" : "cancelled"));
   }
   let locked = false;
   let claimedAt = meeting.updated_at;

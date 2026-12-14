@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { aiAdmin, reserveAiUsage } from "@/lib/ai-service";
+import { aiAdmin, reserveAiUsage, finishAiUsage } from "@/lib/ai-service";
 import { meetingAiConfig } from "@/lib/meeting-ai/openai";
 import { selectedMeetingAiProvider } from "@/lib/meeting-ai/provider";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
@@ -79,7 +79,7 @@ export async function POST(request:NextRequest){
       const completed=result.parts||[];
       if(completed.length<parts.length){
         const next=parts[completed.length];
-        reservation=await reserveAiUsage(job.user_id,job.meeting_id,next.duration_seconds>0?Math.max(0.05,Math.ceil(next.duration_seconds)/60*meetingAiConfig.audioUsdPerMinute):meetingAiConfig.unknownAudioReserveUsd);
+        reservation=await reserveAiUsage(job.user_id,job.meeting_id,"transcribe",model,next.duration_seconds>0?Math.max(0.05,Math.ceil(next.duration_seconds)/60*meetingAiConfig.audioUsdPerMinute):meetingAiConfig.unknownAudioReserveUsd);
         const {data:audio,error:downloadError}=await admin.storage.from("meeting-audio").download(next.path);
         if(downloadError||!audio)throw new Error("Audio privat tidak dapat dibaca.");
         if(audio.size>meetingAiConfig.maxBytes)throw new Error("Potongan audio melebihi batas provider.");
@@ -88,13 +88,11 @@ export async function POST(request:NextRequest){
         result={parts:[...completed,{...output,duration_seconds:next.duration_seconds||Math.ceil(output.segments.at(-1)?.end||0)}],contextHash};
         const {error:persistError}=await admin.from("meeting_ai_jobs").update({result,updated_at:new Date().toISOString()}).eq("id",job.id);
         if(persistError)throw new Error("Checkpoint transkrip gagal disimpan.");
+        await finishAiUsage(reservation,true,undefined,next.duration_seconds||Math.ceil(output.segments.at(-1)?.end||0));
+        reservation=null;
+        providerAttempted=false;
       }
       const completedNow=result.parts||[];
-      const seconds=Math.ceil(completedNow.reduce((n,part)=>n+part.duration_seconds,0));
-      const estimatedUsd=completedNow.reduce((n,part)=>n+(part.duration_seconds>0?Math.max(0.05,part.duration_seconds/60*meetingAiConfig.audioUsdPerMinute):meetingAiConfig.unknownAudioReserveUsd),0);
-      const {error:usageError}=await admin.from("meeting_ai_usage").upsert({job_id:job.id,meeting_id:meeting.id,user_id:job.user_id,provider:"openai",model,operation:"transcribe",success:true,audio_seconds:seconds||null,estimated_usd:Number(estimatedUsd.toFixed(6))},{onConflict:"job_id"});
-      if(usageError)throw new Error("Pencatatan penggunaan AI gagal.");
-      providerAttempted=false;
       if(completedNow.length<parts.length){
         const {error:requeueError}=await admin.from("meeting_ai_jobs").update({status:"queued",attempts:0,lease_until:null,next_attempt_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",job.id);
         if(requeueError)throw new Error("Potongan berikutnya gagal dijadwalkan.");
@@ -120,16 +118,16 @@ export async function POST(request:NextRequest){
         const isPartial=chunks.length>1&&partials.length<chunks.length;
         const summaryLimit=Math.max(100,Math.min(4000,Math.floor((meetingAiConfig.maxTranscriptChars-partials.length)/Math.max(1,partials.length))));
         const input=isPartial?chunks[partials.length]:chunks.length===1?source:partials.map(value=>{const item=AnalysisSchema.parse(value);return JSON.stringify({summary:item.executive_summary,decisions:item.decisions,actions:item.actions,risks:item.risks}).slice(0,summaryLimit)}).join("\n");
-        reservation=await reserveAiUsage(job.user_id,job.meeting_id,meetingAiConfig.textEstimateUsd);
+        reservation=await reserveAiUsage(job.user_id,job.meeting_id,"analyze",model,meetingAiConfig.textEstimateUsd);
         providerAttempted=true;
         const output=await provider.textAnalysis.analyze(input,`${meeting.title}. ${meeting.agenda}${chunks.length>1&&!isPartial?' Gabungkan hasil analisis bagian tanpa menambah fakta.':''}`,meeting.kind);
         result={...result,partials:isPartial?[...partials,output.analysis]:partials,analysis:isPartial?undefined:output.analysis,calls:(result.calls||0)+1,usage:{input_tokens:(result.usage?.input_tokens||0)+(output.usage?.input_tokens||0),output_tokens:(result.usage?.output_tokens||0)+(output.usage?.output_tokens||0)}};
         const {error:persistError}=await admin.from("meeting_ai_jobs").update({result,updated_at:new Date().toISOString()}).eq("id",job.id);
         if(persistError)throw new Error("Checkpoint analisis gagal disimpan.");
+        await finishAiUsage(reservation,true,output.usage);
+        reservation=null;
+        providerAttempted=false;
       }
-      const {error:usageError}=await admin.from("meeting_ai_usage").upsert({job_id:job.id,meeting_id:meeting.id,user_id:job.user_id,provider:"openai",model,operation:"analyze",success:true,input_tokens:result.usage?.input_tokens,output_tokens:result.usage?.output_tokens,estimated_usd:Number(((result.calls||1)*meetingAiConfig.textEstimateUsd).toFixed(6))},{onConflict:"job_id"});
-      if(usageError)throw new Error("Pencatatan penggunaan AI gagal.");
-      providerAttempted=false;
       if(!result.analysis){
         const {error:requeueError}=await admin.from("meeting_ai_jobs").update({status:"queued",attempts:0,lease_until:null,next_attempt_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",job.id);
         if(requeueError)throw new Error("Bagian analisis berikutnya gagal dijadwalkan.");
@@ -154,14 +152,14 @@ export async function POST(request:NextRequest){
     if(doneError)throw new Error("Job selesai tetapi checkpoint gagal.");
     return NextResponse.json({status:"completed",jobId:job.id});
   }catch(error){
-    if(providerAttempted){
-      await admin.from("meeting_ai_usage").insert({meeting_id:job.meeting_id,user_id:job.user_id,provider:"openai",model,operation:job.operation,success:false,estimated_usd:job.operation==="transcribe"?meetingAiConfig.unknownAudioReserveUsd:meetingAiConfig.textEstimateUsd,error_code:errorText(error)});
+    if(reservation){
+      try { await finishAiUsage(reservation,false,undefined,undefined,providerAttempted?"provider_error":"preflight_error"); }
+      catch { /* The pending event remains conservatively charged; worker continues recovery. */ }
+      reservation=null;
     }
     const failed=job.attempts>=3;
     await admin.from("meeting_ai_jobs").update({status:failed?"failed":"queued",lease_until:null,next_attempt_at:new Date(Date.now()+Math.min(60_000*2**job.attempts,300_000)).toISOString(),error:errorText(error),updated_at:new Date().toISOString()}).eq("id",job.id);
     await admin.from("meetings").update({process_status:failed?"failed":"queued",process_error:failed?errorText(error):null}).eq("id",job.meeting_id);
     return NextResponse.json({status:failed?"failed":"retry",jobId:job.id});
-  }finally{
-    if(reservation)await reservation.admin.from("meeting_ai_reservations").update({finished_at:new Date().toISOString()}).eq("id",reservation.reservationId);
   }
 }
