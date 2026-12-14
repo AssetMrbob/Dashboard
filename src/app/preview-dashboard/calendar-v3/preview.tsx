@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canOperateContent } from "@/lib/content-operational";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, MessageSquare, Plus, Table2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, MessageSquare, Plus, Table2, Maximize2 } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import { Pill, Section } from "@/components/spv3/kit";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ScriptPeekContext } from "@/components/spv3/script-peek-context";
 import { addDays, formatDate } from "@/lib/date";
 import { TEMPLATES, CONTENT_LABEL, FORMAT_LABEL, PLATFORM_LABEL, PRODUCTION_LABEL, SCRIPT_LABEL, THUMB_LABEL, isHttpUrl, stage, type ContentItem, type Person, type Platform } from "@/lib/content";
 import type { Role } from "@/lib/types";
@@ -24,9 +26,9 @@ const localDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { t
 const localTime = (iso: string) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
 type Filter = "semua" | "draft" | "produksi" | "scheduled" | "published";
 
-export function CalendarPreview({ role, teamSlug, theme, platform, month, today, gridStart, gridEnd, items: itemsProp, unscheduled, people, commentCounts = {}, fixture = false, operational = false }: {
+export function CalendarPreview({ role, teamSlug, theme, platform, month, today, gridStart, gridEnd, items: itemsProp, unscheduled, people, commentCounts = {}, fixture = false, operational = false, peekId, peekBackHref, peekDocument }: {
   role: Role; teamSlug?: string; theme: "light" | "dark"; platform: Platform; month: string; today: string;
-  gridStart: string; gridEnd: string; items: ContentItem[]; commentCounts?: Record<string, number>; unscheduled: ContentItem[]; people: Person[]; fixture?: boolean; operational?:boolean;
+  gridStart: string; gridEnd: string; items: ContentItem[]; commentCounts?: Record<string, number>; unscheduled: ContentItem[]; people: Person[]; fixture?: boolean; operational?:boolean; peekId?:string; peekBackHref?:string; peekDocument?:ReactNode;
 }) {
   const router = useRouter();
   const pillarSet = useOptionSettings("pillar"); const formatSet = useOptionSettings("format");
@@ -39,6 +41,22 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
   const [creating,setCreating]=useState(false);
   const [notice,setNotice]=useState("");
   const suffix=(fixture?"mode=fixture":writable?"mode=operasional":"")+(theme==="dark"?`${fixture||writable?"&":""}tema=gelap`:"");
+  const peekGuard=useRef<(()=>Promise<boolean>)|null>(null);
+  const registerPeekGuard=useCallback((guard:(()=>Promise<boolean>)|null)=>{peekGuard.current=guard;},[]);
+  const closing=useRef(false);
+  const [peekNotice,setPeekNotice]=useState("");
+  useEffect(()=>{setPeekNotice("");},[peekId]);
+  const fullHref=(id:string)=>`/preview-dashboard/scripts-v3/${id}${suffix?"?"+suffix:""}`;
+  const peekHref=(id:string)=>`/preview-dashboard/calendar-v3?p=${platform}&m=${month}${suffix?"&"+suffix:""}&peek=${encodeURIComponent(id)}`;
+  async function leavePeek(destination:string,expand=false){
+    if(closing.current)return;
+    closing.current=true;setPeekNotice("");
+    try{
+      if(peekGuard.current&&!(await peekGuard.current())){setPeekNotice("Perubahan masih disimpan atau belum berhasil tersimpan. Periksa status naskah lalu coba lagi.");return;}
+      if(expand)router.push(destination,{scroll:false});else router.replace(destination,{scroll:false});
+    }catch{setPeekNotice("Naskah belum dapat ditutup dengan aman. Coba lagi.");}
+    finally{closing.current=false;}
+  }
   async function createContent(){
     const template=TEMPLATES.find(t=>t.platform===platform);
     if(!writable||!template||busy.current)return;
@@ -47,7 +65,7 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
     try{
       const result=await createClient().from("content_items").insert({platform:template.platform,format:template.format,template:template.key,content:template.blocks,publish_at:null,title:"Tanpa judul"}).select("id").single();
       if(result.error||!result.data)throw result.error??new Error("Konten tidak dikembalikan.");
-      router.push(`/preview-dashboard/scripts-v3/${result.data.id}?${suffix}`);
+      router.push(peekHref(result.data.id),{scroll:false});
     }catch(err){setNotice("Pembuatan belum dapat dikonfirmasi. "+pesanError(err)+" Muat ulang sebelum mencoba lagi.");}
     finally{busy.current=false;setCreating(false);}
   }
@@ -108,9 +126,9 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
   const monthLabel = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
   const nav = (m: string, p = platform) => router.push(`/preview-dashboard/calendar-v3?p=${p}&m=${m}${suffix?"&"+suffix:""}`);
   const shift = (delta: number) => { const d = new Date(`${month}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + delta); nav(d.toISOString().slice(0, 7)); };
-  const link = (c: ContentItem) => `/preview-dashboard/scripts-v3/${c.id}${suffix?"?"+suffix:""}`;
+  const link = (c: ContentItem) => peekHref(c.id);
   const item = (c: ContentItem) => { const chips = calendarStatusChips(c); const comments = commentCounts[c.id] ?? 0;
-    return <Link key={c.id} href={link(c)} draggable={writable} onDragStart={(e) => { if (!writable) return; setDragId(c.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); }} onDragEnd={() => { setDragId(null); setOverDay(null); }}
+    return <Link key={c.id} href={link(c)} scroll={false} draggable={writable} onDragStart={(e) => { if (!writable) return; setDragId(c.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); }} onDragEnd={() => { setDragId(null); setOverDay(null); }}
       className={`s3-focus block min-w-0 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-nested)] p-2 text-[13px] hover:border-[var(--s3-brand-border)] ${writable ? "cursor-grab active:cursor-grabbing" : ""} ${dragId === c.id ? "opacity-40" : ""}`}>
       <span className="flex items-start justify-between gap-1.5"><span className="min-w-0 break-words font-semibold leading-snug">{c.title}</span>{comments > 0 && <span className="inline-flex shrink-0 items-center gap-0.5 pt-0.5 text-[11px] text-[var(--s3-muted)]" aria-label={`${comments} diskusi`}><MessageSquare className="size-3" aria-hidden />{comments}</span>}</span>
       <span className="mt-1.5 flex flex-col items-start gap-1">
@@ -156,9 +174,15 @@ export function CalendarPreview({ role, teamSlug, theme, platform, month, today,
     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void quickAdd(d); } if (e.key === "Escape") { cancelDraft.current = true; setDraftTitle(""); setDraftDay(null); } }}
     className="w-full resize-none rounded-lg border border-[var(--s3-action)] !bg-[var(--s3-nested)] p-2 text-[13px] font-semibold leading-snug !shadow-none !outline-none placeholder:font-normal placeholder:text-[var(--s3-muted)]" />}
   </div></div>; })}</div></div>
-      </> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-[12px]"><thead className="border-b border-[var(--s3-border)] text-[var(--s3-muted)]"><tr><th className="p-2"><button onClick={() => setSort("title")}>Judul ↕</button></th><th className="p-2"><button onClick={() => setSort("date")}>Publish ↕</button></th><th className="p-2">Format</th><th className="p-2">PIC</th><th className="p-2">Pillar</th><th className="p-2">Naskah</th><th className="p-2">Produksi</th><th className="p-2">Thumbnail</th><th className="p-2">Konten</th><th className="p-2">Link</th></tr></thead><tbody>{[...filtered].sort((a,b) => sort === "title" ? a.title.localeCompare(b.title) : (a.publish_at ?? "9").localeCompare(b.publish_at ?? "9")).map((c) => <tr key={c.id} className="border-b border-[var(--s3-border)]"><td className="p-2 font-semibold"><Link href={link(c)}>{c.title}</Link></td><td className="p-2">{c.publish_at ? `${localDate(c.publish_at)} ${localTime(c.publish_at)}` : "Belum"}</td><td className="p-2">{c.format ? FORMAT_LABEL[c.format] : "—"}</td><td className="p-2">{who(c.pic_id)}</td><td className="p-2">{c.pillar ?? "—"}</td><td className="p-2">{SCRIPT_LABEL[c.script_status]}</td><td className="p-2">{c.production_status ? PRODUCTION_LABEL[c.production_status] : "—"}</td><td className="p-2">{c.thumbnail_status ? THUMB_LABEL[c.thumbnail_status] : "—"}</td><td className="p-2">{c.content_status ? CONTENT_LABEL[c.content_status] : "—"}</td><td className="p-2">{c.post_url && isHttpUrl(c.post_url) ? <a href={c.post_url} target="_blank" rel="noreferrer" className="text-[var(--s3-action-text)]">Buka</a> : "—"}</td></tr>)}</tbody></table>{!filtered.length && <p className="p-6 text-center text-[13px] text-[var(--s3-muted)]">Belum ada konten untuk filter ini.</p>}</div>}
+      </> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-[12px]"><thead className="border-b border-[var(--s3-border)] text-[var(--s3-muted)]"><tr><th className="p-2"><button onClick={() => setSort("title")}>Judul ↕</button></th><th className="p-2"><button onClick={() => setSort("date")}>Publish ↕</button></th><th className="p-2">Format</th><th className="p-2">PIC</th><th className="p-2">Pillar</th><th className="p-2">Naskah</th><th className="p-2">Produksi</th><th className="p-2">Thumbnail</th><th className="p-2">Konten</th><th className="p-2">Link</th></tr></thead><tbody>{[...filtered].sort((a,b) => sort === "title" ? a.title.localeCompare(b.title) : (a.publish_at ?? "9").localeCompare(b.publish_at ?? "9")).map((c) => <tr key={c.id} className="border-b border-[var(--s3-border)]"><td className="p-2 font-semibold"><Link href={link(c)} scroll={false}>{c.title}</Link></td><td className="p-2">{c.publish_at ? `${localDate(c.publish_at)} ${localTime(c.publish_at)}` : "Belum"}</td><td className="p-2">{c.format ? FORMAT_LABEL[c.format] : "—"}</td><td className="p-2">{who(c.pic_id)}</td><td className="p-2">{c.pillar ?? "—"}</td><td className="p-2">{SCRIPT_LABEL[c.script_status]}</td><td className="p-2">{c.production_status ? PRODUCTION_LABEL[c.production_status] : "—"}</td><td className="p-2">{c.thumbnail_status ? THUMB_LABEL[c.thumbnail_status] : "—"}</td><td className="p-2">{c.content_status ? CONTENT_LABEL[c.content_status] : "—"}</td><td className="p-2">{c.post_url && isHttpUrl(c.post_url) ? <a href={c.post_url} target="_blank" rel="noreferrer" className="text-[var(--s3-action-text)]">Buka</a> : "—"}</td></tr>)}</tbody></table>{!filtered.length && <p className="p-6 text-center text-[13px] text-[var(--s3-muted)]">Belum ada konten untuk filter ini.</p>}</div>}
     </section>
-    <Section title={`Belum dijadwalkan · ${filteredUnscheduled.length}`}><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filteredUnscheduled.map((c) => <Link key={c.id} href={link(c)} className="s3-surface p-4 hover:border-[var(--s3-brand-border)]"><strong className="block text-[13px]">{c.title}</strong><div className="mt-2 flex gap-2"><Pill tone={c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill>{c.format && <Pill>{FORMAT_LABEL[c.format]}</Pill>}</div></Link>)}{!filteredUnscheduled.length && <p className="text-[13px] text-[var(--s3-muted)]">Tidak ada konten belum dijadwalkan untuk filter ini.</p>}</div></Section>
+    <Section title={`Belum dijadwalkan · ${filteredUnscheduled.length}`}><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filteredUnscheduled.map((c) => <Link key={c.id} href={link(c)} scroll={false} className="s3-surface p-4 hover:border-[var(--s3-brand-border)]"><strong className="block text-[13px]">{c.title}</strong><div className="mt-2 flex gap-2"><Pill tone={c.script_status === "revisi" ? "warn" : "brand"}>{stage(c).label}</Pill>{c.format && <Pill>{FORMAT_LABEL[c.format]}</Pill>}</div></Link>)}{!filteredUnscheduled.length && <p className="text-[13px] text-[var(--s3-muted)]">Tidak ada konten belum dijadwalkan untuk filter ini.</p>}</div></Section>
+    <Dialog open={!!peekId} onOpenChange={open=>{if(!open&&peekBackHref)void leavePeek(peekBackHref);}}>
+      <DialogContent open={!!peekId} bare title="Detail konten" description="Naskah dan properti konten dari kalender" size="lg" className="lg:w-[960px] lg:max-w-[960px] md:h-[90dvh]" actions={peekId?<button type="button" aria-label="Buka sebagai halaman penuh" title="Buka sebagai halaman penuh" onClick={()=>void leavePeek(fullHref(peekId),true)} className="s3-focus grid size-10 place-items-center rounded-xl text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"><Maximize2 className="size-4" aria-hidden/></button>:null}>
+        {peekNotice&&<p role="alert" className="s3-nested p-2 text-xs text-[var(--s3-warn)]">{peekNotice}</p>}
+        <ScriptPeekContext.Provider value={registerPeekGuard}>{peekDocument}</ScriptPeekContext.Provider>
+      </DialogContent>
+    </Dialog>
     {confirmDialog}
   </AppShell>;
 }

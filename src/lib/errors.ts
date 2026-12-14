@@ -30,6 +30,11 @@ const PESAN_KODE: Record<string, string> = {
 
 /** Pesan khusus per nama CHECK constraint (kode 23514) agar pengguna tahu isian mana yang salah. */
 const PESAN_CHECK: [RegExp, string][] = [
+  [/^Isi link karya HTTP\/HTTPS yang valid sebelum output mencapai 100%\.$/, "Link karya belum diisi atau tidak valid. Isi kolom Link pekerjaan dengan URL lengkap (https://), lalu centang lagi."],
+  [/^Link karya sudah digunakan untuk output selesai\./, "Link karya ini sudah tercatat pada output yang selesai. Gunakan link publikasi yang berbeda, atau hubungi leader jika ini bukan duplikat."],
+  [/^Judul pekerjaan dan jenis output sudah tercatat selesai\./, "Judul tugas dan jenis output sama dengan pekerjaan yang sudah selesai. Ubah judul menjadi judul konten yang spesifik, lalu centang lagi."],
+  [/^Jadwal publikasi hanya untuk to-do Video\/Grafis SMO\./, "Jadwal publikasi hanya untuk tugas Video atau Grafis milik SMO tim Sosmed."],
+  [/^Pilih konten Instagram\/TikTok dengan tanggal yang sama\./, "Tanggal konten kalender harus sama dengan tanggal tugas. Pilih konten Instagram atau TikTok yang sesuai."],
   [/qc_rounds_file_url/, "Link karya tidak valid. Pakai alamat lengkap berawalan https:// tanpa spasi."],
   [/qc_rounds_note|qc_rounds_keterangan/, "Isian terlalu panjang."],
   [/published_needs_link/, "Isi link postingan dulu sebelum status Published."],
