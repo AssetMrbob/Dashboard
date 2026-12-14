@@ -130,3 +130,26 @@ Dokumen akar repository adalah konteks bersama Codex, Claude Code, Antigravity, 
 - Sebelum migration, periksa riwayat migration pada environment tujuan; migration yang sudah diterapkan tidak boleh dijalankan lagi. Jangan menimpa perubahan agent lain, mengubah formula KPI tanpa instruksi owner, mengaktifkan fitur tanpa acceptance test, atau deploy production pada setiap checkpoint.
 - Jangan menyimpan credential, API key, token, atau password dalam dokumen. Pertahankan workflow dan sistem desain yang disetujui. Pemeriksaan keamanan tetap wajib untuk bagian yang terdampak; visual QC oleh owner bersama ChatGPT, tanpa screenshot otomatis kecuali diminta.
 - Vercel Ignored Build Step hanya boleh melewati build bila diff dari deployment sukses terakhir dapat diverifikasi dan **semua** path berubah persis ada dalam allowlist dokumen memori/aturan agent di `DECISIONS.md`. Jika SHA/diff tidak tersedia, kosong, atau ada satu path lain (termasuk source, migration, dependency, atau konfigurasi), build wajib berjalan. Jangan menonaktifkan auto-deploy secara global; uji kasus dokumen saja, aplikasi saja, dan campuran setiap kali aturan ini berubah. Simpan checkpoint dokumentasi berkala di feature branch, tetapi kelompokkan integrasinya; saat deployment aplikasi terdahulu masih berjalan, tunggu statusnya sebelum merge dokumentasi agar guard tidak membangun ulang perubahan aplikasi yang sama.
+
+## 8. Deployment Efficiency Protocol (permanen, 14 Des 2026)
+
+Berlaku untuk Codex, Claude Code, Antigravity, ChatGPT, dan pengembang lain. Tujuan: menjaga Vercel Deployment Storage team `creative-mrbob` di bawah batas tanpa mengganggu production. Keputusan rinci dan angka audit ada di `DECISIONS.md`.
+
+### Sebelum push
+1. **Uji lokal dulu.** Jalankan pemeriksaan sesuai risiko (bagian 2.5) di mesin lokal/sandbox. Preview Vercel bukan alat debug; jangan push berulang hanya untuk melihat apakah build lulus.
+2. **Satu push per titik uji.** Kumpulkan commit lalu push sekali. Rangkaian push beruntun ke branch yang sama menghasilkan build yang dibatalkan dan build ganda.
+3. **Dokumentasi dan checkpoint internal tidak butuh preview.** Simpan checkpoint dokumen di commit lokal atau gabungkan dengan push perubahan aplikasi berikutnya. Jangan membuat branch baru yang hanya berisi dokumen memori bila bisa digabung ke PR yang sudah ada.
+4. **Cek siapa yang sedang deploy.** Sebelum push/merge, periksa deployment yang sedang `BUILDING`/`QUEUED` di project dan branch agent lain (`git for-each-ref --sort=-committerdate refs/remotes/origin`). Jangan memicu build untuk SHA yang sama dari dua agent.
+
+### Selama release
+5. **Satu SHA, satu deployment production.** Jangan redeploy, `vercel --prod`, atau promote ulang SHA yang sudah `READY` di production. Branch selain `main` tidak boleh dideploy ke target production.
+6. **Rilis production paralel dikoordinasikan.** Bila ada release yang sedang berjalan (mis. Meeting AI), agent lain menunggu sampai deployment selesai dan terverifikasi sebelum merge ke `main`.
+7. **Ignored Build Step existing dipertahankan** (`node scripts/vercel-ignore-memory-docs.mjs`, bagian 7). Jangan melonggarkan allowlist, membuatnya fail-open, atau mematikan auto-deploy global tanpa ACC owner.
+
+### Pembersihan
+8. Penghapusan deployment hanya dengan ACC owner per daftar, setelah laporan kandidat dan estimasi penghematan. Selalu lindungi: deployment production aktif, minimal tiga SHA production terakhir yang berbeda, preview terbaru setiap branch yang masih aktif atau dipakai agent lain, dan deployment apa pun yang masih punya alias/domain. Gunakan mode aman (`vercel remove --safe`) agar deployment beralias tidak terhapus.
+9. Dilarang menghapus source code, database, project Vercel, environment variables, data production, atau mengaktifkan layanan berbayar tanpa ACC owner.
+10. Retention Policy project mengikuti nilai di `DECISIONS.md`; perubahan nilai butuh ACC owner.
+
+### Ukuran build
+11. Aset statis baru di `public/` dikompres (WebP/AVIF untuk foto, target < 300 KB per gambar). Dependency server berat dicek dampaknya pada ukuran function sebelum ditambahkan.
