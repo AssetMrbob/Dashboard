@@ -2,7 +2,7 @@
 
 ## 2026-12-14 — ACC owner untuk Meeting AI production
 
-- Owner mengizinkan Meeting AI dari PR #123 melalui `main` tanpa staging cloud, memakai Supabase/Vercel/OpenAI existing dan saldo existing. Tidak membuat layanan, project, database, atau key baru. Migration production hanya setelah audit additive/backward compatible, backup dan rollback terverifikasi, final CI/security lulus; lanjutkan smoke test produksi, nonaktifkan fitur bila gagal.
+- Owner mengizinkan Meeting AI dari PR #123 melalui `main` tanpa staging cloud, memakai Supabase/Vercel/OpenAI existing dan saldo existing. Tidak membuat layanan, project, database, atau key baru. Owner pada 14 Des 2026 secara eksplisit mengizinkan release tanpa menunggu konfirmasi backup setelah audit additive/backward compatible dan final CI/security lulus; lanjutkan smoke test produksi, nonaktifkan fitur bila gagal.
 - Meeting AI memakai `ai_usage_events`/`ai_settings` milik AI core dan transport OpenAI server-side bersama. Ledger/reservasi duplikat Meeting dihapus dari migration yang belum pernah diterapkan. Fitur Meeting mulai disabled di database, lalu diaktifkan setelah deployment dan worker berhasil.
 - Meeting AI wajib memakai layanan AI terpusat `src/lib/ai/*` dan tabel `ai_*` yang sudah aktif untuk Deep Insight. Migration `20261213083540_ai_core_usage_cache` sudah diterapkan production dan tidak diulang. Anggaran Meeting AI $5/bulan adalah batas fitur Meeting AI, bukan anggaran global atau Deep Insight.
 - Audio >25 MB dipotong di browser menjadi WAV mono 16 kHz maksimal 10 menit per bagian. Worker memproses satu bagian per invokasi dan menyimpan checkpoint; label speaker antarbagian tidak disamakan tanpa verifikasi. Retensi audio otomatis default nonaktif hingga kebijakan owner ditentukan.

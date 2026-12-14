@@ -4,7 +4,7 @@ The queue is in `meeting_ai_jobs`; authenticated callers enqueue via `meeting_ai
 
 The existing Supabase project has `pg_cron`, `pg_net`, and Vault installed. The owner approved a direct production release on 14 Dec 2026. Activate the schedule only after final checks, environment configuration, additive migration, and production deployment succeed:
 
-1. Verify recoverable database backup and preserve the previous Vercel deployment ID. Keep `MEETING_AI_ENABLED=0` during rollout.
+1. Owner explicitly waived waiting for backup confirmation on 14 Dec 2026. Preserve the previous Vercel deployment ID and keep `MEETING_AI_ENABLED=0` during rollout. No destructive migration is permitted.
 2. Set server-only `SUPABASE_SERVICE_ROLE_KEY`, existing `OPENAI_INTERNAL_API_KEY`, `MEETING_AI_MONTHLY_BUDGET_USD=5`, and a distinct `MEETING_AI_WORKER_SECRET` in Vercel Production. Never put values in chat, Git, or logs. Keep `MEETING_AI_AUDIO_RETENTION_DAYS` unset.
 3. Apply both Meeting migrations, verify RLS, private Storage, disabled `ai_settings('meeting_ai')`, and DB budget. Deploy PR #123 through main after CI.
 4. Store the production worker URL and token in Supabase Vault under `meeting_ai_worker_url` and `meeting_ai_worker_secret`, using a secure channel. The worker token is separate from the OpenAI key. Schedule one worker invocation per minute:
