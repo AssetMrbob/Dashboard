@@ -9,7 +9,9 @@ export function aiAvailable() {
 export async function openAiJson(url: string, body: BodyInit, contentType?: string) {
   const key = resolveInternalInsightKey(process.env);
   if (!key) throw new Error("OPENAI_INTERNAL_API_KEY belum tersedia atau tidak aman.");
-  const attempts = Math.min(Math.max(Number(process.env.AI_MAX_RETRY_ATTEMPTS) || 2, 1), 3);
+  // One bounded provider call on Vercel leaves time for database checkpoints.
+  // Background jobs retry through their durable lease instead of inside one invocation.
+  const attempts = process.env.VERCEL ? 1 : Math.min(Math.max(Number(process.env.AI_MAX_RETRY_ATTEMPTS) || 2, 1), 3);
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const response = await fetch(url, {

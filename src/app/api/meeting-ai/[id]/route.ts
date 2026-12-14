@@ -4,6 +4,7 @@ import { reserveAiUsage } from "@/lib/ai-service";
 import { meetingAiConfig, transcribe, structuredAnalysis, answerQuestion, suggestProject } from "@/lib/meeting-ai/openai";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
 import { createLimiter } from "@/lib/rate-limit";
+import { todayWib } from "@/lib/date";
 const requestLimiter = createLimiter({max:20,windowMs:15*60_000});
 
 export const runtime = "nodejs";
@@ -132,6 +133,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if(operation==="brief" && meeting.project_id){
       const {data:tasks}=await db.from("project_tasks").select("title,status,deadline,pic_id").eq("project_id",meeting.project_id).limit(50);
       context+=`\nTask project aktual:\n${JSON.stringify(tasks??[])}`;
+    }
+    if(operation==="brief"&&meeting.team_id){
+      const today=todayWib();
+      const [{data:visibleProjects},{data:overdueTodos},{data:reports}]=await Promise.all([
+        db.from("projects").select("id,title").eq("team_id",meeting.team_id).eq("archived",false).order("updated_at",{ascending:false}).limit(30),
+        db.from("todos").select("title,deadline,user_id,progress").eq("team_id",meeting.team_id).eq("done",false).lt("deadline",today).order("deadline").limit(20),
+        db.from("daily_reports").select("date,user_id,notes,problems").eq("team_id",meeting.team_id).order("date",{ascending:false}).limit(5),
+      ]);
+      const projectIds=(visibleProjects??[]).map(project=>project.id);
+      const {data:overdueProjectTasks}=projectIds.length?await db.from("project_tasks").select("project_id,title,deadline,status,pic_id").in("project_id",projectIds).neq("status","selesai").lt("deadline",today).order("deadline").limit(20):{data:[]};
+      context+=`\nPekerjaan terlambat yang dapat diakses:\n${JSON.stringify({projectTasks:overdueProjectTasks??[],todos:overdueTodos??[]})}`;
+      context+=`\nLaporan tim terbaru yang dapat diakses:\n${JSON.stringify((reports??[]).map(report=>({date:report.date,user_id:report.user_id,problems:report.problems.slice(0,1000),notes:report.notes.slice(0,1000)})))}`;
     }
     context += `\nTranskrip meeting ini:\n${meeting.transcript.slice(0,60000)}`;
     providerAttempted = true;

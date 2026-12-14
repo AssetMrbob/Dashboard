@@ -4,6 +4,7 @@
 
 - Audio di atas 25 MB atau 10 menit dipotong di browser menjadi WAV mono 16 kHz maksimal 10 menit per file. Worker memproses satu potongan per invokasi dan menyimpan checkpoint. Label speaker antar potongan dipisahkan karena provider tidak membuktikan identitas yang sama.
 - Token worker khusus wajib; `CRON_SECRET` bukan fallback. Supabase hosted hanya default `main`, sehingga migration/worker Meeting AI belum boleh diterapkan di cloud sebelum staging terisolasi tersedia. Supabase lokal terisolasi menjadi tempat uji integrasi sementara.
+- Metadata Vercel menunjukkan key internal OpenAI sudah tersedia untuk Production. Nilainya tidak dibaca atau diubah; budget dan service role Production masih harus disiapkan saat gate rilis setelah final QC/ACC. Kode Deep Insight tetap fail closed sebelum seluruh prasyarat tersedia.
 
 ## 2026-12-13 — Shared server-side AI untuk seluruh perangkat
 
