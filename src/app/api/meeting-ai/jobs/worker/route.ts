@@ -4,6 +4,7 @@ import { aiAdmin, reserveAiUsage, finishAiUsage } from "@/lib/ai-service";
 import { meetingAiConfig } from "@/lib/meeting-ai/openai";
 import { selectedMeetingAiProvider } from "@/lib/meeting-ai/provider";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
+import { enqueueFollowupAnalysis } from "@/lib/meeting-ai/auto-chain";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -152,6 +153,7 @@ export async function POST(request:NextRequest){
     }
     const {error:doneError}=await admin.from("meeting_ai_jobs").update({status:"completed",lease_until:null,completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",job.id);
     if(doneError)throw new Error("Job selesai tetapi checkpoint gagal.");
+    if(job.operation==="transcribe")await enqueueFollowupAnalysis(admin,meeting.id,job.user_id);
     return NextResponse.json({status:"completed",jobId:job.id});
   }catch(error){
     if(reservation){

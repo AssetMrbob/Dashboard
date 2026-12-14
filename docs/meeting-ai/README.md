@@ -1,5 +1,7 @@
 # Meeting AI — production status
 
+UX follow-up (14 Dec 2026): Owner visual QC found the original production workspace too dense. `codex/meeting-ai-ux` implements a focused start/record flow, automatic upload→transcription→analysis, document-style Center Peek report, contextual editing and conversion review. It reuses the production dialog and BlockEditor, stores optional edited report blocks inside existing analysis JSON while keeping action rows structured, and does not add a database migration. Edited report blocks are used by text/Markdown and print exports; linked action rows remain separate. Local typecheck, lint, 706 tests, RLS, build, and browser report read passed. Owner requested direct merge to `main` so the UX can be used; additional visual QC of this version has not been recorded at this checkpoint.
+
 Status: PR #123 merged to `main` (`2e7c5b0`) and deployed to Vercel Production on 14 Dec 2026. The Meeting AI database gate and Supabase Cron worker are active. Owner approved bypassing cloud staging and backup confirmation. Meeting AI shares the Deep Insight AI core and follows Dynamic Design Authority — Production First. The production OpenAI analysis path passed a safe synthetic smoke test; hosted audio/UI, conversion, recovery, and owner visual QC remain unverified.
 
 ## Scope and architecture

@@ -1,5 +1,13 @@
 # Handover operasional terkini
 
+## Checkpoint — Meeting AI UX simplification (14 Desember 2026, Codex)
+
+- **Release instruction:** owner pada 14 Desember 2026 meminta versi UX ini langsung di-merge ke `main` agar dapat dipakai. Persetujuan ini menggantikan penantian visual QC tambahan pada preview; jangan menyatakan visual QC versi baru sudah lulus. Jalankan PR/CI dan verifikasi deployment production.
+- Owner telah melakukan visual QC production dan meminta alur **Record → Process → Read → Execute** karena UI lama terlalu padat. Pekerjaan berlangsung di branch `codex/meeting-ai-ux` dari `origin/main` terbaru; tidak ada migration, perubahan data production, atau deployment baru.
+- Local functional preview tersedia di `http://localhost:3100/preview-dashboard/meeting-ai` pada worktree Meeting AI. `.env.local` hanya ditautkan secara lokal, diabaikan Git, dan nilai secret tidak dibaca. Preview ini memakai konfigurasi Supabase existing; gunakan data aman saat QC.
+- Halaman awal kini menampilkan CTA rekam, upload, catatan, pencarian dan recent meetings. Rekaman fokus dengan meter audio aktual, pause/resume, catatan cepat, izin, consent, dan recovery. Upload privat memulai transkripsi otomatis; worker menjadwalkan analisis setelah transkripsi selesai. Laporan Center Peek memakai dialog dan Editor Naskah existing; default mode membaca, edit rich text disimpan dalam `analysis.report_blocks` tanpa mengubah action row terstruktur. Konversi dipindah ke review dialog.
+- Pemeriksaan lokal: typecheck, lint file terdampak, tes Meeting AI, dan build lulus. Local browser membuka workspace dan laporan fixture production; action plan, PIC/deadline kosong, serta section laporan terlihat sesuai desain. Dialog notifikasi global menahan otomasi flow rekam; owner visual QC desktop/mobile serta light/dark masih menunggu. Jangan push/deploy berulang selama iterasi QC.
+
 ## Checkpoint — Meeting AI production active (14 Desember 2026, Codex)
 
 - PR #123 di-squash ke `main` (`2e7c5b0`); Vercel Production `dpl_8thUFtUJheDBb2KACHtg6TKks1ZM` READY. Dua migration additive `20261214011807` dan `20261214011814` sudah terpasang; jangan terapkan ulang. Database `ai_settings('meeting_ai')` aktif dengan budget aplikasi $5/bulan; Deep Insight tetap aktif dengan budget tersendiri $3/bulan.

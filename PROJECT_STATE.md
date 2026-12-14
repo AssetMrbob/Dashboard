@@ -1,6 +1,8 @@
 # Keadaan proyek
 
-Dicocokkan 14 Desember 2026 dengan `origin/main` `2e7c5b0`. Verifikasi keadaan aktual sebelum perubahan berikutnya.
+**Meeting AI UX (14 Des 2026):** Owner menyelesaikan visual QC production dan meminta penyederhanaan UI khusus Meeting AI. Branch `codex/meeting-ai-ux` menyiapkan halaman awal ringkas, focused recording, pemrosesan otomatis transkrip→analisis, laporan Center Peek, dan review konversi. Owner kemudian meminta merge langsung ke `main` agar versi ini dapat dipakai. Preview lokal di port 3100 tersedia; versi UX belum di-deploy pada checkpoint ini. Typecheck, lint, 706 tes, RLS lokal dan build lulus; browser lokal membuka laporan existing. Visual mobile/light/dark dan rekaman baru belum diverifikasi, jadi pantau setelah rilis.
+
+Dicocokkan 14 Desember 2026 dengan `origin/main` `1593e8c`. Verifikasi keadaan aktual sebelum perubahan berikutnya.
 
 - **Aturan bersama:** `AGENTS.md` adalah sumber aturan tunggal. `CLAUDE.md` mengimpor file itu; `.agents/rules/project-memory.md` merujuk ke file yang sama untuk Antigravity. `HANDOVER.md` adalah checkpoint operasional yang harus dibandingkan dengan kondisi aktual. Riwayat desain ada di `docs/redesign/HANDOVER.md`.
 - **Git:** `origin/main` terverifikasi pada `37b0007`; PR #104 (`c473167`) untuk komentar QC sudah masuk sebelum commit itu. Owner menyatakan fitur QC selesai oleh agent lain. Checkpoint lama yang menyebut QC terbuka sudah obsolete. Status migration pada database staging/production belum diperiksa dalam audit dokumentasi ini.

@@ -1,5 +1,12 @@
 # Keputusan permanen
 
+## 2026-12-14 — Meeting AI UX setelah visual QC owner
+
+- Owner pada 14 Desember 2026 meminta implementasi UX ini di-merge ke `main` agar dapat dipakai tanpa menunggu putaran QC preview tambahan. Ini adalah ACC untuk integrasi/deployment versi UX dalam scope Meeting AI; catat batas verifikasi visual yang belum teruji, dan lakukan smoke production setelah deployment.
+- Owner meminta UI Meeting AI mengikuti **Record → Process → Read → Execute** dengan skill `premium-ui-ux`, Dynamic Design Authority — Production First, dan pola Center Peek/Editor Naskah production. Halaman awal sederhana; detail, ekspor, biaya, brief, dan konversi kontekstual. Data meeting dan backend existing dipertahankan.
+- Audio yang disetujui dan diunggah memulai transkripsi otomatis; worker menjadwalkan analisis setelah transkripsi tersimpan. Retry manual, checkpoint, budget guard, permission, dan linked action rows tetap berlaku. Edit rich text report disimpan sebagai `analysis.report_blocks` tanpa mengubah struktur action item.
+- Owner meminta local functional preview sebelum deployment dan visual QC dilakukan bersama owner. Jangan deploy setiap revisi; push/CI setelah QC iterasi lokal. Production Meeting AI tetap aktif pada kode PR #123 sampai rilis UX disetujui.
+
 ## 2026-12-14 — ACC owner untuk Meeting AI production
 
 - Implementasi PR #123 masuk `main` (`2e7c5b0`) dan fitur diaktifkan setelah worker Supabase Cron terhubung ke Vercel Production. AI core dan ledger tetap dibagi dengan Deep Insight, namun anggaran fitur terpisah. Production smoke OpenAI analisis sukses; audio/UI hosted dan visual QC owner masih perlu diverifikasi sebelum acceptance end-to-end dinyatakan lengkap.
