@@ -23,7 +23,8 @@ describe("Meeting AI audio retention",()=>{
     const read={select:vi.fn().mockReturnThis(),not:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis(),lt:vi.fn().mockReturnThis(),order:vi.fn().mockReturnThis(),limit:vi.fn().mockReturnThis(),maybeSingle:vi.fn().mockResolvedValue({data:{id,recording_path:path,recording_parts:[{path}]},error:null})};
     const write={update,eq:vi.fn().mockReturnThis(),lt:vi.fn().mockResolvedValue({error:null})};
     update.mockReturnValue(write);
-    mocks.aiAdmin.mockReturnValue({rpc:vi.fn().mockResolvedValue({data:[],error:null}),from:vi.fn().mockReturnValueOnce(read).mockReturnValueOnce(write),storage:{from:vi.fn().mockReturnValue({remove})}});
+    const settings={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),single:vi.fn().mockResolvedValue({data:{enabled:true},error:null})};
+    mocks.aiAdmin.mockReturnValue({rpc:vi.fn().mockResolvedValue({data:[],error:null}),from:vi.fn().mockReturnValueOnce(settings).mockReturnValueOnce(read).mockReturnValueOnce(write),storage:{from:vi.fn().mockReturnValue({remove})}});
     process.env.MEETING_AI_WORKER_SECRET="meeting-worker-test-secret";
     process.env.MEETING_AI_AUDIO_RETENTION_DAYS="30";
     const response=await POST(new NextRequest("http://localhost/api/meeting-ai/jobs/worker",{method:"POST",headers:{authorization:"Bearer meeting-worker-test-secret"}}));
