@@ -15,12 +15,13 @@ select cron.schedule('meeting-ai-worker', '* * * * *', $$
     url := (select decrypted_secret from vault.decrypted_secrets where name='meeting_ai_worker_url'),
     headers := jsonb_build_object('Content-Type','application/json',
       'Authorization','Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name='meeting_ai_worker_secret')),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    timeout_milliseconds := 65000
   );
 $$);
 ```
 
-5. Set `MEETING_AI_BACKGROUND_ENABLED=1`, then enable `ai_settings('meeting_ai')` and `MEETING_AI_ENABLED=1`. Run a short authorized QA job and verify transcript, summary, usage ledger, budget, conversions, and existing Deep Insight.
+5. Deploy with `MEETING_AI_BACKGROUND_ENABLED=1` and `MEETING_AI_ENABLED=1` while the database feature remains disabled; API and worker check that database switch before processing. Once schedule works, enable `ai_settings('meeting_ai')`. Run a short authorized QA job and verify transcript, summary, usage ledger, budget, conversions, and existing Deep Insight.
 6. On failure, set `MEETING_AI_ENABLED=0`, disable `ai_settings('meeting_ai')`, unschedule `meeting-ai-worker`, and roll back the Vercel deployment. Keep additive tables/data for diagnosis; never drop production meeting data as a routine rollback.
 
 The worker handles one provider attempt per Vercel request with a 45-second OpenAI timeout and 60-second function limit; durable job retries occur in later invocations. Browser audio above 25 MB or 10 minutes is decoded and resampled into independent mono WAV parts of at most 10 minutes, then uploaded with TUS. Each worker invocation transcribes one part and checkpoints it in `meeting_ai_jobs.result`; a subsequent claim continues from the next part. Transcripts above the text provider input limit are analyzed in 20,000-character units and synthesized in a final worker invocation. Usage and budget estimates are updated at every checkpoint. Speaker labels are prefixed by part because the provider does not identify the same person across independent requests. Timestamp offsets are applied when the transcript is assembled. Imported audio is limited to four hours by browser memory and the 24-part manifest limit; verify on target devices during owner QC.

@@ -14,7 +14,7 @@ Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
 ## 14 Des 2026 — Meeting AI integrasi ke AI core (Codex, PR #123)
 
 - Merge `origin/main` terbaru ke branch Meeting tanpa mengubah Deep Insight yang sudah live. Meeting AI memakai transport OpenAI internal dan ledger/budget `ai_*` bersama; migrasi Meeting duplikat dihapus sebelum production. Migration additive baru memulai fitur disabled dengan budget $5/bulan, rate guard, dan metadata penggunaan per meeting.
-- Local RLS suite, 688 unit tests, typecheck, dan production build lulus. Vercel Production disiapkan dengan budget $5 serta flag Meeting AI/background nonaktif. Owner melewati konfirmasi backup; service-role key Sensitive terverifikasi. Kedua migration Meeting AI diterapkan production dengan fitur disabled; merge, deployment, dan smoke test masih terbuka.
+- Local RLS suite, 688 unit tests, typecheck, dan production build lulus. Vercel Production disiapkan dengan budget $5 serta flag Meeting AI/background nonaktif. Owner melewati konfirmasi backup; service-role key Sensitive terverifikasi. Kedua migration Meeting AI diterapkan production dengan fitur disabled. API dan worker memeriksa saklar database sebelum memproses; merge, deployment, dan smoke test masih terbuka.
 
 ## 13 Des 2026 — Deep Insight OpenAI online & layanan AI terpusat (Claude Code, `claude/openai-deep-insight-prod`)
 

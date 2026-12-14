@@ -55,6 +55,8 @@ export async function POST(request:NextRequest){
   let provider:ReturnType<typeof selectedMeetingAiProvider>;
   try{provider=selectedMeetingAiProvider()}catch{return NextResponse.json({error:"Provider Meeting AI tidak tersedia."},{status:503})}
   const admin=aiAdmin();
+  const {data:setting,error:settingError}=await admin.from("ai_settings").select("enabled").eq("feature","meeting_ai").single();
+  if(settingError||!setting?.enabled)return NextResponse.json({status:"disabled"});
   const {data:claimed,error:claimError}=await admin.rpc("meeting_ai_claim_job");
   if(claimError)return NextResponse.json({error:"Job queue tidak tersedia."},{status:503});
   const job=(claimed as Job[]|null)?.[0];

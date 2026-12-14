@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { reserveAiUsage, finishAiUsage } from "@/lib/ai-service";
+import { aiAdmin, reserveAiUsage, finishAiUsage } from "@/lib/ai-service";
 import { meetingAiConfig } from "@/lib/meeting-ai/openai";
 import { selectedMeetingAiProvider } from "@/lib/meeting-ai/provider";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
@@ -32,6 +32,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { data: canEdit } = await db.rpc("can_edit_meeting", { p_meeting: id });
   if ((operation === "transcribe" || operation === "analyze" || operation === "regenerate_section" || operation === "project_suggestion") && !canEdit) return NextResponse.json({ error: "Tidak berwenang." }, { status: 403 });
   if (!meetingAiConfig.enabled) return NextResponse.json({ error: "Meeting AI dinonaktifkan." }, { status: 503 });
+  try {
+    const { data: setting, error: settingError } = await aiAdmin().from("ai_settings").select("enabled").eq("feature", "meeting_ai").single();
+    if (settingError || !setting?.enabled) return NextResponse.json({ error: "Meeting AI belum diaktifkan." }, { status: 503 });
+  } catch { return NextResponse.json({ error: "Konfigurasi Meeting AI belum tersedia." }, { status: 503 }); }
   let provider:ReturnType<typeof selectedMeetingAiProvider>;
   try{provider=selectedMeetingAiProvider()}catch{return NextResponse.json({error:"Provider Meeting AI tidak tersedia."},{status:503})}
   if(operation==="transcribe"||operation==="analyze"){
