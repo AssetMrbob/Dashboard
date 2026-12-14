@@ -2,7 +2,7 @@
 
 ## Shortcut izin mikrofon — 14 Desember 2026
 
-Rilis bantuan izin lintas platform dan verifikasi di website production serta desktop Mac. Distribusi desktop 1.3.6 ke Windows/Mac lain masih diperlukan; konektor Drive menolak paket >100 MB. Jangan mengklaim semua desktop sudah memakai bridge sampai manifest/installer tersedia.
+PR #143 merged dan paket desktop 1.3.6 tersedia di GitHub Release untuk Mac ARM, Mac Intel, dan Windows. Selesaikan deployment manifest pembaruan, verifikasi URL dan SHA-256 production, serta uji shortcut dari aplikasi Mac lokal. Perangkat desktop lama tetap memakai panduan manual sampai diperbarui.
 
 ## Update izin mikrofon — 14 Desember 2026
 
