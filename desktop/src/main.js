@@ -805,8 +805,25 @@ ipcMain.on("gate:quit", (e) => { if (gate && e.sender === gate.webContents) { qu
 function setupPermissions() {
   const allowed = new Set(["notifications", "clipboard-sanitized-write", "clipboard-read", "fullscreen"]);
   const fromOwn = (u) => !u || isOwnUrl(u);
-  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(allowed.has(perm) && fromOwn(details?.requestingUrl || wc.getURL())));
-  session.defaultSession.setPermissionCheckHandler((_wc, perm, origin) => allowed.has(perm) && fromOwn(origin));
+  const meetingAudio = (u) => {
+    try {
+      const url = new URL(u);
+      return url.origin === ORIGIN && url.pathname === "/preview-dashboard/meeting-ai";
+    } catch { return false; }
+  };
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
+    if (perm === "media") {
+      return cb(meetingAudio(details?.requestingUrl || wc.getURL()) &&
+        details?.mediaTypes?.length === 1 && details.mediaTypes[0] === "audio");
+    }
+    cb(allowed.has(perm) && fromOwn(details?.requestingUrl || wc.getURL()));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origin, details) => {
+    if (perm === "media") return details?.mediaType === "audio" &&
+      details?.isMainFrame !== false && isOwnUrl(origin) &&
+      meetingAudio(details?.requestingUrl || wc?.getURL());
+    return allowed.has(perm) && fromOwn(origin);
+  });
 }
 
 /* ---------------- Mulai ---------------- */

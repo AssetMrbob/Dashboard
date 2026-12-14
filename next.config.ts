@@ -49,6 +49,10 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+const meetingAudioHeaders = [
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   eslint: {
@@ -65,7 +69,10 @@ const nextConfig: NextConfig = {
     ),
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/preview-dashboard/meeting-ai", headers: meetingAudioHeaders },
+    ];
   },
 };
 
