@@ -1,5 +1,9 @@
 # Keadaan proyek
 
+## 14 Desember 2026 — Rekaman Meeting AI
+
+PR #141 mengaktifkan izin mikrofon terbatas pada route Meeting AI di website dan handler audio di desktop. Website production READY. Aplikasi desktop Mac lokal 1.3.5 berhasil merekam setelah penyesuaian check Electron untuk tipe media kosong; koreksi akhir dan distribusi aplikasi ke perangkat lain masih berjalan. Tidak ada migration atau perubahan OpenAI.
+
 ## 14 Desember 2026 — Upload M4A production
 
 PR #138/#139 merged ke `main`; Vercel Production READY. M4A sintetis terunggah dan diproses menjadi transkrip, analisis, dan action di production. Jalur audio lain menerima format provider langsung atau transcode WAV jika browser dapat mendekode. Smoke menemukan durasi pecahan menyebabkan event usage transkripsi salah berstatus error meski estimasi tetap dihitung budget; perbaikan pembulatan sedang dirilis. Tidak ada migration baru.

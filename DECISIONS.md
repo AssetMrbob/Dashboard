@@ -1,5 +1,9 @@
 # Keputusan permanen
 
+## 2026-12-14 — Izin mikrofon Meeting AI
+
+- `Permissions-Policy` hanya mengizinkan `microphone=(self)` pada route Meeting AI; kamera, geolokasi, dan mikrofon halaman lain tetap ditolak. Electron mengizinkan permission check media audio atau tipe kosong pada route yang sama dan origin aplikasi, sedangkan permission request hanya menerima satu tipe `audio`. Permintaan video, screen capture, subframe, dan origin lain tetap ditolak.
+
 ## 2026-12-14 — Upload audio Meeting AI
 
 - Terima format yang didukung provider secara langsung, termasuk M4A; audio lain yang dapat didekode browser dikonversi menjadi WAV dalam batas ukuran dan durasi existing. Gunakan daftar format bersama antara picker, MIME Storage, dan validasi worker. Jangan menjanjikan codec proprietary/rusak yang tidak dapat didekode.

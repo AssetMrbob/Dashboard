@@ -1,3 +1,7 @@
+## 14 Des 2026 — Izin mikrofon Meeting AI (PR #141)
+
+- Perbaiki header website dan handler aplikasi desktop yang menyebabkan “Permission denied” saat mulai rekam. Website production READY; aplikasi desktop Mac lokal 1.3.5 mencapai status “Sedang merekam”. Koreksi tambahan menangani pemeriksaan Electron dengan tipe media kosong tanpa membuka akses kamera. Distribusi installer desktop ke perangkat lain masih terbuka.
+
 ## 14 Des 2026 — Upload M4A production (PR #138/#139)
 
 - Picker menerima audio, MIME M4A dinormalisasi, upload kecil memakai Storage standar, upload besar memakai TUS, dan audio browser-decodable dikonversi ke WAV. Worker menerima manifest M4A/MPGA. Production smoke M4A sintetis menyelesaikan transkrip OpenAI, analisis, dan satu action. Perbaikan lanjutan membulatkan detik usage dan menghapus pesan error job setelah retry berhasil.

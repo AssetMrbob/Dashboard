@@ -819,7 +819,7 @@ function setupPermissions() {
     cb(allowed.has(perm) && fromOwn(details?.requestingUrl || wc.getURL()));
   });
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin, details) => {
-    if (perm === "media") return details?.mediaType === "audio" &&
+    if (perm === "media") return details?.mediaType !== "video" &&
       details?.isMainFrame !== false && isOwnUrl(origin) &&
       meetingAudio(details?.requestingUrl || wc?.getURL());
     return allowed.has(perm) && fromOwn(origin);

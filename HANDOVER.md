@@ -1,5 +1,10 @@
 # Handover operasional terkini
 
+## Checkpoint — Izin mikrofon Meeting AI (14 Desember 2026, Codex)
+
+- Screenshot owner menunjukkan `Permission denied` saat mulai rekam di aplikasi desktop. Penyebabnya dua lapis: `Permissions-Policy` website memblokir mikrofon secara global, dan handler Electron tidak mengizinkan media. PR #141 merged ke `main` (`ef4d2ef`); deployment production `dpl_FXURQDjmAJHHQxfm9JTnoR7Cdhyj` READY. Website mengizinkan mikrofon hanya pada route Meeting AI; kamera dan route lain tetap diblokir.
+- Aplikasi desktop lokal Mac Apple Silicon diperbarui ke 1.3.5. macOS Privacy & Security menunjukkan izin Creative Dashboard aktif. Uji production pada paket akhir berhasil masuk ke status “Sedang merekam” dengan level audio aktual, lalu dijeda dan tab ditutup tanpa upload. Tiga draft test yang dibuat di production telah dihapus setelah diverifikasi tidak berisi audio/transkrip/analisis. Satu pemeriksaan Electron dengan `mediaType` kosong perlu diizinkan; koreksi akhir tetap menolak `video` dan request media selain audio. Paket desktop belum disebarkan ke perangkat lain karena konektor Drive menolak file 112 MB (batas 100 MB). Browser website production sudah memakai perbaikan header.
+
 ## Checkpoint — Upload M4A production (14 Desember 2026, Codex)
 
 - Owner meminta `.m4a` dan format audio lain dapat diunggah. PR #138 (`86c0b07`) memperbaiki pemilihan file, MIME, jalur upload kecil dan besar, serta konversi audio yang dapat didekode browser ke WAV. PR #139 (`6e78a33`) menyamakan daftar ekstensi dengan validasi manifest worker. Keduanya merged ke `main`; deployment terakhir `dpl_FD3ZcJyuejHFyvW5mQzDccQNvpD1` READY.
