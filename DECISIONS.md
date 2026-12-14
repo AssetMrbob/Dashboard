@@ -1,25 +1,20 @@
 # Keputusan permanen
 
-## 2026-12-13 — Meeting AI worker dan audio panjang
+## 2026-12-14 — ACC owner untuk Meeting AI production
 
-- Audio di atas 25 MB atau 10 menit dipotong di browser menjadi WAV mono 16 kHz maksimal 10 menit per file. Worker memproses satu potongan per invokasi dan menyimpan checkpoint. Label speaker antar potongan dipisahkan karena provider tidak membuktikan identitas yang sama.
-- Token worker khusus wajib; `CRON_SECRET` bukan fallback. Supabase hosted hanya default `main`, sehingga migration/worker Meeting AI belum boleh diterapkan di cloud sebelum staging terisolasi tersedia. Supabase lokal terisolasi menjadi tempat uji integrasi sementara.
-- Metadata Vercel menunjukkan key internal OpenAI sudah tersedia untuk Production. Nilainya tidak dibaca atau diubah; budget dan service role Production masih harus disiapkan saat gate rilis setelah final QC/ACC. Kode Deep Insight tetap fail closed sebelum seluruh prasyarat tersedia.
-- Meeting AI memakai kontrak capability terpisah untuk transkripsi, analisis teks, generasi terstruktur, Q&A, dan embedding opsional. Hanya implementasi OpenAI aktif; `MEETING_AI_PROVIDER` selain `openai` gagal tertutup sampai provider, data sharing, model access, dan biaya disetujui owner.
-- Estimasi harga AI dapat diubah lewat server environment tanpa mengubah business logic; angka di aplikasi bukan tagihan aktual. Retensi audio otomatis default nonaktif (`MEETING_AI_AUDIO_RETENTION_DAYS=0`) dan baru boleh disetel setelah owner menentukan kebijakan rilis karena penghapusan audio tidak dapat dibatalkan.
+- Owner mengizinkan Meeting AI dari PR #123 melalui `main` tanpa staging cloud, memakai Supabase/Vercel/OpenAI existing dan saldo existing. Tidak membuat layanan, project, database, atau key baru. Migration production hanya setelah audit additive/backward compatible, backup dan rollback terverifikasi, final CI/security lulus; lanjutkan smoke test produksi, nonaktifkan fitur bila gagal.
+- Meeting AI wajib memakai layanan AI terpusat `src/lib/ai/*` dan tabel `ai_*` yang sudah aktif untuk Deep Insight. Migration `20261213083540_ai_core_usage_cache` sudah diterapkan production dan tidak diulang. Anggaran Meeting AI $5/bulan adalah batas fitur Meeting AI, bukan anggaran global atau Deep Insight.
+- Audio >25 MB dipotong di browser menjadi WAV mono 16 kHz maksimal 10 menit per bagian. Worker memproses satu bagian per invokasi dan menyimpan checkpoint; label speaker antarbagian tidak disamakan tanpa verifikasi. Retensi audio otomatis default nonaktif hingga kebijakan owner ditentukan.
+- Otoritas desain tetap Dynamic Design Authority — Production First dengan skill `premium-ui-ux`; tidak ada redesign global dalam rilis ini.
 
-## 2026-12-13 — Shared server-side AI untuk seluruh perangkat
 
-- Deep Insight, Meeting AI, dan fitur AI berikutnya memakai credential OpenAI internal existing melalui `src/lib/ai-service.ts`. Tidak ada key, project, kredit, atau provider baru. Key hanya di server dan tidak pernah dikirim ke client; `OPENAI_PUBLIC_API_KEY` dilarang sebagai fallback.
-- Batas aplikasi Preview Meeting AI $5/bulan disetujui owner dan bukan pembelian kredit. Shared reservation/usage di Supabase membatasi permintaan produksi setelah migration dan service role terkonfigurasi; Deep Insight tetap hanya untuk super admin. Production env/deploy menunggu staging, final QC, dan ACC owner.
-- Job Meeting AI memakai antrean PostgreSQL dan worker Vercel yang dipanggil melalui Supabase Cron (`pg_cron`/`pg_net` yang sudah terpasang), dengan token worker terpisah di Vault. Aktifkan jadwal hanya pada staging terisolasi setelah worker/env diverifikasi; production menunggu ACC. Workflow SDK dievaluasi tetapi tidak dipakai karena membawa kerentanan dependency tingkat tinggi.
-- Database production tidak boleh menjadi staging. Tanpa staging cloud terisolasi, gunakan PostgreSQL lokal dan jangan menerapkan migration hosted atau mengklaim Preview siap E2E. Keputusan teknis dalam scope Meeting AI dapat dilanjutkan otonom.
+## 2026-12-13 — Akses Deep Insight OpenAI dan layanan AI terpusat (keputusan owner)
 
-## 2026-12-13 — Dynamic Design Authority — Production First
-
-- Source commit deployment production aktif adalah single source of truth identitas visual. Audit sebelum implementasi fitur UI; perubahan owner yang sudah disetujui tetapi belum terdeploy dicatat dan tidak dikembalikan secara sembarangan.
-- Skill `premium-ui-ux` menjadi panduan utama. `mrbob-ui`, SPV V3, token, komponen, layout, dan baseline lama bukan aturan wajib permanen. Reuse pola production yang sesuai; improvement UI/UX diizinkan dalam scope fitur tanpa redesign global.
-- Aturan lintas agent tetap di `AGENTS.md`; `CLAUDE.md` dan aturan Antigravity tetap adapter. Memori proyek, keamanan, testing, business logic, dan protokol approval tetap berlaku.
+- Owner menyetujui Deep Insight OpenAI untuk SPV dan seluruh Leader. SPV: seluruh data divisi sesuai permission existing. Leader: hanya data tim dan anggota di bawah tanggung jawabnya; tanpa analisis tim lain atau perbandingan lintas tim. Staff tetap Smart Insight tanpa generate OpenAI. Persetujuan ini tidak perlu diminta ulang selama batas data existing dipatuhi.
+- Role dan team ID dibaca dari database (`profiles`, `teams`), bukan nama orang. Otorisasi dan scope ditegakkan di server/RPC (`ai_allowed_scope`, `ai_begin`), bukan hanya frontend. Akses data tidak diperluas: Social Performance hanya milik SPV dan tim Sosmed, sehingga Leader Marketing belum punya permukaan Deep Insight.
+- Satu key OpenAI internal dan satu saldo untuk semua pengguna berwenang. Cache bersama hanya untuk data, periode, dan scope akses identik. Pemakaian dicatat per user, role, tim, dan fitur. Pengaturan anggaran dan monitoring biaya hanya SPV.
+- Semua fitur AI baru memakai layanan `src/lib/ai/*` dan tabel `ai_*` (kontrak di `docs/ai/README.md`). Anggaran aplikasi bukan batas tagihan OpenAI. Batas $5 Meeting AI tidak dijadikan anggaran global tanpa ACC owner.
+- 13 Des 2026 (ACC owner): anggaran aplikasi Deep Insight US$3/bulan, tetap dengan batas 100 request berbayar/bulan, 6/jam dan 20/hari per user. Anggaran global belum diatur. Diubah hanya oleh SPV lewat `/preview-dashboard/ai-usage`.
 
 ## 2026-12-11 — Rekonsiliasi checkpoint lintas agent
 

@@ -1,13 +1,62 @@
 # Handover operasional terkini
 
-- **Diperbarui:** 14 Desember 2026, 07:58 WIB. Agent Codex, branch `codex/meeting-ai` (remote PR tetap ada; checkpoint baru belum dipush karena Preview belum terisolasi), worktree `/Users/bayuaji/.codex/worktrees/meeting-ai/Dashboard`.
-- **Git/checkpoint:** base `origin/main` `8ba4793`; aturan desain `4057509`; PR draft #123 tetap terbuka. Checkpoint worker/audio panjang/E2E lokal berada pada commit terbaru branch ini. Checkout utama `codex/rebranding` tidak disentuh.
-- **Tujuan/progress:** Dynamic Design Authority — Production First selesai dan permanen untuk Codex, Claude, Antigravity. Meeting AI berjalan dalam satu phase. Workspace, rekaman lokal, upload privat, input manual, AI server, analisis/editor, konversi project/to-do atomik, follow-up, pencarian, brief, export, RLS, dan usage/budget guard sudah dikodekan. Detail pada `docs/meeting-ai/README.md`.
-- **File berubah:** `AGENTS.md`, `CLAUDE.md`, `.agents/rules/project-memory.md`, `DECISIONS.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, `CHANGELOG.md`, `docs/design-system/*`, `docs/redesign/HANDOVER.md`, `.env.example`, `docs/meeting-ai/README.md`, `src/app/api/meeting-ai/[id]/route.ts`, `src/app/preview-dashboard/meeting-ai/*`, `src/lib/meeting-ai/*`, navigasi, migration SQL, RLS test, schema test, test harness.
-- **Database:** Migration `20261213073526_meeting_ai.sql` dibuat dan lulus suite lokal; **belum diterapkan** ke Supabase production atau staging. Riwayat production diperiksa, migration ini belum ada. Jangan terapkan ke production sebelum QA/staging dan approval rilis.
-- **API/config:** Credential OpenAI existing ditemukan di `.env.local` checkout utama tanpa menampilkan nilainya. Preview branch Vercel memiliki `OPENAI_INTERNAL_API_KEY` sensitive, budget $5 encrypted, dan model diarization opsional. Metadata Vercel juga menunjukkan key internal sudah tersedia untuk Production; nilainya tidak dibaca/diubah. Service role dan budget Production belum ada; Deep Insight akan fail closed sebelum migration/env lengkap. Worker Preview belum diaktifkan.
-- **Model nyata:** Audio sintetis pendek sukses HTTP 200 pada `gpt-4o-transcribe-diarize` dengan segmen speaker/start/end. Responses `gpt-5.4-mini-2026-03-17` sukses HTTP 200 termasuk Structured Outputs yang lolos schema Zod; `gpt-5-mini` HTTP 404 meski model inventory HTTP 200, sehingga Meeting AI memakai model Deep Insight existing. Model diarization deprecated sampai Februari 2027; identitas orang tidak disimpulkan dari speaker label.
-- **Database/staging:** Supabase hosted `creative-dashboard` hanya default `main`; migration Meeting AI belum diterapkan hosted. Supabase lokal terisolasi lulus Auth, meeting RLS, Storage privat/anon denial, dua potongan transkripsi OpenAI, analisis, usage, To-do dan project conversion. Suite RLS penuh juga lulus. Preview tidak boleh dipakai untuk data Meeting AI sebelum staging cloud terisolasi.
-- **Kode/pengujian:** TUS progress/retry/resume, browser chunking audio, checkpoint worker per potongan, timestamp dan speaker anonim, duplicate guard, workload/saran PIC aktual, follow-up status/deadline/dependensi, briefing terotorisasi, Ask AI dengan kutipan tervalidasi, capability provider OpenAI-only, usage bulanan, harga configurable, retensi audio opsional default nonaktif. Chrome headless menguji audio 12 menit dan recovery IndexedDB; TUS lokal lulus progress/download privat; worker lokal menggabungkan transkrip dan pulih dari lease kedaluwarsa. Typecheck, 682 unit tests, RLS suite, build, diff check lulus. Owner visual QC belum.
-- **Remaining:** Staging cloud terisolasi, aktivasi/uji worker hosted, target-device audio panjang, gap acceptance dalam `docs/meeting-ai/README.md`, service role Preview, preview redeploy, final QA/QC/ACC. Retensi audio tetap nonaktif sampai owner menetapkan kebijakan. Jangan push branch yang auto-deploy ke Preview berbasis production DB, merge/main, migration production, atau release production sebelum isolasi/ACC final.
-- **Jangan ulangi:** Audit desain lama, migration lama yang sudah diterapkan, pekerjaan OPS-1, build/deploy duplikat, atau perubahan KPI dan role utama.
+## Checkpoint — Meeting AI production integration (14 Desember 2026, Codex)
+
+- **Status:** owner memberi ACC untuk melewati staging cloud dan rilis Meeting AI lewat PR #123/main. Branch `codex/meeting-ai` disinkronkan dengan `origin/main` `38af6d3`; konflik dengan AI-1 Claude Code diselesaikan di branch fitur. PR masih draft, belum merge.
+- **Production existing:** Deep Insight aktif; migration `20261213083540_ai_core_usage_cache` sudah diterapkan dan jangan diulang. `OPENAI_INTERNAL_API_KEY` Production sudah ada. Budget Deep Insight $3/bulan, global belum diatur.
+- **Meeting AI:** E2E lokal sebelumnya lulus OpenAI, Supabase Storage/RLS/TUS, transkripsi audio dua potongan, analisis bertahap, konversi project/To-do, recovery rekaman dan lease. Migration Meeting AI belum diterapkan production. Sinkronkan implementasi ke `src/lib/ai/*`/tabel `ai_*` sebelum production.
+- **Gate berikutnya:** audit migration, backup/rollback, konfigurasi produksi aman, final CI/security, migration, PR merge, deploy, smoke test QA dan OpenAI nyata. Jika pengujian gagal, nonaktifkan Meeting AI tanpa mengganggu Deep Insight.
+- **Larangan:** jangan ulangi migration AI core; jangan mengubah pekerjaan checkout utama atau branch Claude; jangan cetak secret.
+
+
+## Checkpoint — OpenAI production integration / AI-1 (13 Desember 2026, 17:00 WIB, Claude Code)
+
+- **Status:** RILIS. PR #124 di-squash ke `main` (`ba3f8eb`) atas instruksi owner (uji langsung di production karena login preview tidak tersedia). Production Vercel `dpl_8xw98isBhMx31Abf5GrNuR7jVLR4` READY (redeploy setelah owner memperbaiki key).
+- **Database:** migration `20261213083540_ai_core_usage_cache` sudah diterapkan di production — jangan jalankan lagi.
+- **Environment (nama saja):** `OPENAI_INTERNAL_API_KEY` Sensitive, target Production. Preview umum belum diisi (hanya branch `codex/meeting-ai`).
+- **Uji production (akun SPV, creative.lkbimrbob.com):** percobaan pertama ditolak OpenAI (key salah ketik, sudah diperbaiki owner) — Smart Insight tetap tampil, error tercatat. Setelah redeploy: analisis OpenAI aktual berhasil (gpt-5.4-mini, 703 token); klik ulang memakai cache ("dari cache, tanpa biaya"); halaman `/preview-dashboard/ai-usage` menampilkan 2 request berbayar, 1 cache, 1 gagal, estimasi $0.10. Pemindaian HTML + 23 bundle JS: tidak ada key OpenAI atau nama env key di browser.
+- **Uji role:** SPV online lulus. Leader Sosmed, Leader Marketing, Staff diuji di level database (uji rollback RPC sebelum migration: scope, spoofing, cache lintas scope, rate limit, kuota, anggaran, akses settings). Uji online dengan login akun-akun itu **belum** — menunggu owner login di Chrome.
+- **Sebelumnya:** typecheck lulus, eslint bersih, vitest `tests/ai-service.test.ts` 6/6, CI PR (Cek kode, Keamanan, Semgrep) lulus.
+- **Anggaran:** Deep Insight US$3/bulan disimpan SPV lewat halaman Penggunaan AI (ACC owner, 13 Des 17:05 WIB); global belum diatur.
+- **Langkah berikutnya:** uji online Leader Sosmed (harus bisa, scope tim), Leader Marketing & Staff (tidak ada tombol Deep Insight; aksi server ditolak). Owner menetapkan anggaran USD bila mau. Codex mengintegrasikan Meeting AI ke `src/lib/ai/*` (lihat `docs/ai/README.md`, komentar di PR #123).
+- **Jangan ulangi:** migration `ai_core_usage_cache`; pemakaian kuota file lokal; perubahan file Meeting AI dari branch Claude.
+
+## Checkpoint sebelumnya (Codex, 11 Desember 2026)
+
+- **Diperbarui:** 11 Desember 2026, 12:37 WIB
+- **Agent terakhir:** Codex
+- **Tujuan:** Menutup rekonsiliasi memori proyek dan aturan lintas agent; tanpa pekerjaan fitur QC.
+- **Branch aktif / Git:** `codex/project-memory-deploy-race` dari `origin/main` `806b7c0`; PR #106 dan #107 sudah terintegrasi. Periksa `git status` dan HEAD baru saat mengambil alih. Checkout utama `codex/rebranding` milik pekerjaan lain.
+
+## Progress dan kepemilikan
+
+- **Selesai:** Audit `main` dan adapter Codex/Claude Code/Antigravity; PR #104 (`c473167`) dan pernyataan owner menunjukkan QC selesai oleh agent lain. Checkpoint QC-2/QC-3/QC-4 lama obsolete, tidak boleh diteruskan.
+- **Selesai:** MEM-REC melalui PR #106 (`b63bff4`); checkpoint penutup PR #107 (`806b7c0`). Kedua PR hanya dokumen allowlist. Delapan dokumen/adapter berhasil dibaca dari GitHub `main` setelah merge.
+- **File dikerjakan:** `AGENTS.md`, `DECISIONS.md`, `HANDOVER.md`, `CHANGELOG.md` untuk aturan antrean deployment. Adapter `CLAUDE.md` dan `.agents/rules/project-memory.md` tidak perlu diubah.
+- **Subtask lain:** OPS-1, PLAN-12, RADAR tetap pada status di `TASK_QUEUE.md`; periksa ulang saat diambil. Jangan mengedit file milik agent lain.
+
+## Database, pengujian, deployment
+
+- **Perubahan kode/aplikasi/database:** Tidak ada dalam pekerjaan ini.
+- **Migration:** Tidak dibuat atau diterapkan. Status migration QC pada staging/production tidak diperiksa di audit dokumentasi ini; cek riwayat environment sebelum tindakan database dan jangan terapkan ulang yang sudah ada.
+- **Pengujian:** Referensi adapter, keberadaan delapan dokumen di GitHub, scope PR enam dokumen allowlist, dan `git diff --check` lulus. Typecheck/build/tes aplikasi tidak dijalankan untuk diff dokumentasi.
+- **Error/blocker:** Tidak ada blocker dokumentasi saat checkpoint ini.
+- **Risiko:** Snapshot status bisa usang karena kerja paralel. Verifikasi `origin/main`, Git, dan environment aktual sebelum handover berikutnya.
+- **Deployment:** Tidak ada deployment manual atau perubahan environment. Vercel `b63bff4` READY: guard menjalankan build karena sejak deployment sukses sebelumnya ada perubahan aplikasi dari agent lain. Vercel `806b7c0` mulai build duplikat sebelum `b63bff4` READY; build itu dibatalkan pada 12:37 WIB. Auto-deploy tetap aktif dan allowlist/fail-open tidak berubah.
+
+## Langkah berikutnya
+
+1. Integrasikan aturan antrean ini melalui satu PR dokumentasi; verifikasi `main` dan Vercel skip setelah deployment aplikasi terdahulu READY.
+2. Agent berikutnya verifikasi `origin/main` dan keadaan aktual; ambil hanya tugas terbuka di `TASK_QUEUE.md`, tanpa memulai ulang QC.
+
+**Jangan ulangi:** QC yang sudah diselesaikan agent lain, migration yang sudah diterapkan, audit penuh tanpa alasan, pengujian/build/deployment tak perlu, `git reset --hard`, force push, atau perubahan file agent lain.
+
+## Checkpoint — To-do output guard (11 Desember 2026)
+- Agent ChatGPT, branch `chatgpt/todo-future-output-guard`; owner meminta hapus panel verifikasi dan validasi output baru saat 100%. Data lama tidak dibersihkan, nilai KPI tersimpan tidak ditulis ulang.
+- SQL checkpoint `21ee697`; migration production `20261211070633_todo_future_output_guard` sudah diterapkan, jangan ulangi. Uji rollback dengan akun Alin: link kosong, link Drive duplikat, judul + jenis output duplikat ditolak; output valid dan non-output berhasil; catatan lama dapat diedit. Tidak ada data fixture permanen.
+- UI: hapus panel beserta fetch per anggota di halaman To-do, hilangkan teks pending verifikasi pada usulan KPI. Perubahan usulan hanya membaca kandidat yang memenuhi syarat existing; tidak ada penulisan nilai KPI aktual. Cek status build dan uji browser sebagai langkah berikutnya. Typecheck lokal belum tersedia. Jangan ubah workflow approval, QC atau output lama.
+
+## Checkpoint — To-do no duplicate approval (11 Desember 2026)
+- Agent ChatGPT; owner meminta panel Menunggu Persetujuan ACC dihapus karena review dilakukan di QC. UI To-do lainnya tetap. Hapus panel, state/aksi dan query antrean; status historis tidak diubah. Deep link lama tetap menuju task jika task tersedia.
+- Migration production `20261211072150_todo_skip_new_manual_approval` sudah diterapkan setelah uji rollback menggunakan Alin: output baru tidak perlu ACC manual, link kosong tetap ditolak, output valid 100% berhasil, tidak ada notifikasi approval tambahan. Jangan ulangi migration. Tidak mengubah formula KPI atau QC.
+- PR #110 CI order fix lulus pada branch lama; main `52ec0cf` membawa QA dari agent lain, CI gagal dependency refresh_day. Gabungkan perbaikan urutan harness lokal agar guard dan QA migration diterapkan setelah draft dependency, tidak mengubah fitur QA. Rerun CI dan browser smoke belum terverifikasi.

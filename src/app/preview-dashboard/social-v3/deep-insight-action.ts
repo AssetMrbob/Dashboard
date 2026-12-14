@@ -1,15 +1,14 @@
 "use server";
 
 import { getMe } from "@/lib/auth";
-import { requestDeepInsight } from "@/lib/deep-insight-local";
-import { createLimiter } from "@/lib/rate-limit";
+import { requestDeepInsight } from "@/lib/ai/deep-insight";
 import type { DeepReply } from "@/lib/deep-insight-contract";
-const limiter=createLimiter({max:5,windowMs:15*60_000});
 
-export async function runDeepInsight(input:unknown):Promise<DeepReply>{
-  const {profile}=await getMe();
-  if(profile.role!=="super_admin")return {ok:false,error:"Deep Insight hanya untuk SPV."};
-  if(limiter.blocked(profile.id))return {ok:false,error:"Batas Deep Insight tercapai. Coba lagi nanti."};
-  limiter.fail(profile.id);
-  return requestDeepInsight(input,profile.id);
+/**
+ * Otorisasi dan scope ditentukan server dari role/tim aktual di database
+ * (RPC ai_allowed_scope): SPV → divisi, Leader Sosmed → tim sendiri, lainnya ditolak.
+ */
+export async function runDeepInsight(input:unknown, meta:unknown):Promise<DeepReply>{
+  const {supabase}=await getMe();
+  return requestDeepInsight(supabase,input,meta);
 }
