@@ -10,6 +10,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("mrbobDesktop", {
   isDesktop: true,
+  openMicrophoneSettings: () => ipcRenderer.invoke("meeting:microphone-settings"),
   openTab: (url, activate) => ipcRenderer.send("tab:open", String(url || "").slice(0, 2000), !!activate),
   notify: (n) => {
     if (!n || typeof n !== "object") return;

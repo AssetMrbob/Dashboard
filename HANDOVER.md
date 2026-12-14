@@ -1,5 +1,10 @@
 # Handover operasional terkini
 
+## Checkpoint — Shortcut izin mikrofon lintas perangkat (14 Desember 2026, Codex)
+
+- Owner meminta shortcut izin mikrofon setelah pesan ditolak. Meeting AI kini menampilkan **Atur izin mikrofon** dan **Coba lagi** pada error; dialog memberi langkah sesuai Mac, Windows, browser desktop, iPhone/iPad, dan Android. Retry memakai draft meeting yang sama. Izin tetap dipilih pengguna di OS/browser; website tidak dapat memberikannya otomatis.
+- Aplikasi desktop 1.3.6 menambahkan bridge terbatas pada route Meeting AI untuk membuka pengaturan mikrofon macOS/Windows. Pada aplikasi lama tanpa bridge, panduan manual tetap tampil. Kamera, origin lain, dan halaman lain tetap ditolak. Source desktop 1.3.6 perlu didistribusikan ke perangkat lain; konektor Drive punya batas unggah 100 MB untuk paket 112 MB.
+
 ## Checkpoint — Izin mikrofon Meeting AI (14 Desember 2026, Codex)
 
 - Screenshot owner menunjukkan `Permission denied` saat mulai rekam di aplikasi desktop. Penyebabnya dua lapis: `Permissions-Policy` website memblokir mikrofon secara global, dan handler Electron tidak mengizinkan media. PR #141 merged ke `main` (`ef4d2ef`); deployment production `dpl_FXURQDjmAJHHQxfm9JTnoR7Cdhyj` READY. Website mengizinkan mikrofon hanya pada route Meeting AI; kamera dan route lain tetap diblokir.

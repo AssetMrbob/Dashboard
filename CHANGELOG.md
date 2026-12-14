@@ -1,3 +1,7 @@
+## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
+
+- Tambah bantuan kontekstual Mac, Windows, browser, iPhone/iPad, dan Android saat mikrofon ditolak; retry memakai draft yang sama. Desktop 1.3.6 membuka pengaturan OS melalui IPC terbatas ke route Meeting AI.
+
 ## 14 Des 2026 — Izin mikrofon Meeting AI (PR #141)
 
 - Perbaiki header website dan handler aplikasi desktop yang menyebabkan “Permission denied” saat mulai rekam. Website production READY; aplikasi desktop Mac lokal 1.3.5 mencapai status “Sedang merekam”. Koreksi tambahan menangani pemeriksaan Electron dengan tipe media kosong tanpa membuka akses kamera. Distribusi installer desktop ke perangkat lain masih terbuka.

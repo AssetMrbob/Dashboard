@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## Shortcut izin mikrofon — 14 Desember 2026
+
+Rilis bantuan izin lintas platform dan verifikasi di website production serta desktop Mac. Distribusi desktop 1.3.6 ke Windows/Mac lain masih diperlukan; konektor Drive menolak paket >100 MB. Jangan mengklaim semua desktop sudah memakai bridge sampai manifest/installer tersedia.
+
 ## Update izin mikrofon — 14 Desember 2026
 
 Rekaman production di desktop Mac lokal berhasil setelah PR #141 dan koreksi handler Electron. Selesaikan PR koreksi akhir, lalu distribusi paket desktop 1.3.5 ke perangkat lain melalui kanal rilis yang dapat menangani file >100 MB; konektor Drive tidak dapat mengunggah paket 112 MB. Website production sudah aktif.
