@@ -1,8 +1,10 @@
 # Keadaan proyek
 
+**Meeting AI UX released (14 Des 2026):** PR #134 merged ke `main` (`3acbc61`), Vercel Production READY dan alias website aktif. CI/security/Semgrep/Preview lulus; lokal 706 tests, RLS, typecheck, lint, build dan browser SPV baca laporan existing lulus. Database Meeting AI enabled $5/bulan, Deep Insight enabled $3/bulan, cron worker aktif dengan respons 200 idle. Tidak ada migration baru. Smoke audio/transkripsi versi UX dan visual mobile/light/dark production belum dibuktikan; pantau saat owner menggunakan.
+
 **Meeting AI UX (14 Des 2026):** Owner menyelesaikan visual QC production dan meminta penyederhanaan UI khusus Meeting AI. Branch `codex/meeting-ai-ux` menyiapkan halaman awal ringkas, focused recording, pemrosesan otomatis transkrip→analisis, laporan Center Peek, dan review konversi. Owner kemudian meminta merge langsung ke `main` agar versi ini dapat dipakai. Preview lokal di port 3100 tersedia; versi UX belum di-deploy pada checkpoint ini. Typecheck, lint, 706 tes, RLS lokal dan build lulus; browser lokal membuka laporan existing. Visual mobile/light/dark dan rekaman baru belum diverifikasi, jadi pantau setelah rilis.
 
-Dicocokkan 14 Desember 2026 dengan `origin/main` `1593e8c`. Verifikasi keadaan aktual sebelum perubahan berikutnya.
+Dicocokkan 14 Desember 2026 dengan `origin/main` `3acbc61`. Verifikasi keadaan aktual sebelum perubahan berikutnya.
 
 - **Aturan bersama:** `AGENTS.md` adalah sumber aturan tunggal. `CLAUDE.md` mengimpor file itu; `.agents/rules/project-memory.md` merujuk ke file yang sama untuk Antigravity. `HANDOVER.md` adalah checkpoint operasional yang harus dibandingkan dengan kondisi aktual. Riwayat desain ada di `docs/redesign/HANDOVER.md`.
 - **Git:** `origin/main` terverifikasi pada `37b0007`; PR #104 (`c473167`) untuk komentar QC sudah masuk sebelum commit itu. Owner menyatakan fitur QC selesai oleh agent lain. Checkpoint lama yang menyebut QC terbuka sudah obsolete. Status migration pada database staging/production belum diperiksa dalam audit dokumentasi ini.
