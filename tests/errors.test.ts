@@ -26,6 +26,14 @@ describe("pesanError", () => {
     expect(pesanError(cek("tidak_dikenal"))).toBe("Data tidak memenuhi aturan yang berlaku.");
   });
 
+  it.each([
+    ["Isi link karya HTTP/HTTPS yang valid sebelum output mencapai 100%.", "Link karya belum diisi atau tidak valid"],
+    ["Link karya sudah digunakan untuk output selesai. Gunakan link karya yang berbeda.", "Link karya ini sudah tercatat"],
+    ["Judul pekerjaan dan jenis output sudah tercatat selesai. Gunakan judul spesifik untuk karya berbeda.", "Judul tugas dan jenis output sama"],
+  ])("menjelaskan penolakan output 23514: %s", (message, expected) => {
+    expect(pesanError({ code: "23514", message })).toContain(expected);
+  });
+
   it("raise P0001 constraint bisnis baru (PIC Sosmed, to-do tanggal lampau) diteruskan", () => {
     expect(pesanError({ code: "P0001", message: "PIC Eksekutor harus anggota aktif tim Sosmed" })).toBe("PIC Eksekutor harus anggota aktif tim Sosmed");
     expect(pesanError({ code: "P0001", message: "To-do tidak bisa dibuat untuk tanggal yang sudah lewat" })).toMatch(/sudah lewat/);

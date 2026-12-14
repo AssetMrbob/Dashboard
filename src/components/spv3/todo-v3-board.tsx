@@ -54,6 +54,7 @@ import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canWriteTodoBoard, canEditTodoScope } from "@/lib/todo-operational";
 import { workLinkKey } from "@/lib/work-link";
+import { createTodoLinkWriteQueue } from "@/lib/todo-link-write-queue";
 import { notificationV3Href } from "@/lib/notifications-v3";
 import type { OutputType, Profile, Project, Todo } from "@/lib/types";
 import { addDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
@@ -373,6 +374,7 @@ export function TodoV3Board({
   const writable = canWriteTodoBoard(operational, fixturePreview, isLive);
   const canEdit = writable && canEditTodoScope(me, target);
   const busyRef = useRef(false);
+  const linkWrites = useRef(createTodoLinkWriteQueue());
 
   const bawaan = useMemo(() => [...todos].sort(sortTodos), [todos]);
   const tabel = useSort<Todo>(bawaan, {
@@ -491,15 +493,33 @@ export function TodoV3Board({
     } catch (err) { setNotice("Gagal menghapus. " + pesanError(err)); }
     finally { busyRef.current = false; }
   }
-  async function patch(id: string, changes: Partial<Todo>) {
-    if(changes.work_url&&!workLinkKey(changes.work_url)){setNotice("Link pekerjaan harus berupa URL http atau https yang valid.");return;}
-    if (!todosRef.current.some(t => t.id === id && t.user_id === target.id&&!t.qc_activity_type) || !beginWrite(canEdit)) return;
+  async function persistPatch(id: string, changes: Partial<Todo>): Promise<boolean> {
+    const row = todosRef.current.find(t => t.id === id && t.user_id === target.id && !t.qc_activity_type);
+    if (!row) { setNotice("Tugas tidak ditemukan atau dikelola otomatis. Muat ulang halaman."); return false; }
+    const fail = (message: string) => { setNotice(`Tugas “${row.title}”: ${message}`); return false; };
+    if (changes.work_url && !workLinkKey(changes.work_url)) return fail("Link pekerjaan tidak valid. Tempel alamat lengkap http:// atau https:// tanpa teks tambahan.");
+    if ((changes.done === true || changes.progress === 100) && row.output_type && !workLinkKey(row.work_url)) {
+      return fail("Belum bisa selesai. Isi dan simpan Link pekerjaan yang valid terlebih dahulu.");
+    }
+    if (!beginWrite(canEdit)) return false;
     try {
       const { data, error } = await createClient().from("todos").update(changes).eq("id", id).eq("user_id", target.id).eq("date", date).select().single<Todo>();
-      if (error || !data) { setNotice("Perubahan belum tersimpan. " + pesanError(error)); return; }
+      if (error || !data) return fail("Perubahan belum tersimpan. " + pesanError(error));
+      todosRef.current = todosRef.current.map(t => t.id === id ? data : t);
       setTodos(xs => xs.map(t => t.id === id ? data : t));
-    } catch (err) { setNotice("Perubahan belum tersimpan. " + pesanError(err)); }
+      return true;
+    } catch (err) { return fail("Perubahan belum tersimpan. " + pesanError(err)); }
     finally { busyRef.current = false; }
+  }
+  async function patch(id: string, changes: Partial<Todo>): Promise<boolean> {
+    if ("work_url" in changes) return linkWrites.current.save(id, () => persistPatch(id, changes));
+    if (changes.done === true || changes.progress === 100) {
+      if (!await linkWrites.current.beforeCompletion(id)) {
+        setNotice(current => current || "Link pekerjaan belum berhasil disimpan. Perbaiki link atau coba simpan kembali sebelum menyelesaikan tugas.");
+        return false;
+      }
+    }
+    return persistPatch(id, changes);
   }
   async function remove(id: string) {
     if (!canEdit || !todosRef.current.some(t => t.id === id && t.user_id === target.id&&!t.qc_activity_type) || !await askConfirm("Hapus to-do ini?")) return;
@@ -556,11 +576,11 @@ export function TodoV3Board({
       {/* ── Notice toast ────────────────────────────────────────────────── */}
       <AnimatePresence>
         {notice && (
-          <motion.div role="status"
+          <motion.div role="alert"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="flex items-center gap-2 px-1 py-1 text-xs text-[var(--s3-muted)]"
+            className="sticky top-0 z-20 flex items-start gap-2 rounded-lg border border-red-500/40 bg-[var(--s3-card)] px-3 py-2 text-sm text-[var(--s3-text)] shadow-sm"
           >
             <Info className="size-4 shrink-0" />
             <span>{notice}</span>
@@ -824,7 +844,7 @@ type RowProps = {
   canEdit: boolean;
   open: boolean;
   onToggleOpen: () => void;
-  onPatch: (c: Partial<Todo>) => void;
+  onPatch: (c: Partial<Todo>) => Promise<boolean>;
   onRemove: () => void;
   outputTypes: OutputType[];
   onNotice: (msg: string) => void;
@@ -840,19 +860,34 @@ function QcActivityLinks({t}:{t:Todo}){
 }
 function WorkLinkField({t,canEdit,onPatch}:Pick<RowProps,"t"|"canEdit"|"onPatch">){
   const [value,setValue]=useSynced(t.work_url??"");
+  const [failed,setFailed]=useState(false);
+  const [saving,setSaving]=useState(false);
   const valid=workLinkKey(value);
-  return <div className="min-w-0 px-1 py-1"><textarea rows={2} value={value} disabled={!canEdit} aria-label="Link pekerjaan" onChange={e=>setValue(e.target.value)} onBlur={()=>{const next=value.trim()||null;if(next!==(t.work_url??null))onPatch({work_url:next});}} className="s3-todo-inline-editor block w-full min-w-0 resize-none bg-transparent text-xs leading-4 [overflow-wrap:anywhere] outline-none placeholder:text-[var(--s3-muted)]"/>{valid&&<a href={value.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka link</a>}</div>;
+  const commit=async()=>{
+    const next=value.trim()||null;
+    if(next===(t.work_url??null)&&!failed)return;
+    setSaving(true);
+    const ok=await onPatch({work_url:next});
+    setFailed(!ok);
+    setSaving(false);
+  };
+  return <div className="min-w-0 px-1 py-1">
+    <textarea rows={2} value={value} disabled={!canEdit} aria-label="Link pekerjaan" aria-invalid={!!value.trim()&&!valid||failed} onChange={e=>setValue(e.target.value)} onBlur={()=>{void commit();}} className="s3-todo-inline-editor block w-full min-w-0 resize-none bg-transparent text-xs leading-4 [overflow-wrap:anywhere] outline-none placeholder:text-[var(--s3-muted)]"/>
+    {valid&&<a href={value.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--s3-action-text)] underline">Buka link</a>}
+    {canEdit&&<p aria-live="polite" className="text-xs text-[var(--s3-muted)]">{saving?"Menyimpan link…":failed?"Link gagal disimpan. Periksa pesan error dan simpan ulang.":value.trim()&&!valid?"Link tidak valid. Gunakan URL lengkap.":value.trim()!==(t.work_url??"")?"Link belum tersimpan. Klik di luar kolom untuk menyimpan.":valid?"Link tersimpan.":""}</p>}
+    {canEdit&&failed&&!saving&&<button type="button" onClick={()=>{void commit();}} className="text-xs underline text-[var(--s3-action-text)]">Coba simpan ulang</button>}
+  </div>;
 }
 
 /** Sel Progress: angka biasa (0–100), diketik langsung. "40" atau "40%". */
 function ProgressCell({ t, canEdit, onPatch, onNotice, className }: Pick<RowProps, "t" | "canEdit" | "onPatch" | "onNotice"> & { className?: string }) {
   const shown = `${t.progress}%`;
   const [v, setV] = useSynced(shown);
-  const commit = () => {
+  const commit = async () => {
     const m = v.trim().match(/^(\d{1,3})\s*%?$/);
     const n = m ? Number(m[1]) : NaN;
     if (!(n >= 0 && n <= 100)) { setV(shown); onNotice("Progress diisi angka 0 sampai 100."); return; }
-    if (n !== t.progress) onPatch({ progress: n });
+    if (n !== t.progress) { const ok = await onPatch({ progress: n }); if (!ok) { setV(shown); return; } }
     setV(`${n}%`);
   };
   return (
