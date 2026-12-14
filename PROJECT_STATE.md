@@ -1,5 +1,9 @@
 # Keadaan proyek
 
+## 14 Desember 2026 — Upload M4A production
+
+PR #138/#139 merged ke `main`; Vercel Production READY. M4A sintetis terunggah dan diproses menjadi transkrip, analisis, dan action di production. Jalur audio lain menerima format provider langsung atau transcode WAV jika browser dapat mendekode. Smoke menemukan durasi pecahan menyebabkan event usage transkripsi salah berstatus error meski estimasi tetap dihitung budget; perbaikan pembulatan sedang dirilis. Tidak ada migration baru.
+
 ## 14 Desember 2026 — Meeting AI visual correction live
 
 Owner menginstruksikan merge revisi visual lalu testing. PR #136 merged ke `main` (`b0677e6`); Vercel Production `dpl_9WL46YzPx3vtGXY3mL58L7VEHEEc` READY. CI/security/preview lulus. Smoke UI akun SPV lokal lulus; akun production QA-only redirect ke QC, sehingga visual/rekam/transkripsi production dengan akun SPV belum terverifikasi. Tidak ada perubahan backend, migration, atau AI. Status checkpoint “menunggu ACC” di bawah adalah riwayat sebelum instruksi merge terbaru.

@@ -92,7 +92,7 @@ export async function POST(request:NextRequest){
         result={parts:[...completed,{...output,duration_seconds:next.duration_seconds||Math.ceil(output.segments.at(-1)?.end||0)}],contextHash};
         const {error:persistError}=await admin.from("meeting_ai_jobs").update({result,updated_at:new Date().toISOString()}).eq("id",job.id);
         if(persistError)throw new Error("Checkpoint transkrip gagal disimpan.");
-        await finishAiUsage(reservation,true,undefined,next.duration_seconds||Math.ceil(output.segments.at(-1)?.end||0));
+        await finishAiUsage(reservation,true,undefined,Math.ceil(next.duration_seconds||output.segments.at(-1)?.end||0));
         reservation=null;
         providerAttempted=false;
       }
@@ -152,7 +152,7 @@ export async function POST(request:NextRequest){
         if(seedError)throw new Error("Checkpoint action item gagal disimpan.");
       }
     }
-    const {error:doneError}=await admin.from("meeting_ai_jobs").update({status:"completed",lease_until:null,completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",job.id);
+    const {error:doneError}=await admin.from("meeting_ai_jobs").update({status:"completed",error:null,lease_until:null,completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",job.id);
     if(doneError)throw new Error("Job selesai tetapi checkpoint gagal.");
     if(job.operation==="transcribe")await enqueueFollowupAnalysis(admin,meeting.id,job.user_id);
     return NextResponse.json({status:"completed",jobId:job.id});

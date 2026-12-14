@@ -1,5 +1,10 @@
 # Keputusan permanen
 
+## 2026-12-14 — Upload audio Meeting AI
+
+- Terima format yang didukung provider secara langsung, termasuk M4A; audio lain yang dapat didekode browser dikonversi menjadi WAV dalam batas ukuran dan durasi existing. Gunakan daftar format bersama antara picker, MIME Storage, dan validasi worker. Jangan menjanjikan codec proprietary/rusak yang tidak dapat didekode.
+- Pencatatan durasi audio ke RPC usage harus memakai detik integer yang dibulatkan ke atas. Event gagal tetap dihitung secara konservatif terhadap budget; checkpoint worker mencegah pengulangan panggilan provider saat retry.
+
 ## 2026-12-14 — Owner meminta rilis revisi visual Meeting AI lalu testing
 
 - Instruksi terbaru owner menggantikan larangan merge/deploy pada checkpoint QC sebelumnya untuk revisi ini. PR #136 merged ke `main` setelah check kode, keamanan, Semgrep, dan Vercel Preview lulus; deployment production READY.
