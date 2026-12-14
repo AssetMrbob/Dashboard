@@ -3,7 +3,7 @@
 ## Checkpoint — Shortcut izin mikrofon lintas perangkat (14 Desember 2026, Codex)
 
 - Owner meminta shortcut izin mikrofon setelah pesan ditolak. Meeting AI kini menampilkan **Atur izin mikrofon** dan **Coba lagi** pada error; dialog memberi langkah sesuai Mac, Windows, browser desktop, iPhone/iPad, dan Android. Retry memakai draft meeting yang sama. Izin tetap dipilih pengguna di OS/browser; website tidak dapat memberikannya otomatis.
-- Aplikasi desktop 1.3.6 menambahkan bridge terbatas pada route Meeting AI untuk membuka pengaturan mikrofon macOS/Windows. Pada aplikasi lama tanpa bridge, panduan manual tetap tampil. Kamera, origin lain, dan halaman lain tetap ditolak. Source desktop 1.3.6 perlu didistribusikan ke perangkat lain; konektor Drive punya batas unggah 100 MB untuk paket 112 MB.
+- PR #143 merged ke `main` (`a2faab1`). Aplikasi desktop 1.3.6 menambahkan bridge terbatas pada route Meeting AI untuk membuka pengaturan mikrofon macOS/Windows. Pada aplikasi lama tanpa bridge, panduan manual tetap tampil. Kamera, origin lain, dan halaman lain tetap ditolak. Paket Mac ARM, Mac Intel, dan Windows tersedia pada GitHub Release `desktop-v1.3.6`; manifest update memakai URL HTTPS dan SHA-256 masing-masing paket.
 
 ## Checkpoint — Izin mikrofon Meeting AI (14 Desember 2026, Codex)
 

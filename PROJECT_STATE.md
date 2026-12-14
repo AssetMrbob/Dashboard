@@ -2,7 +2,7 @@
 
 ## 14 Desember 2026 — Shortcut izin mikrofon
 
-Meeting AI menyiapkan bantuan izin sesuai platform, retry pada draft yang sama, dan bridge desktop 1.3.6 untuk membuka pengaturan Mac/Windows secara aman. Izin tidak dapat diaktifkan otomatis oleh situs. Browser dan HP memakai panduan kontekstual. Distribusi paket desktop ke perangkat lain masih perlu kanal yang menerima file >100 MB.
+PR #143 telah merged. Meeting AI menyiapkan bantuan izin sesuai platform, retry pada draft yang sama, dan bridge desktop 1.3.6 untuk membuka pengaturan Mac/Windows secara aman. Izin tidak dapat diaktifkan otomatis oleh situs. Browser dan HP memakai panduan kontekstual. Paket desktop Mac ARM, Mac Intel, dan Windows tersedia di GitHub Release `desktop-v1.3.6`; manifest update menggunakan URL HTTPS dan SHA-256.
 
 ## 14 Desember 2026 — Rekaman Meeting AI
 

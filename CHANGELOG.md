@@ -1,6 +1,6 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
-- Tambah bantuan kontekstual Mac, Windows, browser, iPhone/iPad, dan Android saat mikrofon ditolak; retry memakai draft yang sama. Desktop 1.3.6 membuka pengaturan OS melalui IPC terbatas ke route Meeting AI.
+- Tambah bantuan kontekstual Mac, Windows, browser, iPhone/iPad, dan Android saat mikrofon ditolak; retry memakai draft yang sama. Desktop 1.3.6 membuka pengaturan OS melalui IPC terbatas ke route Meeting AI. Paket Mac ARM, Mac Intel, dan Windows diterbitkan melalui GitHub Release dengan pemeriksaan SHA-256 pada pembaruan aplikasi.
 
 ## 14 Des 2026 — Izin mikrofon Meeting AI (PR #141)
 
