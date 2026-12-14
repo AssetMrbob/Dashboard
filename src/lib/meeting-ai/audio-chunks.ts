@@ -4,8 +4,9 @@ export async function splitAudioFile(file: File): Promise<Array<{file: File; off
   const context = new AudioContext();
   try {
     const source = await context.decodeAudioData(await file.arrayBuffer());
-    if (!Number.isFinite(source.duration) || source.duration <= 0 || source.duration > 4 * 3600)
-      throw new Error('Durasi audio harus antara 1 detik dan 4 jam.');
+    const maxSeconds=Math.min(4*3600,Math.max(60,Number(process.env.NEXT_PUBLIC_MEETING_AI_MAX_AUDIO_SECONDS)||4*3600));
+    if (!Number.isFinite(source.duration) || source.duration <= 0 || source.duration > maxSeconds)
+      throw new Error(`Durasi audio harus antara 1 detik dan ${Math.round(maxSeconds/60)} menit.`);
     const secondsPerPart = 600;
     const result: Array<{file: File; offsetSeconds: number; durationSeconds: number}> = [];
     for (let offset = 0; offset < source.duration; offset += secondsPerPart) {

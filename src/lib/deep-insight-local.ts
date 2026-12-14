@@ -9,7 +9,9 @@ const MODEL="gpt-5.4-mini-2026-03-17";
 const MAX_MONTHLY_REQUESTS=100;
 const MAX_OUTPUT_TOKENS=1200;
 const MAX_PAYLOAD_BYTES=12000;
-// Reserve US$0.05 per attempt: deliberately above the estimated token
+const configuredEstimate=Number(process.env.DEEP_INSIGHT_ESTIMATED_USD_PER_REQUEST);
+const ESTIMATED_USD=Number.isFinite(configuredEstimate)&&configuredEstimate>0?configuredEstimate:0.05;
+// Default reservation is US$0.05 per attempt: deliberately above the estimated token
 // cost of this bounded text request at the documented model rates.
 // This is a local application allowance, not a provider-wide billing cap.
 export function deepInsightEnabled(){
@@ -69,19 +71,19 @@ export async function requestDeepInsight(input:unknown,userId:string):Promise<De
       const admin = aiAdmin();
       const {count}=await admin.from("meeting_ai_usage").select("id",{count:"exact",head:true}).eq("user_id",userId).eq("operation","deep_insight").gte("created_at",new Date(Date.now()-15*60_000).toISOString());
       if((count??0)>=5)return {ok:false,error:"Batas Deep Insight tercapai. Coba lagi nanti."};
-      reservation=await reserveAiUsage(userId,null,0.05);
+      reservation=await reserveAiUsage(userId,null,ESTIMATED_USD);
     }
     const result=await openAiJson("https://api.openai.com/v1/responses",body,"application/json") as {status?:string;output?:{type:string;content?:{type:string;text?:string}[]}[];usage?:{input_tokens?:number;output_tokens?:number}};
     if(result.status!=="completed")return {ok:false,error:"Respons AI belum lengkap. Smart Insight tetap tersedia."};
     const raw=result.output?.filter(o=>o.type==="message").flatMap(o=>o.content??[]).filter(o=>o.type==="output_text").map(o=>o.text??"").join("")??"";
     const data=validateDeepResult(JSON.parse(raw),facts);
     if(!data)return {ok:false,error:"Format hasil AI tidak valid. Smart Insight tetap tersedia."};
-    if(reservation){const {error}=await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:true,input_tokens:result.usage?.input_tokens,output_tokens:result.usage?.output_tokens,estimated_usd:0.05});if(error)throw error;logged=true;}
+    if(reservation){const {error}=await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:true,input_tokens:result.usage?.input_tokens,output_tokens:result.usage?.output_tokens,estimated_usd:ESTIMATED_USD});if(error)throw error;logged=true;}
     return {ok:true,data,model:MODEL};
   }catch(error){
-    if(reservation&&!logged){await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:false,estimated_usd:0.05,error_code:error instanceof Error?error.message.slice(0,100):"unknown"});logged=true;}
+    if(reservation&&!logged){await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:false,estimated_usd:ESTIMATED_USD,error_code:error instanceof Error?error.message.slice(0,100):"unknown"});logged=true;}
     return {ok:false,error:"Analisis AI gagal atau anggaran tidak tersedia. Smart Insight tetap tersedia."};
   }finally{
-    if(reservation){if(!logged)await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:false,estimated_usd:0.05,error_code:"incomplete"});await reservation.admin.from("meeting_ai_reservations").update({finished_at:new Date().toISOString()}).eq("id",reservation.reservationId);}
+    if(reservation){if(!logged)await reservation.admin.from("meeting_ai_usage").insert({meeting_id:null,user_id:userId,model:MODEL,operation:"deep_insight",success:false,estimated_usd:ESTIMATED_USD,error_code:"incomplete"});await reservation.admin.from("meeting_ai_reservations").update({finished_at:new Date().toISOString()}).eq("id",reservation.reservationId);}
   }
 }

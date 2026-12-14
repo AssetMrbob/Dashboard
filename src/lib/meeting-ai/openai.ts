@@ -3,13 +3,19 @@ import { openAiJson } from "@/lib/ai-service";
 import { AnalysisSchema, analysisJsonSchema } from "./schema";
 import { z } from "zod";
 
+function positiveEnv(value:string|undefined,fallback:number){const parsed=Number(value);return Number.isFinite(parsed)&&parsed>0?parsed:fallback}
+
 export const meetingAiConfig = {
   enabled: process.env.MEETING_AI_ENABLED !== "0",
   transcribeModel: process.env.MEETING_AI_TRANSCRIBE_MODEL || "gpt-transcribe",
   diarizeModel: process.env.MEETING_AI_DIARIZE_MODEL || null,
   textModel: process.env.MEETING_AI_TEXT_MODEL || "gpt-5.4-mini-2026-03-17",
   maxBytes: Math.min(Number(process.env.MEETING_AI_MAX_BYTES) || 25_000_000, 25_000_000),
+  maxAudioSeconds: Math.min(14_400, Math.max(60, Number(process.env.NEXT_PUBLIC_MEETING_AI_MAX_AUDIO_SECONDS) || 14_400)),
   maxTranscriptChars: Math.min(Number(process.env.MEETING_AI_MAX_TRANSCRIPT_CHARS) || 120_000, 120_000),
+  audioUsdPerMinute: positiveEnv(process.env.MEETING_AI_ESTIMATED_AUDIO_USD_PER_MINUTE,0.01),
+  textEstimateUsd: positiveEnv(process.env.MEETING_AI_ESTIMATED_TEXT_USD_PER_REQUEST,0.1),
+  unknownAudioReserveUsd: positiveEnv(process.env.MEETING_AI_UNKNOWN_AUDIO_RESERVE_USD,3),
 };
 const call = openAiJson;
 export type TranscriptSegment = { speaker: string | null; start: number; end: number; text: string };

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { aiAdmin, reserveAiUsage } from "@/lib/ai-service";
-import { meetingAiConfig, structuredAnalysis, transcribe } from "@/lib/meeting-ai/openai";
+import { meetingAiConfig } from "@/lib/meeting-ai/openai";
+import { selectedMeetingAiProvider } from "@/lib/meeting-ai/provider";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
 
 export const runtime = "nodejs";
@@ -15,12 +16,14 @@ function recordingParts(meeting:Meeting):RecordingPart[]{
   const raw=Array.isArray(meeting.recording_parts)&&meeting.recording_parts.length?meeting.recording_parts:[{path:meeting.recording_path,offset_seconds:0,duration_seconds:meeting.duration_seconds||0}];
   if(raw.length>24)throw new Error("Terlalu banyak potongan audio.");
   let previousEnd=0;
-  return raw.map((value,index)=>{
+  const parts=raw.map((value,index)=>{
     const part=value as Partial<RecordingPart>;
     if(typeof part.path!=="string"||!part.path.startsWith(`${meeting.id}/`)||!/^[-\w/]+\.(wav|webm|mp4|mp3|mpeg|ogg|flac)$/i.test(part.path)||typeof part.offset_seconds!=="number"||!Number.isFinite(part.offset_seconds)||part.offset_seconds<0||typeof part.duration_seconds!=="number"||!Number.isFinite(part.duration_seconds)||part.duration_seconds<0||part.duration_seconds>600.1||index>0&&part.offset_seconds<previousEnd-1)throw new Error("Manifest audio tidak valid.");
     previousEnd=part.offset_seconds+part.duration_seconds;
     return part as RecordingPart;
   });
+  if(previousEnd>meetingAiConfig.maxAudioSeconds)throw new Error("Durasi audio melebihi batas konfigurasi.");
+  return parts;
 }
 function authorized(request:NextRequest){
   const secret=process.env.MEETING_AI_WORKER_SECRET;
@@ -30,15 +33,32 @@ function authorized(request:NextRequest){
   return candidate.length===expected.length&&timingSafeEqual(candidate,expected);
 }
 function errorText(error:unknown){return error instanceof Error?error.message.slice(0,160):"Worker gagal"}
+async function cleanupOldAudio(admin:ReturnType<typeof aiAdmin>){
+  const days=Number(process.env.MEETING_AI_AUDIO_RETENTION_DAYS||0);
+  if(!Number.isInteger(days)||days<1||days>3650)return null;
+  const cutoff=new Date(Date.now()-days*86400_000).toISOString();
+  const {data:old,error}=await admin.from("meetings").select("id,recording_path,recording_parts").not("recording_path","is",null).in("process_status",["transcribed","completed"]).lt("updated_at",cutoff).order("updated_at").limit(1).maybeSingle();
+  if(error||!old)return null;
+  const raw=[old.recording_path,...(Array.isArray(old.recording_parts)?old.recording_parts.map((part:{path?:unknown})=>part?.path):[])];
+  const paths=[...new Set(raw)].filter((path):path is string=>typeof path==="string"&&path.startsWith(`${old.id}/`)&&/^[-\w/]+\.(wav|webm|mp4|mp3|mpeg|ogg|flac)$/i.test(path));
+  if(paths.length!==new Set(raw).size)throw new Error("Manifest retensi audio tidak valid.");
+  const {error:removeError}=await admin.storage.from("meeting-audio").remove(paths);
+  if(removeError)throw new Error("Penghapusan audio retensi gagal.");
+  const {error:updateError}=await admin.from("meetings").update({recording_path:null,recording_parts:[],recording_bytes:null,recording_mime:null}).eq("id",old.id).lt("updated_at",cutoff);
+  if(updateError)throw new Error("Metadata retensi audio gagal diperbarui.");
+  return old.id as string;
+}
 
 export async function POST(request:NextRequest){
   if(!authorized(request))return NextResponse.json({error:"Tidak berwenang."},{status:401});
   if(!meetingAiConfig.enabled)return NextResponse.json({error:"Meeting AI dinonaktifkan."},{status:503});
+  let provider:ReturnType<typeof selectedMeetingAiProvider>;
+  try{provider=selectedMeetingAiProvider()}catch{return NextResponse.json({error:"Provider Meeting AI tidak tersedia."},{status:503})}
   const admin=aiAdmin();
   const {data:claimed,error:claimError}=await admin.rpc("meeting_ai_claim_job");
   if(claimError)return NextResponse.json({error:"Job queue tidak tersedia."},{status:503});
   const job=(claimed as Job[]|null)?.[0];
-  if(!job)return NextResponse.json({status:"idle"});
+  if(!job){try{const cleaned=await cleanupOldAudio(admin);return NextResponse.json({status:cleaned?"retention_cleaned":"idle"})}catch{return NextResponse.json({error:"Pembersihan retensi gagal."},{status:503})}}
   let reservation:Awaited<ReturnType<typeof reserveAiUsage>>|null=null;
   let providerAttempted=false;
   const model=job.operation==="transcribe"?(meetingAiConfig.diarizeModel||meetingAiConfig.transcribeModel):meetingAiConfig.textModel;
@@ -59,19 +79,19 @@ export async function POST(request:NextRequest){
       const completed=result.parts||[];
       if(completed.length<parts.length){
         const next=parts[completed.length];
-        reservation=await reserveAiUsage(job.user_id,job.meeting_id,next.duration_seconds>0?Math.max(0.05,Math.ceil(next.duration_seconds)/60*0.01):3);
+        reservation=await reserveAiUsage(job.user_id,job.meeting_id,next.duration_seconds>0?Math.max(0.05,Math.ceil(next.duration_seconds)/60*meetingAiConfig.audioUsdPerMinute):meetingAiConfig.unknownAudioReserveUsd);
         const {data:audio,error:downloadError}=await admin.storage.from("meeting-audio").download(next.path);
         if(downloadError||!audio)throw new Error("Audio privat tidak dapat dibaca.");
         if(audio.size>meetingAiConfig.maxBytes)throw new Error("Potongan audio melebihi batas provider.");
         providerAttempted=true;
-        const output=await transcribe(audio,next.path.split("/").at(-1)||"meeting.webm",`${meeting.title}. ${meeting.agenda}`);
+        const output=await provider.transcription.transcribe(audio,next.path.split("/").at(-1)||"meeting.webm",`${meeting.title}. ${meeting.agenda}`);
         result={parts:[...completed,{...output,duration_seconds:next.duration_seconds||Math.ceil(output.segments.at(-1)?.end||0)}],contextHash};
         const {error:persistError}=await admin.from("meeting_ai_jobs").update({result,updated_at:new Date().toISOString()}).eq("id",job.id);
         if(persistError)throw new Error("Checkpoint transkrip gagal disimpan.");
       }
       const completedNow=result.parts||[];
       const seconds=Math.ceil(completedNow.reduce((n,part)=>n+part.duration_seconds,0));
-      const estimatedUsd=completedNow.reduce((n,part)=>n+(part.duration_seconds>0?Math.max(0.05,part.duration_seconds/60*0.01):3),0);
+      const estimatedUsd=completedNow.reduce((n,part)=>n+(part.duration_seconds>0?Math.max(0.05,part.duration_seconds/60*meetingAiConfig.audioUsdPerMinute):meetingAiConfig.unknownAudioReserveUsd),0);
       const {error:usageError}=await admin.from("meeting_ai_usage").upsert({job_id:job.id,meeting_id:meeting.id,user_id:job.user_id,provider:"openai",model,operation:"transcribe",success:true,audio_seconds:seconds||null,estimated_usd:Number(estimatedUsd.toFixed(6))},{onConflict:"job_id"});
       if(usageError)throw new Error("Pencatatan penggunaan AI gagal.");
       providerAttempted=false;
@@ -100,14 +120,14 @@ export async function POST(request:NextRequest){
         const isPartial=chunks.length>1&&partials.length<chunks.length;
         const summaryLimit=Math.max(100,Math.min(4000,Math.floor((meetingAiConfig.maxTranscriptChars-partials.length)/Math.max(1,partials.length))));
         const input=isPartial?chunks[partials.length]:chunks.length===1?source:partials.map(value=>{const item=AnalysisSchema.parse(value);return JSON.stringify({summary:item.executive_summary,decisions:item.decisions,actions:item.actions,risks:item.risks}).slice(0,summaryLimit)}).join("\n");
-        reservation=await reserveAiUsage(job.user_id,job.meeting_id,0.1);
+        reservation=await reserveAiUsage(job.user_id,job.meeting_id,meetingAiConfig.textEstimateUsd);
         providerAttempted=true;
-        const output=await structuredAnalysis(input,`${meeting.title}. ${meeting.agenda}${chunks.length>1&&!isPartial?' Gabungkan hasil analisis bagian tanpa menambah fakta.':''}`,meeting.kind);
+        const output=await provider.textAnalysis.analyze(input,`${meeting.title}. ${meeting.agenda}${chunks.length>1&&!isPartial?' Gabungkan hasil analisis bagian tanpa menambah fakta.':''}`,meeting.kind);
         result={...result,partials:isPartial?[...partials,output.analysis]:partials,analysis:isPartial?undefined:output.analysis,calls:(result.calls||0)+1,usage:{input_tokens:(result.usage?.input_tokens||0)+(output.usage?.input_tokens||0),output_tokens:(result.usage?.output_tokens||0)+(output.usage?.output_tokens||0)}};
         const {error:persistError}=await admin.from("meeting_ai_jobs").update({result,updated_at:new Date().toISOString()}).eq("id",job.id);
         if(persistError)throw new Error("Checkpoint analisis gagal disimpan.");
       }
-      const {error:usageError}=await admin.from("meeting_ai_usage").upsert({job_id:job.id,meeting_id:meeting.id,user_id:job.user_id,provider:"openai",model,operation:"analyze",success:true,input_tokens:result.usage?.input_tokens,output_tokens:result.usage?.output_tokens,estimated_usd:Number(((result.calls||1)*0.1).toFixed(6))},{onConflict:"job_id"});
+      const {error:usageError}=await admin.from("meeting_ai_usage").upsert({job_id:job.id,meeting_id:meeting.id,user_id:job.user_id,provider:"openai",model,operation:"analyze",success:true,input_tokens:result.usage?.input_tokens,output_tokens:result.usage?.output_tokens,estimated_usd:Number(((result.calls||1)*meetingAiConfig.textEstimateUsd).toFixed(6))},{onConflict:"job_id"});
       if(usageError)throw new Error("Pencatatan penggunaan AI gagal.");
       providerAttempted=false;
       if(!result.analysis){
@@ -135,7 +155,7 @@ export async function POST(request:NextRequest){
     return NextResponse.json({status:"completed",jobId:job.id});
   }catch(error){
     if(providerAttempted){
-      await admin.from("meeting_ai_usage").insert({meeting_id:job.meeting_id,user_id:job.user_id,provider:"openai",model,operation:job.operation,success:false,estimated_usd:job.operation==="transcribe"?3:0.1,error_code:errorText(error)});
+      await admin.from("meeting_ai_usage").insert({meeting_id:job.meeting_id,user_id:job.user_id,provider:"openai",model,operation:job.operation,success:false,estimated_usd:job.operation==="transcribe"?meetingAiConfig.unknownAudioReserveUsd:meetingAiConfig.textEstimateUsd,error_code:errorText(error)});
     }
     const failed=job.attempts>=3;
     await admin.from("meeting_ai_jobs").update({status:failed?"failed":"queued",lease_until:null,next_attempt_at:new Date(Date.now()+Math.min(60_000*2**job.attempts,300_000)).toISOString(),error:errorText(error),updated_at:new Date().toISOString()}).eq("id",job.id);

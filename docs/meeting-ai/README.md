@@ -19,14 +19,16 @@ Migration `supabase/migrations/20261213073526_meeting_ai.sql` adds `meetings`, `
 
 ## Configuration
 
-- `OPENAI_INTERNAL_API_KEY` (or legacy internal `OPENAI_API_KEY`), never `OPENAI_PUBLIC_API_KEY`. `src/lib/ai-service.ts` centralizes credential resolution, provider requests, rate retries, admin client, and the shared monthly reservation. Deep Insight server execution can run on Vercel after `SUPABASE_SERVICE_ROLE_KEY`, budget, and migration are configured.
+- `OPENAI_INTERNAL_API_KEY` (or legacy internal `OPENAI_API_KEY`), never `OPENAI_PUBLIC_API_KEY`. `src/lib/ai-service.ts` centralizes credential resolution, provider requests, rate retries, admin client, and the shared monthly reservation. `src/lib/meeting-ai/provider.ts` defines separate transcription, text analysis, structured generation, question answering, and optional embedding capabilities. Only OpenAI is registered; an alternate `MEETING_AI_PROVIDER` fails closed. Deep Insight server execution can run on Vercel after `SUPABASE_SERVICE_ROLE_KEY`, budget, and migration are configured.
 - `SUPABASE_SERVICE_ROLE_KEY` server only, required for usage and atomic budget reservations.
-- Optional `MEETING_AI_ENABLED=0`, `MEETING_AI_TRANSCRIBE_MODEL`, `MEETING_AI_TEXT_MODEL`, `MEETING_AI_MAX_BYTES` (upper bound 25,000,000), `MEETING_AI_MAX_TRANSCRIPT_CHARS` (upper bound 120,000), `MEETING_AI_MONTHLY_BUDGET_USD` (required positive value in production). Audio parts reserve at least $0.05 each; unknown duration reserves $3. Text units reserve $0.10 each. A database guard also limits each user to 60 AI reservations per 15 minutes across instances.
+- Optional `MEETING_AI_ENABLED=0`, `MEETING_AI_TRANSCRIBE_MODEL`, `MEETING_AI_TEXT_MODEL`, `MEETING_AI_MAX_BYTES` (upper bound 25,000,000), `NEXT_PUBLIC_MEETING_AI_MAX_AUDIO_SECONDS` (default/upper bound 14,400), `MEETING_AI_MAX_TRANSCRIPT_CHARS` (upper bound 120,000), `MEETING_AI_MONTHLY_BUDGET_USD` (required positive value in production), and `MEETING_AI_AUDIO_RETENTION_DAYS` (disabled by default). Price estimates are separately configurable via `MEETING_AI_ESTIMATED_AUDIO_USD_PER_MINUTE`, `MEETING_AI_ESTIMATED_TEXT_USD_PER_REQUEST`, `MEETING_AI_UNKNOWN_AUDIO_RESERVE_USD`, and `DEEP_INSIGHT_ESTIMATED_USD_PER_REQUEST`; defaults are $0.01/minute, $0.10/text unit, $3/unknown-duration audio, and $0.05/Deep Insight request. Audio parts reserve at least $0.05 each. A database guard also limits each user to 60 AI reservations per 15 minutes across instances.
 - No external Calendar or Docs integration is active. No alternate paid provider is enabled.
 
 ## Pricing and operational limits
 
 OpenAI documentation checked 13 Dec 2026: [file transcription guide](https://developers.openai.com/api/docs/guides/speech-to-text) lists a 25 MB limit; the accessible diarization model is deprecated and scheduled to shut down 26 Feb 2027. Model pricing and the estimate formula must be rechecked before release. Usage shown in UI is **estimated**, not provider billing. The $5 Preview application guard is approved; it is not a purchase or provider billing cap.
+
+The usage panel shows per-meeting requests and the signed-in user's estimated month-to-date requests/cost. Failed attempts and provider/model are retained in `meeting_ai_usage`; job claim attempts are retained in `meeting_ai_jobs`. The budget guard serializes concurrent reservations and a database check limits each user to 60 reservations per 15 minutes.
 
 ## Verification and remaining work
 
@@ -51,9 +53,9 @@ OpenAI documentation checked 13 Dec 2026: [file transcription guide](https://dev
 | 14 Follow-up | Partial | Live status, overdue, revision and parent-dependency counts added; notification deduplication validation remains |
 | 15 Export/sharing | Partial | PDF visual QC and sharing permission test; external integrations intentionally inactive |
 | 16 Reliability | Partial | Two-part checkpoint and expired-lease recovery passed locally; hosted schedule activation remains |
-| 17 Multi-provider architecture | Partial | Central OpenAI service exists; capability interfaces remain to be separated |
-| 18 Usage/cost | Partial | Reservation and usage coded; hosted budget/rate failure test; bill reconciliation |
-| 19 Database/security | Local RLS and Storage pass | Isolated cloud staging migration and hosted session tests |
+| 17 Multi-provider architecture | Coded | Capability interfaces and OpenAI-only selection added; no alternate provider authorized |
+| 18 Usage/cost | Partial | Shared reservation, month-to-date UI, rate guard, configurable estimates coded; hosted budget/rate failure test and bill reconciliation remain |
+| 19 Database/security | Local RLS and Storage pass | Optional audio retention is disabled; isolated cloud staging migration and hosted session tests remain |
 | 20–21 Execution/memory | Checkpointed | Keep current until final delivery |
 | 22–24 QA/DoD/delivery | Partial | Isolated Preview, owner visual QC/ACC, final release tests and delivery |
 

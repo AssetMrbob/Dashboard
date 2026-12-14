@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { reserveAiUsage } from "@/lib/ai-service";
-import { meetingAiConfig, transcribe, structuredAnalysis, answerQuestion, suggestProject } from "@/lib/meeting-ai/openai";
+import { meetingAiConfig } from "@/lib/meeting-ai/openai";
+import { selectedMeetingAiProvider } from "@/lib/meeting-ai/provider";
 import { AnalysisSchema } from "@/lib/meeting-ai/schema";
 import { createLimiter } from "@/lib/rate-limit";
 import { todayWib } from "@/lib/date";
@@ -31,6 +32,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { data: canEdit } = await db.rpc("can_edit_meeting", { p_meeting: id });
   if ((operation === "transcribe" || operation === "analyze" || operation === "regenerate_section" || operation === "project_suggestion") && !canEdit) return NextResponse.json({ error: "Tidak berwenang." }, { status: 403 });
   if (!meetingAiConfig.enabled) return NextResponse.json({ error: "Meeting AI dinonaktifkan." }, { status: 503 });
+  let provider:ReturnType<typeof selectedMeetingAiProvider>;
+  try{provider=selectedMeetingAiProvider()}catch{return NextResponse.json({error:"Provider Meeting AI tidak tersedia."},{status:503})}
   if(operation==="transcribe"||operation==="analyze"){
     if(process.env.MEETING_AI_BACKGROUND_ENABLED!=="1"||!process.env.MEETING_AI_WORKER_SECRET)return NextResponse.json({error:"Worker Meeting AI belum dikonfigurasi."},{status:503});
     const {data:jobId,error:enqueueError}=await db.rpc("meeting_ai_enqueue_job",{p_meeting:id,p_operation:operation});
@@ -51,12 +54,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   requestLimiter.fail(userId);
   const model = operation === "transcribe" ? (meetingAiConfig.diarizeModel || meetingAiConfig.transcribeModel) : meetingAiConfig.textModel;
   let reserved: Awaited<ReturnType<typeof reserveAiUsage>>;
-  try { reserved = await reserveAiUsage(userId,id,operation === "transcribe" ? 3 : 0.1); }
+  try { reserved = await reserveAiUsage(userId,id,operation === "transcribe" ? meetingAiConfig.unknownAudioReserveUsd : meetingAiConfig.textEstimateUsd); }
   catch (error) { return NextResponse.json({error:message(error)},{status:503}); }
   const {admin,reservationId:reservation}=reserved;
   let providerAttempted = false;
   async function finish(success: boolean, usage?: { input_tokens?: number; output_tokens?: number }, audioSeconds?: number, code?: string) {
-    const cost = operation === "transcribe" ? (audioSeconds == null ? 3 : audioSeconds/60*0.01) : 0.1;
+    const cost = operation === "transcribe" ? (audioSeconds == null ? meetingAiConfig.unknownAudioReserveUsd : audioSeconds/60*meetingAiConfig.audioUsdPerMinute) : meetingAiConfig.textEstimateUsd;
     const {error:logError}=await admin.from("meeting_ai_usage").insert({ meeting_id:id,user_id:userId,provider:"openai",model,operation,success,input_tokens:usage?.input_tokens,output_tokens:usage?.output_tokens,audio_seconds:audioSeconds,estimated_usd:success||providerAttempted?Number(cost.toFixed(6)):null,error_code:code });
     if(logError)throw new Error("Pencatatan penggunaan AI gagal.");
     const {error:releaseError}=await admin.from("meeting_ai_reservations").update({finished_at:new Date().toISOString()}).eq("id",reservation);
@@ -79,7 +82,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const { data: audio, error: downloadError } = await db.storage.from("meeting-audio").download(meeting.recording_path);
       if (downloadError || !audio) throw new Error("Audio privat tidak dapat dibaca.");
       providerAttempted = true;
-      const result = await transcribe(audio, meeting.recording_path.split("/").at(-1) || "meeting.webm", `${meeting.title}. ${meeting.agenda}`);
+      const result = await provider.transcription.transcribe(audio, meeting.recording_path.split("/").at(-1) || "meeting.webm", `${meeting.title}. ${meeting.agenda}`);
       const { data:saved, error: saveError } = await db.from("meetings").update({ transcript:result.text, transcript_segments:result.segments, process_status: "transcribed", status: "ready" }).eq("id",id).eq("updated_at",claimedAt).select("id").maybeSingle();
       if (saveError || !saved) throw new Error("Meeting berubah selama transkripsi. Hasil tidak disimpan.");
       await finish(true,undefined,Math.ceil(result.segments.at(-1)?.end ?? meeting.duration_seconds ?? 0) || undefined);
@@ -88,7 +91,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (operation === "regenerate_section") {
       const existing = AnalysisSchema.parse(meeting.analysis);
       providerAttempted = true;
-      const result = await structuredAnalysis(meeting.transcript || meeting.notes, `${meeting.title}. ${meeting.agenda}`, meeting.kind);
+      const result = await provider.textAnalysis.analyze(meeting.transcript || meeting.notes, `${meeting.title}. ${meeting.agenda}`, meeting.kind);
       const key = body.section as keyof typeof existing;
       if (key === "actions") throw new Error("Action item diedit melalui editor.");
       const next = {...existing,[key]:result.analysis[key]};
@@ -99,7 +102,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     if (operation === "analyze") {
       providerAttempted = true;
-      const result = await structuredAnalysis(meeting.transcript || meeting.notes, `${meeting.title}. ${meeting.agenda}`, meeting.kind);
+      const result = await provider.textAnalysis.analyze(meeting.transcript || meeting.notes, `${meeting.title}. ${meeting.agenda}`, meeting.kind);
       const { data:saved, error: saveError } = await db.from("meetings").update({ analysis: result.analysis, process_status:"completed", status:"ready" }).eq("id",id).eq("updated_at",claimedAt).select("id").maybeSingle();
       if (saveError || !saved) throw new Error("Meeting berubah selama analisis. Hasil tidak disimpan.");
       const { count } = await db.from("meeting_actions").select("id",{count:"exact",head:true}).eq("meeting_id",id);
@@ -114,7 +117,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     if(operation==="project_suggestion"){
       providerAttempted=true;
-      const result=await suggestProject(meeting.title,[meeting.agenda,meeting.notes,meeting.transcript,JSON.stringify(meeting.analysis??{})].join("\n"));
+      const result=await provider.structuredGeneration.suggestProject(meeting.title,[meeting.agenda,meeting.notes,meeting.transcript,JSON.stringify(meeting.analysis??{})].join("\n"));
       await finish(true,result.usage);
       return NextResponse.json({project:result.project});
     }
@@ -148,7 +151,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     context += `\nTranskrip meeting ini:\n${meeting.transcript.slice(0,60000)}`;
     providerAttempted = true;
-    const result = await answerQuestion(operation === "brief" ? "Buat pre-meeting brief: keputusan sebelumnya, pekerjaan tertunda, hal yang perlu perhatian, dan agenda usulan. Hanya dari data tersedia." : question!,context);
+    const result = await provider.questionAnswering.answer(operation === "brief" ? "Buat pre-meeting brief: keputusan sebelumnya, pekerjaan tertunda, hal yang perlu perhatian, dan agenda usulan. Hanya dari data tersedia." : question!,context);
     await finish(true,result.usage);
     return NextResponse.json({ answer:result.answer });
   } catch (err) {
