@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## Update izin mikrofon — 14 Desember 2026
+
+Rekaman production di desktop Mac lokal berhasil setelah PR #141 dan koreksi handler Electron. Selesaikan PR koreksi akhir, lalu distribusi paket desktop 1.3.5 ke perangkat lain melalui kanal rilis yang dapat menangani file >100 MB; konektor Drive tidak dapat mengunggah paket 112 MB. Website production sudah aktif.
+
 ## Update upload audio — 14 Desember 2026
 
 PR #138/#139 memperbaiki upload M4A dan worker; smoke M4A production mencapai transkrip, analisis, dan action. Koreksi usage untuk durasi pecahan sedang dirilis. Setelah itu pantau upload audio lain dan visual QC owner; jangan mengulang migration.
