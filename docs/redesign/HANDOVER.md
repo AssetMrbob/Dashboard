@@ -1,3 +1,5 @@
+> Arsip historis fase desain. Pernyataan otoritas visual dan skill di bawah menggambarkan keputusan saat itu; aturan terkini ada di `AGENTS.md` (Dynamic Design Authority — Production First).
+
 # Handover Pengembangan Dashboard Creative Marketing
 
 Tanggal: 1 Desember 2026 (WIB)

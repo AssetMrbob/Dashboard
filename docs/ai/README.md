@@ -53,7 +53,7 @@ Tanpa mengubah file Meeting AI di PR ini. Saat PR #123 dilanjutkan:
 
 1. Tambah cabang `meeting_ai` di `public.ai_allowed_scope` lewat migration baru (mis. scope `meeting:<meeting_id>` setelah `can_view_meeting`/`can_edit_meeting`), dan baris `ai_settings('meeting_ai', …)`. Batas $5 untuk uji Meeting AI hanya dipasang bila owner mengonfirmasi.
 2. Ganti `call()` di `src/lib/meeting-ai/openai.ts` dengan `callResponses()` (teks) dan pertahankan pemanggilan transkripsi sendiri sampai `openai.ts` punya helper audio; catat pemakaian transkripsi lewat `ai_begin/ai_finish` dengan `estimatedUsd` per menit audio.
-3. `meeting_ai_usage`/`meeting_ai_reservations` di PR #123 bisa dihapus dari migration yang belum diterapkan dan diganti tabel bersama ini, sehingga laporan biaya satu tempat.
+3. PR #123 menghapus `meeting_ai_usage`/`meeting_ai_reservations` dari migration yang belum diterapkan dan memperluas ledger `ai_usage_events` lewat migration additive `20261214011814_meeting_ai_shared_ledger.sql`.
 4. Retry otomatis di Meeting AI sebaiknya tidak dipakai untuk request berbayar kecuali idempotensi provider terjamin.
 
 ## Environment (nama saja)

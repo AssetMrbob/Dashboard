@@ -1,5 +1,16 @@
 # Handover operasional terkini
 
+## Checkpoint — Meeting AI production integration (14 Desember 2026, Codex)
+
+- **Update 08:14 WIB:** Meeting AI kini memakai `ai_usage_events`/`ai_settings` AI core melalui migration additive baru; ledger dan reservasi duplikat dihapus dari migration Meeting yang belum diterapkan. Fitur database awalnya disabled dengan budget $5. Local RLS suite, 688 unit tests, typecheck, dan production build lulus. Vercel Production diberi budget=5 serta flag Meeting AI/background=0 saat migration; OpenAI key existing tetap ada. Owner mengizinkan release tanpa verifikasi backup; service-role key Production Sensitive sudah terverifikasi dari metadata.
+- **Status:** owner memberi ACC untuk melewati staging cloud dan rilis Meeting AI lewat PR #123/main. Branch `codex/meeting-ai` disinkronkan dengan `origin/main` `38af6d3`; konflik dengan AI-1 Claude Code diselesaikan di branch fitur. PR masih draft, belum merge.
+- **Production existing:** Deep Insight aktif; migration `20261213083540_ai_core_usage_cache` sudah diterapkan dan jangan diulang. `OPENAI_INTERNAL_API_KEY` Production sudah ada. Budget Deep Insight $3/bulan, global belum diatur.
+- **Meeting AI:** E2E lokal sebelumnya lulus OpenAI, Supabase Storage/RLS/TUS, transkripsi audio dua potongan, analisis bertahap, konversi project/To-do, recovery rekaman dan lease. Migration Meeting AI sudah diterapkan production dengan fitur nonaktif; implementasi sudah memakai AI core bersama tanpa mengubah Deep Insight.
+- **Update 08:20 WIB:** kedua migration Meeting AI diterapkan ke Supabase production (`20261214011807`, `20261214011814`), melalui tool migration; tabel/Storage privat dan ledger bersama terverifikasi, fitur DB masih disabled, budget $5, tiga event Deep Insight existing tetap ada. CI, keamanan, Semgrep, dan Vercel Preview lulus pada commit `8ed60c4`. Versi file migration disamakan dengan riwayat production. Guard API/worker kini juga membaca saklar database untuk aktivasi terkontrol; menunggu CI terakhir.
+- **Gate berikutnya:** CI terakhir, PR merge, deployment nonaktif, konfigurasi worker, aktivasi terkontrol, smoke test QA dan OpenAI nyata. Jika pengujian gagal, nonaktifkan Meeting AI tanpa mengganggu Deep Insight.
+- **Larangan:** jangan ulangi migration AI core; jangan mengubah pekerjaan checkout utama atau branch Claude; jangan cetak secret.
+
+
 ## Checkpoint — OpenAI production integration / AI-1 (13 Desember 2026, 17:00 WIB, Claude Code)
 
 - **Status:** RILIS. PR #124 di-squash ke `main` (`ba3f8eb`) atas instruksi owner (uji langsung di production karena login preview tidak tersedia). Production Vercel `dpl_8xw98isBhMx31Abf5GrNuR7jVLR4` READY (redeploy setelah owner memperbaiki key).
@@ -44,7 +55,7 @@
 
 ## Checkpoint — To-do output guard (11 Desember 2026)
 - Agent ChatGPT, branch `chatgpt/todo-future-output-guard`; owner meminta hapus panel verifikasi dan validasi output baru saat 100%. Data lama tidak dibersihkan, nilai KPI tersimpan tidak ditulis ulang.
-- SQL checkpoint `21ee697`; migration production `20261211070633_todo_future_output_guard` sudah diterapkan, jangan ulangi. Uji rollback dengan akun Alin: link kosong, link Drive duplikat, judul + jenis output duplikat ditolak; output valid dan non-output berhasil; catatan lama dapat diedit. Tidak ada data fixture permanen. 
+- SQL checkpoint `21ee697`; migration production `20261211070633_todo_future_output_guard` sudah diterapkan, jangan ulangi. Uji rollback dengan akun Alin: link kosong, link Drive duplikat, judul + jenis output duplikat ditolak; output valid dan non-output berhasil; catatan lama dapat diedit. Tidak ada data fixture permanen.
 - UI: hapus panel beserta fetch per anggota di halaman To-do, hilangkan teks pending verifikasi pada usulan KPI. Perubahan usulan hanya membaca kandidat yang memenuhi syarat existing; tidak ada penulisan nilai KPI aktual. Cek status build dan uji browser sebagai langkah berikutnya. Typecheck lokal belum tersedia. Jangan ubah workflow approval, QC atau output lama.
 
 ## Checkpoint — To-do no duplicate approval (11 Desember 2026)

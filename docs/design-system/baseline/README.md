@@ -5,7 +5,7 @@
 > **ROUTE:** `/preview-dashboard/spv-v3`  
 > **APPROVAL:** Owner Final Visual Approval (Phase 04A / Phase 05)
 
-Dokumen ini mencatat paket visual baseline resmi yang menjadi acuan absolut (Visual Authority) bagi seluruh komponen dan tampilan antarmuka Creative Marketing Dashboard. Setiap perubahan visual di masa depan tidak boleh menyimpang dari karakteristik visual di bawah ini.
+Dokumen ini mencatat baseline visual historis pada commit yang tercantum. Otoritas desain aktif mengikuti `AGENTS.md` (Dynamic Design Authority — Production First). Perubahan yang disetujui owner dan masuk production menjadi referensi terbaru.
 
 ---
 

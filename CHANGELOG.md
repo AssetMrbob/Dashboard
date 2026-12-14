@@ -1,6 +1,20 @@
+- 2026-12-14: Follow-up Meeting AI menampilkan status/deadline/dependensi aktual dan saran PIC dari peserta, job title, serta pekerjaan terlihat. Brief menambah laporan dan pekerjaan terlambat yang boleh diakses; Ask AI memvalidasi kutipan sumber. Browser recovery IndexedDB lulus setelah reload dan selective cleanup; worker melanjutkan dari checkpoint setelah lease disimulasikan kedaluwarsa. TUS lokal menguji progress dan download privat. Retry OpenAI dalam invokasi Vercel dibatasi satu percobaan agar tidak melewati 60 detik. Kontrak capability provider, estimasi harga configurable, monthly usage UI, dan retensi audio opsional default nonaktif ditambahkan.
+- 2026-12-13: Supabase lokal E2E lulus Auth, RLS, Storage privat, OpenAI dua potongan, analisis bertahap, usage, To-do dan project conversion. Chrome headless membagi audio 12 menit menjadi dua WAV aman. Belum ada migration/deploy production.
+- 2026-12-13: Tambah leased Meeting AI job queue, worker dengan checkpoint dan retry, saran project terstruktur, serta panduan aktivasi Supabase Cron hanya setelah staging terisolasi.
+- 2026-12-13: Tambah uji shared AI budget dan koreksi nullability migration sebelum penerapan hosted; local RLS suite lulus.
+- 2026-12-13: Local RLS suite now covers normalized duplicate project task and To-do titles; full local Supabase remains unavailable because Colima VM image download stalled.
+- 2026-12-13: Shared server-side AI, Deep Insight Vercel enablement, key existing dan budget $5 khusus Preview branch; real API audio diarization dan model teks existing terverifikasi. TUS progress/resume, duplicate guard, dan workload hint ditambahkan. Staging cloud dan release production tetap tertahan.
+- 2026-12-13: PR draft #123 dan Vercel preview Meeting AI READY; seluruh pemeriksaan PR lulus. Migration dan secret/budget belum diterapkan, jadi belum siap rilis.
+- 2026-12-13: Meeting AI workspace, schema/RLS, OpenAI server service, konversi project/to-do, dan uji lokal pada branch `codex/meeting-ai`; belum dirilis.
+- 2026-12-13: Ubah otoritas desain menjadi Dynamic Design Authority — Production First; pertahankan protokol memori dan keamanan. Meeting AI dimulai pada branch terpisah.
 # Catatan Perubahan (Changelog)
 
 Format: tanggal, lalu ringkasan per bagian dan siapa yang mengerjakan.
+
+## 14 Des 2026 — Meeting AI integrasi ke AI core (Codex, PR #123)
+
+- Merge `origin/main` terbaru ke branch Meeting tanpa mengubah Deep Insight yang sudah live. Meeting AI memakai transport OpenAI internal dan ledger/budget `ai_*` bersama; migrasi Meeting duplikat dihapus sebelum production. Migration additive baru memulai fitur disabled dengan budget $5/bulan, rate guard, dan metadata penggunaan per meeting.
+- Local RLS suite, 688 unit tests, typecheck, dan production build lulus. Vercel Production disiapkan dengan budget $5 serta flag Meeting AI/background nonaktif. Owner melewati konfirmasi backup; service-role key Sensitive terverifikasi. Kedua migration Meeting AI diterapkan production dengan fitur disabled. API dan worker memeriksa saklar database sebelum memproses; merge, deployment, dan smoke test masih terbuka.
 
 ## 13 Des 2026 — Deep Insight OpenAI online & layanan AI terpusat (Claude Code, `claude/openai-deep-insight-prod`)
 
