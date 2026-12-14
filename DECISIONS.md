@@ -1,5 +1,10 @@
 # Keputusan permanen
 
+## 2026-12-14 — Owner meminta rilis revisi visual Meeting AI lalu testing
+
+- Instruksi terbaru owner menggantikan larangan merge/deploy pada checkpoint QC sebelumnya untuk revisi ini. PR #136 merged ke `main` setelah check kode, keamanan, Semgrep, dan Vercel Preview lulus; deployment production READY.
+- Scope tetap UI dan project memory. Testing production dengan akun SPV masih terbuka karena sesi browser production yang tersedia adalah QA-only dan diarahkan ke QC. Jangan klaim alur audio/AI telah diuji ulang oleh rilis visual ini.
+
 ## 2026-12-14 — Revisi Meeting AI setelah visual QC ditolak
 
 - ACC merge sebelumnya berlaku untuk rilis PR #134, bukan persetujuan visual atas hasilnya. Owner telah menolak tampilan production dan meminta revisi khusus landing/report. Revisi dikerjakan lokal dari `main` terbaru memakai `premium-ui-ux` dan Dynamic Design Authority — Production First.
