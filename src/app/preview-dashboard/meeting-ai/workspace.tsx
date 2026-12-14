@@ -8,7 +8,7 @@ import { Plus, Search, Mic, Upload, Pause, Square, Sparkles, RotateCcw, MoreHori
 import dynamic from "next/dynamic";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { MeetingAnalysis } from "@/lib/meeting-ai/schema";
-import { splitAudioFile } from "@/lib/meeting-ai/audio-chunks";
+import { meetingAudioAccept, prepareAudioUpload } from "@/lib/meeting-ai/audio-chunks";
 import { readChunks, saveChunk } from "@/lib/meeting-ai/recording-recovery";
 import { reportBlockRows } from "@/lib/meeting-ai/report-blocks";
 
@@ -77,11 +77,10 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
     if(!targetMeeting||!approved){setError('Konfirmasi persetujuan perekaman lebih dulu.');return}
     if(targetMeeting.transcript||targetMeeting.analysis||actions.length&&targetMeeting.id===meeting?.id){setError('Meeting ini sudah memiliki hasil atau action item. Buat meeting baru untuk audio berbeda.');return}
     if(targetMeeting.recording_path&&!confirm('Ganti rekaman lama dengan file baru?'))return;
-    if(!/^audio\/(webm|mp4|mpeg|wav|x-wav|ogg|flac)$/.test(file.type)){setError('Format audio tidak didukung.');return}
     setBusy('upload');setUploadProgress(0);setError('');
     try{
       const measuredDuration=duration||await audioDuration(file);
-      const chunks=file.size>25_000_000||measuredDuration>600?await splitAudioFile(file):[{file,offsetSeconds:0,durationSeconds:measuredDuration||0}];
+      const chunks=await prepareAudioUpload(file,measuredDuration);
       const totalBytes=chunks.reduce((n,part)=>n+part.file.size,0);
       if(chunks.some(part=>part.file.size>25_000_000))throw new Error('Potongan audio masih melebihi batas provider.');
       const {data:{session}}=await db.auth.getSession();
@@ -102,11 +101,16 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
         let alreadyUploaded=localStorage.getItem(uploadedMarker)==='1';
         if(alreadyUploaded){const {error:infoError}=await db.storage.from('meeting-audio').info(path);if(infoError){alreadyUploaded=false;localStorage.removeItem(uploadedMarker)}}
         if(!alreadyUploaded){
-          await new Promise<void>((resolve,reject)=>{
-            const task=new TusUpload(part.file,{endpoint,uploadDataDuringCreation:true,chunkSize:6*1024*1024,retryDelays:[0,1000,3000,5000],removeFingerprintOnSuccess:true,headers:{authorization:`Bearer ${session.access_token}`},metadata:{bucketName:'meeting-audio',objectName:path,contentType:part.file.type,cacheControl:'0'},onProgress:(done)=>setUploadProgress(Math.round((uploadedBytes+done)/totalBytes*100)),onSuccess:()=>resolve(),onError:reject});
-            void task.findPreviousUploads().then(previous=>{if(previous.length)task.resumeFromPreviousUpload(previous[0]);task.start()}).catch(reject);
-          });
-        localStorage.setItem(uploadedMarker,'1');
+          if(part.file.size<=6_000_000){
+            const {error:uploadError}=await db.storage.from('meeting-audio').upload(path,part.file,{contentType:part.file.type,cacheControl:'0',upsert:false});
+            if(uploadError)throw uploadError;
+          }else{
+            await new Promise<void>((resolve,reject)=>{
+              const task=new TusUpload(part.file,{endpoint,uploadDataDuringCreation:true,chunkSize:6*1024*1024,retryDelays:[0,1000,3000,5000],removeFingerprintOnSuccess:true,headers:{authorization:`Bearer ${session.access_token}`},metadata:{bucketName:'meeting-audio',objectName:path,contentType:part.file.type,cacheControl:'0'},onProgress:(done)=>setUploadProgress(Math.round((uploadedBytes+done)/totalBytes*100)),onSuccess:()=>resolve(),onError:reject});
+              void task.findPreviousUploads().then(previous=>{if(previous.length)task.resumeFromPreviousUpload(previous[0]);task.start()}).catch(reject);
+            });
+          }
+          localStorage.setItem(uploadedMarker,'1');
         }
         uploadedBytes+=part.file.size;setUploadProgress(Math.round(uploadedBytes/totalBytes*100));
         manifest.push({path,offset_seconds:part.offsetSeconds,duration_seconds:part.durationSeconds});
@@ -228,7 +232,7 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
           <Button variant="link" size="sm" onClick={()=>void begin('notes')} disabled={!!busy}><FileText size={15} aria-hidden />Input Catatan</Button>
         </div>
       </section>
-      {surface==='upload'&&meeting&&<section className="s3-surface mx-auto max-w-4xl space-y-3 p-4"><h2 className="font-semibold">Upload audio</h2><p className="text-sm text-[var(--s3-muted)]">Pilih file audio. Upload, transkripsi, dan analisis dimulai otomatis; progres tersimpan saat halaman ditutup.</p><label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--s3-border)] px-3 py-2 text-sm s3-focus"><Upload size={16}/>Pilih file<input type="file" accept="audio/webm,audio/mp4,audio/mpeg,audio/wav,audio/ogg,audio/flac" className="sr-only" onChange={e=>{const f=e.target.files?.[0];if(f){setAudio(f);setAudioUrl(URL.createObjectURL(f));void upload(f,meeting)}}}/></label>{audio&&<p className="text-xs text-[var(--s3-muted)]">{audio.name} {busy!=='upload'&&<Button size="sm" variant="secondary" onClick={()=>void upload(audio,meeting)}>Coba upload lagi</Button>}</p>}{busy==='upload'&&<><progress aria-label="Progress unggah audio" value={uploadProgress} max={100} className="w-full"/><p role="status" className="text-sm">Mengunggah {uploadProgress}%</p></>}<Button size="sm" variant="ghost" onClick={()=>setSurface('home')}>Kembali</Button></section>}
+      {surface==='upload'&&meeting&&<section className="s3-surface mx-auto max-w-4xl space-y-3 p-4"><h2 className="font-semibold">Upload audio</h2><p className="text-sm text-[var(--s3-muted)]">Pilih file audio. Upload, transkripsi, dan analisis dimulai otomatis; progres tersimpan saat halaman ditutup.</p><label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--s3-border)] px-3 py-2 text-sm s3-focus"><Upload size={16}/>Pilih file<input type="file" accept={meetingAudioAccept} className="sr-only" onChange={e=>{const f=e.target.files?.[0];if(f){setAudio(f);setAudioUrl(URL.createObjectURL(f));void upload(f,meeting)}}}/></label>{audio&&<p className="text-xs text-[var(--s3-muted)]">{audio.name} {busy!=='upload'&&<Button size="sm" variant="secondary" onClick={()=>void upload(audio,meeting)}>Coba upload lagi</Button>}</p>}{busy==='upload'&&<><progress aria-label="Progress unggah audio" value={uploadProgress} max={100} className="w-full"/><p role="status" className="text-sm">Mengunggah {uploadProgress}%</p></>}<Button size="sm" variant="ghost" onClick={()=>setSurface('home')}>Kembali</Button></section>}
       <section className="mx-auto max-w-4xl space-y-3"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Recent Meetings</h2><div className="flex gap-2"><div className="relative"><Search size={15} className="absolute left-3 top-3 text-[var(--s3-muted)]"/><Input aria-label="Cari meeting" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari meeting" className="w-40 pl-9 sm:w-56"/></div><select aria-label="Filter meeting" className={`${field} w-auto max-w-40`} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Semua</option>{kinds.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></div></div><div className="s3-surface divide-y divide-[var(--s3-border)] overflow-hidden">{filtered.map(m=><button key={m.id} type="button" onClick={()=>openMeeting(m.id)} className="s3-focus flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--s3-nested)]"><span className="min-w-0"><strong className="block truncate text-sm font-semibold">{m.title}</strong><span className="text-xs text-[var(--s3-muted)]">{new Date(m.starts_at).toLocaleDateString('id-ID')}</span></span><span className="shrink-0 text-xs text-[var(--s3-muted)]">{m.process_status==='completed'?'Siap dibaca':m.process_status==='failed'?'Perlu tindakan':['queued','transcribing','analyzing'].includes(m.process_status)?'Diproses':'Belum diproses'}</span></button>)}{!filtered.length&&<p className="p-5 text-sm text-[var(--s3-muted)]">Belum ada meeting.</p>}</div></section>
     </>}
 
@@ -236,6 +240,8 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
 
     <Dialog open={peekOpen} onOpenChange={setPeekOpen}><DialogContent open={peekOpen} bare title="Laporan meeting" description="Hasil meeting dan rencana aksi" size="lg" className="lg:w-[960px] lg:max-w-[960px] md:h-[90dvh]">
       {!meeting?<p className="py-8 text-sm text-[var(--s3-muted)]">Memuat meeting…</p>:<article className="script-document script-document-canvas mx-auto max-w-[780px] min-w-0 space-y-6 py-3">
+        {error&&<p role="alert" className="rounded-xl bg-[var(--s3-bad-soft)] p-3 text-sm text-[var(--s3-bad)]">{error}</p>}
+        {notice&&<p role="status" className="rounded-xl bg-[var(--s3-soft)] p-3 text-sm text-[var(--s3-action-text)]">{notice}</p>}
         <header className="border-b border-[var(--s3-border)] pb-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="break-words text-2xl font-semibold tracking-tight sm:text-3xl">{meeting.title}</h2><p className="mt-2 text-sm text-[var(--s3-muted)]">{new Date(meeting.starts_at).toLocaleString('id-ID')} {meeting.duration_seconds?`· ${Math.ceil(meeting.duration_seconds/60)} menit`:''} {participants.length?`· ${participants.map(id=>members.find(m=>m.id===id)?.nickname).filter(Boolean).join(', ')}`:''}</p></div><div className="relative shrink-0"><button type="button" aria-label="Opsi meeting" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)} className="s3-focus grid size-10 place-items-center rounded-xl hover:bg-[var(--s3-soft)]"><MoreHorizontal size={20}/></button>{menuOpen&&<div className="absolute right-0 z-20 max-h-72 w-48 space-y-1 overflow-y-auto rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-1 shadow-lg"><button className="s3-focus w-full rounded-lg p-2 text-left text-sm hover:bg-[var(--s3-soft)]" onClick={()=>{setAskOpen(true);setMenuOpen(false)}}>Ask AI</button>
 {canEdit&&<button className="s3-focus w-full rounded-lg p-2 text-left text-sm hover:bg-[var(--s3-soft)]" onClick={()=>{setEditReport(true);setMenuOpen(false)}}>Edit laporan</button>}
 {canEdit&&(meeting.transcript||meeting.notes)&&<button className="s3-focus w-full rounded-lg p-2 text-left text-sm hover:bg-[var(--s3-soft)]" onClick={()=>{setTranscriptEditOpen(true);setMenuOpen(false)}}>Edit transkrip</button>}
