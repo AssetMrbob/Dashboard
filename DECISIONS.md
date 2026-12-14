@@ -1,5 +1,10 @@
 # Keputusan permanen
 
+## 2026-12-14 — Revisi Meeting AI setelah visual QC ditolak
+
+- ACC merge sebelumnya berlaku untuk rilis PR #134, bukan persetujuan visual atas hasilnya. Owner telah menolak tampilan production dan meminta revisi khusus landing/report. Revisi dikerjakan lokal dari `main` terbaru memakai `premium-ui-ux` dan Dynamic Design Authority — Production First.
+- Pertahankan backend, database, worker, OpenAI, budget, dan business logic. Tampilkan local preview aktual, lalu tunggu ACC visual owner sebelum merge/deploy. Jangan menganggap CI/typecheck sebagai pengganti QC visual.
+
 ## 2026-12-14 — Meeting AI UX setelah visual QC owner
 
 - PR #134 sudah di-merge ke `main` (`3acbc61`) dan production READY atas ACC owner. Tidak ada migration baru. Verifikasi release memakai CI, local functional preview, dan worker health; audio/transkripsi baru serta visual QC versi UX pada production tetap dicatat sebagai belum terverifikasi, bukan dianggap lulus otomatis.

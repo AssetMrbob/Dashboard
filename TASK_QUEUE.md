@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## Koreksi visual QC Meeting AI — 14 Desember 2026
+
+`MEET-AI-UX` dibuka kembali setelah owner menolak visual production PR #134/#135. Revisi terarah ada di branch lokal `codex/meeting-ai-visual-qc`; preview `http://localhost:3001/preview-dashboard/meeting-ai` menunggu ACC visual. Jangan merge/deploy sampai ACC; production masih versi PR #134. Baris status lama di bawah adalah riwayat release sebelumnya.
+
 Cocokkan setiap baris dengan `origin/main`, worktree, dan keadaan environment sebelum melanjutkan. Pekerjaan selesai/obsolete tidak menjadi instruksi kerja; riwayatnya ada di `CHANGELOG.md`.
 
 | ID | Subtask | Status | Owner / branch | File terkait | Langkah berikutnya / acceptance |

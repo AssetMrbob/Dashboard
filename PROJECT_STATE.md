@@ -1,5 +1,9 @@
 # Keadaan proyek
 
+## 14 Desember 2026 — Meeting AI visual QC rejected
+
+Owner menolak tampilan Meeting AI production dari PR #134/#135. Revisi UI terarah sedang tersedia hanya di branch lokal `codex/meeting-ai-visual-qc` dan local preview port 3001. Center Peek, panel landing, dan action editor telah diperbaiki; typecheck serta browser preview lokal lulus. Belum ada merge/deployment, perubahan backend, atau migration. Tunggu ACC visual owner sebelum release.
+
 **Meeting AI UX released (14 Des 2026):** PR #134 merged ke `main` (`3acbc61`), Vercel Production READY dan alias website aktif. CI/security/Semgrep/Preview lulus; lokal 706 tests, RLS, typecheck, lint, build dan browser SPV baca laporan existing lulus. Database Meeting AI enabled $5/bulan, Deep Insight enabled $3/bulan, cron worker aktif dengan respons 200 idle. Tidak ada migration baru. Smoke audio/transkripsi versi UX dan visual mobile/light/dark production belum dibuktikan; pantau saat owner menggunakan.
 
 **Meeting AI UX (14 Des 2026):** Owner menyelesaikan visual QC production dan meminta penyederhanaan UI khusus Meeting AI. Branch `codex/meeting-ai-ux` menyiapkan halaman awal ringkas, focused recording, pemrosesan otomatis transkrip→analisis, laporan Center Peek, dan review konversi. Owner kemudian meminta merge langsung ke `main` agar versi ini dapat dipakai. Preview lokal di port 3100 tersedia; versi UX belum di-deploy pada checkpoint ini. Typecheck, lint, 706 tes, RLS lokal dan build lulus; browser lokal membuka laporan existing. Visual mobile/light/dark dan rekaman baru belum diverifikasi, jadi pantau setelah rilis.
