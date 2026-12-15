@@ -17,7 +17,7 @@ const schema = z.object({
 /** Hanya SPV; RPC ai_settings_update memeriksa ulang role di database. */
 export async function updateAiSettings(input: unknown): Promise<{ ok: boolean; message: string }> {
   const { supabase, profile } = await getMe();
-  if (profile.role !== "super_admin") return { ok: false, message: "Hanya SPV yang dapat mengubah pengaturan AI." };
+  if (profile.role !== "super_admin" || profile.qa_only || !profile.active) return { ok: false, message: "Hanya SPV yang dapat mengubah pengaturan AI." };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Nilai pengaturan tidak valid." };
   const v = parsed.data;

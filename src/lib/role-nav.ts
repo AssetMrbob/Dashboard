@@ -20,6 +20,7 @@ import {
   Settings,
   FolderKanban,
   NotebookTabs,
+  Cpu,
   type LucideIcon,
 } from "lucide-react";
 import { InstagramMark, TikTokMark } from "@/components/spv3/social-icons";
@@ -125,6 +126,7 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
   }
 
   moreItems.push({ href: "/panduan", label: "Panduan KPI", icon: BookOpen });
+  if (role === "super_admin" && splitSocial) moreItems.push({ href: "/ai-usage", label: "AI Control Center", icon: Cpu, previewHref: "/preview-dashboard/ai-usage" });
   moreItems.push({ href: "/pengaturan", label: "Pengaturan", icon: Settings });
 
   return { mainItems, moreItems };

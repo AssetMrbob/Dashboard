@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## AI Control Center — 15 Desember 2026
+
+Owner: ChatGPT / `chatgpt/ai-control-center-live`. Implementasi biaya/usage OpenAI aktual dan menu SPV; acceptance: CI, visual QC, SPV-only, key production, biaya cocok dengan provider, saldo melalui Billing. Tidak ada migration. Belum rilis.
+
 ## Meeting AI home alignment — 15 Desember 2026
 
 Owner: ChatGPT / `chatgpt/meeting-ai-home-refinement`. Basis PR #149 merged. Panel dan riwayat satu lebar; draf collapse, toast sementara, metadata compact. Acceptance: CI, visual desktop/mobile, data draf tetap dapat dibuka. Tidak ada migration. Belum rilis saat checkpoint.
