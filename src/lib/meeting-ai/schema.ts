@@ -9,6 +9,7 @@ export const ActionSchema = z.object({
   source_reference: z.string().max(300).nullable(),
 });
 export const AnalysisSchema = z.object({
+  title_suggestion: z.string().trim().max(120).optional().default(""),
   executive_summary: z.string().max(4000),
   detailed_summary: z.string().max(12000),
   discussions: z.array(z.string().max(1000)).max(30),
@@ -21,6 +22,12 @@ export const AnalysisSchema = z.object({
   recommendations: z.array(z.string().max(1000)).max(30),
   next_agenda: z.array(z.string().max(1000)).max(30),
   follow_up: z.array(z.string().max(1000)).max(30),
+  timeline_events: z.array(z.object({
+    date: z.string().max(10),
+    title: z.string().max(300),
+    kind: z.enum(["milestone", "meeting"]),
+    source_reference: z.string().max(300).nullable(),
+  })).max(30).optional().default([]),
 });
 export type MeetingAnalysis = z.infer<typeof AnalysisSchema>;
 const string = { type: "string" };
@@ -28,12 +35,15 @@ const list = { type: "array", items: string };
 export const analysisJsonSchema = {
   type: "object", additionalProperties: false,
   properties: {
-    executive_summary: string, detailed_summary: string,
+    title_suggestion: string, executive_summary: string, detailed_summary: string,
     discussions: list, decisions: list, pending_decisions: list,
     actions: { type: "array", items: { type: "object", additionalProperties: false,
       properties: { title: string, description: string, pic: { type: ["string", "null"] }, deadline: { type: ["string", "null"] }, priority: { type: "string", enum: ["low", "normal", "high"] }, source_reference: { type: ["string", "null"] } },
       required: ["title", "description", "pic", "deadline", "priority", "source_reference"] } },
     risks: list, open_issues: list, ideas: list, recommendations: list, next_agenda: list, follow_up: list,
+    timeline_events: { type: "array", items: { type: "object", additionalProperties: false,
+      properties: { date: string, title: string, kind: { type: "string", enum: ["milestone", "meeting"] }, source_reference: { type: ["string", "null"] } },
+      required: ["date", "title", "kind", "source_reference"] } },
   },
-  required: ["executive_summary", "detailed_summary", "discussions", "decisions", "pending_decisions", "actions", "risks", "open_issues", "ideas", "recommendations", "next_agenda", "follow_up"],
+  required: ["title_suggestion", "executive_summary", "detailed_summary", "discussions", "decisions", "pending_decisions", "actions", "risks", "open_issues", "ideas", "recommendations", "next_agenda", "follow_up", "timeline_events"],
 } as const;

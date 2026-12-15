@@ -1,5 +1,10 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+## Belum dirilis — Meeting AI quality & daily timeline (15 Desember 2026)
+
+- Timeline harian dari Action Plan dan event bertanggal, progres berbasis checkpoint, judul meeting otomatis, konteks anggota scoped, transkrip raw/koreksi terpisah, dialog perekaman ringkas, serta export PDF/Markdown/Text yang konsisten (Codex).
+- Lanjutan Claude Code: hash checkpoint worker kompatibel dengan job lama dan edit peserta, deadline terbaca (mis. 17 Des 2026), export/PDF memuat peserta, tautan, dan semua bagian laporan yang terisi, label Indonesia. Typecheck, lint, 719 test, dan build lulus.
+
 - Tambah bantuan kontekstual Mac, Windows, browser, iPhone/iPad, dan Android saat mikrofon ditolak; retry memakai draft yang sama. Desktop 1.3.6 membuka pengaturan OS melalui IPC terbatas ke route Meeting AI. Paket Mac ARM, Mac Intel, dan Windows diterbitkan melalui GitHub Release dengan pemeriksaan SHA-256 pada pembaruan aplikasi.
 
 ## 14 Des 2026 — Izin mikrofon Meeting AI (PR #141)
