@@ -1,7 +1,7 @@
 import type { PlatformResults, CalendarPlatform } from "@/lib/marketing-calendar";
 
-// Inner cards use a distinct solid surface and stronger neutral rim; outer shell retains existing glass.
-export const performanceTile="min-w-0 rounded-xl border border-[var(--s3-line)] bg-[var(--s3-card)] shadow-[inset_0_1px_0_var(--s3-glass-sheen,transparent)]";
+// Calendar-only surfaces keep the dashboard theme but strengthen each card boundary.
+export const performanceTile="calendar-tile min-w-0 rounded-xl border";
 const muted="text-xs text-[var(--s3-muted)]";
 const num=(n:number|null|undefined)=>n==null?"—":n.toLocaleString("id-ID");
 const label=(d:string)=>new Date(d+"T00:00:00Z").toLocaleDateString("id-ID",{day:"numeric",month:"short",timeZone:"UTC"});
