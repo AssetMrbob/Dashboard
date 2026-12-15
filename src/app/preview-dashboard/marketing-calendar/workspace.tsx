@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { actualQuantity, monthRange, type Plan, type PlanProject, calendarPlatforms, platformLabel, publishingDetected, comparablePerformance, type PlatformResults, type CalendarPlatform } from "@/lib/marketing-calendar";
 import { savePlan, deletePlan } from "./actions";
+import { Progress, Metric, CampaignBars, LeadTrend, sourceMessage } from "./overview-visuals";
 
 const card="s3-surface min-w-0 p-4";
 const muted="text-xs text-[var(--s3-muted)]";
