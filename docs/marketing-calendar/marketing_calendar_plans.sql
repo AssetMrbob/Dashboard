@@ -1,5 +1,4 @@
--- Migration candidate: generate a timestamped Supabase migration using CLI before release.
--- Additive only; do not run against production until preview/RLS QA passes.
+-- Marketing Calendar: additive planning schema, platform links and RLS.
 create table public.marketing_calendar_plans (
   id uuid primary key default gen_random_uuid(),
   kind text not null check (kind in ('production','publishing')),
@@ -22,17 +21,17 @@ create unique index marketing_calendar_campaign_month_idx on public.marketing_ca
 create trigger marketing_calendar_touch before update on public.marketing_calendar_plans for each row execute function public.touch_updated_at();
 
 alter table public.marketing_calendar_plans enable row level security;
-revoke all on public.marketing_calendar_plans from anon, authenticated;
+revoke all on public.marketing_calendar_plans from public, anon, authenticated;
 grant select, insert, update, delete on public.marketing_calendar_plans to authenticated;
 create policy marketing_calendar_read on public.marketing_calendar_plans for select to authenticated
 using (public.is_super_admin() or (public.my_role() is not null and public.my_team_id()=(select id from public.teams where slug='marketing')));
 create policy marketing_calendar_insert on public.marketing_calendar_plans for insert to authenticated
 with check (public.can_manage_team((select id from public.teams where slug='marketing')) and
-(project_id is null or exists(select 1 from public.projects p where p.id=project_id and p.team_id=(select id from public.teams where slug='marketing'))));
+(project_id is null or exists(select 1 from public.projects p where p.id=marketing_calendar_plans.project_id and p.team_id=(select id from public.teams where slug='marketing'))));
 create policy marketing_calendar_update on public.marketing_calendar_plans for update to authenticated
 using (public.can_manage_team((select id from public.teams where slug='marketing')))
 with check (public.can_manage_team((select id from public.teams where slug='marketing')) and
-(project_id is null or exists(select 1 from public.projects p where p.id=project_id and p.team_id=(select id from public.teams where slug='marketing'))));
+(project_id is null or exists(select 1 from public.projects p where p.id=marketing_calendar_plans.project_id and p.team_id=(select id from public.teams where slug='marketing'))));
 create policy marketing_calendar_delete on public.marketing_calendar_plans for delete to authenticated
 using (public.can_manage_team((select id from public.teams where slug='marketing')));
 -- Validate linked production without recursive RLS policies; trigger runs as invoker.
