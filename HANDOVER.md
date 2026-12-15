@@ -1,5 +1,10 @@
 # Handover operasional terkini
 
+## Production recovery — AI Control Center PR #158 (15 Desember 2026, ChatGPT)
+
+- Production READY `8312f30` had PR #158 code but not its required migration. Verified final PR CI passed including typecheck, RLS and build; confirmed missing snapshot table and NOT NULL baseline. Applied exact reviewed SQL to creative-dashboard, Supabase recorded version `20261215041224`. Both tables now have RLS enabled, three policies, authenticated insert and no anon select; nullable baseline pair verified. Production transaction with simulated active SPV context successfully saved manual balance without baseline and created/updated usage snapshot, then rolled back all test fixtures. No actual balance changed. At last check snapshot table empty, so provider recovery and browser save not yet confirmed. Owner should reload and save actual Billing balance; if costs are still unavailable the manual amount is stored but estimate requires reconfirmation after successful sync.
+- Align repository migration filename and runner with the actual recorded version; SQL unchanged. This housekeeping PR is not required for the already-applied live DB fix. Before any future release depending on migrations, verify actual target DB migration and smoke test before promoting; green CI alone is insufficient.
+
 ## AI Control Center production incident — 15 Desember 2026 (ChatGPT)
 
 - PR #155 merged, final CI (including RLS/build) passed. Production READY `55caebd`. Owner reports disabled balance and partial provider data. Verified `ai_credit_balance` absent in project creative-dashboard; applied the exact reviewed additive migration via Supabase MCP and verified table, RLS, 3 policies, authenticated grant and no anon grant. MCP recorded version `20261215035808`; rename repository migration and test runner to recorded version to avoid future duplicate replay. No manual balance inserted. The OpenAI screen indicates HTTP 429 from Costs API; exact upstream error subtype not logged. Existing forced refresh invalidates cached data and manual save depended on another provider call.
