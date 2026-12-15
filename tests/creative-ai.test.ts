@@ -46,7 +46,7 @@ describe("memory pribadi", () => {
     expect(acceptMemory([...explicitMemory(q), ...m("format | Rajawali 15")], q, [])?.content).toBe("saya memakai format laporan bernama Rajawali 15");
   });
   it("saran lanjutan hanya kalimat dari sisi user", () => {
-    expect(parseSuggestions([{ kind: "lanjutan", value: "mau saya bandingkan retention video ini | siapa yang paling perlu dibantu? | sebut durasi video biar hook-nya saya sesuaikan" }])).toEqual(["Siapa yang paling perlu dibantu?"]);
+    expect(parseSuggestions([{ kind: "lanjutan", value: "mau saya bandingkan retention video ini | siapa yang paling perlu dibantu? | sebut durasi video biar hook-nya saya sesuaikan | pertanyaan | Format apa yang kamu pakai selain itu?" }])).toEqual(["Siapa yang paling perlu dibantu?"]);
   });
   it("menolak rahasia, hal sensitif, dan angka performa", () => {
     expect(isSecret("password saya hunter2")).toBe(true); expect(isSecret("key sk-abcdefgh12345")).toBe(true); expect(isSecret("Suka jawaban singkat")).toBe(false);
