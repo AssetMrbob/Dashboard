@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import clsx from "clsx";
@@ -13,6 +13,7 @@ import { ApprovalPill, countdownText } from "@/lib/project-ui";
 import { diffDays } from "@/lib/date";
 import { pesanError } from "@/lib/errors";
 import { useLeaveGuard, useVersionedSave } from "@/lib/use-autosave";
+import { isNewerVersion } from "@/lib/dashboard-sync";
 import {useProjectMentionPeople} from "@/lib/use-project-mention-people";
 import { Prop } from "@/components/prop-row";
 import { StatusMessage } from "@/components/status-message";
@@ -45,6 +46,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [p, setP] = useState(initial);
+  const [editorKey,setEditorKey]=useState(0);
   const [title, setTitle] = useState(initial.title === "Tanpa judul" && isNew ? "" : initial.title);
   const [iconOpen, setIconOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -58,7 +60,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
   const canEdit = !readOnly && (p.user_id === me.id || me.role === "super_admin" || (me.role === "leader" && !!me.team_id && p.team_id === me.team_id));
 
   const mentions=useProjectMentionPeople(supabase,initial.id,canEdit&&!initial.request_id);
-  const { save, state: saving, setState: setSaving, conflict, error, setError, busy } = useVersionedSave<Project>({
+  const { save, state: saving, setState: setSaving, conflict, error, setError, busy, adoptVersion } = useVersionedSave<Project>({
     supabase, table: "projects", id: initial.id, version: initial.updated_at, select: PROJECT_FIELDS,
     onSaved: (row) => setP((cur) => ({ ...cur, ...row })),
   });
@@ -76,6 +78,14 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
     }
   }, [save]);
 
+  useEffect(()=>{
+    if(!isNewerVersion(initial.updated_at,p.updated_at)||pendingContent.current||busy()||conflict)return;
+    const localTitle=titleRef.current.trim()||"Tanpa judul";
+    if(canEdit&&localTitle!==p.title)return;
+    if(!adoptVersion(initial.updated_at))return;
+    if(JSON.stringify(initial.content)!==JSON.stringify(p.content))setEditorKey(k=>k+1);
+    setP(initial);setTitle(initial.title==="Tanpa judul"&&isNew?"":initial.title);
+  },[initial,p,busy,conflict,canEdit,adoptVersion,isNew,saving]);
   const titleValue = () => titleRef.current.trim() || "Tanpa judul";
   const flushAll = useCallback(() => {
     flushContent();
@@ -251,7 +261,7 @@ export function ProjectPage({ me, owner, initial, today, canApprove, isNew, back
       {/* Isi halaman */}
       <div className="mt-5 min-h-[50vh]">
         {canEdit&&!initial.request_id&&<p className="mb-2 text-xs text-[var(--s3-muted)]">{mentions.error?"Daftar mention belum dapat dimuat. Buka ulang project.":"Ketik @ untuk tag anggota project yang punya akses."}</p>}
-        <BlockEditor initial={initial.content ?? []} onChange={onContent} editable={canEdit && !conflict} userId={me.id} mentionPeople={mentions.people} useSpvTheme={v3} />
+        <BlockEditor key={editorKey} initial={p.content ?? []} onChange={onContent} editable={canEdit && !conflict} userId={me.id} mentionPeople={mentions.people} useSpvTheme={v3} />
       </div>
     </div>
   );

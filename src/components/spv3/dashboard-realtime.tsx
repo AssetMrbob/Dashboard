@@ -4,7 +4,7 @@ import {useRouter,useSearchParams} from "next/navigation";
 import {createClient} from "@/lib/supabase/client";
 import {SYNC_EVENT,isSyncSignal,shouldRefreshRoute,type SyncSignal} from "@/lib/dashboard-sync";
 
-/** One private socket channel per dashboard tab. No row data travels through this channel. */
+/** Private channels share one socket per tab; only invalidation scopes travel on them. */
 export function DashboardRealtime() {
   const router = useRouter();
   const fixture = useSearchParams().get("mode") === "fixture";
@@ -12,7 +12,9 @@ export function DashboardRealtime() {
     if (fixture) return;
     const db = createClient();
     let alive = true, connected = false, timer: ReturnType<typeof setTimeout> | undefined;
-    let channel: ReturnType<typeof db.channel> | undefined;
+    const channels: ReturnType<typeof db.channel>[] = [];
+    let relay: BroadcastChannel | undefined;
+    const subscribed = new Set<string>();
     const pending = new Set<SyncSignal>();
     const schedule = (scope: SyncSignal) => {
       if (!alive) return;
@@ -37,15 +39,29 @@ export function DashboardRealtime() {
         if (!alive || !session) return;
         await db.realtime.setAuth();
         if (!alive) return;
-        channel = db.channel("dashboard:invalidate",{config:{private:true}})
-          .on("broadcast",{event:"invalidate"},({payload}) => {
-            if (isSyncSignal(payload?.scope)) schedule(payload.scope);
-          })
-          .subscribe(status => {
-            if (!alive) return;
-            connected = status === "SUBSCRIBED";
-            if (connected) resync();
-          });
+        // Relay only to tabs of the same authenticated account. Incoming relay messages
+        // are never rebroadcast, preventing loops. Each tab also has its own server channel.
+        if (typeof BroadcastChannel !== "undefined") {
+          try {
+            relay = new BroadcastChannel("mrbob:sync:" + session.user.id);
+            relay.onmessage = ({data}) => { if (isSyncSignal(data)) schedule(data); };
+          } catch { /* Desktop/webview may disable BroadcastChannel. Server channels still work. */ }
+        }
+        for (const topic of ["dashboard:invalidate", "dashboard:user:" + session.user.id]) {
+          const channel = db.channel(topic,{config:{private:true}})
+            .on("broadcast",{event:"invalidate"},({payload}) => {
+              if (!isSyncSignal(payload?.scope)) return;
+              schedule(payload.scope);
+              if (document.visibilityState === "visible") relay?.postMessage(payload.scope);
+            })
+            .subscribe(status => {
+              if (!alive) return;
+              if (status === "SUBSCRIBED") subscribed.add(topic); else subscribed.delete(topic);
+              connected = subscribed.size === 2;
+              if (status === "SUBSCRIBED") resync();
+            });
+          channels.push(channel);
+        }
       } catch { connected = false; }
     };
     void connect();
@@ -67,7 +83,8 @@ export function DashboardRealtime() {
       window.removeEventListener("focus",onFocus);
       window.removeEventListener("pageshow",resync);
       document.removeEventListener("visibilitychange",onVisible);
-      if (channel) void db.removeChannel(channel);
+      relay?.close();
+      for (const channel of channels) void db.removeChannel(channel);
     };
   }, [router,fixture]);
   return null;

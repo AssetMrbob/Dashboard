@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid, List, ListChecks, Maximize2, Plus, SlidersHorizontal, Trash2, TrendingUp, UserRound, Users, X } from "lucide-react";
@@ -57,6 +57,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const [projects, setProjects] = useState(initial);
   const [tasks, setTasks] = useState(initialTasks);
   const [roster, setRoster] = useState(initialRoster);
+  useEffect(()=>{if(operational&&!busy.current){setProjects(initial);setTasks(initialTasks);setRoster(initialRoster);}},[initial,initialTasks,initialRoster,operational]);
   const [view, setView] = useState<View>("board");
   const [team, setTeam] = useState("all");
   const [member, setMember] = useState("all");
@@ -100,7 +101,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
     busy.current = true; setSaving(true); setMessage(""); setMessageIsError(false);
     try { const r = await fn(); if (okMsg) setMessage(okMsg); return r; }
     catch (err) { setMessageIsError(true); setMessage(`${failMsg} ${pesanError(err)}`); return undefined; }
-    finally { busy.current = false; setSaving(false); }
+    finally { busy.current = false; setSaving(false); if(operational)router.refresh(); }
   }
   const onDocSaved = useCallback((row: Project) => setProjects((old) => old.map((x) => (x.id === row.id ? { ...x, ...row } : x))), []);
   const refreshRoster = async () => { const { data } = await supabase.rpc("project_rosters"); if (data) setRoster(data as ProjectRosterRow[]); };

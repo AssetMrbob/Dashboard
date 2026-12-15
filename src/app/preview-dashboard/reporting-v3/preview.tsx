@@ -61,8 +61,9 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
   const [publicationStates,setPublicationStates]=React.useState<Record<string,PublicationState>>({});
   const [publicationBusy,setPublicationBusy]=React.useState(false);
   const publicationLock=React.useRef(false);
-  React.useEffect(()=>{if(!operational||fixture||busy||publicationBusy||lock.current||publicationLock.current)return;confirmedTodos.current=new Map(todayTodos.map(t=>[t.id,t]));setTodos(todayTodos);},[todayTodos,operational,fixture,busy,publicationBusy]);
-  React.useEffect(()=>{if(operational&&!fixture&&!editing&&!busy)setSaved(report);},[report,operational,fixture,editing,busy]);
+  const serverReport=React.useRef(report);
+  React.useEffect(()=>{if(!operational||fixture||lock.current||publicationLock.current)return;confirmedTodos.current=new Map(todayTodos.map(t=>[t.id,t]));setTodos(todayTodos);},[todayTodos,operational,fixture]);
+  React.useEffect(()=>{if(serverReport.current===report)return;serverReport.current=report;if(operational&&!fixture&&!editing&&!lock.current)setSaved(report);},[report,operational,fixture,editing]);
   const linkedIds=[...new Set(todos.flatMap(t=>t.publication_content_id?[t.publication_content_id]:[]))].sort().join(",");
   React.useEffect(()=>{
     if(!smo||fixture||!linkedIds)return;

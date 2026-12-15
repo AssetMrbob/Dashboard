@@ -7,6 +7,8 @@ import {useProjectMentionPeople} from "@/lib/use-project-mention-people";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pesanError } from "@/lib/errors";
 import { useLeaveGuard } from "@/lib/use-autosave";
+import { isNewerVersion } from "@/lib/dashboard-sync";
+import { useDashboardSync } from "@/lib/use-dashboard-sync";
 import { PROJECT_FIELDS, type Project } from "@/lib/types";
 
 const BlockEditor = dynamic(() => import("@/components/block-editor"), {
@@ -40,21 +42,28 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
   const pending = useRef<unknown[] | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saving = useRef(false);
+  const loaded = useRef(false);
+  const lastContent = useRef<unknown[]>([]);
+  const readSeq = useRef(0);
+  const [editorKey,setEditorKey] = useState(0);
 
-  useEffect(() => {
-    let alive = true;
-    supabase.from("projects").select("content,updated_at").eq("id", project.id).single<{ content: unknown[] | null; updated_at: string }>()
-      .then(({ data, error: e }) => {
-        if (!alive) return;
-        if (e || !data) { setError(`Dokumen belum bisa dimuat. ${pesanError(e)}`); setLoadFailed(true); setInitial([]); return; }
-        version.current = data.updated_at;
-        setInitial(Array.isArray(data.content) ? data.content : []);
-      }, () => { if (alive) { setError("Dokumen belum bisa dimuat. Periksa koneksi lalu buka lagi."); setLoadFailed(true); setInitial([]); } });
-    return () => { alive = false; };
-  }, [supabase, project.id]);
-
-  // Perubahan properti dari panel (status, arsip) menaikkan versi; ikuti agar simpan berikutnya tidak bentrok.
-  useEffect(() => { if (!saving.current) version.current = project.updated_at; }, [project.updated_at]);
+  const refresh = useCallback(async () => {
+    if (pending.current || saving.current) return;
+    const seq = ++readSeq.current;
+    try {
+      const { data, error: e } = await supabase.from("projects").select("content,updated_at").eq("id",project.id).single<{content:unknown[]|null;updated_at:string}>();
+      if (seq!==readSeq.current||pending.current||saving.current) return;
+      if (e||!data) { setError(`Dokumen belum bisa dimuat. ${pesanError(e)}`);setLoadFailed(true);if(!loaded.current)setInitial([]);return; }
+      if (loaded.current&&!isNewerVersion(data.updated_at,version.current)) return;
+      const content=Array.isArray(data.content)?data.content:[];
+      if (!loaded.current||JSON.stringify(content)!==JSON.stringify(lastContent.current)) {
+        setInitial(content);setEditorKey(k=>k+1);
+      }
+      version.current=data.updated_at;lastContent.current=content;loaded.current=true;setLoadFailed(false);setError("");
+    } catch { if(seq===readSeq.current){setError("Dokumen belum bisa dimuat. Periksa koneksi.");if(!loaded.current){setLoadFailed(true);setInitial([]);}} }
+  },[supabase,project.id]);
+  useEffect(()=>{void refresh();return()=>{readSeq.current++;};},[refresh,project.updated_at]);
+  useDashboardSync(["work"],()=>{void refresh();});
 
   const flush = useCallback(async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -75,6 +84,8 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
         return;
       }
       version.current = r.data.updated_at;
+      lastContent.current = blocks;
+      readSeq.current++;
       setError("");
       setState("saved");
       onSaved(r.data);
@@ -102,7 +113,7 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
         {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
         <div className="mt-7 min-h-64">
           {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
-            : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} mentionPeople={mentions.people} useSpvTheme />}
+            : <BlockEditor key={editorKey} initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} mentionPeople={mentions.people} useSpvTheme />}
         </div>
       </section>
     );
@@ -121,7 +132,7 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
       {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
       <div className="min-h-40 rounded-xl border border-[var(--s3-border)] px-1 py-3">
         {initial === null ? <div className="h-40 animate-pulse rounded-xl bg-[var(--s3-nested)]" />
-          : <BlockEditor initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} mentionPeople={mentions.people} useSpvTheme />}
+          : <BlockEditor key={editorKey} initial={initial} editable={canEdit && !loadFailed} onChange={canEdit && !loadFailed ? onChange : undefined} userId={meId} mentionPeople={mentions.people} useSpvTheme />}
       </div>
     </section>
   );

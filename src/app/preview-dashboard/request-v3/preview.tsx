@@ -80,7 +80,7 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   const [dropGroup,setDropGroup]=useState<string|null>(null);
   const [limits,setLimits]=useState<Record<string,number>>({});
   const [theme,setLocalTheme]=useState(initialTheme);
-  useEffect(()=>{if(operational&&!publicView&&!saving&&!busy.current){setRequests(initialRequests);setTracking(initialTracking);}},[initialRequests,initialTracking,operational,publicView,saving]);
+  useEffect(()=>{if(operational&&!publicView&&!busy.current){setRequests(initialRequests);setTracking(initialTracking);}},[initialRequests,initialTracking,operational,publicView]);
   // Tracking publik ikut tema pilihan pengguna (sama dengan halaman lain), bukan selalu terang.
   const {theme:storedTheme,resolvedTheme,setTheme:setStoredTheme}=useTheme();
   useEffect(()=>{
@@ -134,7 +134,7 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
       if(req.error||track.error)throw new Error("Sinkronisasi selesai. Muat ulang untuk melihat hasil.");
       setRequests(req.data??[]);setTracking(track.data??[]);
       setNotice(`Sinkronisasi selesai: ${result.imported} request baru, ${result.updated} riwayat diperbarui.`);
-    }catch(err){setNotice(pesanError(err));}finally{busy.current=false;setSaving(false);}
+    }catch(err){setNotice(pesanError(err));}finally{busy.current=false;setSaving(false);if(writable)router.refresh();}
   }
   /** Pindah status lewat server (email progres ke pemohon ikut terkirim). */
   async function moveStage(id:string,stage:RequestStage,extra:{pic?:string;date?:string;note?:string}={}){
@@ -164,7 +164,7 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
       setNotice(result.emailSent?`Dipindah ke ${REQUEST_STAGE_LABEL[stage]}. Email progres terkirim ke pemohon.`:`Request tersimpan di ${REQUEST_STAGE_LABEL[stage]}.`);
       setStageTo(null);return true;
     }catch(err){setNotice((persisted?"Perubahan tersimpan, tetapi pembacaan ulang gagal. ":"Perubahan belum tersimpan. ")+pesanError(err));return false;}
-    finally{busy.current=false;setSaving(false);}
+    finally{busy.current=false;setSaving(false);if(writable)router.refresh();}
   }
   /** Mulai pindah status: buka dialog bila perlu PIC/tanggal atau alasan; selain itu cukup konfirmasi. */
   async function requestMove(id:string,stage:RequestStage,presetDate?:string){
