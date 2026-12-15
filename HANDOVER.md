@@ -1,5 +1,10 @@
 # Handover operasional terkini
 
+## Realtime recovery — 15 Desember 2026 (ChatGPT)
+
+- Owner merged PR #168 (`d9dde71`) before migration; authorized completing release. Applied and verified production migration `20261215085910_dashboard_realtime_invalidation` (56 triggers, topic-bound receive policy, no direct internal function grants); do not repeat. SQL dry runs used rolled-back synthetic fixtures, not business records. Checked shared dedup, private notification/meeting/admin recipients, own/other topic policy, anonymous denial; all passed. PR #168 typecheck/lint/unit/RLS/security passed; build and Vercel deployment still running at last check. Local staging not available; browser/network credentials unavailable. No production user records edited. Shared scope timing is visible to active users; no row content sent. Follow-up branch `chatgpt/realtime-migration-verification` records exact applied migration, local SQL stub/regression and rollback. Still verify real channel delivery and three-account naskah/QC scenario in authenticated browser sessions; do not claim fully verified realtime until then.
+
+
 ## Creative AI — 15 Desember 2026 (Claude, Pak Jatmiko)
 
 - Owner memberi ACC rilis production 15 Des 15.05 WIB dan mengubah jatah menjadi 10.000 token per user per hari (bukan per chat), tampil sebagai lingkaran persen sisa dengan kurva 7 hari. PR #167, branch `claude/creative-ai`.

@@ -1,5 +1,10 @@
 # Antrean kerja aktif
 
+## Global realtime — 15 Desember 2026
+
+ChatGPT / `chatgpt/realtime-migration-verification`: PR #168 merged; production DB migration `20261215085910` applied and verified. CI/build and authenticated multi-user/multi-tab acceptance remain open; follow-up aligns migration history and adds SQL regression. Do not reapply migration.
+
+
 
 - **Creative AI** — agent Claude, PR #167; rilis production 15 Des; perbaikan memory eksplisit di `claude/creative-ai-memory-fix`; tersisa smoke akun Leader/Staff dan visual QC owner.
 

@@ -66,6 +66,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261215041224_ai_admin_usage_reliability.sql" ] && continue
   # Creative AI depends on the QA-only flag and the shared AI ledger loaded below.
   [ "$(basename "$f")" = "20261215082523_creative_ai.sql" ] && continue
+  [ "$(basename "$f")" = "20261215085910_dashboard_realtime_invalidation.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -234,3 +235,8 @@ psql_local -f "$ROOT/supabase/migrations/20261215082523_creative_ai.sql"
 psql_local -f "$ROOT/supabase/tests/creative_ai_test.sql"
 bash "$ROOT/supabase/tests/creative_ai_concurrency.sh" "$PGBIN/psql" "$TMP"
 echo "PASS: Creative AI isolation, quota, budget and concurrency."
+
+# Realtime needs all module tables and the QA flag; test after earlier migrations.
+psql_local -1 -f "$ROOT/supabase/migrations/20261215085910_dashboard_realtime_invalidation.sql"
+psql_local -f "$ROOT/supabase/tests/dashboard_realtime_test.sql"
+echo "PASS: dashboard realtime trigger, revision workflow, and private topic RLS."
