@@ -1,5 +1,10 @@
 # Handover operasional terkini
 
+## Checkpoint — AI Control Center compact (15 Desember 2026, ChatGPT)
+
+- Owner meminta tampilan to the point dan semua refinement yang disarankan. Basis production PR #151 READY `4733124`. Branch `chatgpt/ai-control-center-simple`. Satu strip ringkasan biaya OpenAI aktual, sisa limit global aplikasi dari ledger guard (bukan saldo), status limit global, satu ringkasan aktivitas, detail tertutup default. Jangan menganggap limit Meeting AI $5 sebagai saldo/global. Saldo resmi tetap link Billing. Biaya harian tanpa baris nol, per-model/audio di detail; durasi tidak dianggap nol bila provider mencatat transkripsi di model/biaya tetapi endpoint audio kosong.
+- Cache agregat provider 900 detik, dipisah bulan dan fingerprint key, refresh server action khusus SPV aktif non-QA; timestamp sinkronisasi, tanpa polling. Status limit global/per fitur 75/90/100 dari ledger reservasi; tidak mengubah guard atau nilai anggaran. Tidak menambah notifikasi push, inference, migration, credential, atau data dummy. Tes unit budget ditambahkan; local typecheck/runtime dan visual QA belum dijalankan, CI perlu lulus. Premium-ui-ux skill tidak tersedia pada konektor ChatGPT; reuse source production dan komponen SPV existing. Worktree lokal tidak dapat diverifikasi. Owner visual QC sebelum merge.
+
 ## Checkpoint — AI Control Center (15 Desember 2026, ChatGPT)
 
 - Owner mengonfirmasi Admin API Key tersedia dan meminta data aktual. Basis production #150 READY `d758b45`; branch `chatgpt/ai-control-center-live`. Menu Administrasi SPV, server-only OpenAI Costs/Completions/Audio Transcriptions APIs, UTC provider month, WIB log aktivitas dashboard terpisah. Saldo prepaid menuju Billing resmi; tidak ada estimasi biaya/saldo yang disajikan sebagai data aktual. Kegagalan/partial response ditandai; paginasi terbatas, no-store, timeout, tanpa memaparkan key. Scope seluruh organisasi, bukan atribusi biaya per anggota. Anggaran existing tidak diubah.

@@ -1,5 +1,9 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+## 2026-12-15 — AI Control Center compact (ChatGPT)
+
+- Ringkas halaman menjadi overview biaya resmi, status limit internal, ringkasan penggunaan dan detail on demand. Cache resmi 15 menit dengan refresh manual; durasi transkripsi yang tidak lengkap tidak ditampilkan sebagai nol. Tanpa migration atau perubahan limit.
+
 ## 2026-12-15 — AI Control Center (ChatGPT)
 
 - Tambah monitoring OpenAI aktual server-side dan menu Administrasi SPV. Pisahkan log internal dari biaya resmi; saldo prepaid melalui Billing. Pertahankan pengaturan anggaran existing.

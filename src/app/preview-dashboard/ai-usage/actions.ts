@@ -1,7 +1,8 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { AI_USAGE_CACHE_TAG } from "@/lib/ai/admin-usage-cache";
 import { getMe } from "@/lib/auth";
 
 const optionalNumber = (max: number) => z.preprocess((v) => (v === "" || v === null || v === undefined ? null : Number(v)), z.number().min(0).max(max).nullable());
@@ -28,4 +29,13 @@ export async function updateAiSettings(input: unknown): Promise<{ ok: boolean; m
   if (error) return { ok: false, message: "Pengaturan gagal disimpan." };
   revalidatePath("/preview-dashboard/ai-usage");
   return { ok: true, message: "Pengaturan tersimpan." };
+}
+
+
+/** Manual refresh invalidates only the authenticated admin's monitoring view. */
+export async function refreshAiUsage(): Promise<void> {
+  const { profile } = await getMe();
+  if (profile.role !== "super_admin" || profile.qa_only || !profile.active) return;
+  revalidateTag(AI_USAGE_CACHE_TAG);
+  revalidatePath("/preview-dashboard/ai-usage");
 }
