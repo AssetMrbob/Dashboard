@@ -46,6 +46,7 @@ export function permissionKey(scope:AccessScope,subject:string,mode:AccessMode,f
 export function draftSeed(f:Feature,subject:AccessSubject,mode:AccessMode,child="") {
  if(f.id==="access-management")return subject.role==="super_admin";
  if(mode==="edit")return false;
+ if(f.id==="leaderboard")return true;
  const roles:Role[]=subject.role?[subject.role]:["leader","member"];
  const teams=subject.team?[subject.team]:["sosmed","marketing"];
  if(f.id==="dashboard"&&child) return roles.some(r=>child===(r==="super_admin"?"spv":r==="leader"?"leader":"staff"));
@@ -66,8 +67,15 @@ export function inheritedDraft(draft:DraftPermissions,scope:AccessScope,subject:
  const teamRule=scope==="member"&&subject.teamId?draft[permissionKey("division",subject.teamId,mode,f.id,child)]:undefined;
  return roleRule??teamRule??draftSeed(f,subject,mode,child);
 }
+/** A role/team denial cannot be overridden by a member on the enforced Leaderboard module. */
+export function leaderboardCeiling(draft:DraftPermissions,scope:AccessScope,subject:AccessSubject,mode:AccessMode,f:Feature) {
+ if(scope!=="member"||f.id!=="leaderboard"||mode!=="view"||subject.role==="super_admin")return false;
+ return (!!subject.role&&draft[permissionKey("role",subject.role,mode,f.id)]===false)||
+  (!!subject.teamId&&draft[permissionKey("division",subject.teamId,mode,f.id)]===false);
+}
 export function draftValue(draft:DraftPermissions,scope:AccessScope,subject:AccessSubject,mode:AccessMode,f:Feature,child="") {
  if(f.id==="access-management")return subject.role==="super_admin";
+ if(leaderboardCeiling(draft,scope,subject,mode,f))return false;
  return draft[permissionKey(scope,subject.id,mode,f.id,child)]??inheritedDraft(draft,scope,subject,mode,f,child);
 }
 export function effectiveDraft(draft:DraftPermissions,scope:AccessScope,subject:AccessSubject,mode:AccessMode,f:Feature,child="") {
@@ -84,7 +92,7 @@ export function mergeDraft(saved:DraftPermissions,edits:DraftChanges):DraftPermi
 }
 export function toggleDraft(saved:DraftPermissions,edits:DraftChanges,scope:AccessScope,subject:AccessSubject,mode:AccessMode,f:Feature,child=""):DraftChanges {
  const merged=mergeDraft(saved,edits);
- if(subject.role==="super_admin"||f.id==="access-management"||(child&&!effectiveDraft(merged,scope,subject,mode,f))||(mode==="edit"&&!effectiveDraft(merged,scope,subject,"view",f,child)))return edits;
+ if(subject.role==="super_admin"||f.id==="access-management"||leaderboardCeiling(merged,scope,subject,mode,f)||(child&&!effectiveDraft(merged,scope,subject,mode,f))||(mode==="edit"&&!effectiveDraft(merged,scope,subject,"view",f,child)))return edits;
  const key=permissionKey(scope,subject.id,mode,f.id,child);
  const next=!draftValue(merged,scope,subject,mode,f,child);
  const desired=next===inheritedDraft(merged,scope,subject,mode,f,child)?undefined:next;

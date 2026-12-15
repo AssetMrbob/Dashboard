@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { previewRoleHome } from "@/lib/preview-navigation";
 import { getMe } from "@/lib/auth";
 import { visibleMembers } from "@/lib/members";
 import { refreshVisibleValidations,loadStaleIds } from "@/lib/kpi-stale-server";
@@ -17,6 +19,9 @@ export const metadata={title:"Leaderboard",robots:{index:false,follow:false}};
 /** Read-only; uses the existing validated-score ranking engine and authenticated RLS. */
 export default async function LeaderboardPage({searchParams}:{searchParams:Promise<{p?:string;tim?:string;tema?:string}>}){
   const {supabase,profile,teams,team}=await getMe();
+  const permission=await supabase.rpc("can_view_leaderboard");
+  // The staged database function is required before activating the new controls. Preserve legacy behaviour only when it is absent.
+  if(profile.role!=="super_admin"&&((!permission.error&&permission.data!==true)||(permission.error&&permission.error.code!=="PGRST202")))redirect(previewRoleHome(profile.role));
   const sp=await searchParams;
   const periodsRes=await supabase.from("periods").select("*").order("start_date",{ascending:false}).returns<Period[]>();
   cekError(periodsRes.error,"periode leaderboard");

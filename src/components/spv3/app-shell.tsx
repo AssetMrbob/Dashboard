@@ -16,6 +16,7 @@ import { V3NotificationBell } from "./notification-center";
 import { BrandLogo } from "@/components/brand-logo";
 import { AppDownload } from "@/components/app-download";
 import { DashboardPreviewHeader, type DashboardSearchItem } from "./dashboard-preview-header";
+import { createClient } from "@/lib/supabase/client";
 import { ProjectReminder } from "./project-reminder";
 
 type ShellTheme = "light" | "dark";
@@ -62,6 +63,14 @@ export function AppShell({
   const {theme:storedTheme,resolvedTheme,setTheme:setStoredTheme}=useTheme();
   // Tema pilihan pengguna dipakai di semua halaman nyata (production dan operasional); fixture tetap mengikuti initialTheme.
   const actualMode=isPreview&&!dataFixture&&searchParams.get("mode")!=="fixture";
+  const [leaderboardAccess,setLeaderboardAccess]=React.useState<boolean>(false);
+  const canSeeLeaderboard=role==="super_admin"||!actualMode||leaderboardAccess;
+  React.useEffect(()=>{
+    if(role==="super_admin"||!actualMode)return;
+    let active=true;const db=createClient();
+    const load=()=>{void db.rpc("can_view_leaderboard").then(({data,error})=>{if(active)setLeaderboardAccess(error?.code==="PGRST202"||(!error&&data===true));},()=>{if(active)setLeaderboardAccess(false);});};
+    load();window.addEventListener("focus",load);return()=>{active=false;window.removeEventListener("focus",load);};
+  },[role,actualMode,pathname]);
   const setTheme=React.useCallback((next:"light"|"dark")=>{setLocalTheme(next);if(actualMode)setStoredTheme(next);},[actualMode,setStoredTheme]);
   React.useEffect(()=>{setLocalTheme(initialTheme);},[initialTheme]);
   // Belum memilih tema ("system") → ikuti mode gelap/terang perangkat (resolvedTheme).
@@ -132,24 +141,24 @@ export function AppShell({
         "Target KPI": "/target-kpi",
       };
       const navItem = typeof item === "string"
-        ? getRoleNavItems(role, teamSlug, isPreview).mainItems.find((entry) => entry.href === mobileHref[item])
+        ? getRoleNavItems(role, teamSlug, isPreview, canSeeLeaderboard).mainItems.find((entry) => entry.href === mobileHref[item])
         : item;
       const href = navItem?.href;
-      if (!href) return;
+      if (!href||(!canSeeLeaderboard&&href==="/leaderboard")) return;
       const destination = navHref(href);
       if(!destination){void askConfirm({title:"Modul belum tersedia",message:"Modul ini belum tersedia dalam mode contoh. Buka dashboard aktual secara terpisah untuk melihat data asli.",confirmLabel:"Mengerti",cancelLabel:"Tutup"});return;}
       router.push(destination);
     },
-    [role, router, teamSlug, isPreview, navHref]
+    [role, router, teamSlug, isPreview, navHref, canSeeLeaderboard]
   );
 
   const navGroups = React.useMemo(() => {
-    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, isPreview);
+    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, isPreview, canSeeLeaderboard);
     return [
       { title: "Halaman Utama & Kinerja", items: mainItems },
       { title: "Perencanaan & Dokumen", items: moreItems },
     ];
-  }, [role, teamSlug, isPreview]);
+  }, [role, teamSlug, isPreview, canSeeLeaderboard]);
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -174,10 +183,11 @@ export function AppShell({
             hrefOf={(item) => navHref(item.href) || undefined}
             showLogout={showLogout}
             topBarMode={showTopBar}
+            canSeeLeaderboard={canSeeLeaderboard}
           />}
 
           <main className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-4"}`}>
-            {showTopBar ? <DashboardPreviewHeader role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} hrefOf={(href) => navHref(href) || undefined} profile={headerProfile ?? { name: "Profil", avatar: null }} searchItems={dashboardSearchItems} reminder={actualMode?<ProjectReminder theme={theme}/>:undefined} /> :
+            {showTopBar ? <DashboardPreviewHeader canSeeLeaderboard={canSeeLeaderboard} role={role} teamSlug={teamSlug} theme={theme} onTheme={toggleTheme} onNav={handleNav} hrefOf={(href) => navHref(href) || undefined} profile={headerProfile ?? { name: "Profil", avatar: null }} searchItems={dashboardSearchItems} reminder={actualMode?<ProjectReminder theme={theme}/>:undefined} /> :
               showLogout && isPreview && <div className="flex items-center justify-between md:justify-end"><BrandLogo compact className="w-24 md:hidden" /><div className="flex items-center gap-2"><AppDownload/>{actualMode&&<ProjectReminder theme={theme}/>}<V3NotificationBell role={role} theme={theme}/></div></div>}
             <AppShellThemeContext.Provider value={{ theme, setTheme }}>{children}</AppShellThemeContext.Provider>
           </main>

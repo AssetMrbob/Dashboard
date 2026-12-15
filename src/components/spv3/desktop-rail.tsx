@@ -45,6 +45,7 @@ export function DesktopRail({
   collapsed = false,
   onToggleCollapsed,
   topBarMode = false,
+  canSeeLeaderboard = true,
 }: {
   role?: Role;
   teamSlug?: string;
@@ -59,15 +60,16 @@ export function DesktopRail({
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   topBarMode?: boolean;
+  canSeeLeaderboard?: boolean;
 }) {
   const items = React.useMemo(() => {
-    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, splitSocial);
+    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, splitSocial, canSeeLeaderboard);
     const rank = (href: string) => {
       const index = order.indexOf(href);
       return index < 0 ? order.length : index;
     };
     return [...mainItems, ...moreItems].filter((item) => !topBarMode || item.href !== "/pengaturan").sort((a, b) => rank(a.href) - rank(b.href));
-  }, [role, teamSlug, splitSocial, topBarMode]);
+  }, [role, teamSlug, splitSocial, topBarMode, canSeeLeaderboard]);
 
   const sections = React.useMemo(() => {
     const known = new Set<string>(groups.flatMap((group) => group.hrefs));

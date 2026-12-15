@@ -24,13 +24,10 @@ describe("inherited access matrix",()=>{
    expect(effectiveDraft(draft,"member",leader,"view",f)).toBe(true);
  });
  it("uses division default if role and member have no explicit rule",()=>expect(draftValue({[teamKey]:false},"member",staff,"view",f)).toBe(false));
- it("explicit individual override wins, returning to inherited value removes it",()=>{
+ it("Leaderboard role denial blocks even a previously explicit member grant",()=>{
    const saved={[roleKey]:false,[memberKey]:true};
-   expect(effectiveDraft(saved,"member",staff,"view",f)).toBe(true);
-   const changes=toggleDraft(saved,{},"member",staff,"view",f);
-   expect(changes[memberKey]).toBeNull();
-   expect(mergeDraft(saved,changes)[memberKey]).toBeUndefined();
-   expect(effectiveDraft(mergeDraft(saved,changes),"member",staff,"view",f)).toBe(false);
+   expect(effectiveDraft(saved,"member",staff,"view",f)).toBe(false);
+   expect(toggleDraft(saved,{},"member",staff,"view",f)).toEqual({});
  });
  it("restoring the role default restores inherited navigation values",()=>{
    const saved={[roleKey]:false};const changes=toggleDraft(saved,{},"role",role,"view",f);

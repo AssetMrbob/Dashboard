@@ -22,7 +22,7 @@ export type DashboardSearchItem = {
   href?: string;
 };
 
-export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, hrefOf, profile, searchItems, reminder }: {
+export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, hrefOf, profile, searchItems, reminder, canSeeLeaderboard=true }: {
   role: Role;
   teamSlug?: string;
   theme: "light" | "dark";
@@ -33,6 +33,7 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   profile: { name: string; avatar: string | null };
   searchItems: DashboardSearchItem[];
   reminder?: React.ReactNode;
+  canSeeLeaderboard?: boolean;
 }) {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [profileOpen, setProfileOpen] = React.useState(false);
@@ -58,17 +59,17 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
     return () => { active = false; window.removeEventListener("mrbob:profile-changed", load); };
   }, []);
   const nav = React.useMemo(() => {
-    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, true);
+    const { mainItems, moreItems } = getRoleNavItems(role, teamSlug, true, canSeeLeaderboard);
     return [...mainItems, ...moreItems];
-  }, [role, teamSlug]);
+  }, [role, teamSlug, canSeeLeaderboard]);
   const results = React.useMemo(() => {
     const all: DashboardSearchItem[] = [
       ...nav.map((item) => ({ id: `nav-${item.href}`, label: item.label, group: "Halaman", href: hrefOf?.(item.href), onSelect: () => onNav(item) })),
-      ...searchItems,
+      ...searchItems.filter(item=>canSeeLeaderboard||!item.href?.includes("leaderboard")),
     ];
     const term = query.trim().toLocaleLowerCase("id-ID");
     return (term ? all.filter((item) => `${item.label} ${item.group} ${item.keywords ?? ""}`.toLocaleLowerCase("id-ID").includes(term)) : all).slice(0, 16);
-  }, [nav, onNav, hrefOf, query, searchItems]);
+  }, [nav, onNav, hrefOf, query, searchItems, canSeeLeaderboard]);
 
   React.useEffect(() => {
     const term = query.trim();
@@ -93,7 +94,7 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   }, [query, searchOpen]);
 
   const openStoredResult = (result: StoredSearchResult) => {
-    if (!result.href.startsWith("/preview-dashboard/")) return;
+    if (!result.href.startsWith("/preview-dashboard/")||(!canSeeLeaderboard&&result.href.includes("leaderboard"))) return;
     const url = new URL(result.href, window.location.origin);
     if (searchParams.get("mode") === "operasional") url.searchParams.set("mode", "operasional");
     if (theme === "dark") url.searchParams.set("tema", "gelap");
@@ -132,7 +133,7 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
           {results.map((item) => <button key={item.id} type="button" data-open-href={item.href} onClick={() => { setSearchOpen(false); item.onSelect(); }} className="s3-focus flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]">
             <span className="min-w-0 truncate font-medium">{item.label}</span><span className="shrink-0 text-[11px] text-[var(--s3-muted)]">{item.group}</span>
           </button>)}
-          {storedResults.map((item) => <button key={item.id} type="button" onClick={() => openStoredResult(item)} className="s3-focus flex w-full cursor-pointer flex-col gap-1 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]">
+          {storedResults.filter(item=>canSeeLeaderboard||!item.href.includes("leaderboard")).map((item) => <button key={item.id} type="button" onClick={() => openStoredResult(item)} className="s3-focus flex w-full cursor-pointer flex-col gap-1 rounded-lg px-3 py-2.5 text-left text-[13px] hover:bg-[var(--s3-nested)] focus-visible:bg-[var(--s3-nested)]">
             <span className="flex w-full items-center justify-between gap-3"><span className="min-w-0 truncate font-medium">{item.title}</span><span className="shrink-0 text-[11px] text-[var(--s3-muted)]">{item.group}</span></span>
             {item.snippet !== item.title && <span className="w-full truncate text-[11px] text-[var(--s3-muted)]">{item.snippet}</span>}
           </button>)}

@@ -35,7 +35,7 @@ export type NavItemDef = {
   teams?: ("sosmed" | "marketing")[];
 };
 
-export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, splitSocial = false) {
+export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, splitSocial = false, canSeeLeaderboard = true) {
   const isMember = role === "member";
   const isLeader = role === "leader";
   const isSosmed = !teamSlug || teamSlug === "sosmed";
@@ -133,5 +133,6 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
   }
   moreItems.push({ href: "/pengaturan", label: "Pengaturan", icon: Settings });
 
-  return { mainItems, moreItems };
+  const visible=(item:NavItemDef)=>canSeeLeaderboard||item.href!=="/leaderboard";
+  return { mainItems:mainItems.filter(visible), moreItems:moreItems.filter(visible) };
 }
