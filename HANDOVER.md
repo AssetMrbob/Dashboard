@@ -1,5 +1,10 @@
 # Handover operasional terkini
 
+## AI Control Center production incident — 15 Desember 2026 (ChatGPT)
+
+- PR #155 merged, final CI (including RLS/build) passed. Production READY `55caebd`. Owner reports disabled balance and partial provider data. Verified `ai_credit_balance` absent in project creative-dashboard; applied the exact reviewed additive migration via Supabase MCP and verified table, RLS, 3 policies, authenticated grant and no anon grant. MCP recorded version `20261215035808`; rename repository migration and test runner to recorded version to avoid future duplicate replay. No manual balance inserted. The OpenAI screen indicates HTTP 429 from Costs API; exact upstream error subtype not logged. Existing forced refresh invalidates cached data and manual save depended on another provider call.
+- Follow-up branch `chatgpt/ai-usage-reliability`: DB-backed official snapshots per scope/period with atomic 15-minute refresh claim; temporary 429/unavailable preserves last valid provider data, explicitly marked with age, no fake zero; no polling or refresh bypass. Allow manual Billing balance save even without cost baseline; show confirmed amount with date and require reconfirmation before automatic calculation. New migration is additive/nullable only, not applied yet. CI/RLS/build and authenticated production smoke required. CLI unavailable in connector, migration draft uses UTC filename; reconcile recorded version after approved apply. No API charges, payment, limit or role changes.
+
 ## CI follow-up — AI credit balance PR #155 (15 Desember 2026, ChatGPT)
 
 - Commit `b4f222c`: migration dependency order fixed; CI proceeds past Meeting AI and reaches credit test. RLS fails at credit test line 9 due to malformed dollar quoting (`$insert` rather than `$$insert`) introduced by JavaScript replacement-string semantics when moving fixtures. Repair both affected statements using tagged `$sql$` delimiters and function replacements. No policy, production migration, application, or budget changes. Verify exact persisted SQL and rerun CI; production migration remains pending.

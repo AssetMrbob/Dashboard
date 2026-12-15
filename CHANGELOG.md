@@ -1,5 +1,9 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+## 2026-12-15 — AI usage reliability (ChatGPT)
+
+- Apply reviewed credit migration in production; align recorded version. Preserve official usage snapshot during provider failures and separate manual balance from unavailable cost baseline. 15-minute shared cooldown.
+
 ## 2026-12-15 — AI credit & layout (ChatGPT)
 
 - Center ringkasan dan form, chart biaya harian, saldo manual dari Billing dengan estimasi pengurangan biaya aktual dan peringatan top-up. Limit aplikasi terpisah. Tambah tabel snapshot SPV-only.

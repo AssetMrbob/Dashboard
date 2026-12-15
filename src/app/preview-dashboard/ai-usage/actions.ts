@@ -1,9 +1,9 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath, revalidateTag } from "next/cache";
-import { AI_USAGE_CACHE_TAG, openAiCreditScope } from "@/lib/ai/admin-usage-cache";
-import { getOpenAiCostSince } from "@/lib/ai/admin-usage";
+import { revalidatePath } from "next/cache";
+import { getCachedOpenAiUsage, openAiCreditScope } from "@/lib/ai/admin-usage-cache";
+import { isUsageStale } from "@/lib/ai/usage-snapshot";
 import { getMe } from "@/lib/auth";
 
 const optionalNumber = (max: number) => z.preprocess((v) => (v === "" || v === null || v === undefined ? null : Number(v)), z.number().min(0).max(max).nullable());
@@ -33,11 +33,10 @@ export async function updateAiSettings(input: unknown): Promise<{ ok: boolean; m
 }
 
 
-/** Manual refresh invalidates only the authenticated admin's monitoring view. */
+/** Reload the view; the shared 15-minute cooldown prevents repeated provider calls. */
 export async function refreshAiUsage(): Promise<void> {
   const { profile } = await getMe();
   if (profile.role !== "super_admin" || profile.qa_only || !profile.active) return;
-  revalidateTag(AI_USAGE_CACHE_TAG);
   revalidatePath("/preview-dashboard/ai-usage");
 }
 
@@ -52,11 +51,11 @@ export async function saveCreditBalance(input:unknown):Promise<{ok:boolean;messa
   if(!scope) return {ok:false,message:"Admin API Key belum tersedia."};
   const now=new Date();
   const start=Math.floor(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)/1000);
-  const cost=await getOpenAiCostSince(start,now);
-  if(!cost.ok) return {ok:false,message:"Biaya OpenAI belum bisa dibaca. Coba lagi."};
-  const {error}=await supabase.from("ai_credit_balance").upsert({scope,balance_usd:parsed.data,baseline_cost_usd:cost.data.total,anchor_start:start,confirmed_at:new Date().toISOString(),costs_fetched_at:cost.fetchedAt,updated_by:profile.id},{onConflict:"scope"});
+  const actual=await getCachedOpenAiUsage(supabase);
+  const cost=actual.costs;
+  const baseline=actual.start===start&&cost.ok&&!isUsageStale(cost.fetchedAt)&&!actual.issues.some(issue=>issue.startsWith("costs:"))?cost:null;
+  const {error}=await supabase.from("ai_credit_balance").upsert({scope,balance_usd:parsed.data,baseline_cost_usd:baseline?.data.total??null,anchor_start:start,confirmed_at:new Date().toISOString(),costs_fetched_at:baseline?.fetchedAt??null,updated_by:profile.id},{onConflict:"scope"});
   if(error) return {ok:false,message:"Saldo belum tersimpan. Coba lagi atau periksa konfigurasi database."};
-  revalidateTag(AI_USAGE_CACHE_TAG);
   revalidatePath("/preview-dashboard/ai-usage");
-  return {ok:true,message:"Saldo berhasil dicatat."};
+  return {ok:true,message:baseline?"Saldo berhasil dicatat.":"Saldo tercatat. Konfirmasi ulang setelah biaya OpenAI tersedia untuk menghitung sisa otomatis."};
 }

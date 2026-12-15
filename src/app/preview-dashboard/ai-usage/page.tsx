@@ -7,6 +7,7 @@ import { ChevronDown, ChartNoAxesCombined, Users, Settings, Cpu, Wallet } from "
 import { getMe } from "@/lib/auth";
 import { getCachedOpenAiUsage, getCachedOpenAiCostSince, openAiCreditScope } from "@/lib/ai/admin-usage-cache";
 import { estimateCredit, type CreditSnapshot } from "@/lib/ai/credit-balance";
+import { isUsageStale } from "@/lib/ai/usage-snapshot";
 import { summarizeAiBudget } from "@/lib/ai/budget-summary";
 import { AiSettingsForm, type AiSettingRow } from "./settings-form";
 import { refreshAiUsage } from "./actions";
@@ -26,7 +27,7 @@ const num = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 const ROLE: Record<string, string> = { super_admin: "SPV", leader: "Leader", member: "Staff" };
 const FEATURE: Record<string, string> = { global: "Semua fitur AI", deep_insight: "Deep Insight", meeting_ai: "Meeting AI" };
 const date = (day: number) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day * 1000));
-const failure = (reason: "not_configured" | "unauthorized" | "rate_limit" | "unavailable") => ({ not_configured: "Admin API Key belum tersedia.", unauthorized: "Akses admin OpenAI ditolak.", rate_limit: "Batas request monitoring tercapai.", unavailable: "Data OpenAI belum tersedia." }[reason]);
+const failure = (reason: "not_configured" | "unauthorized" | "rate_limit" | "unavailable") => ({ not_configured: "Admin API Key belum tersedia.", unauthorized: "Akses admin OpenAI ditolak.", rate_limit: "OpenAI mengembalikan HTTP 429 saat membaca data biaya/penggunaan.", unavailable: "Data OpenAI belum tersedia." }[reason]);
 const BUDGET_LABEL = {disabled:"Nonaktif",unavailable:"Tidak tersedia",unset:"Belum diatur",exhausted:"Limit habis",critical:"Hampir habis",warning:"Waspada",ok:"Aman"} as const;
 const budgetTone = (state:keyof typeof BUDGET_LABEL) => state==="critical"||state==="exhausted"?"bad" as const:state==="warning"?"warn" as const:state==="ok"?"ok" as const:"neutral" as const;
 
@@ -48,7 +49,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
   const { tema } = await searchParams;
   const scope=openAiCreditScope();
   const [actual, { data: settings, error: settingsError }, { data: usage, error }, creditResult] = await Promise.all([
-    getCachedOpenAiUsage(),
+    getCachedOpenAiUsage(supabase),
     supabase.from("ai_settings").select("feature,enabled,monthly_budget_usd,monthly_request_cap,user_hourly_limit,user_daily_limit").order("feature").returns<AiSettingRow[]>(),
     supabase.rpc("ai_usage_summary", { p_month: null }),
     scope?supabase.from("ai_credit_balance").select("balance_usd,baseline_cost_usd,anchor_start,confirmed_at,costs_fetched_at").eq("scope",scope).maybeSingle<CreditSnapshot>():Promise.resolve({data:null,error:null}),
@@ -56,11 +57,14 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
   const rows = (usage ?? []) as UsageRow[];
   const { costs, text, audio } = actual;
   const credit=creditResult.data;
-  const historical=credit&&Number(credit.anchor_start)!==actual.start?await getCachedOpenAiCostSince(Number(credit.anchor_start)):null;
-  const current=historical?historical.ok?{...historical.data,fetchedAt:historical.fetchedAt}:null:costs.ok?{start:actual.start,total:costs.data.total,fetchedAt:costs.fetchedAt}:null;
+  const historical=credit&&credit.baseline_cost_usd!==null&&Number(credit.anchor_start)!==actual.start?await getCachedOpenAiCostSince(supabase,Number(credit.anchor_start)):null;
+  const historicalCost=historical?.result;
+  const current=historical?historicalCost?.ok?{...historicalCost.data,fetchedAt:historicalCost.fetchedAt}:null:costs.ok?{start:actual.start,total:costs.data.total,fetchedAt:costs.fetchedAt}:null;
   const creditRemaining=credit?estimateCredit({...credit,anchor_start:Number(credit.anchor_start)},current):null;
   const creditTime=credit?new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(new Date(credit.confirmed_at)):null;
-  const allOk = costs.ok && text.ok && audio.ok;
+  const costStale=costs.ok&&(isUsageStale(costs.fetchedAt)||actual.issues.some(issue=>issue.startsWith("costs:")));
+  const hasStale=[costs,text,audio].some(r=>r.ok&&isUsageStale(r.fetchedAt));
+  const allOk = costs.ok && text.ok && audio.ok && !hasStale && actual.issues.length===0;
   const anyOk = costs.ok || text.ok || audio.ok;
   const month = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(actual.start * 1000));
   const checked = [costs, text, audio].flatMap(r => r.ok ? [r.fetchedAt] : []).sort()[0];
@@ -76,34 +80,34 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
   const topDay = costs.ok ? [...costs.data.daily].filter(r=>r.value>0).sort((a,b)=>b.value-a.value)[0] : undefined;
   const reserved = error ? null : ranked.reduce((sum,r)=>sum+r.reserved,0);
   const audioDiscrepancy = audio.ok && audio.data.requests===0 && audio.data.seconds===0 && ((text.ok&&text.data.models.some(r=>/transcrib/i.test(r.name)&&r.requests>0))||(costs.ok&&costs.data.items.some(r=>/transcrib/i.test(r.name)&&r.value>0)));
-  const unavailable = !costs.ok ? failure(costs.reason) : !text.ok ? failure(text.reason) : !audio.ok ? failure(audio.reason) : null;
+  const unavailable = !costs.ok ? failure(costs.reason) : !text.ok ? failure(text.reason) : !audio.ok ? failure(audio.reason) : actual.issues.length||hasStale?"Menampilkan data resmi terakhir. Sinkronisasi baru belum berhasil.":null;
   return (
     <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/ai-usage" initialTheme={tema === "gelap" ? "dark" : "light"}>
       <div className="mx-auto w-full max-w-5xl min-w-0 space-y-5 pb-6">
         <PageHeader title="AI Control Center" date={month}/>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Pill tone={allOk?"ok":anyOk?"warn":"bad"}>{allOk?"Terhubung":anyOk?"Data sebagian":"Tidak tersedia"}</Pill><span className="text-xs text-[var(--s3-muted)]">{syncTime?"Sinkron "+syncTime+" WIB":"Belum tersinkron"}</span></div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Pill tone={allOk?"ok":anyOk?"warn":"bad"}>{allOk?"Terhubung":anyOk?(hasStale||actual.issues.length>0&&costs.ok?"Data terakhir":"Data sebagian"):"Tidak tersedia"}</Pill><span className="text-xs text-[var(--s3-muted)]">{syncTime?"Sinkron "+syncTime+" WIB":"Belum tersinkron"}</span></div>
           <div className="flex flex-wrap items-center gap-2">
             <form action={refreshAiUsage}><RefreshUsageButton/></form>
           </div>
         </div>
         <section className="s3-surface grid min-w-0 sm:grid-cols-2" aria-label="Ringkasan biaya dan saldo">
           <div className="flex min-w-0 flex-col items-center justify-center gap-2 px-4 py-5 text-center sm:py-6">
-            <p className="text-sm font-medium text-[var(--s3-muted)]">Sisa saldo kredit</p>
-            <p className="s3-tnum break-words text-3xl font-bold tracking-tight text-[var(--s3-action-text)] sm:text-4xl">{creditRemaining!==null?money(creditRemaining):"—"}</p>
-            <p className="text-xs text-[var(--s3-muted)]">{creditRemaining!==null?"Estimasi dari saldo manual + biaya resmi":credit?"Perlu sinkronisasi atau konfirmasi ulang":"Belum ada saldo yang dikonfirmasi"}</p>
+            <p className="text-sm font-medium text-[var(--s3-muted)]">{credit&&creditRemaining===null?"Saldo terakhir dicatat":"Sisa saldo kredit"}</p>
+            <p className="s3-tnum break-words text-3xl font-bold tracking-tight text-[var(--s3-action-text)] sm:text-4xl">{creditRemaining!==null?money(creditRemaining):credit?money(Number(credit.balance_usd)):"—"}</p>
+            <p className="text-xs text-[var(--s3-muted)]">{creditRemaining!==null?(current&&(isUsageStale(current.fetchedAt)||(historical?historical.issues.length>0:costStale))?"Estimasi berdasarkan biaya terakhir":"Estimasi dari saldo manual + biaya resmi"):credit?(credit.baseline_cost_usd===null?"Saldo manual · belum dikurangi biaya, konfirmasi ulang setelah sinkron":"Saldo terakhir dicatat · biaya belum tersinkron"):"Belum ada saldo yang dikonfirmasi"}</p>
             {creditRemaining!==null&&creditRemaining<=1&&<Pill tone="warn">Cek saldo / pertimbangkan top-up</Pill>}
-            {credit&&<p className="text-xs text-[var(--s3-muted)]">Saldo terakhir dicatat {money(Number(credit.balance_usd))} · {creditTime} WIB</p>}
+            {credit&&<p className="text-xs text-[var(--s3-muted)]">Dicatat {money(Number(credit.balance_usd))} · {creditTime} WIB</p>}
             {creditResult.error&&<p className="text-xs text-[var(--s3-warn)]">Penyimpanan saldo belum tersedia.</p>}
             <CreditEditor available={!!scope&&!creditResult.error} existing={!!credit}/>
           </div>
           <div className="flex min-w-0 flex-col items-center justify-center gap-2 border-t border-[var(--s3-border)] px-4 py-5 text-center sm:border-l sm:border-t-0 sm:py-6">
             <p className="text-sm font-medium text-[var(--s3-muted)]">Biaya bulan ini</p>
             <p className="s3-tnum break-words text-3xl font-bold tracking-tight sm:text-4xl">{costs.ok?money(costs.data.total):"—"}</p>
-            <p className="text-xs text-[var(--s3-muted)]">Data resmi OpenAI · UTC</p>
+            <p className="text-xs text-[var(--s3-muted)]">{costStale?"Data resmi terakhir · UTC":"Data resmi OpenAI · UTC"}</p>
           </div>
         </section>
-        {unavailable&&<p role="status" className="text-xs text-[var(--s3-warn)]">{unavailable} Gunakan Refresh untuk mencoba kembali.</p>}
+        {unavailable&&<p role="status" className="text-xs text-[var(--s3-warn)]">{unavailable} Sinkronisasi dibatasi setiap 15 menit.</p>}
         <section className="s3-surface min-w-0 space-y-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h2 className="text-base font-semibold">Penggunaan harian</h2>
@@ -152,7 +156,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
             })}
           </Detail>
         </section>
-        <p className="px-1 text-xs leading-5 text-[var(--s3-muted)]">Data biaya resmi disimpan sementara 15 menit. Saldo estimasi bisa berbeda akibat jeda tagihan, koreksi, atau kredit kedaluwarsa; cek Billing sebelum top-up.</p>
+        <p className="px-1 text-xs leading-5 text-[var(--s3-muted)]">Data resmi terakhir tetap tersedia jika sinkronisasi gagal. Refresh memuat ulang tampilan, permintaan OpenAI dibatasi 15 menit. Saldo estimasi dapat berbeda dari Billing.</p>
       </div>
     </AppShell>
   );
