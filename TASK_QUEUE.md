@@ -1,5 +1,10 @@
 # Antrean kerja aktif
 
+## Content Calendar bulk reschedule — 15 Desember 2026
+
+ChatGPT / `chatgpt/content-calendar-bulk-drag`: source calendar, helper, atomic SQL candidate, unit/RLS tests. Acceptance: CI, actual desktop drag, month boundary, undo and rollback, mobile select/date input, permissions; migration not applied and production release pending. No redesign.
+
+
 ## AI usage reliability — 15 Desember 2026
 
 ChatGPT / `chatgpt/ai-usage-reliability`: production credit migration applied and verified; follow-up persistent official snapshot/cooldown, manual save without cost baseline, CI and migration pending. No data deletion. Confirm Billing balance again after provider sync.

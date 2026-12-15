@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## Content Calendar bulk reschedule — 15 Desember 2026 (ChatGPT)
+
+- Base production READY `8b975110` (#159); branch `chatgpt/content-calendar-bulk-drag`. Calendar Sosmed only; retains platform tabs, detail links, quick add, status chips and existing role checks. Desktop marquee, Ctrl/⌘ click, day selection, group drag with grabbed card anchor, drop counts, adjacent/other month drop panel, Undo; mobile/keyboard use select mode and exact date input (earliest anchor). Existing single-card update remains available. No KPI, status, permission or unrelated page changes.
+- Atomic group RPC candidate `supabase/drafts/content_calendar_bulk_move.sql`, security invoker, existing RLS, timestamp conflict check, no new grants beyond authenticated RPC. **Not applied to production.** Supabase CLI unavailable in sandbox; generate reviewed migration after CI then apply before team release, verify migration history and role smoke. Do not merge to main before RPC available and checks pass.
+- Isolated strict TypeScript compile + 9 Node assertions passed for identical pure helper. Full typecheck, UI interaction, Vitest, SQL/RLS, visual QC not run locally because remote repo cannot be cloned/dependencies and local PostgreSQL unavailable; added Vitest and disposable RLS tests. Local worktree of other agents unavailable. Production unchanged. Next: CI, browser QC for marquee/drop/undo across months and mobile date, reviewed DB migration and single coordinated release. No production data altered.
+
+
 ## AI Control Center production incident — 15 Desember 2026 (ChatGPT)
 
 - PR #155 merged, final CI (including RLS/build) passed. Production READY `55caebd`. Owner reports disabled balance and partial provider data. Verified `ai_credit_balance` absent in project creative-dashboard; applied the exact reviewed additive migration via Supabase MCP and verified table, RLS, 3 policies, authenticated grant and no anon grant. MCP recorded version `20261215035808`; rename repository migration and test runner to recorded version to avoid future duplicate replay. No manual balance inserted. The OpenAI screen indicates HTTP 429 from Costs API; exact upstream error subtype not logged. Existing forced refresh invalidates cached data and manual save depended on another provider call.
