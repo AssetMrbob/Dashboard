@@ -45,3 +45,7 @@ begin
 end $$;
 revoke execute on function public.validate_marketing_calendar_link() from public, anon, authenticated;
 create trigger marketing_calendar_validate before insert or update on public.marketing_calendar_plans for each row execute function public.validate_marketing_calendar_link();
+
+-- Preserve QA isolation for tables created after the original QA migration.
+create policy qa_read_boundary on public.marketing_calendar_plans as restrictive for select to authenticated using (not public.is_qa_only());
+create trigger qa_operational_write before insert or update or delete on public.marketing_calendar_plans for each row execute function public.reject_qa_operational_write();
