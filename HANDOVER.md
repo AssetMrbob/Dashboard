@@ -1,5 +1,9 @@
 # Handover operasional terkini
 
+## CI fix — AI credit balance PR #155 (15 Desember 2026, ChatGPT)
+
+- CI commit `ebe0cc7`: typecheck, lint, 738 unit tests, Keamanan dan Semgrep lulus. RLS gagal karena runner sengaja menunda migration QA yang menambahkan `profiles.qa_only`, tetapi credit balance dijalankan di loop awal. Pindahkan migration kredit dan tes khusus ke akhir runner setelah QA/Meeting AI; pertahankan kebijakan SPV-only tanpa melonggarkan akses. Tambahkan kasus QA-only dan rollback fixture. CI ulang belum terverifikasi; migration production belum diterapkan oleh ChatGPT.
+
 ## Checkpoint — AI credit & layout (15 Desember 2026, ChatGPT)
 
 - Owner QC: center, chart, saldo untuk top-up; owner menyampaikan top-up $5 kemarin dan menerima input manual. Basis main `b61964c` (#153 kalender), production terakhir terverifikasi `f8e6b3d` (#152); perubahan kalender tidak disentuh. Branch `chatgpt/ai-control-center-credit`. Ringkasan dua kolom center, chart batang biaya harian resmi, detail collapse, pengaturan limit internal dipindah dari overview dan form dirapikan.
