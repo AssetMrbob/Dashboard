@@ -1,5 +1,9 @@
 # Handover operasional terkini
 
+## CI follow-up — AI credit balance PR #155 (15 Desember 2026, ChatGPT)
+
+- Commit `b4f222c`: migration dependency order fixed; CI proceeds past Meeting AI and reaches credit test. RLS fails at credit test line 9 due to malformed dollar quoting (`$insert` rather than `$$insert`) introduced by JavaScript replacement-string semantics when moving fixtures. Repair both affected statements using tagged `$sql$` delimiters and function replacements. No policy, production migration, application, or budget changes. Verify exact persisted SQL and rerun CI; production migration remains pending.
+
 ## CI fix — AI credit balance PR #155 (15 Desember 2026, ChatGPT)
 
 - CI commit `ebe0cc7`: typecheck, lint, 738 unit tests, Keamanan dan Semgrep lulus. RLS gagal karena runner sengaja menunda migration QA yang menambahkan `profiles.qa_only`, tetapi credit balance dijalankan di loop awal. Pindahkan migration kredit dan tes khusus ke akhir runner setelah QA/Meeting AI; pertahankan kebijakan SPV-only tanpa melonggarkan akses. Tambahkan kasus QA-only dan rollback fixture. CI ulang belum terverifikasi; migration production belum diterapkan oleh ChatGPT.
