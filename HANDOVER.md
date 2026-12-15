@@ -11,7 +11,8 @@
 - Migration additive `20261215082523_creative_ai.sql` SUDAH diterapkan ke production 15 Des 15.25 WIB (versi `20261215082523`); isi dicocokkan dengan file repo. Jangan diulang.
 - Kontrak, uji, dan rollback: `docs/ai/creative-ai.md`. Rollback cepat: matikan "Creative AI aktif" di Creative AI Management.
 - PR #167 (`ac02167`) dan #169 (`eec70bb`) production READY 15 Des. Smoke akun SPV dengan OpenAI asli lulus: perbandingan tim (angka cocok dengan Dashboard), kurva retention YouTube dan TikTok Ads dari API asli, kurva jatah, chat cepat, Temporary Chat, cari, ganti nama, arsip, Stop, jatah habis, Management. Isolasi Leader/Staff dicek lewat SQL dengan identitas user nyata, read-only. Temuan yang diperbaiki: "Ingat: ..." tidak tersimpan (`explicitMemory`), fokus dialog ganti nama, dan memory tanpa konteks (branch `claude/creative-ai-memory-context`). Tanpa perubahan database.
-- Belum diuji di production: regenerate, mengingat memory di chat baru, layar Leader/Staff, HP fisik, visual QC owner.
+- Owner menaikkan jatah default menjadi 15.000 token per user per hari (15 Des 16.2x WIB, lewat Creative AI Management; nilai migration tetap 10.000). Regenerate, ingatan di chat baru, konteks memory, dan hapus percakapan + memory lulus di production; seluruh data uji sudah dihapus.
+- Belum diuji di production: layar Leader/Staff, HP fisik, visual QC owner.
 - Uji lokal: 784 unit, RLS + transaksi serentak, 86 API, 16 browser (OpenAI tiruan). Hasil smoke production dicatat di dokumen Project `claude/CREATIVE-AI-2026-12-15.md`.
 
 ## AI Control Center — remove chart summary strip (15 Desember 2026, ChatGPT)
