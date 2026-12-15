@@ -17,7 +17,7 @@ const order = [
   "/performa-clean", "/performa-clean?platform=instagram",
   "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar",
   "/anggota", "/validasi",
-  "/performa/creative", "/performa/youtube",
+  "/marketing-calendar", "/performa/creative", "/performa/youtube",
   "/ai-usage", "/panduan", "/pengaturan",
 ];
 
@@ -26,7 +26,7 @@ const groups = [
   { id: "target", label: "Target", hrefs: ["/target-kpi", "/scorecard", "/leaderboard", "/request"] },
   { id: "content", label: "Konten & QC", hrefs: ["/kalender", "/naskah", "/qc", "/booking"] },
   { id: "performance", label: "Performa", hrefs: ["/performa-clean", "/performa-clean?platform=instagram", "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar"] },
-  { id: "marketing", label: "Performa Marketing", hrefs: ["/performa/creative", "/performa/youtube"] },
+  { id: "marketing", label: "Marketing", hrefs: ["/marketing-calendar", "/performa/creative", "/performa/youtube"] },
   { id: "team", label: "Tim & KPI", hrefs: ["/anggota", "/validasi"] },
   { id: "admin", label: "Administrasi", hrefs: ["/ai-usage"] },
   { id: "other", label: "Lainnya", hrefs: ["/panduan", "/pengaturan"] },

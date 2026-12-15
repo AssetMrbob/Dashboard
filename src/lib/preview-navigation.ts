@@ -27,8 +27,9 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
     "/performa-clean?platform=instagram":"social-v3?platform=instagram",
     "/performa-clean?platform=tiktok":"social-v3?platform=tiktok",
     "/preview-dashboard/trend-radar":"trend-radar",
-    "/performa/creative":"creative-v3", "/performa/youtube":"youtube-v3",
+    "/marketing-calendar":"marketing-calendar", "/performa/creative":"creative-v3", "/performa/youtube":"youtube-v3",
   };
+  if(href==="/marketing-calendar"&&ctx.role!=="super_admin"&&ctx.teamSlug!=="marketing")return null;
   if(href==="/ai-usage"&&ctx.role!=="super_admin")return null;
   const target=paths[href];if(!target)return null;
   const [path,query]=target.split("?");
@@ -50,7 +51,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
 const KLASIK_LANGSUNG = new Set([
   "/todo", "/project", "/meeting-ai", "/laporan", "/laporan-harian", "/target-kpi", "/scorecard", "/validasi", "/anggota", "/leaderboard",
   "/panduan", "/pengaturan", "/request", "/qc", "/booking", "/kalender", "/naskah", "/target-mingguan",
-  "/performa/creative", "/performa/youtube",
+  "/marketing-calendar", "/performa/creative", "/performa/youtube",
 ]);
 const KLASIK_LAIN = /^\/(performa|performa-clean|scorecard|uji-dashboard|uji-dashboard-preview|uji-login|uji-login-fullscreen)(\/|$)/;
 
