@@ -1,8 +1,8 @@
 # Keadaan proyek
 
-## 15 Desember 2026 — Revisi kualitas Meeting AI dalam branch
+## 15 Desember 2026 — Meeting AI
 
-`codex/meeting-ai-quality-timeline` (uncommitted, worktree Codex `meeting-ai`, diambil alih Claude Code 15 Des 08.35 WIB) menyiapkan Timeline harian, progres persisten berbasis job checkpoint, pemisahan transkrip raw/koreksi, judul otomatis, konteks anggota, prompt notulen ringkas, export/PDF lengkap dengan PIC/deadline terbaca, dan PDF A4 independen dari tema. Typecheck, lint, 719 unit test, dan build lulus; RLS lokal belum. Migration additive `20261214153000` belum diterapkan di production (terverifikasi) dan wajib diterapkan sebelum deploy. Menunggu visual QC owner; production tetap versi PR #144.
+PR #145 (timeline harian, progres checkpoint, PDF A4, judul otomatis) live; migration production `20261215013701_meeting_ai_normalized_transcript` diterapkan. Revisi lanjutan belum rilis (uncommitted di worktree `meeting-ai`): report default tiga section, Timeline & Action Plan tunggal dengan avatar/MemberPicker, entity resolution PIC ke member ID (exact otomatis, fuzzy hanya saran), regenerasi analisis yang mempertahankan perubahan manual. Typecheck, lint, 723 test, build lulus; visual QC owner dan acceptance regenerasi belum.
 
 ## 14 Desember 2026 — Shortcut izin mikrofon
 

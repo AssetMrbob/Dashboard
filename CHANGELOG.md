@@ -1,6 +1,10 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
-## Belum dirilis — Meeting AI quality & daily timeline (15 Desember 2026)
+## Belum dirilis — Meeting AI strict simplification & member linking (15 Desember 2026, Claude Code)
+
+- Report default tiga section (Ringkasan, Timeline & Action Plan, Catatan Penting) seragam di Center Peek, PDF, Markdown, Text; analisis detail dan transkrip menjadi export terpisah. Timeline dan Action Plan digabung dengan avatar dan pemilih anggota. PIC dihubungkan ke member ID lewat exact match unik; fuzzy match hanya saran. Regenerasi analisis mempertahankan tugas yang diedit atau dikonversi.
+
+## 15 Des 2026 — Meeting AI quality & daily timeline (PR #145, live)
 
 - Timeline harian dari Action Plan dan event bertanggal, progres berbasis checkpoint, judul meeting otomatis, konteks anggota scoped, transkrip raw/koreksi terpisah, dialog perekaman ringkas, serta export PDF/Markdown/Text yang konsisten (Codex).
 - Lanjutan Claude Code: hash checkpoint worker kompatibel dengan job lama dan edit peserta, deadline terbaca (mis. 17 Des 2026), export/PDF memuat peserta, tautan, dan semua bagian laporan yang terisi, label Indonesia. Typecheck, lint, 719 test, dan build lulus.
