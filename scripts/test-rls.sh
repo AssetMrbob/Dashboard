@@ -220,3 +220,7 @@ echo "PASS: AI credit balance SPV-only RLS."
 # Provider snapshot and nullable manual baseline depend on credit table.
 psql_local -f "$ROOT/supabase/migrations/20261215041224_ai_admin_usage_reliability.sql"
 psql_local -f "$ROOT/supabase/tests/ai_admin_usage_reliability_test.sql"
+
+# Content Calendar atomic group movement: apply candidate only to disposable QA cluster.
+psql_local -f "$ROOT/supabase/drafts/content_calendar_bulk_move.sql"
+psql_local -f "$ROOT/supabase/tests/content_calendar_bulk_move_test.sql"
