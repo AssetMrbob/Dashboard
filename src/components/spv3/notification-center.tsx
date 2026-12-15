@@ -1,6 +1,7 @@
 "use client";
 import { SelectField, MultiPick } from "@/components/spv3/select-field";
 import { useCallback,useEffect,useRef,useState } from "react";
+import { useDashboardSync } from "@/lib/use-dashboard-sync";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -72,6 +73,7 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
     document.addEventListener("visibilitychange",tick);
     return()=>{active.current=false;seq.current++;window.clearInterval(interval);window.removeEventListener("focus",tick);window.removeEventListener(CHANGED,tick);document.removeEventListener("visibilitychange",tick);};
   },[refresh]);
+  useDashboardSync(["notifications"],()=>{void refresh();});
   async function mark(id?:string){
     if(busy.current)return false;
     busy.current=true;seq.current++;setSaving(true);setError("");

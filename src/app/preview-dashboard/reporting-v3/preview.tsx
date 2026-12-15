@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import {useDashboardSync} from "@/lib/use-dashboard-sync";
 import { Check, Send } from "lucide-react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader } from "@/components/spv3/page-header";
@@ -60,6 +61,9 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
   const [publicationStates,setPublicationStates]=React.useState<Record<string,PublicationState>>({});
   const [publicationBusy,setPublicationBusy]=React.useState(false);
   const publicationLock=React.useRef(false);
+  const serverReport=React.useRef(report);
+  React.useEffect(()=>{if(!operational||fixture||lock.current||publicationLock.current)return;confirmedTodos.current=new Map(todayTodos.map(t=>[t.id,t]));setTodos(todayTodos);},[todayTodos,operational,fixture]);
+  React.useEffect(()=>{if(serverReport.current===report)return;serverReport.current=report;if(operational&&!fixture&&!editing&&!lock.current)setSaved(report);},[report,operational,fixture,editing]);
   const linkedIds=[...new Set(todos.flatMap(t=>t.publication_content_id?[t.publication_content_id]:[]))].sort().join(",");
   React.useEffect(()=>{
     if(!smo||fixture||!linkedIds)return;
@@ -68,6 +72,7 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
     void refresh();const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh();},30000);
     return()=>{active=false;window.clearInterval(timer);};
   },[smo,fixture,linkedIds]);
+  useDashboardSync(["workflow","work"],()=>{if(!smo||fixture||!linkedIds)return;void loadPublicationStates(createClient(),linkedIds.split(",")).then(setPublicationStates,()=>{});},operational&&!fixture);
   const stateFor=(t:Todo)=>t.publication_content_id?(publicationStates[t.publication_content_id]??publicationState(publicationOptions.find(c=>c.id===t.publication_content_id))):null;
   async function updatePublication(t:Todo,changes:Partial<Todo>){
     if(!writable||!smo||!isPublicationTodo(t)||publicationLock.current||lock.current)return;
