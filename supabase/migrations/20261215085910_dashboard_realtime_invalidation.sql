@@ -1,4 +1,6 @@
--- Candidate: apply only after staging/CI and verify private channel authentication.
+set local lock_timeout='2s';
+set local statement_timeout='20s';
+-- Tested with rollback-only trigger and RLS checks before production application.
 -- Signals carry a fixed scope only; never record ID, row contents, user, team, or operation.
 -- Private meetings, personal notifications and AI/admin activity use per-user channels.
 create schema if not exists dashboard_sync_internal;
@@ -20,7 +22,7 @@ $fn$;
 revoke all on function dashboard_sync_internal.invalidate() from public, anon, authenticated;
 
 create policy dashboard_receive_invalidation on realtime.messages for select to authenticated
-using (extension = 'broadcast' and public.my_role() is not null and
+using (extension = 'broadcast' and topic = realtime.topic() and public.my_role() is not null and
   (realtime.topic() = 'dashboard:invalidate' or realtime.topic() = 'dashboard:user:' || (select auth.uid())::text)
 );
 

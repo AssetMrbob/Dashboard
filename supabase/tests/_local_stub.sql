@@ -116,3 +116,24 @@ do $$ begin
     create publication supabase_realtime;
   end if;
 end $$;
+
+-- Minimal broadcast storage for SQL integration tests only, not a WebSocket server.
+create schema realtime;
+create table realtime.messages (
+  id uuid primary key default gen_random_uuid(), topic text not null,
+  extension text not null, event text, payload jsonb, private boolean default true,
+  inserted_at timestamp default (clock_timestamp() at time zone 'UTC')
+);
+alter table realtime.messages enable row level security;
+grant usage on schema realtime to authenticated, anon;
+grant select on realtime.messages to authenticated, anon;
+create function realtime.topic() returns text language sql stable as $$
+  select nullif(current_setting('realtime.topic',true),'')
+$$;
+create function realtime.send(payload jsonb, event text, topic text, private boolean default true)
+returns void language plpgsql as $$
+begin
+  perform set_config('realtime.topic',topic,true);
+  insert into realtime.messages(payload,event,topic,private,extension)
+  values(payload,event,topic,private,'broadcast');
+end $$;
