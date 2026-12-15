@@ -1,5 +1,9 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+## 2026-12-15 — AI Control Center (ChatGPT)
+
+- Tambah monitoring OpenAI aktual server-side dan menu Administrasi SPV. Pisahkan log internal dari biaya resmi; saldo prepaid melalui Billing. Pertahankan pengaturan anggaran existing.
+
 ## 2026-12-15 — Meeting AI home alignment (ChatGPT)
 
 - Samakan lebar container Mulai Meeting dan riwayat; ringkas hero, pisahkan draft, dan ubah banner menjadi toast sementara. Tambah metadata riwayat yang tersedia tanpa migration.

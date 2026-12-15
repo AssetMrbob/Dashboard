@@ -1,5 +1,10 @@
 # Handover operasional terkini
 
+## Checkpoint — AI Control Center (15 Desember 2026, ChatGPT)
+
+- Owner mengonfirmasi Admin API Key tersedia dan meminta data aktual. Basis production #150 READY `d758b45`; branch `chatgpt/ai-control-center-live`. Menu Administrasi SPV, server-only OpenAI Costs/Completions/Audio Transcriptions APIs, UTC provider month, WIB log aktivitas dashboard terpisah. Saldo prepaid menuju Billing resmi; tidak ada estimasi biaya/saldo yang disajikan sebagai data aktual. Kegagalan/partial response ditandai; paginasi terbatas, no-store, timeout, tanpa memaparkan key. Scope seluruh organisasi, bukan atribusi biaya per anggota. Anggaran existing tidak diubah.
+- Tidak ada migration, perubahan permission utama, API inference, atau pembelian kredit. Env `OPENAI_ADMIN_KEY` diperlukan di Production; nilai tidak pernah dibaca dari connector. Verifikasi live key, CI/typecheck/build, visual QC belum dilakukan; local workspace agent lain tidak dapat diakses. Lanjutkan review PR dan QC SPV sebelum release. Jangan memakai saldo perkiraan.
+
 ## Checkpoint — Meeting AI home alignment (15 Desember 2026, ChatGPT)
 
 - Owner meminta panel Mulai Meeting dan Riwayat Meeting sama lebar, panel compact, toast sementara, serta draft terpisah. PR #149 sudah merged oleh owner (`b64515a`); branch `chatgpt/meeting-ai-home-refinement` dibuat dari commit tersebut.
