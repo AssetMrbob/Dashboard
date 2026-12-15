@@ -1,5 +1,9 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+## 2026-12-15 — Meeting AI focused processing & natural language (ChatGPT)
+
+- Ubah progress native ke CircularProgress bertema dashboard, pisahkan processing dari report, dan perbaiki copy serta prompt analisis tanpa mengubah worker atau data.
+
 ## Belum dirilis — Meeting AI final UX & functional polish (15 Desember 2026, Claude Code)
 
 - PIC exact match tersimpan sebagai member ID dan dipakai konsisten oleh timeline, export, dialog Convert, dan project task; analisis ulang tidak menduplikasi tugas. Dialog Convert to Project disederhanakan menjadi satu daftar tugas dengan pemilih anggota beravatar. Native select diganti komponen dashboard dengan pencarian. Jarak antartanggal timeline diperbesar. Prompt bahasa lebih natural. Report lama punya tombol Perbarui laporan.
