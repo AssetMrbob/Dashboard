@@ -25,13 +25,13 @@ export function actualQuantity(plan: Plan, project: PlanProject | undefined): nu
 }
 const numeric = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v)>=0 ? Number(v) : null;
 const leadsOf = (rows: AdsRow[]) => { const nums = rows.map(r=>numeric(r.LEADS)); return nums.some(n=>n===null) ? null : nums.reduce<number>((a,b)=>a+(b??0),0); };
-export type PlatformPerformance = { platform: CalendarPlatform; start: string; end: string; snapshotId: number | null; leads: number | null; served: number; aboveCtr: number; campaigns: {name:string; leads:number|null; served:boolean; conversions:number|null; clicks:number}[]; top: {name:string; campaign:string; leads:number|null; conversions:number|null; ctr:number|null; clicks:number}[] };
+export type PlatformPerformance = { platform: CalendarPlatform; start: string; end: string; snapshotId: number | null; leads: number | null; conversions: number | null; served: number; aboveCtr: number; campaigns: {name:string; leads:number|null; served:boolean; conversions:number|null; clicks:number}[]; top: {name:string; campaign:string; leads:number|null; conversions:number|null; ctr:number|null; clicks:number}[] };
 export function calendarPerformance(snapshot: AdsSnapshot | null): PlatformPerformance | null {
   if (!snapshot) return null;
   const rows = selectMarketingAds(snapshot.rows);
   const served = rows.filter(r=>Number(r.IMPRESSION)>0);
   const campaigns = [...new Set(rows.map(r=>r.CAMPAIGN.trim()).filter(Boolean))].sort();
-  return { platform:"meta", start: snapshot.period_start, end: snapshot.period_end, snapshotId: snapshot.id, leads: leadsOf(rows), served: served.length,
+  return { platform:"meta", start: snapshot.period_start, end: snapshot.period_end, snapshotId: snapshot.id, leads: leadsOf(rows), conversions:null, served: served.length,
     aboveCtr: served.filter(r=>getAdCtr(r)>1).length,
     campaigns: campaigns.map(name=>{const matched=rows.filter(r=>r.CAMPAIGN.trim()===name);return {name,leads:leadsOf(matched),served:matched.some(r=>Number(r.IMPRESSION)>0), conversions:null, clicks:matched.reduce((s,r)=>s+(Number(r["LINK CLICKS"])||0),0)};}),
     top: served.filter(r=>numeric(r.LEADS)!==null).sort((a,b)=>Number(b.LEADS)-Number(a.LEADS)).slice(0,3).map(r=>({name:r["NAMA IKLAN"],campaign:r.CAMPAIGN,leads:Number(r.LEADS),conversions:null,ctr:getAdCtr(r),clicks:Number(r["LINK CLICKS"])||0}))
@@ -42,7 +42,7 @@ export type CalendarPerformance = ReturnType<typeof calendarPerformance>;
 export function apiCalendarPerformance(platform: "google"|"tiktok", rows: ApiAdRow[], start:string, end:string): PlatformPerformance {
   const served=rows.filter(r=>r.impressions>0);
   const names=[...new Set(served.map(r=>r.campaign.trim()).filter(Boolean))].sort();
-  return {platform,start,end,snapshotId:null,leads:null,served:served.length,aboveCtr:served.filter(r=>lolosCtr(r.ctr)).length,
+  return {platform,start,end,snapshotId:null,leads:null,conversions:served.reduce((s,r)=>s+r.conversions,0),served:served.length,aboveCtr:served.filter(r=>lolosCtr(r.ctr)).length,
     campaigns:names.map(name=>{const matched=served.filter(r=>r.campaign.trim()===name);return {name,served:true,leads:null,conversions:matched.reduce((s,r)=>s+r.conversions,0),clicks:matched.reduce((s,r)=>s+r.clicks,0)};}),
     top:[...served].sort((a,b)=>b.clicks-a.clicks).slice(0,3).map(r=>({name:r.adName,campaign:r.campaign,leads:null,conversions:r.conversions,ctr:r.ctr,clicks:r.clicks}))
   };
@@ -58,4 +58,18 @@ export function comparablePerformance(sources:PlatformResults, platform:Calendar
   const served=comparable?values.reduce((s,p)=>s+p.served,0):null;
   const aboveCtr=comparable?values.reduce((s,p)=>s+p.aboveCtr,0):null;
   return {values,served,aboveCtr,comparable,partial:values.length<(platform==="all"?3:1)};
+}
+
+/** Cumulative month-to-date snapshots only; latest import wins for duplicate end dates. */
+export function leadTrendFromSnapshots(snapshots:AdsSnapshot[],start:string,end:string) {
+  const byDate=new Map<string,AdsSnapshot>();
+  for(const row of snapshots) {
+    if(row.period_start!==start||row.period_end<start||row.period_end>end) continue;
+    const previous=byDate.get(row.period_end);
+    if(!previous||row.imported_at>previous.imported_at||(row.imported_at===previous.imported_at&&row.id>previous.id)) byDate.set(row.period_end,row);
+  }
+  return [...byDate.values()].sort((a,b)=>a.period_end.localeCompare(b.period_end)).flatMap(row=>{
+    const leads=calendarPerformance(row)?.leads;
+    return leads==null?[]:[{date:row.period_end,value:leads}];
+  });
 }
