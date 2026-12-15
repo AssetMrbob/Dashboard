@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Mic, Upload, Pause, Square, Sparkles, RotateCcw, MoreHorizontal, FileText, ChevronDown } from "lucide-react";
+import { Search, Mic, Upload, Pause, Square, Sparkles, RotateCcw, MoreHorizontal, FileText, ChevronDown, ChevronRight, Check, Folder, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { MeetingAnalysis } from "@/lib/meeting-ai/schema";
@@ -24,7 +24,7 @@ import { meetingProcessingProgress, type ProcessingJob } from "@/lib/meeting-ai/
 import { microphoneHelpSteps, microphonePlatform, type MicrophonePlatform } from "@/lib/meeting-ai/microphone-permission";
 
 type Meeting = { id:string;title:string;kind:string;starts_at:string;duration_seconds:number|null;organizer_id:string|null;owner_id:string;team_id:string|null;project_id:string|null;agenda:string;notes:string;links:string[];transcript:string;transcript_normalized:string|null;transcript_segments:{speaker:string|null;start:number;end:number;text:string}[];speaker_map:Record<string,{name:string;participant_id:string|null}>;analysis:MeetingAnalysis|null;status:string;process_status:string;process_error:string|null;recording_path:string|null;recording_parts:{path:string;offset_seconds:number;duration_seconds:number}[];recording_consent:boolean;private:boolean;updated_at:string };
-type MeetingListItem=Pick<Meeting,'id'|'title'|'kind'|'starts_at'|'process_status'|'owner_id'|'team_id'|'private'|'updated_at'>;
+type MeetingListItem=Pick<Meeting,'id'|'title'|'kind'|'starts_at'|'process_status'|'owner_id'|'team_id'|'private'|'updated_at'>&{duration_seconds?:number|null;meeting_actions?:{count:number}[]|null};
 type Action = { id:string;created_at:string;updated_at:string;title:string;description:string;pic_id:string|null;deadline:string|null;priority:"low"|"normal"|"high";source_reference:string|null;review_status:string;project_task_id:string|null;todo_id:string|null;project_tasks?:{status:string;progress:number;deadline:string|null;parent_id:string|null}|null;todos?:{done:boolean;progress:number;deadline:string|null}|null };
 type Member = {id:string;nickname:string;full_name:string|null;job_title:string|null;avatar_url:string|null;team_id:string|null;role:string;active:boolean};
 type Project = {id:string;title:string;team_id:string|null;user_id:string};
@@ -62,7 +62,9 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
   const [jobs,setJobs]=useState<ProcessingJob[]>([]);
   const [participants,setParticipants]=useState<string[]>([]);
   const [search,setSearch]=useState('');const [filter,setFilter]=useState('all');const [searchResults,setSearchResults]=useState<MeetingListItem[]|null>(null);
+  const [draftsOpen,setDraftsOpen]=useState(false);
   const [busy,setBusy]=useState('');const [error,setError]=useState('');const [notice,setNotice]=useState('');const [uploadProgress,setUploadProgress]=useState(0);
+  useEffect(()=>{if(!notice)return;const timer=window.setTimeout(()=>setNotice(''),5000);return()=>window.clearTimeout(timer)},[notice]);
   const [consent,setConsent]=useState(false);const [audio,setAudio]=useState<File|null>(null);const [audioUrl,setAudioUrl]=useState('');
   const [devices,setDevices]=useState<MediaDeviceInfo[]>([]);const [device,setDevice]=useState('');
   const [recording,setRecording]=useState<'idle'|'recording'|'paused'>('idle');const [seconds,setSeconds]=useState(0);const [level,setLevel]=useState(0);
@@ -72,7 +74,7 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
   const [chosen,setChosen]=useState<string[]>([]);const [workload,setWorkload]=useState<Record<string,{open:number;deadlineCollision:number}>>({});const [candidateWorkload,setCandidateWorkload]=useState<Record<string,number>>({});const [parentStatus,setParentStatus]=useState<Record<string,string>>({});const [projectId,setProjectId]=useState('');const [projectMode,setProjectMode]=useState<'new'|'existing'>('new');const [projectTitle,setProjectTitle]=useState('');const [projectDescription,setProjectDescription]=useState('');
   const canEdit=!!meeting&&(meeting.owner_id===me.id||(!meeting.private&&me.role!=='member'&&(me.role==='super_admin'||meeting.team_id===me.team_id)));
   useEffect(()=>{const bridge=(window as Window & {mrbobDesktop?:{openMicrophoneSettings?:()=>Promise<boolean>}}).mrbobDesktop;setMicPlatform(microphonePlatform(navigator.userAgent,!!bridge,navigator.maxTouchPoints));setDesktopMicSettings(typeof bridge?.openMicrophoneSettings==='function')},[]);
-  const reload=useCallback(async(id:string)=>{const {data,error}=await db.from('meetings').select('*').eq('id',id).single<Meeting>();if(error){setError(error.message);return}setMeeting(data);setMeetings(x=>[data,...x.filter(m=>m.id!==id)]);const [a,p,u,j]=await Promise.all([db.from('meeting_actions').select('*,project_tasks(status,progress,deadline,parent_id),todos(done,progress,deadline)').eq('meeting_id',id).order('created_at'),db.from('meeting_participants').select('user_id').eq('meeting_id',id),db.from('ai_usage_events').select('operation,model,estimated_usd,status,created_at').eq('feature','meeting_ai').eq('meeting_id',id).order('created_at',{ascending:false}).limit(50),db.from('meeting_ai_jobs').select('operation,status,progress_completed,progress_total,error').eq('meeting_id',id).order('created_at',{ascending:false}).limit(5)]);setUsage(u.data||[]);setJobs((j.data||[]) as ProcessingJob[]);
+  const reload=useCallback(async(id:string)=>{const {data,error}=await db.from('meetings').select('*').eq('id',id).single<Meeting>();if(error){setError(error.message);return}setMeeting(data);setMeetings(x=>[{...data,meeting_actions:x.find(m=>m.id===id)?.meeting_actions},...x.filter(m=>m.id!==id)]);const [a,p,u,j]=await Promise.all([db.from('meeting_actions').select('*,project_tasks(status,progress,deadline,parent_id),todos(done,progress,deadline)').eq('meeting_id',id).order('created_at'),db.from('meeting_participants').select('user_id').eq('meeting_id',id),db.from('ai_usage_events').select('operation,model,estimated_usd,status,created_at').eq('feature','meeting_ai').eq('meeting_id',id).order('created_at',{ascending:false}).limit(50),db.from('meeting_ai_jobs').select('operation,status,progress_completed,progress_total,error').eq('meeting_id',id).order('created_at',{ascending:false}).limit(5)]);setUsage(u.data||[]);setJobs((j.data||[]) as ProcessingJob[]);
     let loaded=(a.data||[]) as Action[];
     const editable=data.owner_id===me.id||(!data.private&&me.role!=='member'&&(me.role==='super_admin'||data.team_id===me.team_id));
     const links=editable?pendingExactLinks(loaded,data.analysis?.actions,members):[];
@@ -81,11 +83,11 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
       const byId=new Map(saved.filter((row):row is {id:string;pic_id:string;updated_at:string}=>!!row).map(row=>[row.id,row]));
       loaded=loaded.map(action=>byId.has(action.id)?{...action,...byId.get(action.id)}:action);
     }
-    setActions(loaded);setParticipants((p.data||[]).map(v=>v.user_id));setConsent(data.recording_consent);if(data.recording_path){void db.storage.from('meeting-audio').createSignedUrl(data.recording_path,600).then(({data:url})=>{if(url?.signedUrl)setAudioUrl(url.signedUrl)})}else setAudioUrl('');setChosen([]);setAnswer('');setProjectTitle(data.title);setProjectDescription(data.analysis?.executive_summary||data.notes||'')},[members,me.id,me.role,me.team_id]);
+    setActions(loaded);if(!a.error)setMeetings(x=>x.map(m=>m.id===id?{...m,meeting_actions:[{count:loaded.length}]}:m));setParticipants((p.data||[]).map(v=>v.user_id));setConsent(data.recording_consent);if(data.recording_path){void db.storage.from('meeting-audio').createSignedUrl(data.recording_path,600).then(({data:url})=>{if(url?.signedUrl)setAudioUrl(url.signedUrl)})}else setAudioUrl('');setChosen([]);setAnswer('');setProjectTitle(data.title);setProjectDescription(data.analysis?.executive_summary||data.notes||'')},[members,me.id,me.role,me.team_id]);
   useEffect(()=>{if(selectedId)queueMicrotask(()=>void reload(selectedId))},[selectedId,reload]);
   useEffect(()=>{const monthParts=Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit'}).formatToParts(new Date());const monthStart=`${monthParts.find(part=>part.type==='year')?.value}-${monthParts.find(part=>part.type==='month')?.value}-01`;let active=true;void db.from('ai_usage_events').select('estimated_usd').eq('feature','meeting_ai').eq('user_id',me.id).eq('month_start',monthStart).limit(1000).then(({data})=>{if(active)setMonthlyUsage({requests:data?.length||0,estimatedUsd:(data||[]).reduce((n,row)=>n+Number(row.estimated_usd||0),0)})});return()=>{active=false}},[me.id,usage]);
   const activeMeetingId=meeting?.id;const activeProcessStatus=meeting?.process_status;
-  useEffect(()=>{if(!activeMeetingId||!activeProcessStatus||!['queued','transcribing','analyzing'].includes(activeProcessStatus))return;const id=activeMeetingId;const timer=setInterval(async()=>{const [{data},{data:jobRows}]=await Promise.all([db.from('meetings').select('process_status,process_error').eq('id',id).single(),db.from('meeting_ai_jobs').select('operation,status,progress_completed,progress_total,error').eq('meeting_id',id).order('created_at',{ascending:false}).limit(5)]);if(jobRows)setJobs(jobRows as ProcessingJob[]);if(!data)return;if(['completed','transcribed','failed'].includes(data.process_status)){await reload(id);if(data.process_status==='failed')setError(data.process_error||'Proses AI gagal. Coba lagi.');else setNotice('Proses AI selesai.')}else setMeeting(current=>current?.id===id?{...current,...data}:current)},5000);return()=>clearInterval(timer)},[activeMeetingId,activeProcessStatus,reload]);
+  useEffect(()=>{if(!activeMeetingId||!activeProcessStatus||!['queued','transcribing','analyzing'].includes(activeProcessStatus))return;const id=activeMeetingId;const timer=setInterval(async()=>{const [{data},{data:jobRows}]=await Promise.all([db.from('meetings').select('process_status,process_error').eq('id',id).single(),db.from('meeting_ai_jobs').select('operation,status,progress_completed,progress_total,error').eq('meeting_id',id).order('created_at',{ascending:false}).limit(5)]);if(jobRows)setJobs(jobRows as ProcessingJob[]);if(!data)return;if(['completed','transcribed','failed'].includes(data.process_status)){await reload(id);if(data.process_status==='failed')setError(data.process_error||'Proses AI gagal. Coba lagi.');else if(data.process_status==='completed')setNotice('Laporan meeting siap dibaca.')}else setMeeting(current=>current?.id===id?{...current,...data}:current)},5000);return()=>clearInterval(timer)},[activeMeetingId,activeProcessStatus,reload]);
   useEffect(()=>{if(search.trim().length<2){queueMicrotask(()=>setSearchResults(null));return}const timer=setTimeout(async()=>{const {data}=await db.rpc('meeting_search',{p_query:search.trim(),p_limit:50});setSearchResults((data||[]) as MeetingListItem[])},250);return()=>clearTimeout(timer)},[search]);
   useEffect(()=>{const selected=actions.filter(a=>chosen.includes(a.id)&&a.pic_id);if(!selected.length){queueMicrotask(()=>setWorkload({}));return}let active=true;void Promise.all(selected.map(async a=>{const [project,todo]=await Promise.all([db.from('project_tasks').select('id,deadline,status').eq('pic_id',a.pic_id!).neq('status','selesai').limit(500),db.from('todos').select('id,deadline,done').eq('user_id',a.pic_id!).eq('done',false).limit(500)]);const rows=[...(project.data||[]),...(todo.data||[])];return [a.id,{open:rows.length,deadlineCollision:rows.filter(t=>a.deadline&&t.deadline===a.deadline).length}] as const})).then(rows=>{if(active)setWorkload(Object.fromEntries(rows))});return()=>{active=false}},[chosen,actions]);
   const candidateTeamId=meeting?.team_id;const candidateMeetingId=meeting?.id;
@@ -227,7 +229,21 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
     if(!meeting?.transcript)return;
     downloadText(`${meeting.title}\n${formatMeetingDateTime(meeting.starts_at)}\n\n${meeting.transcript_normalized||meeting.transcript}\n`,'txt');
   }
-  const filtered=(searchResults??meetings).filter(m=>(searchResults!==null||m.title.toLowerCase().includes(search.toLowerCase()))&&(filter==='all'||m.kind===filter));
+  const filtered=(searchResults??meetings).filter(m=>(searchResults!==null||m.title.toLowerCase().includes(search.toLowerCase()))&&(filter==='all'||m.kind===filter)).map(m=>({...meetings.find(local=>local.id===m.id),...m})).sort((a,b)=>new Date(b.starts_at).getTime()-new Date(a.starts_at).getTime());
+  const recentMeetings=filtered.filter(m=>m.process_status!=='idle');
+  const draftMeetings=filtered.filter(m=>m.process_status==='idle');
+  const historyRow=(m:MeetingListItem)=>{
+    const duration=m.duration_seconds;
+    const count=m.meeting_actions?.[0]?.count;
+    const metadata=[new Date(m.starts_at).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}),...(duration&&duration>0?[duration<60?`${Math.ceil(duration)} detik`:`${Math.ceil(duration/60)} menit`]:[]),...(typeof count==='number'&&m.process_status==='completed'?[ `${count} tugas` ]:[])].join(' · ');
+    const status=m.process_status==='completed'?'Siap dibaca':m.process_status==='failed'?'Perlu tindakan':m.process_status==='idle'?'Draf':'Diproses';
+    return <button key={m.id} type="button" onClick={()=>openMeeting(m.id)} className="s3-focus flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-[var(--s3-nested)] sm:px-5">
+      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--s3-nested)] text-[var(--s3-action-text)]"><FileText size={19} strokeWidth={1.8}/></span>
+      <span className="min-w-0 flex-1"><strong className="block break-words text-sm font-semibold">{m.title}</strong><span className="mt-1 block text-xs leading-5 text-[var(--s3-muted)]">{metadata}</span></span>
+      <span className={`shrink-0 text-right text-xs ${m.process_status==='failed'?'text-[var(--s3-bad)]':m.process_status==='completed'||m.process_status==='idle'?'text-[var(--s3-muted)]':'text-[var(--s3-action-text)]'}`}>{status}</span>
+      <ChevronRight aria-hidden size={16} className="hidden shrink-0 text-[var(--s3-muted)] sm:block"/>
+    </button>
+  };
   const todayWib=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const isDone=(a:Action)=>a.project_tasks?.status==='selesai'||!!a.todos?.done;
   const isOverdue=(a:Action)=>!isDone(a)&&!!(a.project_tasks?.deadline||a.todos?.deadline||a.deadline)&&((a.project_tasks?.deadline||a.todos?.deadline||a.deadline)!.slice(0,10)<todayWib);
@@ -276,9 +292,9 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
   const summaryText=reportView.summary||(report?'':meeting?.notes||'');
   const reportBlocks=report?.report_blocks?.length?report.report_blocks:[{type:'heading',props:{level:2},content:'Ringkasan'},{type:'paragraph',content:reportView.summary},...(reportView.notes.length?[{type:'heading',props:{level:2},content:'Catatan Penting'},...reportView.notes.map(note=>({type:'bulletListItem',content:note}))]:[])];
   const openConvert=actions.some(a=>!a.project_task_id&&!a.todo_id)?()=>{setChosen(actions.filter(a=>!a.project_task_id&&!a.todo_id).map(a=>a.id));setConvertOpen(true)}:undefined;
-  return <div className="min-w-0 space-y-5 text-[var(--s3-text)]">
+  return <div className="mx-auto w-full max-w-4xl min-w-0 space-y-7 text-[var(--s3-text)]">
     {error&&<div role="alert" className="s3-surface border border-[var(--s3-bad)] p-3 text-sm text-[var(--s3-bad)]"><p>{error}</p>{micDenied&&<div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={()=>setMicHelpOpen(true)}>Atur izin mikrofon</Button><Button size="sm" variant="ghost" disabled={!meeting||!!busy} onClick={()=>void startRecord(meeting,consent)}>Coba lagi</Button></div>}</div>}
-    {notice&&!peekOpen&&<div role="status" className="s3-surface p-3 text-sm text-[var(--s3-action-text)]">{notice}</div>}
+    {notice&&!peekOpen&&<div role="status" className="s3-surface fixed right-4 top-4 z-40 flex w-[calc(100%-2rem)] max-w-sm items-center gap-3 p-3 text-sm shadow-lg sm:right-6 sm:top-6"><Check size={18} aria-hidden className="shrink-0 text-[var(--s3-action-text)]"/><span className="min-w-0 flex-1">{notice}</span><button type="button" aria-label="Tutup notifikasi" onClick={()=>setNotice('')} className="s3-focus grid size-8 shrink-0 place-items-center rounded-lg text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]"><X size={16}/></button></div>}
 
     {surface==='recording'&&recording!=='idle'?<section className="s3-surface mx-auto max-w-2xl space-y-5 p-5 sm:p-8" aria-label="Perekaman meeting">
       <div className="flex items-center gap-2 text-sm font-semibold text-[var(--s3-bad)]"><span className="size-2 rounded-full bg-[var(--s3-bad)]" aria-hidden/>{recording==='paused'?'Rekaman dijeda':'Sedang merekam'}</div>
@@ -287,18 +303,36 @@ export function MeetingWorkspace({initialMeetings,members,projects,me,initialId}
       <details className="text-sm"><summary className="cursor-pointer text-[var(--s3-muted)]">Mikrofon dan catatan cepat</summary><div className="mt-3 space-y-3"><SelectField ariaLabel="Mikrofon" disabled value={device} options={[{value:'',label:'Mikrofon default'},...devices.map(d=>({value:d.deviceId,label:d.label||'Mikrofon'}))]}/><textarea className={`${field} min-h-24`} placeholder="Catatan selama meeting (opsional)" value={meeting?.notes||''} onChange={e=>meeting&&setMeeting({...meeting,notes:e.target.value})}/><Button size="sm" variant="secondary" onClick={()=>save()} disabled={!canEdit||!!busy}>Simpan catatan</Button></div></details>
       <p className="text-xs text-[var(--s3-muted)]">Rekaman disimpan sementara di perangkat ini. Setelah selesai, audio diunggah privat dan diproses otomatis.</p>
     </section>:<>
-      <section className="s3-surface mx-auto max-w-xl px-5 py-7 text-center sm:px-8 sm:py-9" aria-labelledby="meeting-start-title">
-        <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-[var(--s3-nested)] text-[var(--s3-action-text)]"><Mic size={32} strokeWidth={1.8} aria-hidden /></div>
-        <h2 id="meeting-start-title" className="mt-4 text-2xl font-semibold tracking-tight">Mulai Meeting</h2>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[var(--s3-muted)]">Rekam percakapan, lalu baca ringkasan dan tindak lanjutnya.</p>
-        <Button onClick={()=>void begin('recording')} disabled={!!busy} className="mx-auto mt-6 h-12 w-full max-w-sm text-base"><Mic size={19} aria-hidden />Mulai Rekam</Button>
+      <section className="s3-surface w-full px-5 py-6 text-center sm:px-8 sm:py-7" aria-labelledby="meeting-start-title">
+        <div className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--s3-nested)] text-[var(--s3-action-text)]"><Mic size={32} strokeWidth={1.8} aria-hidden /></div>
+        <h2 id="meeting-start-title" className="mt-3 text-2xl font-semibold tracking-tight">Mulai Meeting</h2>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[var(--s3-muted)]">Rekam meeting, AI siapkan ringkasan dan action plan.</p>
+        <Button onClick={()=>void begin('recording')} disabled={!!busy} className="mx-auto mt-5 h-12 w-full max-w-sm text-base"><Mic size={19} aria-hidden />Mulai Rekam</Button>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
           <Button variant="link" size="sm" onClick={()=>void begin('upload')} disabled={!!busy}><Upload size={15} aria-hidden />Upload Audio</Button>
           <Button variant="link" size="sm" onClick={()=>void begin('notes')} disabled={!!busy}><FileText size={15} aria-hidden />Input Catatan</Button>
         </div>
       </section>
       {surface==='upload'&&meeting&&<section className="s3-surface mx-auto max-w-4xl space-y-3 p-4"><h2 className="font-semibold">Upload audio</h2><p className="text-sm text-[var(--s3-muted)]">Pilih file audio. Upload, transkripsi, dan analisis dimulai otomatis; progres tersimpan saat halaman ditutup.</p><label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--s3-border)] px-3 py-2 text-sm s3-focus"><Upload size={16}/>Pilih file<input type="file" accept={meetingAudioAccept} className="sr-only" onChange={e=>{const f=e.target.files?.[0];if(f){setAudio(f);setAudioUrl(URL.createObjectURL(f));void upload(f,meeting)}}}/></label>{audio&&<p className="text-xs text-[var(--s3-muted)]">{audio.name} {busy!=='upload'&&<Button size="sm" variant="secondary" onClick={()=>void upload(audio,meeting)}>Coba upload lagi</Button>}</p>}{busy==='upload'&&<><div role="progressbar" aria-label="Progres unggah audio" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress} className="h-2 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] motion-reduce:transition-none" style={{width:`${Math.min(100,Math.max(0,uploadProgress))}%`}}/></div><p role="status" className="text-sm">Mengunggah {uploadProgress}%</p></>}<Button size="sm" variant="ghost" onClick={()=>setSurface('home')}>Kembali</Button></section>}
-      <section className="mx-auto max-w-4xl space-y-3"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Meeting terbaru</h2><div className="flex gap-2"><div className="relative"><Search size={15} className="absolute left-3 top-3 text-[var(--s3-muted)]"/><Input aria-label="Cari meeting" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari meeting" className="w-40 pl-9 sm:w-56"/></div><SelectField ariaLabel="Filter meeting" className="w-36" value={filter} onChange={setFilter} options={[{value:'all',label:'Semua'},...kinds.map(([v,n])=>({value:v,label:n}))]}/></div></div><div className="s3-surface divide-y divide-[var(--s3-border)] overflow-hidden">{filtered.map(m=><button key={m.id} type="button" onClick={()=>openMeeting(m.id)} className="s3-focus flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--s3-nested)]"><span className="min-w-0"><strong className="block truncate text-sm font-semibold">{m.title}</strong><span className="text-xs text-[var(--s3-muted)]">{new Date(m.starts_at).toLocaleDateString('id-ID')}</span></span><span className="shrink-0 text-xs text-[var(--s3-muted)]">{m.process_status==='completed'?'Siap dibaca':m.process_status==='failed'?'Perlu tindakan':['queued','transcribing','analyzing'].includes(m.process_status)?'Diproses':'Belum diproses'}</span></button>)}{!filtered.length&&<p className="p-5 text-sm text-[var(--s3-muted)]">Belum ada meeting.</p>}</div></section>
+      <section className="w-full min-w-0 space-y-3" aria-labelledby="meeting-history-title">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 id="meeting-history-title" className="text-base font-semibold">Riwayat Meeting</h2>
+          <div className="flex min-w-0 gap-2">
+            <div className="relative min-w-0 flex-1"><Search size={15} aria-hidden className="absolute left-3 top-3 text-[var(--s3-muted)]"/><Input aria-label="Cari meeting" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari meeting" className="w-full pl-9 sm:w-56"/></div>
+            <SelectField ariaLabel="Filter meeting" className="w-32 shrink-0 sm:w-36" value={filter} onChange={setFilter} options={[{value:'all',label:'Semua'},...kinds.map(([v,n])=>({value:v,label:n}))]}/>
+          </div>
+        </div>
+        <div className="s3-surface divide-y divide-[var(--s3-border)] overflow-hidden">
+          {recentMeetings.map(historyRow)}
+          {!recentMeetings.length&&<p className="p-5 text-sm text-[var(--s3-muted)]">{search.trim()||filter!=='all'?'Tidak ada riwayat yang cocok.':'Belum ada meeting yang diproses.'}</p>}
+        </div>
+        {draftMeetings.length>0&&<div className="s3-surface overflow-hidden">
+          <button type="button" aria-expanded={draftsOpen} aria-controls="meeting-drafts" onClick={()=>setDraftsOpen(v=>!v)} className="s3-focus flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-[var(--s3-nested)] sm:px-5">
+            <Folder size={19} aria-hidden className="shrink-0 text-[var(--s3-muted)]"/><span className="min-w-0 flex-1 text-sm font-medium">Draf meeting ({draftMeetings.length})</span><ChevronDown size={16} aria-hidden className={`shrink-0 text-[var(--s3-muted)] transition-transform ${draftsOpen?'rotate-180':''}`}/>
+          </button>
+          {draftsOpen&&<div id="meeting-drafts" className="divide-y divide-[var(--s3-border)] border-t border-[var(--s3-border)]">{draftMeetings.map(historyRow)}</div>}
+        </div>}
+      </section>
     </>}
 
     <Dialog open={consentOpen} onOpenChange={setConsentOpen}><DialogContent open={consentOpen} title="Izin merekam" description="Pastikan semua peserta mengetahui bahwa audio disimpan privat dan diproses AI." size="lg" className="lg:max-w-[520px]">

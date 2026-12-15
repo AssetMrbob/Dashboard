@@ -1,5 +1,9 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+## 2026-12-15 — Meeting AI home alignment (ChatGPT)
+
+- Samakan lebar container Mulai Meeting dan riwayat; ringkas hero, pisahkan draft, dan ubah banner menjadi toast sementara. Tambah metadata riwayat yang tersedia tanpa migration.
+
 ## 2026-12-15 — Meeting AI focused processing & natural language (ChatGPT)
 
 - Ubah progress native ke CircularProgress bertema dashboard, pisahkan processing dari report, dan perbaiki copy serta prompt analisis tanpa mengubah worker atau data.
