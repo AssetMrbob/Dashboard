@@ -18,7 +18,7 @@ const order = [
   "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar",
   "/anggota", "/validasi",
   "/marketing-calendar", "/performa/creative", "/performa/youtube",
-  "/ai-usage", "/panduan", "/pengaturan",
+  "/ai-usage", "/access-management", "/panduan", "/pengaturan",
 ];
 
 const groups = [
@@ -28,7 +28,7 @@ const groups = [
   { id: "performance", label: "Performa", hrefs: ["/performa-clean", "/performa-clean?platform=instagram", "/performa-clean?platform=tiktok", "/preview-dashboard/trend-radar"] },
   { id: "marketing", label: "Marketing", hrefs: ["/marketing-calendar", "/performa/creative", "/performa/youtube"] },
   { id: "team", label: "Tim & KPI", hrefs: ["/anggota", "/validasi"] },
-  { id: "admin", label: "Administrasi", hrefs: ["/ai-usage"] },
+  { id: "admin", label: "Administrasi", hrefs: ["/ai-usage", "/access-management"] },
   { id: "other", label: "Lainnya", hrefs: ["/panduan", "/pengaturan"] },
 ] as const;
 

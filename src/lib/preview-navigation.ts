@@ -22,7 +22,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
     "/target-kpi":ctx.role==="member"?"kpi-v3":"kpi-management-v3?tab=target",
     "/scorecard":"kpi-v3", "/validasi":"kpi-management-v3",
     "/anggota":"anggota-v3", "/leaderboard":"leaderboard-v3", "/panduan":"panduan-v3",
-    "/ai-usage":"ai-usage", "/pengaturan":"pengaturan-v3", "/request":"request-v3", "/qc":"qc-v3",
+    "/ai-usage":"ai-usage", "/access-management":"access-management-v3", "/pengaturan":"pengaturan-v3", "/request":"request-v3", "/qc":"qc-v3",
     "/booking":"booking-v3", "/kalender":"calendar-v3", "/naskah":"scripts-v3", "/target-mingguan":"weekly-target-v3",
     "/performa-clean?platform=instagram":"social-v3?platform=instagram",
     "/performa-clean?platform=tiktok":"social-v3?platform=tiktok",
@@ -30,7 +30,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
     "/marketing-calendar":"marketing-calendar", "/performa/creative":"creative-v3", "/performa/youtube":"youtube-v3",
   };
   if(href==="/marketing-calendar"&&ctx.role!=="super_admin"&&ctx.teamSlug!=="marketing")return null;
-  if(href==="/ai-usage"&&ctx.role!=="super_admin")return null;
+  if((href==="/ai-usage"||href==="/access-management")&&ctx.role!=="super_admin")return null;
   const target=paths[href];if(!target)return null;
   const [path,query]=target.split("?");
   // Only guaranteed fixture routes may be opened without moving to actual data.
@@ -50,7 +50,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
 
 const KLASIK_LANGSUNG = new Set([
   "/todo", "/project", "/meeting-ai", "/laporan", "/laporan-harian", "/target-kpi", "/scorecard", "/validasi", "/anggota", "/leaderboard",
-  "/panduan", "/pengaturan", "/request", "/qc", "/booking", "/kalender", "/naskah", "/target-mingguan",
+  "/panduan", "/pengaturan", "/access-management", "/request", "/qc", "/booking", "/kalender", "/naskah", "/target-mingguan",
   "/marketing-calendar", "/performa/creative", "/performa/youtube",
 ]);
 const KLASIK_LAIN = /^\/(performa|performa-clean|scorecard|uji-dashboard|uji-dashboard-preview|uji-login|uji-login-fullscreen)(\/|$)/;

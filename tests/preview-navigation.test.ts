@@ -32,3 +32,10 @@ describe("preview integration navigation",()=>{
   it("preserves platform, operational mode and explicit light",()=>expect(resolvePreviewNavigation("/performa-clean?platform=tiktok",{...ctx,theme:"light"})).toBe("/preview-dashboard/social-v3?platform=tiktok&mode=operasional&tema=terang"));
   it("rejects unknown routes",()=>expect(resolvePreviewNavigation("/unexpected",ctx)).toBeNull());
 });
+
+it("routes Access Management only for live admins",()=>{
+ expect(resolvePreviewNavigation("/access-management",ctx)).toBe("/preview-dashboard/access-management-v3?mode=operasional&tema=gelap");
+ expect(resolvePreviewNavigation("/access-management",{...ctx,role:"member"})).toBeNull();
+ expect(resolvePreviewNavigation("/access-management",{...ctx,role:"leader"})).toBeNull();
+ expect(resolvePreviewNavigation("/access-management",{...ctx,fixture:true})).toBeNull();
+});

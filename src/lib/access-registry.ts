@@ -31,10 +31,11 @@ export const accessFeatures: readonly Feature[] = [
  {id:"guide",label:"Panduan KPI",href:"/panduan"},
  {id:"ai",label:"AI Control Center",href:"/ai-usage"},
  {id:"notifications",label:"Notifikasi"},
- {id:"settings",label:"Pengaturan",href:"/pengaturan",children:children(["profile","Profil Pengguna"],["security","Keamanan Akun"],["theme","Tema Tampilan"],["access","Access Management"])},
+ {id:"settings",label:"Pengaturan",href:"/pengaturan",children:children(["profile","Profil Pengguna"],["security","Keamanan Akun"],["theme","Tema Tampilan"])},
  {id:"meta-sync",label:"Meta Sync"},
+ {id:"access-management",label:"Access Management",href:"/access-management"},
 ];
-export type AccessSubject = {id:string; label:string; role?:Role; team?:string};
+export type AccessSubject = {id:string; label:string; role?:Role; team?:string; teamId?:string};
 export type AccessScope = "division" | "role" | "member";
 export type AccessMode = "view" | "edit";
 export type DraftPermissions = Record<string,boolean>;
@@ -43,11 +44,11 @@ export function permissionKey(scope:AccessScope,subject:string,mode:AccessMode,f
 }
 /** Navigation visibility is a draft seed, never evidence of API/row authorization. */
 export function draftSeed(f:Feature,subject:AccessSubject,mode:AccessMode,child="") {
+ if(f.id==="access-management")return subject.role==="super_admin";
  if(mode==="edit")return false;
  const roles:Role[]=subject.role?[subject.role]:["leader","member"];
  const teams=subject.team?[subject.team]:["sosmed","marketing"];
  if(f.id==="dashboard"&&child) return roles.some(r=>child===(r==="super_admin"?"spv":r==="leader"?"leader":"staff"));
- if(f.id==="settings"&&child==="access")return subject.role==="super_admin";
  if(f.id==="notifications")return true;
  if(f.id==="daily-report"&&roles.includes("member"))return true;
  if(f.id==="team-report"&&roles.every(r=>r==="member"))return false;
@@ -57,11 +58,37 @@ export function draftSeed(f:Feature,subject:AccessSubject,mode:AccessMode,child=
    return [...nav.mainItems,...nav.moreItems].some(n=>n.href===f.href);
  }));
 }
+/** Explicit member overrides role, role overrides team, then member-specific navigation seed.
+ * A missing rule inherits; false is a real denial, not a missing rule.
+ */
+export function inheritedDraft(draft:DraftPermissions,scope:AccessScope,subject:AccessSubject,mode:AccessMode,f:Feature,child="") {
+ const roleRule=scope==="member"&&subject.role?draft[permissionKey("role",subject.role,mode,f.id,child)]:undefined;
+ const teamRule=scope==="member"&&subject.teamId?draft[permissionKey("division",subject.teamId,mode,f.id,child)]:undefined;
+ return roleRule??teamRule??draftSeed(f,subject,mode,child);
+}
 export function draftValue(draft:DraftPermissions,scope:AccessScope,subject:AccessSubject,mode:AccessMode,f:Feature,child="") {
- return draft[permissionKey(scope,subject.id,mode,f.id,child)]??draftSeed(f,subject,mode,child);
+ if(f.id==="access-management")return subject.role==="super_admin";
+ return draft[permissionKey(scope,subject.id,mode,f.id,child)]??inheritedDraft(draft,scope,subject,mode,f,child);
 }
 export function effectiveDraft(draft:DraftPermissions,scope:AccessScope,subject:AccessSubject,mode:AccessMode,f:Feature,child="") {
+ if(subject.role==="super_admin")return true;
  return draftValue(draft,scope,subject,mode,f,child)&&
   (!child||draftValue(draft,scope,subject,mode,f))&&
   (mode==="view"||(draftValue(draft,scope,subject,"view",f,child)&&draftValue(draft,scope,subject,"view",f)));
+}
+export type DraftChanges = Record<string,boolean|null>;
+export function mergeDraft(saved:DraftPermissions,edits:DraftChanges):DraftPermissions {
+ const next={...saved};
+ for(const [key,value] of Object.entries(edits)){if(value===null)delete next[key];else next[key]=value;}
+ return next;
+}
+export function toggleDraft(saved:DraftPermissions,edits:DraftChanges,scope:AccessScope,subject:AccessSubject,mode:AccessMode,f:Feature,child=""):DraftChanges {
+ const merged=mergeDraft(saved,edits);
+ if(subject.role==="super_admin"||f.id==="access-management"||(child&&!effectiveDraft(merged,scope,subject,mode,f))||(mode==="edit"&&!effectiveDraft(merged,scope,subject,"view",f,child)))return edits;
+ const key=permissionKey(scope,subject.id,mode,f.id,child);
+ const next=!draftValue(merged,scope,subject,mode,f,child);
+ const desired=next===inheritedDraft(merged,scope,subject,mode,f,child)?undefined:next;
+ const copy={...edits};
+ if(desired===saved[key])delete copy[key];else copy[key]=desired??null;
+ return copy;
 }
