@@ -1,5 +1,10 @@
 # Handover operasional terkini
 
+## Checkpoint — AI credit & layout (15 Desember 2026, ChatGPT)
+
+- Owner QC: center, chart, saldo untuk top-up; owner menyampaikan top-up $5 kemarin dan menerima input manual. Basis main `b61964c` (#153 kalender), production terakhir terverifikasi `f8e6b3d` (#152); perubahan kalender tidak disentuh. Branch `chatgpt/ai-control-center-credit`. Ringkasan dua kolom center, chart batang biaya harian resmi, detail collapse, pengaturan limit internal dipindah dari overview dan form dirapikan.
+- Input saldo total dari Billing setelah top-up, tidak otomatis mengasumsikan $5 sebagai saldo. Simpan snapshot Supabase SPV-only per fingerprint admin key, biaya kumulatif resmi sebagai baseline, estimasi saldo mengurangi biaya setelah baseline termasuk lintas bulan, cache 15 menit, refresh existing, warning <=$1 (saran UI saja). Saldo estimasi bukan saldo resmi, koreksi/expiry/lag dapat berbeda; data hilang/stale menampilkan —. Tidak mengubah budget guard atau melakukan pembayaran. Migration additive `20261215033000_ai_credit_balance.sql` harus diuji dan diterapkan sebelum fitur input tersedia; belum diterapkan. CI, visual QC, live RLS dan smoke belum terverifikasi. Premium-ui-ux tidak tersedia via connector; reuse token production.
+
 ## Checkpoint — AI Control Center compact (15 Desember 2026, ChatGPT)
 
 - Owner meminta tampilan to the point dan semua refinement yang disarankan. Basis production PR #151 READY `4733124`. Branch `chatgpt/ai-control-center-simple`. Satu strip ringkasan biaya OpenAI aktual, sisa limit global aplikasi dari ledger guard (bukan saldo), status limit global, satu ringkasan aktivitas, detail tertutup default. Jangan menganggap limit Meeting AI $5 sebagai saldo/global. Saldo resmi tetap link Billing. Biaya harian tanpa baris nol, per-model/audio di detail; durasi tidak dianggap nol bila provider mencatat transkripsi di model/biaya tetapi endpoint audio kosong.
