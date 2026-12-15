@@ -3,13 +3,16 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader } from "@/components/spv3/page-header";
 import { Pill, StatGrid } from "@/components/spv3/kit";
-import { ChevronDown, ExternalLink, Wallet, ChartNoAxesCombined, Users, Settings, Cpu } from "lucide-react";
+import { ChevronDown, ChartNoAxesCombined, Users, Settings, Cpu, Wallet } from "lucide-react";
 import { getMe } from "@/lib/auth";
-import { getCachedOpenAiUsage } from "@/lib/ai/admin-usage-cache";
+import { getCachedOpenAiUsage, getCachedOpenAiCostSince, openAiCreditScope } from "@/lib/ai/admin-usage-cache";
+import { estimateCredit, type CreditSnapshot } from "@/lib/ai/credit-balance";
 import { summarizeAiBudget } from "@/lib/ai/budget-summary";
 import { AiSettingsForm, type AiSettingRow } from "./settings-form";
 import { refreshAiUsage } from "./actions";
 import { RefreshUsageButton } from "./refresh-button";
+import { DailyCostChart } from "./daily-cost-chart";
+import { CreditEditor } from "./credit-editor";
 import "@/components/spv3/theme.css";
 
 export const metadata = { title: "AI Control Center", robots: { index: false, follow: false } };
@@ -43,13 +46,20 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
   if (profile.qa_only) redirect("/preview-dashboard/qc-v3?mode=operasional");
   if (profile.role !== "super_admin" || !profile.active) redirect("/preview-dashboard");
   const { tema } = await searchParams;
-  const [actual, { data: settings, error: settingsError }, { data: usage, error }] = await Promise.all([
+  const scope=openAiCreditScope();
+  const [actual, { data: settings, error: settingsError }, { data: usage, error }, creditResult] = await Promise.all([
     getCachedOpenAiUsage(),
     supabase.from("ai_settings").select("feature,enabled,monthly_budget_usd,monthly_request_cap,user_hourly_limit,user_daily_limit").order("feature").returns<AiSettingRow[]>(),
     supabase.rpc("ai_usage_summary", { p_month: null }),
+    scope?supabase.from("ai_credit_balance").select("balance_usd,baseline_cost_usd,anchor_start,confirmed_at,costs_fetched_at").eq("scope",scope).maybeSingle<CreditSnapshot>():Promise.resolve({data:null,error:null}),
   ]);
   const rows = (usage ?? []) as UsageRow[];
   const { costs, text, audio } = actual;
+  const credit=creditResult.data;
+  const historical=credit&&Number(credit.anchor_start)!==actual.start?await getCachedOpenAiCostSince(Number(credit.anchor_start)):null;
+  const current=historical?historical.ok?{...historical.data,fetchedAt:historical.fetchedAt}:null:costs.ok?{start:actual.start,total:costs.data.total,fetchedAt:costs.fetchedAt}:null;
+  const creditRemaining=credit?estimateCredit({...credit,anchor_start:Number(credit.anchor_start)},current):null;
+  const creditTime=credit?new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(new Date(credit.confirmed_at)):null;
   const allOk = costs.ok && text.ok && audio.ok;
   const anyOk = costs.ok || text.ok || audio.ok;
   const month = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(actual.start * 1000));
@@ -63,12 +73,8 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
   }
   const ranked = [...totals.values()].sort((a,b)=>b.requests-a.requests);
   const topFeature = ranked.find(r=>r.requests>0);
-  const topModel = text.ok ? text.data.models.find(r=>r.requests>0) : undefined;
   const topDay = costs.ok ? [...costs.data.daily].filter(r=>r.value>0).sort((a,b)=>b.value-a.value)[0] : undefined;
-  const global = (settings??[]).find(r=>r.feature==="global");
-  const globalLimit = global?.monthly_budget_usd == null ? null : Number(global.monthly_budget_usd);
   const reserved = error ? null : ranked.reduce((sum,r)=>sum+r.reserved,0);
-  const budget = summarizeAiBudget(globalLimit,settingsError?undefined:global?.enabled,reserved);
   const audioDiscrepancy = audio.ok && audio.data.requests===0 && audio.data.seconds===0 && ((text.ok&&text.data.models.some(r=>/transcrib/i.test(r.name)&&r.requests>0))||(costs.ok&&costs.data.items.some(r=>/transcrib/i.test(r.name)&&r.value>0)));
   const unavailable = !costs.ok ? failure(costs.reason) : !text.ok ? failure(text.reason) : !audio.ok ? failure(audio.reason) : null;
   return (
@@ -79,35 +85,34 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Pill tone={allOk?"ok":anyOk?"warn":"bad"}>{allOk?"Terhubung":anyOk?"Data sebagian":"Tidak tersedia"}</Pill><span className="text-xs text-[var(--s3-muted)]">{syncTime?"Sinkron "+syncTime+" WIB":"Belum tersinkron"}</span></div>
           <div className="flex flex-wrap items-center gap-2">
             <form action={refreshAiUsage}><RefreshUsageButton/></form>
-            <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer" className="s3-focus inline-flex h-9 items-center gap-2 rounded-xl border border-[var(--s3-border)] px-3 text-xs font-semibold text-[var(--s3-action-text)]">Cek saldo <ExternalLink size={14}/></a>
           </div>
         </div>
-        <section className="s3-surface grid min-w-0 gap-0 p-4 sm:grid-cols-[1.3fr_1fr_1fr] sm:p-5" aria-label="Ringkasan biaya dan anggaran">
-          <div className="space-y-2 pb-4 sm:pb-0 sm:pr-4">
+        <section className="s3-surface grid min-w-0 sm:grid-cols-2" aria-label="Ringkasan biaya dan saldo">
+          <div className="flex min-w-0 flex-col items-center justify-center gap-2 px-4 py-5 text-center sm:py-6">
+            <p className="text-sm font-medium text-[var(--s3-muted)]">Sisa saldo kredit</p>
+            <p className="s3-tnum break-words text-3xl font-bold tracking-tight text-[var(--s3-action-text)] sm:text-4xl">{creditRemaining!==null?money(creditRemaining):"—"}</p>
+            <p className="text-xs text-[var(--s3-muted)]">{creditRemaining!==null?"Estimasi dari saldo manual + biaya resmi":credit?"Perlu sinkronisasi atau konfirmasi ulang":"Belum ada saldo yang dikonfirmasi"}</p>
+            {creditRemaining!==null&&creditRemaining<=1&&<Pill tone="warn">Cek saldo / pertimbangkan top-up</Pill>}
+            {credit&&<p className="text-xs text-[var(--s3-muted)]">Saldo terakhir dicatat {money(Number(credit.balance_usd))} · {creditTime} WIB</p>}
+            {creditResult.error&&<p className="text-xs text-[var(--s3-warn)]">Penyimpanan saldo belum tersedia.</p>}
+            <CreditEditor available={!!scope&&!creditResult.error} existing={!!credit}/>
+          </div>
+          <div className="flex min-w-0 flex-col items-center justify-center gap-2 border-t border-[var(--s3-border)] px-4 py-5 text-center sm:border-l sm:border-t-0 sm:py-6">
             <p className="text-sm font-medium text-[var(--s3-muted)]">Biaya bulan ini</p>
-            <p className="s3-tnum break-words text-4xl font-bold tracking-tight text-[var(--s3-action-text)]">{costs.ok?money(costs.data.total):"—"}</p>
+            <p className="s3-tnum break-words text-3xl font-bold tracking-tight sm:text-4xl">{costs.ok?money(costs.data.total):"—"}</p>
             <p className="text-xs text-[var(--s3-muted)]">Data resmi OpenAI · UTC</p>
-          </div>
-          <div className="space-y-2 border-t border-[var(--s3-border)] py-4 sm:border-l sm:border-t-0 sm:px-4 sm:py-0">
-            <p className="text-sm font-medium text-[var(--s3-muted)]">Sisa limit global</p>
-            <p className="s3-tnum break-words text-2xl font-semibold">{budget.remaining===null?"—":money(budget.remaining)}</p>
-            <p className="text-xs text-[var(--s3-muted)]">{globalLimit===null?"Belum ada limit global":"Dari "+money(globalLimit)+" · bukan saldo kredit"}</p>
-            {budget.percent!==null&&<div role="progressbar" aria-label="Pemakaian limit internal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100,budget.percent))} className="h-1.5 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className={budget.state==="critical"||budget.state==="exhausted"?"h-full rounded-full bg-[var(--s3-bad)]":budget.state==="warning"?"h-full rounded-full bg-[var(--s3-warn)]":"h-full rounded-full bg-[var(--s3-brand)]"} style={{width:Math.min(100,budget.percent)+"%"}}/></div>}
-          </div>
-          <div className="space-y-2 border-t border-[var(--s3-border)] pt-4 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-            <p className="text-sm font-medium text-[var(--s3-muted)]">Status limit global</p>
-            <p className="text-xl font-semibold">{BUDGET_LABEL[budget.state]}</p>
-            <p className="text-xs text-[var(--s3-muted)]">{budget.percent!==null?num.format(budget.percent)+"% limit internal terpakai":budget.state==="unset"?"Limit per fitur tetap berlaku":budget.state==="disabled"?"AI dinonaktifkan secara global":"Cek pengaturan anggaran"}</p>
           </div>
         </section>
         {unavailable&&<p role="status" className="text-xs text-[var(--s3-warn)]">{unavailable} Gunakan Refresh untuk mencoba kembali.</p>}
-        <section className="s3-surface space-y-3 p-4 sm:p-5">
-          <h2 className="text-base font-semibold">Ringkasan penggunaan</h2>
-          <div className="grid grid-cols-2 gap-x-5 gap-y-4">
-            <div><p className="text-xs text-[var(--s3-muted)]">Request model</p><p className="s3-tnum mt-1 text-xl font-semibold">{text.ok?num.format(text.data.requests):"—"}</p></div>
-            <div><p className="text-xs text-[var(--s3-muted)]">Fitur paling aktif</p><p className="mt-1 break-words text-sm font-semibold">{error?"Tidak tersedia":topFeature?FEATURE[topFeature.feature]??topFeature.feature:"—"}</p>{!error&&topFeature&&<p className="text-xs text-[var(--s3-muted)]">{num.format(topFeature.requests)} percobaan di dashboard</p>}</div>
-            <div><p className="text-xs text-[var(--s3-muted)]">Biaya harian tertinggi</p><p className="mt-1 text-sm font-semibold">{topDay?date(topDay.day)+" · "+money(topDay.value):"—"}</p></div>
-            <div><p className="text-xs text-[var(--s3-muted)]">Model paling aktif</p><p className="mt-1 break-words text-sm font-semibold">{topModel?.name??"—"}</p></div>
+        <section className="s3-surface min-w-0 space-y-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 className="text-base font-semibold">Penggunaan harian</h2>
+            {topDay&&<p className="text-xs text-[var(--s3-muted)]">Tertinggi: <span className="font-semibold text-[var(--s3-text)]">{date(topDay.day)} · {money(topDay.value)}</span></p>}
+          </div>
+          {costs.ok?costs.data.daily.length>0?<DailyCostChart data={costs.data.daily.map(r=>({date:date(r.day),value:r.value}))}/>:<p className="py-3 text-center text-sm text-[var(--s3-muted)]">Belum ada biaya yang dilaporkan.</p>:<p className="py-3 text-center text-sm text-[var(--s3-muted)]">Data biaya belum tersedia.</p>}
+          <div className="grid grid-cols-2 items-center divide-x divide-[var(--s3-border)] border-t border-[var(--s3-border)] pt-3 text-center">
+            <div className="min-w-0 space-y-1 px-2"><p className="text-xs text-[var(--s3-muted)]">Request model</p><p className="s3-tnum text-xl font-semibold">{text.ok?num.format(text.data.requests):"—"}</p></div>
+            <div className="min-w-0 space-y-1 px-2"><p className="text-xs text-[var(--s3-muted)]">Fitur paling aktif</p><p className="break-words text-sm font-semibold">{error?"Tidak tersedia":topFeature?FEATURE[topFeature.feature]??topFeature.feature:"—"}</p>{!error&&topFeature&&<p className="text-xs text-[var(--s3-muted)]">{num.format(topFeature.requests)} percobaan</p>}</div>
           </div>
         </section>
         <section className="space-y-2" aria-label="Detail penggunaan">
@@ -139,15 +144,15 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
             </>}
           </Detail>
           <Detail title="Pengaturan anggaran" sub="Limit global dan per fitur" icon={Settings}>
-            <p className="text-xs text-[var(--s3-muted)]">Sisa limit dihitung dari reservasi konservatif yang dipakai penjaga biaya aplikasi, bukan tagihan atau saldo OpenAI. Biaya resmi ada di ringkasan atas. Status: 75% waspada, 90% hampir habis, 100% limit habis.</p>
-            {settingsError?<p className="text-sm text-[var(--s3-warn)]">Pengaturan tidak dapat dimuat.</p>:(settings??[]).map(row=>{
+            <p className="text-xs text-[var(--s3-muted)]">Batas pengeluaran internal dashboard, bukan saldo kredit OpenAI.</p>
+            {settingsError?<p className="text-sm text-[var(--s3-warn)]">Pengaturan tidak dapat dimuat.</p>:[...(settings??[])].sort((a,b)=>Number(b.feature==="global")-Number(a.feature==="global")).map(row=>{
               const limit=row.monthly_budget_usd==null?null:Number(row.monthly_budget_usd);
               const summary=summarizeAiBudget(limit,row.enabled,error?null:row.feature==="global"?reserved:totals.get(row.feature)?.reserved??0);
-              return <div key={row.feature} className="space-y-2"><div className="flex flex-wrap items-center gap-2 text-xs"><Pill tone={budgetTone(summary.state)}>{BUDGET_LABEL[summary.state]}</Pill>{summary.remaining!==null&&<span className="text-[var(--s3-muted)]">Sisa limit internal {money(summary.remaining)} dari {money(limit!)}</span>}</div><AiSettingsForm row={row}/></div>;
+              return <AiSettingsForm key={row.feature} row={row} status={<><Pill tone={budgetTone(summary.state)}>{BUDGET_LABEL[summary.state]}</Pill>{summary.remaining!==null&&<span className="text-xs text-[var(--s3-muted)]">Sisa limit {money(summary.remaining)} dari {money(limit!)}</span>}</>}/>;
             })}
           </Detail>
         </section>
-        <p className="px-1 text-xs leading-5 text-[var(--s3-muted)]">Data resmi OpenAI disimpan sementara 15 menit. Refresh untuk mengambil data terbaru. Saldo kredit aktual tersedia di Billing OpenAI.</p>
+        <p className="px-1 text-xs leading-5 text-[var(--s3-muted)]">Data biaya resmi disimpan sementara 15 menit. Saldo estimasi bisa berbeda akibat jeda tagihan, koreksi, atau kredit kedaluwarsa; cek Billing sebelum top-up.</p>
       </div>
     </AppShell>
   );

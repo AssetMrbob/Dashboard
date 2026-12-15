@@ -1,5 +1,9 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+## 2026-12-15 — AI credit & layout (ChatGPT)
+
+- Center ringkasan dan form, chart biaya harian, saldo manual dari Billing dengan estimasi pengurangan biaya aktual dan peringatan top-up. Limit aplikasi terpisah. Tambah tabel snapshot SPV-only.
+
 ## 2026-12-15 — AI Control Center compact (ChatGPT)
 
 - Ringkas halaman menjadi overview biaya resmi, status limit internal, ringkasan penggunaan dan detail on demand. Cache resmi 15 menit dengan refresh manual; durasi transkripsi yang tidak lengkap tidak ditampilkan sebagai nol. Tanpa migration atau perubahan limit.

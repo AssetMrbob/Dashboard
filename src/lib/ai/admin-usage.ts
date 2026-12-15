@@ -98,3 +98,13 @@ export async function getOpenAiActualUsage(now = new Date()) {
     }),
   };
 }
+
+
+/** Read actual costs over the snapshot's UTC anchor period, including month changes. */
+export async function getOpenAiCostSince(start:number, now=new Date()) {
+  const key=process.env.OPENAI_ADMIN_KEY?.trim();
+  const end=Math.floor(now.getTime()/1000);
+  if (!Number.isSafeInteger(start)||start>=end||end-start>300*86400) return {ok:false as const,reason:"unavailable" as const};
+  const result=await fetchBuckets(key,"costs","line_item",costRow,start,end);
+  return mapResult(result,buckets=>({start,total:buckets.reduce((sum,bucket)=>sum+bucket.results.reduce((n,row)=>n+row.amount.value,0),0)}));
+}

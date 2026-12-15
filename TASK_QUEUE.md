@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## AI credit & layout — 15 Desember 2026
+
+ChatGPT / `chatgpt/ai-control-center-credit`: chart biaya aktual, saldo manual terpusat dan estimasi pengurangan biaya. Acceptance: CI, additive migration/RLS, owner visual QC dan cek Billing. Belum rilis.
+
 ## AI Control Center compact — 15 Desember 2026
 
 Owner: ChatGPT / `chatgpt/ai-control-center-simple`. Basis #151 live. Implementasi summary-first, detail collapse, status limit internal, cache 15 menit dan refresh SPV. Acceptance: CI, visual desktop/mobile, validasi actual vs Billing dan cache. Tidak ada migration. Belum rilis.

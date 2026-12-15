@@ -1,5 +1,18 @@
 # Handover operasional terkini
 
+## CI follow-up — AI credit balance PR #155 (15 Desember 2026, ChatGPT)
+
+- Commit `b4f222c`: migration dependency order fixed; CI proceeds past Meeting AI and reaches credit test. RLS fails at credit test line 9 due to malformed dollar quoting (`$insert` rather than `$$insert`) introduced by JavaScript replacement-string semantics when moving fixtures. Repair both affected statements using tagged `$sql$` delimiters and function replacements. No policy, production migration, application, or budget changes. Verify exact persisted SQL and rerun CI; production migration remains pending.
+
+## CI fix — AI credit balance PR #155 (15 Desember 2026, ChatGPT)
+
+- CI commit `ebe0cc7`: typecheck, lint, 738 unit tests, Keamanan dan Semgrep lulus. RLS gagal karena runner sengaja menunda migration QA yang menambahkan `profiles.qa_only`, tetapi credit balance dijalankan di loop awal. Pindahkan migration kredit dan tes khusus ke akhir runner setelah QA/Meeting AI; pertahankan kebijakan SPV-only tanpa melonggarkan akses. Tambahkan kasus QA-only dan rollback fixture. CI ulang belum terverifikasi; migration production belum diterapkan oleh ChatGPT.
+
+## Checkpoint — AI credit & layout (15 Desember 2026, ChatGPT)
+
+- Owner QC: center, chart, saldo untuk top-up; owner menyampaikan top-up $5 kemarin dan menerima input manual. Basis main `b61964c` (#153 kalender), production terakhir terverifikasi `f8e6b3d` (#152); perubahan kalender tidak disentuh. Branch `chatgpt/ai-control-center-credit`. Ringkasan dua kolom center, chart batang biaya harian resmi, detail collapse, pengaturan limit internal dipindah dari overview dan form dirapikan.
+- Input saldo total dari Billing setelah top-up, tidak otomatis mengasumsikan $5 sebagai saldo. Simpan snapshot Supabase SPV-only per fingerprint admin key, biaya kumulatif resmi sebagai baseline, estimasi saldo mengurangi biaya setelah baseline termasuk lintas bulan, cache 15 menit, refresh existing, warning <=$1 (saran UI saja). Saldo estimasi bukan saldo resmi, koreksi/expiry/lag dapat berbeda; data hilang/stale menampilkan —. Tidak mengubah budget guard atau melakukan pembayaran. Migration additive `20261215033000_ai_credit_balance.sql` harus diuji dan diterapkan sebelum fitur input tersedia; belum diterapkan. CI, visual QC, live RLS dan smoke belum terverifikasi. Premium-ui-ux tidak tersedia via connector; reuse token production.
+
 ## Checkpoint — AI Control Center compact (15 Desember 2026, ChatGPT)
 
 - Owner meminta tampilan to the point dan semua refinement yang disarankan. Basis production PR #151 READY `4733124`. Branch `chatgpt/ai-control-center-simple`. Satu strip ringkasan biaya OpenAI aktual, sisa limit global aplikasi dari ledger guard (bukan saldo), status limit global, satu ringkasan aktivitas, detail tertutup default. Jangan menganggap limit Meeting AI $5 sebagai saldo/global. Saldo resmi tetap link Billing. Biaya harian tanpa baris nol, per-model/audio di detail; durasi tidak dianggap nol bila provider mencatat transkripsi di model/biaya tetapi endpoint audio kosong.
