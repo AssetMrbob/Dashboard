@@ -60,6 +60,6 @@ Halaman: satu entri di `pages.ts`. Sumber: tambah nama di `types.ts`, izin di `a
 
 ## Rilis
 
-1. Terapkan `supabase/migrations/20261215080000_creative_ai.sql` (additive). Samakan nama file bila Supabase mencatat versi lain.
+1. Terapkan `supabase/migrations/20261215082523_creative_ai.sql` (additive). Sudah diterapkan ke production 15 Des 2026 dan isinya dicocokkan dengan file ini; jangan diulang.
 2. Merge dan deploy. Bila urutannya terbalik, tombol Creative AI tidak tampil dan halaman lain tetap normal.
 3. Uji satu chat nyata per role. Rollback cepat: matikan "Creative AI aktif" di halaman management.

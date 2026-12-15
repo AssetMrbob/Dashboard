@@ -1,7 +1,7 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
 
-## 2026-12-15 — Creative AI (belum dirilis)
+## 2026-12-15 — Creative AI
 
 - Quick Chat di semua halaman dashboard, layar penuh, Personal Memory, Temporary Chat, dan Creative AI Management untuk SPV. Jatah setara 10.000 token per hari dan anggaran US$5/bulan ditegakkan di database.
 

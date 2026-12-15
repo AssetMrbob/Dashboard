@@ -3,7 +3,7 @@
 ## Creative AI — 15 Desember 2026 (Claude, Pak Jatmiko)
 
 - Owner memberi ACC rilis production 15 Des 15.05 WIB dan mengubah jatah menjadi 10.000 token per user per hari (bukan per chat), tampil sebagai lingkaran persen sisa dengan kurva 7 hari. PR #167, branch `claude/creative-ai`.
-- Migration additive `20261215080000_creative_ai.sql` diterapkan ke production sebelum merge; cek `supabase_migrations.schema_migrations` (nama `creative_ai`) dan jangan diulang.
+- Migration additive `20261215082523_creative_ai.sql` SUDAH diterapkan ke production 15 Des 15.25 WIB (versi `20261215082523`); isi dicocokkan dengan file repo. Jangan diulang.
 - Kontrak, uji, dan rollback: `docs/ai/creative-ai.md`. Rollback cepat: matikan "Creative AI aktif" di Creative AI Management.
 - Uji lokal: 784 unit, RLS + transaksi serentak, 86 API, 16 browser (OpenAI tiruan). Hasil smoke production dicatat di dokumen Project `claude/CREATIVE-AI-2026-12-15.md`.
 

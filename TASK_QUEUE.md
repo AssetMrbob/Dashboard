@@ -1,7 +1,7 @@
 # Antrean kerja aktif
 
 
-- **Creative AI** — agent Claude, PR #167; migration lalu merge atas ACC owner; tersisa smoke production per role dan visual QC owner.
+- **Creative AI** — agent Claude, PR #167; migration sudah masuk production, merge atas ACC owner; tersisa smoke production per role dan visual QC owner.
 
 ## AI Control Center chart cleanup — 15 Desember 2026
 

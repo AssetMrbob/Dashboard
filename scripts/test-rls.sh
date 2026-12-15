@@ -65,7 +65,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261215035808_ai_credit_balance.sql" ] && continue
   [ "$(basename "$f")" = "20261215041224_ai_admin_usage_reliability.sql" ] && continue
   # Creative AI depends on the QA-only flag and the shared AI ledger loaded below.
-  [ "$(basename "$f")" = "20261215080000_creative_ai.sql" ] && continue
+  [ "$(basename "$f")" = "20261215082523_creative_ai.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -230,7 +230,7 @@ psql_local -f "$ROOT/supabase/drafts/content_calendar_bulk_move.sql"
 psql_local -f "$ROOT/supabase/tests/content_calendar_bulk_move_test.sql"
 
 # Creative AI: private workspaces, atomic equal quota, monthly budget.
-psql_local -f "$ROOT/supabase/migrations/20261215080000_creative_ai.sql"
+psql_local -f "$ROOT/supabase/migrations/20261215082523_creative_ai.sql"
 psql_local -f "$ROOT/supabase/tests/creative_ai_test.sql"
 bash "$ROOT/supabase/tests/creative_ai_concurrency.sh" "$PGBIN/psql" "$TMP"
 echo "PASS: Creative AI isolation, quota, budget and concurrency."
