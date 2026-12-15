@@ -3,6 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Check, Copy, Ghost, MapPin, RefreshCw, Square, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SmoothAreaChart } from "@/components/spv3/charts";
 import { cn } from "@/lib/utils";
 import { safeHref, plainText } from "@/lib/creative-ai/markdown";
 import { creativeAiMessage, type ChatMessage, type Quota } from "@/lib/creative-ai/types";
@@ -12,18 +14,20 @@ import { useCreativeAi } from "./provider";
 
 const iconBtn = "s3-focus grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)] disabled:cursor-default disabled:opacity-40";
 
-export function QuotaBar({ quota, className }: { quota: Quota | null; className?: string }) {
+/** Lingkaran sisa jatah token hari ini; klik untuk melihat kurva pemakaian 7 hari. */
+export function QuotaRing({ quota }: { quota: Quota | null }) {
   if (!quota) return null;
-  const full = !!quota.blocked && quota.blocked !== "paused" && quota.blocked !== "user_disabled";
-  const pct = full ? 100 : Math.min(100, Math.max(quota.limit ? (quota.used / quota.limit) * 100 : 100, quota.capacity_pct));
-  const color = full || pct >= 100 ? "var(--s3-bad)" : pct >= 70 ? "#f5c542" : "var(--s3-brand)";
-  // Kapasitas harian bisa habis lebih dulu daripada jumlah chat; sampaikan tanpa angka token.
-  const note = full ? "0 chats remaining" : quota.capacity_pct >= 70 && quota.capacity_pct > (quota.used / Math.max(1, quota.limit)) * 100 ? "Kapasitas hampir habis" : `${quota.remaining} chats remaining`;
-  return <div className={cn("min-w-0", className)}>
-    <div className="s3-tnum flex flex-wrap items-baseline justify-between gap-x-3 text-[11.5px] leading-5 text-[var(--s3-muted)]"><span><strong className="font-semibold text-[var(--s3-text)]">Daily Usage — {quota.used}/{quota.limit} Chats</strong></span><span>{note} · Reset 00.00 WIB</span></div>
-    <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-[var(--s3-track)]" role="progressbar" aria-label="Pemakaian Creative AI hari ini" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${pct}%`, background: color }} /></div>
-  </div>;
+  const left = quota.remaining_pct, r = 11, len = 2 * Math.PI * r;
+  const color = left <= 0 ? "var(--s3-bad)" : left <= 30 ? "#e0a800" : "var(--s3-brand)";
+  return <Popover><PopoverTrigger asChild><button type="button" aria-label={`Sisa jatah hari ini ${left}%. Lihat kurva pemakaian`} title="Sisa jatah hari ini" className="s3-focus flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-[12.5px] font-semibold hover:bg-[var(--s3-soft)]">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden className="-rotate-90"><circle cx="14" cy="14" r={r} fill="none" stroke={left <= 0 ? color : "var(--s3-track)"} strokeWidth="3.5" />{left > 0 && <circle cx="14" cy="14" r={r} fill="none" stroke={color} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(left / 100) * len} ${len}`} className="transition-[stroke-dasharray] duration-300" />}</svg><span className="s3-tnum">{left}%</span></button></PopoverTrigger>
+    <PopoverContent align="end" side="top" className="w-[min(300px,calc(100vw-2rem))] p-3.5">
+      <p className="text-[14px] font-semibold">Sisa jatah hari ini {left}%</p><p className="mb-3 text-[12.5px] text-[var(--s3-muted)]">Kembali penuh pukul 00.00 WIB</p>
+      <p className="mb-1 text-[12px] font-medium">Pemakaian 7 hari (% jatah)</p>
+      <SmoothAreaChart data={quota.history.map((h) => ({ x: dayLabel(h.day), y: h.pct }))} xKey="x" yKey="y" label="Terpakai" height={120} yMax={100} valueFormatter={(v) => `${v}%`} ariaLabel={`Kurva pemakaian jatah: ${quota.history.map((h) => `${dayLabel(h.day)} ${h.pct}%`).join(", ")}`} />
+    </PopoverContent></Popover>;
 }
+const dayLabel = (d: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(d.slice(0, 10) + "T00:00:00Z"));
 
 function Bubble({ m, last }: { m: ChatMessage; last: boolean }) {
   const ai = useCreativeAi();
@@ -41,7 +45,7 @@ function Bubble({ m, last }: { m: ChatMessage; last: boolean }) {
       {m.sources.length > 0 && !live && <p className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[var(--s3-muted)]"><span>Sumber:</span>{m.sources.map((s, i) => { const href = s.href && safeHref(s.href); const t = `${s.label}${s.period ? ` (${s.period})` : ""}`; return href ? <Link key={i} href={href} prefetch={false} className="s3-focus rounded text-[var(--s3-action-text)] underline-offset-2 hover:underline">{t}</Link> : <span key={i}>{t}</span>; })}</p>}
       {!live && <div className="-ml-2 flex items-center">
         {m.content && <button type="button" className={iconBtn} onClick={copy} aria-label={copied ? "Tersalin" : "Salin jawaban"} title={copied ? "Tersalin" : "Salin"}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}</button>}
-        {last && <button type="button" className={cn(iconBtn, failed && "w-auto grid-flow-col gap-1.5 px-2.5 text-[13px] font-medium text-[var(--s3-text)]")} disabled={!!ai.busy || !!ai.quota?.blocked} onClick={() => void ai.send("", { regenerate: m })} aria-label={failed ? "Coba lagi" : "Buat ulang jawaban"} title={failed ? "Coba lagi" : "Buat ulang (memakai 1 chat)"}><RefreshCw className="size-4" />{failed && "Coba lagi"}</button>}
+        {last && <button type="button" className={cn(iconBtn, failed && "w-auto grid-flow-col gap-1.5 px-2.5 text-[13px] font-medium text-[var(--s3-text)]")} disabled={!!ai.busy || !!ai.quota?.blocked} onClick={() => void ai.send("", { regenerate: m })} aria-label={failed ? "Coba lagi" : "Buat ulang jawaban"} title={failed ? "Coba lagi" : "Buat ulang (memakai jatah)"}><RefreshCw className="size-4" />{failed && "Coba lagi"}</button>}
       </div>}
       {last && !live && m.suggestions.length > 0 && <div className="flex flex-col items-start gap-1.5">{m.suggestions.map((s) => <Prompt key={s} text={s} />)}</div>}
     </div>
@@ -99,11 +103,11 @@ export function ChatView({ wide = false, autoFocus = false }: { wide?: boolean; 
               className={cn("s3-focus flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[12px]", ai.useContext ? "bg-[var(--s3-soft)] text-[var(--s3-action-text)]" : "text-[var(--s3-muted)] line-through hover:bg-[var(--s3-soft)]")}><MapPin className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{context.label}</span></button>}
             {chat.temporary && <span className="flex h-8 shrink-0 items-center gap-1 text-[12px] text-[var(--s3-muted)]"><Ghost className="size-3.5" aria-hidden />Temporary</span>}
             <span className="flex-1" />
+            <QuotaRing quota={quota} />
             {ai.busy ? <button type="button" onClick={ai.stop} disabled={ai.busy.stopping} aria-label="Hentikan jawaban" title="Hentikan" className="s3-focus grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--s3-text)] text-[var(--s3-card)] disabled:opacity-50"><Square className="size-3.5 fill-current" /></button>
               : <button type="submit" disabled={off || !ai.draft.trim()} aria-label="Kirim" title="Kirim (Enter)" className="s3-focus grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--s3-action)] text-[var(--s3-on-action)] hover:bg-[var(--s3-action-hover)] disabled:cursor-default disabled:opacity-40"><ArrowUp className="size-[18px]" strokeWidth={2.4} /></button>}
           </div>
         </form>
-        <QuotaBar quota={quota} />
       </div>
     </div>
   </div>;

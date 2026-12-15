@@ -5,7 +5,7 @@ const H=(n)=>{const c=cookieOf(n);return{cookie:`${c.name}=${c.value}`,"content-
 const call=async(n,p,m="GET",b,h={})=>{const r=await fetch(B+p,{method:m,headers:{...(n?H(n):{"content-type":"application/json"}),...h},body:b?JSON.stringify(b):undefined,redirect:"manual"});let j=null;try{j=await r.json()}catch{}return{s:r.status,j}};
 const chat=async(n,message,o={})=>{const r=await fetch(B+"/chat",{method:"POST",headers:{...H(n),...(o.h??{})},body:JSON.stringify({requestId:o.requestId??id(),message,path:o.path??"/preview-dashboard/staff-v3",...(o.b??{})})});const x=await r.text();if(!r.headers.get("content-type").includes("event-stream"))return{s:r.status,j:JSON.parse(x)};const ev=x.split("\n\n").filter(Boolean).map(l=>JSON.parse(l.slice(6)));return{s:r.status,ev,meta:ev.find(e=>e.type==="meta"),end:ev.at(-1)}};
 const prompts=()=>fs.existsSync(LOG)?fs.readFileSync(LOG,"utf8"):"";
-sql("delete from ai_usage_events where feature='creative_ai'; delete from ai_conversations; delete from ai_user_memories; delete from ai_memory_tombstones; delete from ai_user_settings; delete from ai_creative_user_limits; update ai_settings set enabled=true,monthly_budget_usd=5,user_daily_limit=200,user_hourly_limit=200 where feature='creative_ai'; update ai_creative_settings set daily_token_limit=900000");
+sql("delete from ai_usage_events where feature='creative_ai'; delete from ai_conversations; delete from ai_user_memories; delete from ai_memory_tombstones; delete from ai_user_settings; delete from ai_creative_user_limits; update ai_settings set enabled=true,monthly_budget_usd=5,user_hourly_limit=200 where feature='creative_ai'; update ai_creative_settings set daily_token_limit=900000");
 fs.rmSync(LOG,{force:true});
 // --- sesi
 t("tanpa login ditolak",[307,401].includes((await call(null,"/bootstrap")).s)&&[307,401].includes((await call(null,"/chat","POST",{requestId:id(),message:"x"})).s));
@@ -94,15 +94,15 @@ t("riwayat/cari/arsip/hapus tanpa pemakaian AI",uBefore===sql("select count(*) f
  t("user lain tak dapat menghentikan",(await call("Reni","/stop","POST",{requestId:rid})).s===200&&sql(`select cancel_requested_at is null from ai_usage_events where request_id='${rid}'`)==="t");
  await call("Cindy","/stop","POST",{requestId:rid});const r=await p;t("stop: jawaban parsial tersimpan & dicatat",r.end.message?.status==="cancelled"&&r.end.message.content.length>0&&r.end.message.content.length<600&&sql(`select error_code||usage_source from ai_usage_events where request_id='${rid}'`)==="cancelledestimated");
  t("request id dipakai ulang ditolak",(await chat("Cindy","halo",{requestId:rid})).j.error==="duplicate");}
-{const q0=(await call("Cindy","/bootstrap")).j.quota.used;const g=await chat("Cindy","GAGAL429");t("provider menolak: kuota tidak terpotong, bisa retry",g.end.type==="error"&&(await call("Cindy","/bootstrap")).j.quota.used===q0);}
+{const usedTok=()=>sql(`select coalesce(sum(input_tokens+output_tokens),0) from ai_usage_events where user_id='${people.Cindy}'`);const q0=usedTok();const g=await chat("Cindy","GAGAL429");t("provider menolak: kuota tidak terpotong, bisa retry",g.end.type==="error"&&usedTok()===q0);}
 // kuota
-sql(`insert into ai_creative_user_limits(user_id,daily_chat_limit) values('${people.Sulton}',2)`);
-await chat("Sulton","satu");await chat("Sulton","dua");const lim=await chat("Sulton","tiga");t("kuota habis: 429 + pesan",lim.s===429&&lim.j.error==="daily_chat"&&/00\.00 WIB/.test(lim.j.message));
-t("kuota habis: chat baru/regenerate/temporary tetap ditolak",(await chat("Sulton","x",{b:{temporary:true}})).s===429);t("kuota habis: riwayat tetap terbuka",(await call("Sulton","/conversations")).j.items.length===2);
+sql(`insert into ai_creative_user_limits(user_id,daily_token_limit) values('${people.Sulton}',100)`);
+await chat("Sulton","satu");const lim=await chat("Sulton","tiga");t("kuota habis: 429 + pesan",lim.s===429&&lim.j.error==="daily_token"&&lim.j.quota.remaining_pct===0&&/00\.00 WIB/.test(lim.j.message));
+t("kuota habis: chat baru/regenerate/temporary tetap ditolak",(await chat("Sulton","x",{b:{temporary:true}})).s===429);t("kuota habis: riwayat tetap terbuka",(await call("Sulton","/conversations")).j.items.length===1);
 sql(`delete from ai_creative_user_limits; delete from ai_usage_events where user_id='${people.Sulton}'`);
 {const rs=await Promise.all(Array.from({length:10},()=>chat("Sulton","LAMBAT x")));t("10 tab serentak: hanya 1 berjalan",rs.filter(r=>r.ev).length===1);}
 sql("update ai_settings set monthly_budget_usd=0.001 where feature='creative_ai'");t("anggaran habis menghentikan",(await chat("Zakki","hai")).j.error==="budget");
 sql("update ai_settings set monthly_budget_usd=5,enabled=false where feature='creative_ai'");t("jeda global",(await chat("Zakki","hai")).j.error==="paused");sql("update ai_settings set enabled=true where feature='creative_ai'");
 t("body model tidak memuat kunci",!prompts().includes("local-mock"));
-const boot=(await call("Mario","/bootstrap")).j;t("bootstrap tanpa token/biaya",!/token|cost|budget|usd/i.test(JSON.stringify(boot)));
+const boot=(await call("Mario","/bootstrap")).j;t("bootstrap tanpa token/biaya",!/token|cost|budget|usd/i.test(JSON.stringify(boot))&&boot.quota.history.length===7);
 console.log(`HTTP: ${ok} lulus, ${bad} gagal`);process.exit(bad?1:0);

@@ -24,7 +24,7 @@ Judul, saran lanjutan, dan memory ikut dalam jawaban sebagai penanda `[[...]]` (
 | Sosmed, konten, kalender | ya | tim Sosmed | tim Sosmed |
 | Iklan (leads, CTR, hook), YouTube | ya | tim Marketing | tim Marketing |
 
-Spend, CPL, CPM, dan omzet tidak pernah dikirim ke model. Kurva retention per detik tidak ada di database; hanya hook 3 detik (Instagram) dan rata-rata durasi tonton.
+Spend, CPL, CPM, dan omzet tidak pernah dikirim ke model. Kurva retention asli tersedia untuk YouTube (per posisi video) dan TikTok Ads (kuartil), dibaca langsung dari API. Konten organik Instagram/TikTok hanya punya hook 3 detik (Instagram) dan rata-rata durasi tonton.
 
 ## Isolasi
 
@@ -41,7 +41,7 @@ Temporary Chat: tidak ada baris percakapan, pesan, ringkasan, atau memory; konte
 
 ## Kuota dan anggaran
 
-Default sama untuk semua role: 20 chat dan 60.000 token per hari, reset 00.00 WIB; US$5 per bulan, reset tanggal 1; satu generation bersamaan. Semua diubah di `/preview-dashboard/creative-ai-management` (SPV). Anggaran kosong berarti berhenti, bukan tanpa batas. Peringatan 70/90/100% dikirim ke notifikasi SPV.
+Jatah dihitung per token, sama untuk semua role: 10.000 token per hari (nilai uji awal), reset 00.00 WIB. Jumlah chat tidak dibatasi; hanya ada penahan spam 60 pertanyaan per jam. User melihat lingkaran persen sisa dan kurva 7 hari; angka token hanya untuk SPV. Pertanyaan terakhir boleh selesai walau sisa tipis, jadi pemakaian bisa melewati jatah paling banyak sekitar 4.000 token. Anggaran US$5 per bulan, reset tanggal 1; satu generation bersamaan. Semua diubah di `/preview-dashboard/creative-ai-management` (SPV). Anggaran kosong berarti berhenti, bukan tanpa batas. Peringatan 70/90/100% dikirim ke notifikasi SPV.
 
 Batas aplikasi bukan batas tagihan OpenAI. Bila server mati di tengah jawaban, reservasi penuh tetap dihitung. Token stream yang dihentikan diperkirakan karena OpenAI tidak mengirim pemakaian akhir.
 

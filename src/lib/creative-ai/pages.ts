@@ -34,11 +34,11 @@ export const PAGES: PageDef[] = [
   { id: "social", title: "Content Analytics", match: re("social-v3"), allowed: sosmed, data: { all: ["konten", "sosmed"] }, prompts: {
     all: ["Konten mana yang memiliki performa terbaik?", "Mengapa performa konten menurun?", "Analisis kualitas hook dan retention video.", "Berikan rekomendasi strategi konten berikutnya."] } },
   { id: "ads", title: "Creative Iklan", match: re("creative-v3"), allowed: marketing, data: { all: ["iklan"] }, prompts: {
-    all: ["Konten mana yang menghasilkan leads terbanyak?", "Bagaimana tren leads bulan ini?", "Analisis performa materi iklan.", "Berikan rekomendasi strategi creative ads."] } },
+    all: ["Konten mana yang menghasilkan leads terbanyak?", "Bagaimana tren leads bulan ini?", "Tampilkan kurva retention iklan TikTok.", "Berikan rekomendasi strategi creative ads."] } },
   { id: "marketing-calendar", title: "Marketing Calendar", match: re("marketing-calendar"), allowed: marketing, data: { all: ["iklan"] }, prompts: {
     all: ["Bagaimana performa campaign terakhir?", "Materi iklan mana yang layak dilanjutkan?"] } },
   { id: "youtube", title: "YouTube", match: re("youtube-v3"), allowed: marketing, data: { all: ["youtube"] }, prompts: {
-    all: ["Video mana yang paling banyak ditonton?", "Bagaimana persentase tonton rata-rata?", "Berikan rekomendasi konten YouTube berikutnya."] } },
+    all: ["Tampilkan kurva retention video teratas.", "Video mana yang paling banyak ditonton?", "Berikan rekomendasi konten YouTube berikutnya."] } },
   { id: "report", title: "Daily Report", match: re("reporting-v3"), data: { all: ["todo", "laporan"] }, prompts: {
     all: ["Apa saja pekerjaan saya yang belum selesai?", "Ringkas daily report saya.", "Bagaimana produktivitas saya minggu ini?", "Apa pekerjaan yang perlu saya prioritaskan?"] } },
   { id: "team-report", title: "Laporan Tim", match: re("(laporan-v3|absen-v3)"), allowed: manager, data: { all: ["tim"] }, prompts: {

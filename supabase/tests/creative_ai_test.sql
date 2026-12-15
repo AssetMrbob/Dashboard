@@ -81,11 +81,11 @@ update public.ai_conversations set archived_at=now() where id=:'cb';
 select test.check('percakapan arsip bukan sumber memory baru', public.creative_ai_memory_save(:'b',:'cb','format','preferensi dari arsip',null)->>'status'='invalid');
 
 -- Kuota setara untuk semua role
-select test.check('kuota default sama: 20 chat dan 60.000 token', (select bool_and((public.creative_ai_state(p.id)->>'chat_limit')::int=20 and (public.creative_ai_state(p.id)->>'token_limit')::int=60000) from public.profiles p where p.id in (:'a',:'leader',:'spv')));
+select test.check('jatah default sama untuk semua role: 10.000 token', (select bool_and((public.creative_ai_state(p.id)->>'token_limit')::int=10000) from public.profiles p where p.id in (:'a',:'leader',:'spv')));
 select test.check('anggaran default $5', (public.creative_ai_state(:'a')->>'budget')::numeric=5);
 select gen_random_uuid() as r1 \gset
 select public.creative_ai_reserve(:'a',:'r1',:'ca','gpt-5.4-mini-2026-03-17','chat') as j \gset
-select test.check('reservasi berhasil', :'j'::jsonb->>'status'='reserved' and (:'j'::jsonb->>'grant_tokens')::int=12000);
+select test.check('reservasi berhasil', :'j'::jsonb->>'status'='reserved' and (:'j'::jsonb->>'grant_tokens')::int=8000);
 select :'j'::jsonb->>'id' as e1 \gset
 select test.check('request id sama ditolak', public.creative_ai_reserve(:'a',:'r1',:'ca','gpt-5.4-mini-2026-03-17','chat')->>'status'='duplicate');
 select test.check('satu generation bersamaan per user', public.creative_ai_reserve(:'a',gen_random_uuid(),null,'gpt-5.4-mini-2026-03-17','chat')->>'status'='in_progress');
@@ -94,7 +94,7 @@ select test.check('model tak diizinkan ditolak', public.creative_ai_reserve(:'b'
 reset role; select test.login('Mario'); set local role authenticated;
 select test.check('user tidak dapat memalsukan rekonsiliasi lewat ai_finish', test.fails(format('select public.ai_finish(%L,true,null,0,0,0,null)',:'e1')));
 select test.check('user tidak melihat biaya di ledger', not exists(select 1 from public.ai_usage_events where feature='creative_ai'));
-select test.check('kuota user tanpa biaya/token', not (public.creative_ai_quota() ?| array['spent','budget','tokens','token_limit']) and (public.creative_ai_quota()->>'used')::int=1);
+select test.check('kuota user tanpa biaya/token', not (public.creative_ai_quota() ?| array['spent','budget','tokens','token_limit','chats']) and (public.creative_ai_quota()->>'remaining_pct')::int=20 and jsonb_array_length(public.creative_ai_quota()->'history')=7);
 reset role; set local role service_role;
 select test.check('rekonsiliasi memakai pemakaian aktual', public.creative_ai_finish(:'e1',true,null,'[{"model":"gpt-5.4-mini-2026-03-17","input":2000,"cached":1000,"output":500},{"model":"gpt-5.4-nano","input":1000,"cached":0,"output":100}]',900));
 select test.check('biaya sesuai tarif tersimpan', (select actual_usd=round((1000*0.75+1000*0.075+500*4.5+1000*0.2+100*1.25)/1000000,6) and estimated_usd=actual_usd and input_tokens=3000 and output_tokens=600 and api_calls=2 from public.ai_usage_events where id=:'e1'));
@@ -105,23 +105,27 @@ select test.check('gagal tanpa pemakaian tidak dihitung chat', (public.creative_
 select public.creative_ai_reserve(:'a',gen_random_uuid(),null,'gpt-5.4-mini-2026-03-17','regenerate')->>'id' as e3 \gset
 select public.creative_ai_finish(:'e3',false,'cancelled','[{"model":"gpt-5.4-mini-2026-03-17","input":900,"cached":0,"output":50,"estimated":true}]',10) as ok \gset
 select test.check('dibatalkan dengan pemakaian tetap dihitung', (public.creative_ai_state(:'a')->>'chats')::int=2 and (public.creative_ai_state(:'a')->>'tokens')::int=4550);
+insert into public.ai_creative_user_limits(user_id,daily_token_limit) values (:'a',20000);
 -- reservasi yatim: biaya tetap dihitung, user tidak terkunci
 select public.creative_ai_reserve(:'a',gen_random_uuid(),null,'gpt-5.4-mini-2026-03-17','chat')->>'id' as e4 \gset
 update public.ai_usage_events set created_at=now()-interval '5 minutes' where id=:'e4';
 select public.creative_ai_reserve(:'a',gen_random_uuid(),null,'gpt-5.4-mini-2026-03-17','chat') as j \gset
-select test.check('reservasi yatim ditutup dengan token tetap dihitung', :'j'::jsonb->>'status'='reserved' and (select error_code='stale' and estimated_usd>0 from public.ai_usage_events where id=:'e4') and (public.creative_ai_state(:'a')->>'tokens')::int>=28000);
-select public.creative_ai_finish((:'j'::jsonb->>'id')::uuid,true,null,'[{"model":"gpt-5.4-mini-2026-03-17","input":42000,"cached":0,"output":500}]',10) as ok \gset
+select test.check('reservasi yatim ditutup dengan token tetap dihitung', :'j'::jsonb->>'status'='reserved' and (select error_code='stale' and estimated_usd>0 from public.ai_usage_events where id=:'e4') and (public.creative_ai_state(:'a')->>'tokens')::int>=10000);
+select public.creative_ai_finish((:'j'::jsonb->>'id')::uuid,true,null,'[{"model":"gpt-5.4-mini-2026-03-17","input":1,"cached":0,"output":1}]',10) as ok \gset
+delete from public.ai_creative_user_limits where user_id=:'a';
 select test.check('batas token harian menghentikan generation', public.creative_ai_reserve(:'a',gen_random_uuid(),null,'gpt-5.4-mini-2026-03-17','chat')->>'status'='daily_token');
 -- reset harian 00.00 WIB
 select test.check('batas hari mengikuti WIB', public.creative_ai_day('2026-12-15 16:59:59+00')='2026-12-15' and public.creative_ai_day('2026-12-15 17:00:00+00')='2026-12-16');
 select test.check('batas bulan mengikuti WIB', public.creative_ai_month('2026-12-31 16:59:59+00')='2026-12-01' and public.creative_ai_month('2026-12-31 17:00:00+00')='2027-01-01');
 update public.ai_usage_events set day_wib=day_wib-1, created_at=created_at-interval '1 day' where user_id=:'a' and feature='creative_ai';
-select test.check('hari baru: kuota kembali penuh tanpa akumulasi', (public.creative_ai_state(:'a')->>'chats')::int=0 and (public.creative_ai_state(:'a')->>'chat_limit')::int=20);
+select test.check('hari baru: kuota kembali penuh tanpa akumulasi', (public.creative_ai_state(:'a')->>'tokens')::int=0);
 -- batas chat & kuota khusus
-insert into public.ai_creative_user_limits(user_id,daily_chat_limit) values (:'b',1);
-select public.creative_ai_reserve(:'b',gen_random_uuid(),null,'gpt-5.4-nano','chat')->>'id' as e5 \gset
+insert into public.ai_creative_user_limits(user_id,daily_token_limit) values (:'b',100);
+select public.creative_ai_reserve(:'b',gen_random_uuid(),null,'gpt-5.4-nano','chat') as j \gset
+select test.check('pertanyaan terakhir boleh selesai, paling banyak 4.000 token', (:'j'::jsonb->>'grant_tokens')::int=4000);
+select :'j'::jsonb->>'id' as e5 \gset
 select public.creative_ai_finish(:'e5',true,null,'[{"model":"gpt-5.4-nano","input":100,"cached":0,"output":10}]',5) as ok \gset
-select test.check('kuota khusus per user berlaku', public.creative_ai_reserve(:'b',gen_random_uuid(),null,'gpt-5.4-nano','chat')->>'status'='daily_chat' and public.creative_ai_reserve(:'leader',gen_random_uuid(),null,'gpt-5.4-nano','chat')->>'status'='reserved');
+select test.check('kuota khusus per user berlaku', public.creative_ai_reserve(:'b',gen_random_uuid(),null,'gpt-5.4-nano','chat')->>'status'='daily_token' and public.creative_ai_reserve(:'leader',gen_random_uuid(),null,'gpt-5.4-nano','chat')->>'status'='reserved');
 -- anggaran bersama, peringatan, reset bulanan
 reset role; update public.ai_settings set monthly_budget_usd=0.20 where feature='creative_ai'; set local role service_role;
 insert into public.ai_usage_events(feature,user_id,role,scope_key,request_hash,model,status,estimated_usd,month_start,day_wib,request_id,counts_quota)
@@ -139,10 +143,10 @@ reset role;
 
 -- Pengaturan SPV
 select test.login('Bayu'); set local role authenticated;
-select public.creative_ai_settings_update('{"enabled":false,"monthly_budget_usd":7,"daily_chat_limit":25,"hourly_chat_limit":25,"daily_token_limit":70000,"global_daily_chat_limit":null,"max_input_chars":4000,"max_output_tokens":900,"max_request_tokens":12000,"main_model":"gpt-5.4-mini-2026-03-17","light_model":"gpt-5.4-nano"}');
+select public.creative_ai_settings_update('{"enabled":false,"monthly_budget_usd":7,"hourly_chat_limit":25,"daily_token_limit":70000,"max_input_chars":4000,"max_output_tokens":900,"max_request_tokens":12000,"main_model":"gpt-5.4-mini-2026-03-17","light_model":"gpt-5.4-nano"}');
 select test.check('model aktif tidak dapat dimatikan', test.fails('select public.creative_ai_model_set(''gpt-5.4-nano'',false)'));
 reset role; set local role service_role;
-select test.check('jeda global menghentikan semua', public.creative_ai_reserve(:'leader',gen_random_uuid(),null,'gpt-5.4-nano','chat')->>'status' in ('paused','in_progress') and (public.creative_ai_state(:'a')->>'chat_limit')::int=25);
+select test.check('jeda global menghentikan semua', public.creative_ai_reserve(:'leader',gen_random_uuid(),null,'gpt-5.4-nano','chat')->>'status' in ('paused','in_progress') and (public.creative_ai_state(:'a')->>'token_limit')::int=70000);
 reset role;
 
 -- Akun QA-only dan anon tanpa akses; hapus percakapan membersihkan turunan

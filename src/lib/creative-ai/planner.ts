@@ -38,10 +38,14 @@ export function planData(i: PlanInput): DataCall[] {
   const person = named ?? (self ? "saya" : i.pageMember);
   const want: DataCall[] = [];
 
-  if (R.youtube.test(q)) want.push(call("youtube"));
-  if (R.iklan.test(q) && !R.youtube.test(q)) want.push(call("iklan", { platform: platform === "google" || platform === "tiktok" || platform === "meta" ? platform : null }));
+  // "retention video ini" di halaman YouTube/Iklan berarti video pada halaman itu, bukan konten sosmed.
+  const bare = R.konten.test(q) && !R.sosmed.test(q) && !R.iklan.test(q) && !R.youtube.test(q) && !R.kreatif.test(q);
+  const yt = R.youtube.test(q) || (bare && i.pageSources[0] === "youtube"), ads = !yt && (R.iklan.test(q) || (bare && i.pageSources[0] === "iklan"));
+  const curve = /\b(kurva|retention|retensi)\b/i.test(q);
+  if (yt) want.push(call("youtube"));
+  if (ads) want.push(call("iklan", { platform: platform === "google" || platform === "tiktok" || platform === "meta" ? platform : curve ? "tiktok" : null }));
   const social = platform === "tiktok" ? "tiktok" as const : platform === "instagram" ? "instagram" as const : null;
-  if (R.konten.test(q) && !R.iklan.test(q) && !R.youtube.test(q) && !R.kreatif.test(q)) want.push(call("konten", { platform: social, anggota: named ?? (/(konten|video|reels) (saya|ku)\b|kontenku/i.test(q) ? "saya" : null) }));
+  if (R.konten.test(q) && !ads && !yt && !R.kreatif.test(q)) want.push(call("konten", { platform: social, anggota: named ?? (/(konten|video|reels) (saya|ku)\b|kontenku/i.test(q) ? "saya" : null) }));
   if (R.kpi.test(q)) want.push(team ? call("kpi_tim") : call("kpi", { anggota: person }));
   // Nama platform saja pada pertanyaan konten tidak perlu data akun.
   if (R.sosmed.test(q) && !R.iklan.test(q) && !R.youtube.test(q) && (!want.some((w) => w.sumber === "konten") || /\b(follower\w*|akun|reach)\b/i.test(q))) want.push(call("sosmed", { platform: social }));

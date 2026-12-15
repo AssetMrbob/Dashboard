@@ -3,13 +3,14 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SmoothAreaChart } from "@/components/spv3/charts";
 import { DailyCostChart } from "../ai-usage/daily-cost-chart";
 import { cn } from "@/lib/utils";
 import { saveSettings, saveUserLimit, setModel } from "./actions";
 
-export type Settings = { enabled: boolean; monthly_budget_usd: number | null; user_daily_limit: number; user_hourly_limit: number; daily_token_limit: number; global_daily_chat_limit: number | null; max_input_chars: number; max_output_tokens: number; max_request_tokens: number; main_model: string; light_model: string };
+export type Settings = { enabled: boolean; monthly_budget_usd: number | null; user_hourly_limit: number; daily_token_limit: number; max_input_chars: number; max_output_tokens: number; max_request_tokens: number; main_model: string; light_model: string };
 export type ModelRow = { model: string; label: string; input_usd: number; cached_usd: number; output_usd: number; enabled: boolean; price_verified_at: string };
-type UserRow = { id: string; name: string; role: string; team: string | null; enabled: boolean; chat_limit: number | null; token_limit: number | null; today_chats: number; today_tokens: number; requests: number; tokens: number; cost: number };
+type UserRow = { id: string; name: string; role: string; team: string | null; enabled: boolean; token_limit: number | null; today_chats: number; today_tokens: number; requests: number; tokens: number; cost: number };
 type Trend = { requests: number; tokens: number; cost: number };
 export type Overview = { month: string; day: string; totals: { requests: number; success: number; cancelled: number; failed: number; pending: number; api_calls: number; input: number; output: number; cost: number; avg_latency_ms: number | null }; today: Trend; users: UserRow[];
   roles: (Trend & { role: string })[]; models: { model: string; calls: number; input: number; output: number }[]; daily: (Trend & { day: string })[]; monthly: (Trend & { month: string })[] };
@@ -41,6 +42,7 @@ export function ManagementView({ data, settings, models }: { data: Overview; set
     <SettingsForm settings={settings} models={models} />
     <Users rows={data.users} settings={settings} />
     <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+      <section className="s3-surface min-w-0 p-4 sm:p-5 lg:col-span-2"><h2 className={cn(h2, "mb-3")}>Kurva pemakaian token (ribu, 30 hari)</h2>{data.daily.length > 1 ? <SmoothAreaChart data={data.daily.map((d) => ({ x: date(d.day, { day: "numeric", month: "short" }), y: Math.round(Number(d.tokens) / 100) / 10 }))} xKey="x" yKey="y" label="Ribu token" height={190} ariaLabel="Kurva pemakaian token harian" valueFormatter={(v) => `${v} ribu`} /> : <p className="text-[13.5px] text-[var(--s3-muted)]">Kurva tampil setelah ada pemakaian minimal dua hari.</p>}</section>
       <TrendCard title="Biaya harian (30 hari)" points={data.daily.map((d) => ({ x: date(d.day, { day: "numeric", month: "short" }), y: Number(d.cost) }))} />
       <TrendCard title="Biaya bulanan" points={data.monthly.map((d) => ({ x: date(d.month, { month: "short", year: "2-digit" }), y: Number(d.cost) }))} />
       <Table title="Pemakaian per role" head={["Role", "Chat", "Token", "Biaya"]} rows={data.roles.map((r) => [ROLE[r.role] ?? r.role, num(r.requests), num(r.tokens), usd(Number(r.cost))])} />
@@ -51,18 +53,18 @@ export function ManagementView({ data, settings, models }: { data: Overview; set
 }
 
 function SettingsForm({ settings: s, models }: { settings: Settings; models: ModelRow[] }) {
-  const [v, setV] = React.useState({ enabled: s.enabled, monthly_budget_usd: String(s.monthly_budget_usd ?? ""), daily_chat_limit: String(s.user_daily_limit), hourly_chat_limit: String(s.user_hourly_limit), daily_token_limit: String(s.daily_token_limit), global_daily_chat_limit: s.global_daily_chat_limit === null ? "" : String(s.global_daily_chat_limit), max_input_chars: String(s.max_input_chars), max_output_tokens: String(s.max_output_tokens), max_request_tokens: String(s.max_request_tokens), main_model: s.main_model, light_model: s.light_model });
+  const [v, setV] = React.useState({ enabled: s.enabled, monthly_budget_usd: String(s.monthly_budget_usd ?? ""), hourly_chat_limit: String(s.user_hourly_limit), daily_token_limit: String(s.daily_token_limit), max_input_chars: String(s.max_input_chars), max_output_tokens: String(s.max_output_tokens), max_request_tokens: String(s.max_request_tokens), main_model: s.main_model, light_model: s.light_model });
   const [msg, setMsg] = React.useState<{ ok: boolean; message: string } | null>(null), [pending, start] = React.useTransition();
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
   const field = (k: keyof typeof v, text: string, placeholder?: string) => <label className={label}>{text}<Input inputMode="decimal" value={String(v[k])} placeholder={placeholder} onChange={set(k)} /></label>;
   return <form className="s3-surface min-w-0 space-y-4 p-4 sm:p-5" onSubmit={(e) => { e.preventDefault(); start(async () => setMsg(await saveSettings(v))); }}>
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className={h2}>Pengaturan untuk semua user</h2><label className="flex min-h-10 cursor-pointer items-center gap-2 text-[14px] font-medium"><input type="checkbox" className="size-4 accent-[var(--s3-brand)]" checked={v.enabled} onChange={(e) => setV((x) => ({ ...x, enabled: e.target.checked }))} />Creative AI aktif</label></div>
-    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">{field("daily_chat_limit", "Chat per user per hari")}{field("daily_token_limit", "Token per user per hari")}{field("monthly_budget_usd", "Anggaran per bulan (USD)")}{field("hourly_chat_limit", "Chat per user per jam")}</div>
+    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3">{field("daily_token_limit", "Jatah token per user per hari")}{field("monthly_budget_usd", "Anggaran per bulan (USD)")}{field("hourly_chat_limit", "Maks. pertanyaan per jam (anti-spam)")}</div>
     <details className="group"><summary className="s3-focus inline-flex min-h-9 cursor-pointer items-center rounded text-[13.5px] font-medium text-[var(--s3-action-text)]">Model dan batas lanjutan</summary>
       <div className="mt-2 space-y-4"><div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
         <label className={label}>Model utama (analisis)<select className={select} value={v.main_model} onChange={set("main_model")}>{models.filter((m) => m.enabled).map((m) => <option key={m.model} value={m.model}>{m.label}</option>)}</select></label>
         <label className={label}>Model ringan (sapaan, ringkasan)<select className={select} value={v.light_model} onChange={set("light_model")}>{models.filter((m) => m.enabled).map((m) => <option key={m.model} value={m.model}>{m.label}</option>)}</select></label>
-        {field("global_daily_chat_limit", "Chat seluruh tim per hari", "Tanpa batas")}{field("max_input_chars", "Maks. karakter pertanyaan")}{field("max_output_tokens", "Maks. token jawaban")}{field("max_request_tokens", "Maks. token per chat")}</div>
+        {field("max_input_chars", "Maks. karakter pertanyaan")}{field("max_output_tokens", "Maks. token jawaban")}{field("max_request_tokens", "Maks. token per chat")}</div>
         <Models models={models} /></div></details>
     <div className="flex flex-wrap items-center justify-end gap-3">{msg && <span role="status" className={cn("text-[13px]", msg.ok ? "text-[var(--s3-muted)]" : "text-[var(--s3-bad)]")}>{msg.message}</span>}<Button size="sm" disabled={pending}>{pending ? "Menyimpan…" : "Simpan pengaturan"}</Button></div>
   </form>;
@@ -75,22 +77,22 @@ function Models({ models }: { models: ModelRow[] }) {
 }
 
 function Users({ rows, settings }: { rows: UserRow[]; settings: Settings }) {
-  return <section className="s3-surface min-w-0 p-4 sm:p-5" aria-labelledby="cai-users"><h2 id="cai-users" className={h2}>User</h2><p className="mb-3 text-[13px] text-[var(--s3-muted)]">Kosongkan kuota khusus untuk mengikuti default ({num(settings.user_daily_limit)} chat, {num(settings.daily_token_limit)} token).</p>
-    <div className="min-w-0 overflow-x-auto"><table className="w-full min-w-[860px] text-left text-[13px]"><thead className="text-[12px] text-[var(--s3-muted)]"><tr>{["User", "Hari ini", "Bulan ini", "Biaya", "Kuota chat", "Kuota token", "Akses", ""].map((t, i) => <th key={i} scope="col" className={cn("pb-2 pr-3 font-medium", i > 0 && i < 4 && "text-right")}>{t || <span className="sr-only">Simpan</span>}</th>)}</tr></thead>
-      <tbody>{rows.map((r) => <UserLine key={`${r.id}-${r.enabled}-${r.chat_limit}-${r.token_limit}`} r={r} s={settings} />)}</tbody></table></div></section>;
+  return <section className="s3-surface min-w-0 p-4 sm:p-5" aria-labelledby="cai-users"><h2 id="cai-users" className={h2}>User</h2><p className="mb-3 text-[13px] text-[var(--s3-muted)]">Kosongkan jatah khusus untuk mengikuti default ({num(settings.daily_token_limit)} token per hari).</p>
+    <div className="min-w-0 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-[13px]"><thead className="text-[12px] text-[var(--s3-muted)]"><tr>{["User", "Hari ini", "Bulan ini", "Biaya", "Jatah token", "Akses", ""].map((t, i) => <th key={i} scope="col" className={cn("pb-2 pr-3 font-medium", i > 0 && i < 4 && "text-right")}>{t || <span className="sr-only">Simpan</span>}</th>)}</tr></thead>
+      <tbody>{rows.map((r) => <UserLine key={`${r.id}-${r.enabled}-${r.token_limit}`} r={r} s={settings} />)}</tbody></table></div></section>;
 }
 function UserLine({ r, s }: { r: UserRow; s: Settings }) {
-  const [chat, setChat] = React.useState(r.chat_limit === null ? "" : String(r.chat_limit)), [token, setToken] = React.useState(r.token_limit === null ? "" : String(r.token_limit)), [enabled, setEnabled] = React.useState(r.enabled);
+  const [token, setToken] = React.useState(r.token_limit === null ? "" : String(r.token_limit)), [enabled, setEnabled] = React.useState(r.enabled);
   const [msg, setMsg] = React.useState<{ ok: boolean; message: string } | null>(null), [pending, start] = React.useTransition();
-  const changed = chat !== (r.chat_limit === null ? "" : String(r.chat_limit)) || token !== (r.token_limit === null ? "" : String(r.token_limit)) || enabled !== r.enabled;
+  const limit = r.token_limit ?? s.daily_token_limit, left = limit > 0 ? Math.max(0, Math.floor(100 - (r.today_tokens / limit) * 100)) : 0;
+  const changed = token !== (r.token_limit === null ? "" : String(r.token_limit)) || enabled !== r.enabled;
   return <tr className="border-t border-[var(--s3-border)]">
     <td className="py-2 pr-3"><strong className="font-semibold">{r.name}</strong><span className="block text-[12px] text-[var(--s3-muted)]">{ROLE[r.role] ?? r.role}{r.team ? ` · ${r.team}` : ""}</span></td>
-    <td className="s3-tnum pr-3 text-right">{num(r.today_chats)}/{num(r.chat_limit ?? s.user_daily_limit)}<span className="block text-[12px] text-[var(--s3-muted)]">{num(r.today_tokens)} token</span></td>
+    <td className="s3-tnum pr-3 text-right">sisa {left}%<span className="block text-[12px] text-[var(--s3-muted)]">{num(r.today_tokens)}/{num(limit)} · {num(r.today_chats)} chat</span></td>
     <td className="s3-tnum pr-3 text-right">{num(r.requests)} chat<span className="block text-[12px] text-[var(--s3-muted)]">{num(r.tokens)} token</span></td><td className="s3-tnum pr-3 text-right font-semibold">{usd(Number(r.cost))}</td>
-    <td className="pr-3"><Input aria-label={`Kuota chat ${r.name}`} inputMode="numeric" className="h-9 w-20" placeholder={String(s.user_daily_limit)} value={chat} onChange={(e) => setChat(e.target.value)} /></td>
-    <td className="pr-3"><Input aria-label={`Kuota token ${r.name}`} inputMode="numeric" className="h-9 w-24" placeholder={String(s.daily_token_limit)} value={token} onChange={(e) => setToken(e.target.value)} /></td>
+    <td className="pr-3"><Input aria-label={`Jatah token ${r.name}`} inputMode="numeric" className="h-9 w-24" placeholder={String(s.daily_token_limit)} value={token} onChange={(e) => setToken(e.target.value)} /></td>
     <td className="pr-3"><label className="flex min-h-9 cursor-pointer items-center gap-2"><input type="checkbox" className="size-4 accent-[var(--s3-brand)]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />{enabled ? "Aktif" : "Nonaktif"}</label></td>
-    <td className="w-28 text-right">{changed ? <Button type="button" size="sm" disabled={pending} onClick={() => start(async () => setMsg(await saveUserLimit({ user: r.id, enabled, chat, token })))}>Simpan</Button> : null}{msg && !msg.ok && <span role="alert" className="block text-[12px] text-[var(--s3-bad)]">{msg.message}</span>}</td>
+    <td className="w-28 text-right">{changed ? <Button type="button" size="sm" disabled={pending} onClick={() => start(async () => setMsg(await saveUserLimit({ user: r.id, enabled, token })))}>Simpan</Button> : null}{msg && !msg.ok && <span role="alert" className="block text-[12px] text-[var(--s3-bad)]">{msg.message}</span>}</td>
   </tr>;
 }
 function TrendCard({ title, points }: { title: string; points: { x: string; y: number }[] }) {

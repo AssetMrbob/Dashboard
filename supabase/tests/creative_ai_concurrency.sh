@@ -8,8 +8,8 @@ reserve() { q -c "set role service_role" -c "select public.creative_ai_reserve((
 # 12 tab dari satu user: tepat satu reservasi.
 for i in $(seq 1 12); do reserve Mario > "$SOCK/ca-$i" & done; wait
 [ "$(cat "$SOCK"/ca-* | grep -c '^reserved$')" = 1 ] || { cat "$SOCK"/ca-*; echo "concurrency per user gagal" >&2; exit 1; }
-# Anggaran hanya cukup untuk 2 reservasi (@~$0.0158): 6 user bersamaan, tepat 2 lolos.
-q -c "delete from public.ai_usage_events where feature='creative_ai'; update public.ai_settings set monthly_budget_usd=0.035 where feature='creative_ai';" >/dev/null
+# Anggaran hanya cukup untuk 2 reservasi (@~$0.0128): 6 user bersamaan, tepat 2 lolos.
+q -c "delete from public.ai_usage_events where feature='creative_ai'; update public.ai_settings set monthly_budget_usd=0.03 where feature='creative_ai';" >/dev/null
 rm -f "$SOCK"/ca-*; n=0
 while read -r name; do n=$((n+1)); reserve "$name" > "$SOCK/ca-$n" & done < <(q -c "select nickname from public.profiles where active and not qa_only order by nickname limit 6"); wait
 [ "$(cat "$SOCK"/ca-* | grep -c '^reserved$')" = 2 ] || { cat "$SOCK"/ca-*; echo "anggaran bersamaan gagal" >&2; exit 1; }

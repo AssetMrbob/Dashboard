@@ -6,9 +6,10 @@
 --   * Pesan, reservasi kuota, dan rekonsiliasi hanya ditulis server (service_role).
 
 -- ---------- Pengaturan ----------
--- user_daily_limit = batas chat harian; monthly_budget_usd = anggaran Creative AI.
+-- Jatah harian dihitung per token (ai_creative_settings.daily_token_limit), bukan per chat. user_daily_limit tidak dipakai
+-- fitur ini; user_hourly_limit hanya penahan spam. monthly_budget_usd = anggaran Creative AI.
 insert into public.ai_settings(feature,enabled,monthly_budget_usd,monthly_request_cap,user_hourly_limit,user_daily_limit,cache_ttl_hours)
-values ('creative_ai',true,5,null,20,20,0)
+values ('creative_ai',true,5,null,60,10000,0)
 on conflict (feature) do nothing;
 
 -- Tarif USD per 1 juta token. Sumber: developers.openai.com/api/docs/models (dicek 15 Des 2026).
@@ -27,11 +28,10 @@ insert into public.ai_creative_models(model,label,input_usd,cached_usd,output_us
 
 create table public.ai_creative_settings (
   id boolean primary key default true check (id),
-  daily_token_limit integer not null default 60000 check (daily_token_limit between 0 and 5000000),
-  global_daily_chat_limit integer check (global_daily_chat_limit is null or global_daily_chat_limit between 0 and 100000),
+  daily_token_limit integer not null default 10000 check (daily_token_limit between 0 and 5000000),
   max_input_chars integer not null default 4000 check (max_input_chars between 200 and 12000),
   max_output_tokens integer not null default 900 check (max_output_tokens between 200 and 4000),
-  max_request_tokens integer not null default 12000 check (max_request_tokens between 4000 and 60000),
+  max_request_tokens integer not null default 8000 check (max_request_tokens between 4000 and 60000),
   main_model text not null default 'gpt-5.4-mini-2026-03-17' references public.ai_creative_models(model),
   light_model text not null default 'gpt-5.4-nano' references public.ai_creative_models(model),
   updated_by uuid references public.profiles(id) on delete set null,
@@ -43,7 +43,6 @@ insert into public.ai_creative_settings(id) values (true);
 create table public.ai_creative_user_limits (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   enabled boolean not null default true,
-  daily_chat_limit integer check (daily_chat_limit is null or daily_chat_limit between 0 and 10000),
   daily_token_limit integer check (daily_token_limit is null or daily_token_limit between 0 and 5000000),
   updated_by uuid references public.profiles(id) on delete set null,
   updated_at timestamptz not null default now()
@@ -304,7 +303,7 @@ create policy ai_usage_creative_spv_only on public.ai_usage_events as restrictiv
 create or replace function public.creative_ai_state(p_user uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare s public.ai_settings; c public.ai_creative_settings; l public.ai_creative_user_limits; g public.ai_settings;
-  chats int; tokens bigint; spent numeric; hour_chats int; all_chats int; d date := public.creative_ai_day();
+  chats int; tokens bigint; spent numeric; hour_chats int; d date := public.creative_ai_day();
 begin
   select * into s from public.ai_settings where feature='creative_ai';
   select * into g from public.ai_settings where feature='global';
@@ -314,21 +313,19 @@ begin
     into chats, tokens from public.ai_usage_events where feature='creative_ai' and user_id=p_user and day_wib=d;
   select count(*) into hour_chats from public.ai_usage_events
     where feature='creative_ai' and user_id=p_user and created_at>now()-interval '1 hour';
-  select count(*) into all_chats from public.ai_usage_events where feature='creative_ai' and day_wib=d and counts_quota;
   select coalesce(sum(estimated_usd),0) into spent from public.ai_usage_events where feature='creative_ai' and month_start=public.creative_ai_month();
   return jsonb_build_object(
     'enabled', coalesce(s.enabled,false) and coalesce(g.enabled,true), 'user_enabled', coalesce(l.enabled,true),
-    'chats', chats, 'chat_limit', coalesce(l.daily_chat_limit,s.user_daily_limit,0),
+    'chats', chats,
     'tokens', tokens, 'token_limit', coalesce(l.daily_token_limit,c.daily_token_limit,0),
     'hour_chats', hour_chats, 'hour_limit', coalesce(s.user_hourly_limit,0),
-    'all_chats', all_chats, 'all_limit', c.global_daily_chat_limit,
     'spent', spent, 'budget', s.monthly_budget_usd);
 end $$;
 
 -- Ringkasan kuota untuk user sendiri: tanpa biaya dan tanpa angka token.
 create or replace function public.creative_ai_quota() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare q jsonb; tl numeric; reason text;
+declare q jsonb; tl numeric; reason text; hist jsonb;
 begin
   if not public.creative_ai_member() then return null; end if;
   q := public.creative_ai_state((select auth.uid()));
@@ -336,14 +333,15 @@ begin
   reason := case
     when not (q->>'enabled')::boolean then 'paused'
     when not (q->>'user_enabled')::boolean then 'user_disabled'
-    when (q->>'chats')::int >= (q->>'chat_limit')::int then 'daily_chat'
-    when (q->>'tokens')::numeric + 3000 > tl then 'daily_token'
-    when (q->>'all_limit') is not null and (q->>'all_chats')::int >= (q->>'all_limit')::int then 'global_daily'
+    when (q->>'tokens')::numeric >= tl then 'daily_token'
     when (q->>'budget') is null or (q->>'spent')::numeric >= (q->>'budget')::numeric then 'budget' end;
-  return jsonb_build_object('used',(q->>'chats')::int,'limit',(q->>'chat_limit')::int,
-    'remaining',greatest(0,(q->>'chat_limit')::int-(q->>'chats')::int),
-    'capacity_pct', case when tl>0 then least(100,round((q->>'tokens')::numeric/tl*100)) else 100 end,
-    'blocked',reason);
+  -- Hanya persentase: angka token dan biaya tetap khusus SPV.
+  select coalesce(jsonb_agg(jsonb_build_object('day',g.d::date,'pct',case when tl>0 then least(100,round(coalesce(u.t,0)/tl*100)) else 0 end) order by g.d),'[]') into hist
+    from generate_series(public.creative_ai_day()-6, public.creative_ai_day(), interval '1 day') g(d)
+    left join (select day_wib, sum(coalesce(input_tokens+output_tokens,reserved_tokens,0)) t from public.ai_usage_events
+      where feature='creative_ai' and user_id=(select auth.uid()) and day_wib>=public.creative_ai_day()-6 group by day_wib) u on u.day_wib=g.d::date;
+  return jsonb_build_object('remaining_pct', case when tl>0 and (q->>'tokens')::numeric<tl then greatest(1,floor(100-(q->>'tokens')::numeric/tl*100)) else 0 end,
+    'history',hist,'blocked',reason);
 end $$;
 
 create or replace function public.creative_ai_alert(p_month date, p_threshold int, p_spent numeric, p_budget numeric) returns void
@@ -392,12 +390,11 @@ begin
   q := public.creative_ai_state(p_user);
   if not (q->>'enabled')::boolean then return jsonb_build_object('status','paused'); end if;
   if not (q->>'user_enabled')::boolean then return jsonb_build_object('status','user_disabled'); end if;
-  if (q->>'chats')::int >= (q->>'chat_limit')::int then return jsonb_build_object('status','daily_chat'); end if;
   if (q->>'hour_chats')::int >= (q->>'hour_limit')::int then return jsonb_build_object('status','hourly'); end if;
-  if (q->>'all_limit') is not null and (q->>'all_chats')::int >= (q->>'all_limit')::int then return jsonb_build_object('status','global_daily'); end if;
   remaining := (q->>'token_limit')::bigint-(q->>'tokens')::bigint;
-  if remaining < 3000 then return jsonb_build_object('status','daily_token'); end if;
-  grant_tokens := least(remaining, c.max_request_tokens);
+  if remaining <= 0 then return jsonb_build_object('status','daily_token'); end if;
+  -- Pertanyaan terakhir boleh selesai walau sisa jatah tipis (paling banyak 4.000 token), supaya sisa beberapa persen tetap terpakai.
+  grant_tokens := greatest(least(remaining, c.max_request_tokens), 4000);
 
   -- Estimasi terburuk: dua putaran output penuh, sisanya input tanpa diskon cache.
   in_rate := greatest(mdl.input_usd, light.input_usd); out_rate := greatest(mdl.output_usd, light.output_usd);
@@ -502,9 +499,9 @@ begin
     raise exception 'Model tidak diizinkan';
   end if;
   update public.ai_settings set enabled=(p->>'enabled')::boolean, monthly_budget_usd=(p->>'monthly_budget_usd')::numeric,
-    user_daily_limit=(p->>'daily_chat_limit')::int, user_hourly_limit=(p->>'hourly_chat_limit')::int, updated_by=(select auth.uid()), updated_at=now()
+    user_hourly_limit=(p->>'hourly_chat_limit')::int, updated_by=(select auth.uid()), updated_at=now()
     where feature='creative_ai';
-  update public.ai_creative_settings set daily_token_limit=(p->>'daily_token_limit')::int, global_daily_chat_limit=(p->>'global_daily_chat_limit')::int,
+  update public.ai_creative_settings set daily_token_limit=(p->>'daily_token_limit')::int,
     max_input_chars=(p->>'max_input_chars')::int, max_output_tokens=(p->>'max_output_tokens')::int, max_request_tokens=(p->>'max_request_tokens')::int,
     main_model=p->>'main_model', light_model=p->>'light_model', updated_by=(select auth.uid()), updated_at=now() where id;
   -- Anggaran dinaikkan: peringatan yang belum relevan boleh terkirim lagi.
@@ -512,13 +509,13 @@ begin
     and (p->>'monthly_budget_usd')::numeric*a.threshold/100 > (select coalesce(sum(e.estimated_usd),0) from public.ai_usage_events e where e.feature='creative_ai' and e.month_start=a.month_start);
 end $$;
 
-create or replace function public.creative_ai_user_limit_set(p_user uuid, p_enabled boolean, p_chat integer, p_token integer) returns void
+create or replace function public.creative_ai_user_limit_set(p_user uuid, p_enabled boolean, p_token integer) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.creative_ai_spv() then raise exception 'Hanya SPV yang dapat mengubah kuota'; end if;
-  insert into public.ai_creative_user_limits(user_id,enabled,daily_chat_limit,daily_token_limit,updated_by)
-    values (p_user,p_enabled,p_chat,p_token,(select auth.uid()))
-  on conflict (user_id) do update set enabled=excluded.enabled,daily_chat_limit=excluded.daily_chat_limit,
+  insert into public.ai_creative_user_limits(user_id,enabled,daily_token_limit,updated_by)
+    values (p_user,p_enabled,p_token,(select auth.uid()))
+  on conflict (user_id) do update set enabled=excluded.enabled,
     daily_token_limit=excluded.daily_token_limit,updated_by=excluded.updated_by,updated_at=now();
 end $$;
 
@@ -550,7 +547,7 @@ begin
     'today', (select jsonb_build_object('requests',count(*) filter (where counts_quota),'tokens',coalesce(sum(tok),0),'cost',coalesce(sum(estimated_usd),0)) from mon where day_wib=d),
     'users', (select coalesce(jsonb_agg(u order by (u->>'cost')::numeric desc, u->>'name'),'[]') from (
        select jsonb_build_object('id',p.id,'name',coalesce(nullif(p.nickname,''),p.full_name),'role',p.role::text,'team',t.slug,
-         'enabled',coalesce(l.enabled,true),'chat_limit',l.daily_chat_limit,'token_limit',l.daily_token_limit,
+         'enabled',coalesce(l.enabled,true),'token_limit',l.daily_token_limit,
          'today_chats',(select count(*) from mon x where x.user_id=p.id and x.day_wib=d and x.counts_quota),
          'today_tokens',(select coalesce(sum(x.tok),0) from mon x where x.user_id=p.id and x.day_wib=d),
          'requests',(select count(*) from mon x where x.user_id=p.id),'tokens',(select coalesce(sum(x.tok),0) from mon x where x.user_id=p.id),
@@ -572,10 +569,10 @@ revoke all on function public.creative_ai_day(timestamptz), public.creative_ai_m
   public.creative_ai_memory_after(), public.creative_ai_touch(), public.creative_ai_ledger_guard(), public.creative_ai_state(uuid), public.creative_ai_quota(),
   public.creative_ai_alert(date,int,numeric,numeric), public.creative_ai_reserve(uuid,uuid,uuid,text,text),
   public.creative_ai_finish(uuid,boolean,text,jsonb,integer), public.creative_ai_memory_save(uuid,uuid,text,text,uuid), public.creative_ai_search(text,boolean),
-  public.creative_ai_settings_update(jsonb), public.creative_ai_user_limit_set(uuid,boolean,integer,integer), public.creative_ai_model_set(text,boolean),
+  public.creative_ai_settings_update(jsonb), public.creative_ai_user_limit_set(uuid,boolean,integer), public.creative_ai_model_set(text,boolean),
   public.creative_ai_admin_overview() from public, anon, authenticated;
 grant execute on function public.creative_ai_member(), public.creative_ai_spv(), public.creative_ai_scope_visible(text), public.creative_ai_quota(),
-  public.creative_ai_search(text,boolean), public.creative_ai_settings_update(jsonb), public.creative_ai_user_limit_set(uuid,boolean,integer,integer),
+  public.creative_ai_search(text,boolean), public.creative_ai_settings_update(jsonb), public.creative_ai_user_limit_set(uuid,boolean,integer),
   public.creative_ai_model_set(text,boolean), public.creative_ai_admin_overview() to authenticated;
 grant execute on function public.creative_ai_day(timestamptz), public.creative_ai_month(timestamptz), public.creative_ai_scope_for(uuid),
   public.creative_ai_memory_hash(text), public.creative_ai_state(uuid), public.creative_ai_alert(date,int,numeric,numeric),

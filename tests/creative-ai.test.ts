@@ -5,6 +5,7 @@ import { historyGroup, parseInline, parseMarkdown, safeHref } from "@/lib/creati
 import { allowedSources, launcherVisible, pageFor, pagePrompts } from "@/lib/creative-ai/pages";
 import { detectPeriode, resolveRange } from "@/lib/creative-ai/period";
 import { isSimple, planData, type PlanInput } from "@/lib/creative-ai/planner";
+import { dropTerbesar } from "@/lib/creative-ai/data";
 import { readOnlyDb } from "@/lib/creative-ai/readonly-db";
 import { blockSchema, creativeAiMessage } from "@/lib/creative-ai/types";
 import { streamResponses } from "@/lib/ai/openai";
@@ -94,6 +95,12 @@ describe("rencana data tanpa biaya API", () => {
     expect(plan({ question: "Kenapa retention konten saya rendah?" })[0]).toMatchObject({ sumber: "konten", anggota: "saya" });
     expect(plan({ question: "Halo" })).toEqual([]); expect(plan({ question: "Buatkan ide caption" })).toEqual([]);
   });
+  it("kurva retention diarahkan ke sumber yang punya kurva", () => {
+    const mk = allowedSources({ role: "member", teamSlug: "marketing" });
+    expect(plan({ question: "Tampilkan kurva retention video teratas.", allowed: mk, pageSources: ["youtube"] })[0].sumber).toBe("youtube");
+    expect(plan({ question: "Tampilkan kurva retention iklan TikTok.", allowed: mk, pageSources: ["iklan"] })[0]).toMatchObject({ sumber: "iklan", platform: "tiktok" });
+    expect(dropTerbesar([{ posisi: 0, persen: 100 }, { posisi: 25, persen: 40 }, { posisi: 50, persen: 35 }])).toEqual({ dari: 0, ke: 25, turun: 60 });
+  });
   it("staff tidak pernah merencanakan data tim", () => { expect(plan({ question: "Bandingkan performa kedua tim, siapa terbaik?" }).some((c) => c.sumber === "tim" || c.sumber === "kpi_tim")).toBe(false); });
   it("pertanyaan lanjutan memakai sumber sebelumnya dengan periode baru", () => {
     const last = plan({ question: "Bagaimana performa konten instagram?" });
@@ -139,5 +146,5 @@ describe("streaming OpenAI", () => {
 
 it("skema visual menolak bentuk di luar kontrak dan pesan kuota tidak menyebut biaya", () => {
   expect(blockSchema.safeParse({ id: "x", type: "html", title: "t", html: "<b>" }).success).toBe(false);
-  for (const c of ["daily_chat", "daily_token", "budget", "paused", "rate_limit"]) expect(creativeAiMessage(c)).not.toMatch(/token|\$|USD/i);
+  for (const c of ["daily_token", "budget", "paused", "rate_limit"]) expect(creativeAiMessage(c)).not.toMatch(/token|\$|USD/i);
 });

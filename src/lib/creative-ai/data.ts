@@ -14,7 +14,7 @@ import { erPostingan, type SocialPost } from "@/lib/social-posts";
 import { judulDariCaption, type SocialDaily } from "@/lib/performa";
 import { videoRetention } from "@/lib/video-retention";
 import { getAdCtr, selectMarketingAds, type AdsRow } from "@/lib/ads-creative";
-import { muatIklanApi, muatYoutube } from "@/lib/integrasi/sumber";
+import { muatIklanApi, muatRetensiTiktok, muatRetensiYoutube, muatYoutube } from "@/lib/integrasi/sumber";
 import { pisahMarketing, ringkasIklan, ytRingkas, type AdLabel } from "@/lib/integrasi/ads-api";
 import { stage, type ContentItem } from "@/lib/content";
 import { addDays, formatDate } from "@/lib/date";
@@ -223,7 +223,7 @@ async function konten(ctx: Ctx, call: DataCall): Promise<Omit<DataResult, "call"
   const match = key ? now.filter((p) => `${title(p)} ${p.caption ?? ""}`.toLowerCase().includes(key)).slice(0, 4) : [];
   const low = ranked.length > 6 ? ranked.slice(-3) : [];
   const kind = (k: SocialPost["kind"]) => { const x = now.filter((p) => p.kind === k); return x.length ? `${k} ${x.length} konten, rata-rata views ${n(avg(x.map((p) => p.views)))}, ER ${pct(avg(x.map(erPostingan)))}` : null; };
-  return { text: `Konten ${NAMA[pf]}${owner} | terbit ${rg.label}\nJumlah ${now.length}${owner ? "" : ` (sebelumnya ${prev.length})`}; views ${n(a.views)}; rata-rata ER ${pct(a.er)}; hook 3 dtk ${pct(a.hook)}; rata-rata tonton ${a.watch === null ? "tidak tersedia" : n(a.watch) + " dtk"}${owner ? "" : `\nPeriode sebelumnya ${rangeLabel(rg.prev.start, rg.prev.end)}: views ${n(b.views)}; ER ${pct(b.er)}; hook ${pct(b.hook)}; tonton ${n(b.watch)} dtk`}\nPer format: ${(["reel", "video", "feed"] as const).map(kind).filter(Boolean).join(" | ")}${match.length ? `\nCocok "${key}":\n${match.map(line).join("\n")}` : ""}\nTeratas (views):\n${ranked.slice(0, 5).map(line).join("\n")}${low.length ? `\nTerendah (views):\n${low.map(line).join("\n")}` : ""}\nCatatan: kurva retention per detik TIDAK tersedia; hanya hook 3 detik (Instagram) dan rata-rata durasi tonton.`,
+  return { text: `Konten ${NAMA[pf]}${owner} | terbit ${rg.label}\nJumlah ${now.length}${owner ? "" : ` (sebelumnya ${prev.length})`}; views ${n(a.views)}; rata-rata ER ${pct(a.er)}; hook 3 dtk ${pct(a.hook)}; rata-rata tonton ${a.watch === null ? "tidak tersedia" : n(a.watch) + " dtk"}${owner ? "" : `\nPeriode sebelumnya ${rangeLabel(rg.prev.start, rg.prev.end)}: views ${n(b.views)}; ER ${pct(b.er)}; hook ${pct(b.hook)}; tonton ${n(b.watch)} dtk`}\nPer format: ${(["reel", "video", "feed"] as const).map(kind).filter(Boolean).join(" | ")}${match.length ? `\nCocok "${key}":\n${match.map(line).join("\n")}` : ""}\nTeratas (views):\n${ranked.slice(0, 5).map(line).join("\n")}${low.length ? `\nTerendah (views):\n${low.map(line).join("\n")}` : ""}\nCatatan: kurva retention organik Instagram/TikTok TIDAK tersedia (kurva hanya ada untuk YouTube dan TikTok Ads); di sini hanya hook 3 detik (Instagram) dan rata-rata durasi tonton.`,
     blocks: [{ id: "konten", type: "metrics", title: `Konten ${NAMA[pf]} · ${rg.label}`, items: [{ label: "Konten terbit", value: String(now.length) }, { label: "Views", value: a.views === null ? "–" : n(a.views) }, { label: "Rata-rata ER", value: a.er === null ? "–" : pct(a.er) }, { label: "Hook 3 detik", value: a.hook === null ? "–" : pct(a.hook), sub: a.hook === null ? "belum tersedia" : undefined }] },
       ...(ranked.length > 1 ? [{ id: "konten_teratas", type: "bar" as const, title: "Konten teratas menurut views", series: "Views", points: ranked.slice(0, 6).map((p) => ({ x: title(p).slice(0, 28), y: Number(p.views) })) }] : [])],
     source: src(`Konten ${NAMA[pf]}`, rg.label, `${V3}social-v3?platform=${pf}&tab=konten`) };
@@ -238,6 +238,15 @@ async function jadwal(ctx: Ctx, call: DataCall): Promise<Omit<DataResult, "call"
   return { text: `Kalender konten | ${label}\nTotal ${rows.length}; sudah ACC/terjadwal/terbit ${siap}; belum siap ${rows.length - siap}\n${rows.slice(0, 25).map((x) => `- ${hari(x.publish_at!)} | ${x.platform} | ${bersih(x.title, 70)} | tahap ${stage(x)} | naskah ${x.script_status} | PIC ${nick(x.pic_id)}`).join("\n") || "- kosong"}`, blocks: [], source: src("Kalender Konten", label, `${V3}calendar-v3`) };
 }
 
+/** Penurunan terbesar antar dua titik kurva, agar model tidak perlu menebak titik drop. */
+export function dropTerbesar(p: { posisi: number; persen: number }[]) {
+  let best: { dari: number; ke: number; turun: number } | null = null;
+  for (let i = 1; i < p.length; i++) { const turun = p[i - 1].persen - p[i].persen; if (turun > 0 && (!best || turun > best.turun)) best = { dari: p[i - 1].posisi, ke: p[i].posisi, turun }; }
+  return best;
+}
+const kurva = (id: string, title: string, p: { posisi: number; persen: number }[]): Block[] => (p.length > 1 ? [{ id, type: "line", title, series: "Penonton bertahan", unit: "%", points: p.map((x) => ({ x: `${x.posisi}%`, y: x.persen })) }] : []);
+const kurvaText = (p: { posisi: number; persen: number }[]) => { const d = dropTerbesar(p), step = Math.max(1, Math.round(p.length / 10)); return `${p.filter((_, i) => i % step === 0 || i === p.length - 1).map((x) => `${x.posisi}%:${n(x.persen)}`).join(" ")}${d ? `; penurunan terbesar ${n(d.turun)} poin di posisi ${d.dari}-${d.ke}% durasi` : ""}`; };
+
 // ---------- Iklan & YouTube: tanpa spend, CPL, CPM, atau omzet (di luar scope creative) ----------
 async function iklan(ctx: Ctx, call: DataCall): Promise<Omit<DataResult, "call" | "ok">> {
   const pf = call.platform === "google" || call.platform === "tiktok" ? call.platform : !call.platform && (ctx.c.platform === "google" || (ctx.c.page.id === "ads" && ctx.c.platform === "tiktok")) ? (ctx.c.platform as "google" | "tiktok") : "meta";
@@ -247,8 +256,14 @@ async function iklan(ctx: Ctx, call: DataCall): Promise<Omit<DataResult, "call" 
     if (!h.ok) throw new Tolak(`Data ${pf === "google" ? "Google Ads" : "TikTok Ads"} belum tersambung.`);
     const rows = pisahMarketing(ringkasIklan(h.data, l.data ?? [])).tampil.sort((a, b) => b.conversions - a.conversions), nama = pf === "google" ? "Google Ads" : "TikTok Ads";
     if (!rows.length) throw new Tolak(`Tidak ada iklan Marketing ${nama} pada ${rg.label}.`);
-    return { text: `Materi iklan ${nama} | ${rg.label} | ${rows.length} iklan\nKonversi ${n(sum(rows.map((x) => x.conversions)))}; klik ${n(sum(rows.map((x) => x.clicks)))}; tayangan ${n(sum(rows.map((x) => x.impressions)))}\n${rows.slice(0, 8).map((x) => `- ${bersih(x.adName, 70)} | konversi ${n(x.conversions)} | CTR ${pct(x.ctr)} | klik ${n(x.clicks)}${x.hook2 === null ? "" : ` | hook 2 dtk ${pct(x.hook2)} | hold 6 dtk ${pct(x.hold6)}`}`).join("\n")}\nCatatan: platform ini melaporkan konversi, bukan leads CRM. Biaya iklan di luar cakupan.`,
-      blocks: rows.length > 1 ? [{ id: "iklan", type: "bar", title: `Konversi per materi · ${nama}`, series: "Konversi", points: rows.slice(0, 6).map((x) => ({ x: bersih(x.adName, 28), y: x.conversions })) }] : [], source: src(nama, rg.label, `${V3}creative-v3?platform=${pf}`) };
+    // Kurva asli kuartil hanya ada di TikTok Ads; diambil untuk materi yang dicari atau dengan pemutaran terbanyak.
+    const rt = pf === "tiktok" ? await muatRetensiTiktok(rg.start, rg.end) : null, ids = new Set(rows.map((x) => x.adId)), kw = call.kata_kunci?.toLowerCase();
+    const cand = rt?.ok ? rt.data.filter((x) => ids.has(x.adId)).sort((a, b) => b.plays - a.plays) : [];
+    const pick = (kw && cand.find((x) => rows.find((y) => y.adId === x.adId)?.adName.toLowerCase().includes(kw))) || cand[0];
+    const pts = pick ? [{ posisi: 0, persen: 100 }, ...pick.kuartil.map((v, i) => ({ posisi: (i + 1) * 25, persen: Math.round((v / pick.plays) * 1000) / 10 }))] : [];
+    const pickName = pick ? bersih(rows.find((y) => y.adId === pick.adId)?.adName, 60) : "";
+    return { text: `${pick ? `Kurva retention "${pickName}" (posisi durasi:penonton%): ${kurvaText(pts)}\n` : ""}Materi iklan ${nama} | ${rg.label} | ${rows.length} iklan\nKonversi ${n(sum(rows.map((x) => x.conversions)))}; klik ${n(sum(rows.map((x) => x.clicks)))}; tayangan ${n(sum(rows.map((x) => x.impressions)))}\n${rows.slice(0, 8).map((x) => `- ${bersih(x.adName, 70)} | konversi ${n(x.conversions)} | CTR ${pct(x.ctr)} | klik ${n(x.clicks)}${x.hook2 === null ? "" : ` | hook 2 dtk ${pct(x.hook2)} | hold 6 dtk ${pct(x.hold6)}`}`).join("\n")}\nCatatan: platform ini melaporkan konversi, bukan leads CRM. Biaya iklan di luar cakupan.`,
+      blocks: [...kurva("retensi_iklan", `Kurva retention · ${pickName}`, pts), ...(rows.length > 1 ? [{ id: "iklan", type: "bar" as const, title: `Konversi per materi · ${nama}`, series: "Konversi", points: rows.slice(0, 6).map((x) => ({ x: bersih(x.adName, 28), y: x.conversions })) }] : [])], source: src(nama, rg.label, `${V3}creative-v3?platform=${pf}`) };
   }
   const r = await ctx.v.db.from("ads_creative_snapshots").select("period_start,period_end,rows").order("period_end", { ascending: false }).order("imported_at", { ascending: false }).limit(6).returns<{ period_start: string; period_end: string; rows: AdsRow[] }[]>();
   cek(r.error);
@@ -267,8 +282,10 @@ async function youtube(ctx: Ctx, call: DataCall): Promise<Omit<DataResult, "call
   const rg = range(ctx, call, "28_hari"), h = await muatYoutube(rg.start, rg.end);
   if (!h.ok) throw new Tolak("Data YouTube belum tersambung.");
   const s = ytRingkas(h.data.harian), pts = h.data.harian.map((x) => ({ x: hari(x.day), y: x.views }));
-  return { text: `YouTube | ${rg.label}\nViews ${n(s.views)}; menit tonton ${n(s.minutes)}; rata-rata persentase tonton ${pct(s.avgViewPct)}; subscriber bersih ${n(s.netSubs)}\nVideo teratas:\n${h.data.top.slice(0, 6).map((x) => `- ${bersih(x.title, 80)} | views ${n(x.views)} | rata-rata ditonton ${pct(x.avgViewPct)} | subs +${x.subsGained}`).join("\n")}`,
-    blocks: pts.length > 1 ? [{ id: "youtube", type: "line", title: "Views YouTube harian", series: "Views", points: pts.slice(-62) }] : [], source: src("YouTube", rg.label, `${V3}youtube-v3`) };
+  const kw = call.kata_kunci?.toLowerCase(), video = (kw && h.data.top.find((x) => x.title.toLowerCase().includes(kw))) || h.data.top[0];
+  const rt = video ? await muatRetensiYoutube(video.videoId, ctx.v.today) : null, full = rt?.ok ? rt.data : [], rp = full.length > 60 ? full.filter((_, i) => i % 2 === 0 || i === full.length - 1) : full;
+  return { text: `YouTube | ${rg.label}\n${rp.length > 1 ? `Kurva retention "${bersih(video.title, 70)}" sepanjang waktu (posisi durasi:penonton%; bisa >100% karena ditonton ulang): ${kurvaText(rp)}\n` : "Kurva retention video teratas belum tersedia dari YouTube.\n"}Views ${n(s.views)}; menit tonton ${n(s.minutes)}; rata-rata persentase tonton ${pct(s.avgViewPct)}; subscriber bersih ${n(s.netSubs)}\nVideo teratas:\n${h.data.top.slice(0, 6).map((x) => `- ${bersih(x.title, 80)} | views ${n(x.views)} | rata-rata ditonton ${pct(x.avgViewPct)} | subs +${x.subsGained}`).join("\n")}`,
+    blocks: [...(video ? kurva("retensi", `Kurva retention · ${bersih(video.title, 70)}`, rp) : []), ...(pts.length > 1 ? [{ id: "youtube", type: "line" as const, title: "Views YouTube harian", series: "Views", points: pts.slice(-62) }] : [])], source: src("YouTube", rg.label, `${V3}youtube-v3`) };
 }
 
 const HANDLER = { ringkasan, kpi, kpi_tim: kpiTim, tim, todo, laporan, project, sosmed, konten, jadwal, iklan, youtube } as const;

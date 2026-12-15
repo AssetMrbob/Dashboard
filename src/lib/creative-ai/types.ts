@@ -12,7 +12,7 @@ const angka = z.number().finite();
 export const blockSchema = z.discriminatedUnion("type", [
   z.object({ id: teks(40), type: z.literal("metrics"), title: teks(120), items: z.array(z.object({ label: teks(60), value: teks(40), sub: teks(80).optional(), tone: z.enum(["ok", "warn", "bad"]).optional() })).min(1).max(8) }),
   z.object({ id: teks(40), type: z.literal("progress"), title: teks(120), items: z.array(z.object({ label: teks(120), value: teks(40), target: teks(40), pct: angka.min(0).max(100).nullable() })).min(1).max(14) }),
-  z.object({ id: teks(40), type: z.enum(["line", "bar"]), title: teks(120), series: teks(40), points: z.array(z.object({ x: teks(60), y: angka })).min(2).max(62) }),
+  z.object({ id: teks(40), type: z.enum(["line", "bar"]), title: teks(120), series: teks(40), unit: z.literal("%").optional(), points: z.array(z.object({ x: teks(60), y: angka })).min(2).max(62) }),
   z.object({ id: teks(40), type: z.literal("compare"), title: teks(120), left: teks(40), right: teks(40), rows: z.array(z.object({ label: teks(60), left: angka.min(0), right: angka.min(0), unit: teks(10).optional() })).min(1).max(8) }),
 ]);
 export type Block = z.infer<typeof blockSchema>;
@@ -36,8 +36,9 @@ export type ChatMessage = {
 };
 export type ConversationItem = { id: string; title: string; last_message_at: string; archived_at: string | null; snippet?: string | null };
 
-export type QuotaBlock = "paused" | "user_disabled" | "daily_chat" | "daily_token" | "global_daily" | "budget";
-export type Quota = { used: number; limit: number; remaining: number; capacity_pct: number; blocked: QuotaBlock | null };
+export type QuotaBlock = "paused" | "user_disabled" | "daily_token" | "budget";
+/** Jatah harian per token, ditampilkan sebagai persen sisa. */
+export type Quota = { remaining_pct: number; history: { day: string; pct: number }[]; blocked: QuotaBlock | null };
 
 export type PageContext = { id: string; title: string; label: string; prompts: string[]; path: string };
 export const MEMORY_CATEGORIES = ["format", "bahasa", "pekerjaan", "kendala", "workflow", "tujuan", "strategi", "lainnya"] as const;
@@ -55,9 +56,8 @@ export type StreamEvent =
 /** Pesan kuota/eror untuk user. Tanpa biaya, token, atau detail provider. */
 export function creativeAiMessage(code: string): string {
   switch (code) {
-    case "daily_chat": case "daily_token": return "Kuota Creative AI kamu hari ini sudah habis. Kamu bisa menggunakannya kembali setelah pukul 00.00 WIB.";
-    case "global_daily": return "Kuota harian Creative AI untuk seluruh tim sudah habis. Coba lagi setelah pukul 00.00 WIB.";
-    case "budget": return "Kuota bulanan Creative AI untuk tim sudah habis. Layanan aktif lagi tanggal 1, atau hubungi SPV.";
+    case "daily_token": return "Jatah Creative AI kamu hari ini sudah habis. Kamu bisa menggunakannya kembali setelah pukul 00.00 WIB.";
+    case "budget": return "Jatah bulanan Creative AI untuk tim sudah habis. Layanan aktif lagi tanggal 1, atau hubungi SPV.";
     case "paused": return "Creative AI sedang dijeda oleh SPV. Riwayat chat tetap bisa dibuka.";
     case "user_disabled": return "Akses Creative AI akun ini sedang dinonaktifkan. Hubungi SPV.";
     case "hourly": return "Terlalu banyak pertanyaan dalam satu jam. Tunggu sebentar lalu coba lagi.";

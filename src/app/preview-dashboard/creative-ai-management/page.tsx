@@ -17,8 +17,8 @@ export default async function CreativeAiManagementPage({ searchParams }: { searc
   const { tema } = await searchParams;
   const [overview, ai, cfg, models] = await Promise.all([
     supabase.rpc("creative_ai_admin_overview"),
-    supabase.from("ai_settings").select("enabled,monthly_budget_usd,user_daily_limit,user_hourly_limit").eq("feature", "creative_ai").maybeSingle(),
-    supabase.from("ai_creative_settings").select("daily_token_limit,global_daily_chat_limit,max_input_chars,max_output_tokens,max_request_tokens,main_model,light_model").maybeSingle(),
+    supabase.from("ai_settings").select("enabled,monthly_budget_usd,user_hourly_limit").eq("feature", "creative_ai").maybeSingle(),
+    supabase.from("ai_creative_settings").select("daily_token_limit,max_input_chars,max_output_tokens,max_request_tokens,main_model,light_model").maybeSingle(),
     supabase.from("ai_creative_models").select("model,label,input_usd,cached_usd,output_usd,enabled,price_verified_at").order("input_usd", { ascending: false }),
   ]);
   const ready = !overview.error && !!overview.data && !!ai.data && !!cfg.data && !models.error;
