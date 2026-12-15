@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## Meeting AI focused processing & natural language — 15 Desember 2026
+
+Owner: ChatGPT / `chatgpt/meeting-ai-focused-progress`. Implementasi terarah UI processing dan prompt bahasa dari production #148. File: workspace.tsx, openai.ts. Acceptance: ring turquoise, tidak ada report lama saat processing, progress dari checkpoint, retry/error tetap, AI ringkas dan tidak mengarang, CI lulus, satu release. Tidak ada migration. QC visual dan hasil bahasa live belum diverifikasi.
+
 ## Meeting AI final UX & functional polish — 15 Desember 2026
 
 Owner: Claude Code. PR #147 live. Revisi polish (PIC persisten end-to-end, dialog Convert ringkas, Select/Combobox dashboard, spacing timeline, bahasa AI, tombol Perbarui laporan) uncommitted di worktree `meeting-ai`. Selesai: tsc, lint, 725 test, build. Terbuka: visual QC lokal → ACC → satu PR/deploy → Perbarui laporan meeting `45a6ae35` di production tanpa konversi. Tidak ada migration.

@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## Checkpoint — Meeting AI focused processing & natural language (15 Desember 2026, ChatGPT)
+
+- Owner menolak progress native hijau dan meminta perbaikan langsung oleh ChatGPT, bahasa report yang natural, serta merge melalui PR. Basis main/production READY `b560b8c` (#148), branch `chatgpt/meeting-ai-focused-progress`. Perbaikan PIC, dropdown dan conversion #148 dipertahankan.
+- UI: gunakan CircularProgress SPV existing, estimasi checkpoint yang sama, fokus processing terpisah dari dokumen lama, hilangkan notice duplikat, progress upload memakai token brand. Retry dan pesan error tetap ada; saat upload belum selesai jangan sarankan menutup halaman.
+- AI: perketat prompt bahasa natural, ringkas, hindari istilah ASR yang janggal dengan ungkapan netral atau konfirmasi, tanpa menambah fakta. Tidak mengubah schema, model, API, budget, worker, member assignment, database/migration, atau report lama. Regenerasi dari transkrip tersimpan tetap melalui tindakan owner.
+- Verifikasi saat penyusunan: anchor source unik dan review perubahan; CI/typecheck/build serta smoke visual belum dijalankan pada checkpoint ini. Worktree lokal agent lain tidak dapat diakses dari konektor; jangan menimpa pekerjaan lokal. Rilis hanya melalui PR dan check yang lulus. Tidak ada perubahan production data.
+
 ## Checkpoint — Meeting AI final UX & functional polish (15 Desember 2026, 09.45 WIB, Claude Code)
 
 - **Live:** PR #147 (report tiga section, timeline tunggal, entity resolution) merged ke `main` (`f1c2798`), Vercel Production `dpl_HnP6EnSipPEmdw1419346bqYftVz` READY. Sebelumnya PR #145 (`dpl_DJ9tKu61gZekBmX3puYvrVy7Ante`). Migration production `20261215013701_meeting_ai_normalized_transcript` sudah ada; tidak ada migration baru sejak itu.
