@@ -1,7 +1,7 @@
 # Antrean kerja aktif
 
 
-- **Creative AI** — agent Claude, branch `claude/creative-ai`; implementasi dan uji lokal selesai; menunggu ACC owner untuk migration + merge, lalu smoke dengan OpenAI asli per role.
+- **Creative AI** — agent Claude, PR #167; migration lalu merge atas ACC owner; tersisa smoke production per role dan visual QC owner.
 
 ## AI Control Center chart cleanup — 15 Desember 2026
 

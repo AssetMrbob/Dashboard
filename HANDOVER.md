@@ -2,12 +2,10 @@
 
 ## Creative AI — 15 Desember 2026 (Claude, Pak Jatmiko)
 
-- Tujuan: asisten pribadi untuk semua user. Branch `claude/creative-ai`. **Belum merge, belum deploy, migration belum diterapkan di production.**
-- File utama: `src/lib/creative-ai/*`, `src/components/creative-ai/*`, `src/app/api/creative-ai/*`, halaman `creative-ai` dan `creative-ai-management`, `streamResponses` di `src/lib/ai/openai.ts`, menu di `role-nav`/`preview-navigation`/`desktop-rail`, provider di layout preview-dashboard. Kontrak dan langkah rilis: `docs/ai/creative-ai.md`.
-- Migration additive `20261215080000_creative_ai.sql`: diuji di Postgres 16 lokal saja.
-- Lulus lokal: typecheck, lint 0 error, unit, RLS lengkap termasuk transaksi serentak, build, 86 uji API dan 15 uji browser dengan OpenAI tiruan. **Belum diuji:** jawaban model OpenAI asli, data production, perangkat fisik/keyboard virtual, visual QC owner.
-- Catatan: kuota 60.000 token bisa habis sebelum 20 chat pada pertanyaan data yang panjang. `SUPABASE_SERVICE_ROLE_KEY` tidak ada di Preview, jadi generation hanya jalan di Production.
-- Berikutnya: ACC owner → terapkan migration → merge → smoke satu chat per role. Jangan mengulang migration bila sudah tercatat.
+- Owner memberi ACC rilis production 15 Des 15.05 WIB dan mengubah jatah menjadi 10.000 token per user per hari (bukan per chat), tampil sebagai lingkaran persen sisa dengan kurva 7 hari. PR #167, branch `claude/creative-ai`.
+- Migration additive `20261215080000_creative_ai.sql` diterapkan ke production sebelum merge; cek `supabase_migrations.schema_migrations` (nama `creative_ai`) dan jangan diulang.
+- Kontrak, uji, dan rollback: `docs/ai/creative-ai.md`. Rollback cepat: matikan "Creative AI aktif" di Creative AI Management.
+- Uji lokal: 784 unit, RLS + transaksi serentak, 86 API, 16 browser (OpenAI tiruan). Hasil smoke production dicatat di dokumen Project `claude/CREATIVE-AI-2026-12-15.md`.
 
 ## AI Control Center — remove chart summary strip (15 Desember 2026, ChatGPT)
 

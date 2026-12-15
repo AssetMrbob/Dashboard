@@ -3,6 +3,8 @@ const O="http://127.0.0.1:3100",B=O+"/api/creative-ai",LOG=process.env.CAI_DIR+"
 const t=(n,v)=>{v?ok++:(bad++,console.log("GAGAL:",n))};const id=()=>crypto.randomUUID();
 const H=(n)=>{const c=cookieOf(n);return{cookie:`${c.name}=${c.value}`,"content-type":"application/json"}};
 const call=async(n,p,m="GET",b,h={})=>{const r=await fetch(B+p,{method:m,headers:{...(n?H(n):{"content-type":"application/json"}),...h},body:b?JSON.stringify(b):undefined,redirect:"manual"});let j=null;try{j=await r.json()}catch{}return{s:r.status,j}};
+// Hanya loopback 127.0.0.1 pada server uji lokal; tidak ada data yang keluar dari mesin ini.
+// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
 const chat=async(n,message,o={})=>{const r=await fetch(B+"/chat",{method:"POST",headers:{...H(n),...(o.h??{})},body:JSON.stringify({requestId:o.requestId??id(),message,path:o.path??"/preview-dashboard/staff-v3",...(o.b??{})})});const x=await r.text();if(!r.headers.get("content-type").includes("event-stream"))return{s:r.status,j:JSON.parse(x)};const ev=x.split("\n\n").filter(Boolean).map(l=>JSON.parse(l.slice(6)));return{s:r.status,ev,meta:ev.find(e=>e.type==="meta"),end:ev.at(-1)}};
 const prompts=()=>fs.existsSync(LOG)?fs.readFileSync(LOG,"utf8"):"";
 sql("delete from ai_usage_events where feature='creative_ai'; delete from ai_conversations; delete from ai_user_memories; delete from ai_memory_tombstones; delete from ai_user_settings; delete from ai_creative_user_limits; update ai_settings set enabled=true,monthly_budget_usd=5,user_hourly_limit=200 where feature='creative_ai'; update ai_creative_settings set daily_token_limit=900000");
