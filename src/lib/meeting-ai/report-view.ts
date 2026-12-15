@@ -34,12 +34,13 @@ export function meetingReportView(analysis: Partial<MeetingAnalysis> | null | un
       ...(analysis.risks || []),
       ...(analysis.next_agenda || []).map(item => `Agenda berikutnya: ${clean(item)}`),
     ];
+  const summaryKey = key(analysis.executive_summary || "");
   const seen = new Set<string>();
   const notes: string[] = [];
   for (const item of source) {
     const text = clean(item);
     const id = key(text);
-    if (!text || seen.has(id) || actionKeys.has(id)) continue;
+    if (!text || seen.has(id) || actionKeys.has(id) || (id.length > 12 && summaryKey.includes(id))) continue;
     seen.add(id);
     notes.push(text);
     if (notes.length === MAX_NOTES) break;

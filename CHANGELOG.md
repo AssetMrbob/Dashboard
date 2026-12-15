@@ -1,6 +1,10 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
-## Belum dirilis — Meeting AI strict simplification & member linking (15 Desember 2026, Claude Code)
+## Belum dirilis — Meeting AI final UX & functional polish (15 Desember 2026, Claude Code)
+
+- PIC exact match tersimpan sebagai member ID dan dipakai konsisten oleh timeline, export, dialog Convert, dan project task; analisis ulang tidak menduplikasi tugas. Dialog Convert to Project disederhanakan menjadi satu daftar tugas dengan pemilih anggota beravatar. Native select diganti komponen dashboard dengan pencarian. Jarak antartanggal timeline diperbesar. Prompt bahasa lebih natural. Report lama punya tombol Perbarui laporan.
+
+## 15 Des 2026 — Meeting AI strict simplification & member linking (PR #147, live)
 
 - Report default tiga section (Ringkasan, Timeline & Action Plan, Catatan Penting) seragam di Center Peek, PDF, Markdown, Text; analisis detail dan transkrip menjadi export terpisah. Timeline dan Action Plan digabung dengan avatar dan pemilih anggota. PIC dihubungkan ke member ID lewat exact match unik; fuzzy match hanya saran. Regenerasi analisis mempertahankan tugas yang diedit atau dikonversi.
 

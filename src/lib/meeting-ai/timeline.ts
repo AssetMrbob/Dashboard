@@ -44,7 +44,7 @@ const validDate = (value: string | null | undefined): value is string =>
   !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 const workWords = (title: string) => new Set((title.toLocaleLowerCase("id-ID").match(/[\p{L}\p{N}]+/gu) || [])
   .filter(word => word.length > 3 && !["akan", "buat", "membuat", "siapkan", "menyiapkan", "selesai", "finalisasi", "untuk", "dengan", "paling", "lambat", "materi"].includes(word)));
-const sameWork = (a: string, b: string) => {
+export const sameWork = (a: string, b: string) => {
   const left = workWords(a), right = workWords(b);
   if (Math.min(left.size, right.size) < 2) return false;
   return [...left].filter(word => right.has(word)).length / Math.min(left.size, right.size) >= 0.6;

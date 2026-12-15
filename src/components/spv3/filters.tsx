@@ -7,6 +7,7 @@ import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { buttonVariants } from "@/components/ui/button";
+import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { MEMBERS, PERIOD, TODAY } from "./fixtures";
 import { dayLabel } from "./stats";
@@ -24,6 +25,7 @@ export function MemberPicker({
   trigger,
   triggerClassName,
   ariaLabel = "Pilih anggota",
+  showAvatar = false,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
@@ -33,6 +35,8 @@ export function MemberPicker({
   trigger?: React.ReactNode;
   triggerClassName?: string;
   ariaLabel?: string;
+  /** Show each member's real avatar in the list. */
+  showAvatar?: boolean;
 }) {
   const spv = useSpvData();
   const list = membersList ?? spv?.members ?? MEMBERS;
@@ -53,7 +57,7 @@ export function MemberPicker({
             </CommandItem>
             {list.map((m) => (
               <CommandItem key={m.id} value={`${m.nickname} ${m.job_title}`} onSelect={() => { onChange(m.id); setOpen(false); }}>
-                <span>{m.nickname}<span className="block text-[11px] text-[var(--s3-muted)]">{m.job_title}</span></span>
+                <span className="flex min-w-0 items-center gap-2">{showAvatar && <Avatar name={m.nickname} src={m.avatar_url} size={24} />}<span className="min-w-0">{m.nickname}<span className="block text-[11px] text-[var(--s3-muted)]">{m.job_title}</span></span></span>
                 {value === m.id ? <Check className="size-4 text-[var(--s3-action-text)]" aria-hidden /> : null}
               </CommandItem>
             ))}

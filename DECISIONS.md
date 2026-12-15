@@ -4,6 +4,8 @@
 
 - Report default hanya Ringkasan, Timeline & Action Plan (satu komponen), dan Catatan Penting, dengan struktur yang sama di Center Peek, PDF, Markdown, Text. Section analisis lain hanya tersedia melalui export analisis detail; transkrip export terpisah.
 - PIC disimpan sebagai `pic_id`. Resolusi: hapus sapaan, normalisasi, exact match unik terhadap direktori anggota aktif non-QA sesuai jangkauan pemohon (SPV semua, lainnya tim sendiri/tim meeting, plus peserta). Fuzzy match hanya saran berlabel Konfirmasi dan tidak pernah ditetapkan otomatis; PIC tidak ditentukan dari jenis pekerjaan. AI menulis nama persis seperti diucapkan.
+- Exact match unik juga disimpan otomatis ke `pic_id` saat report dibuka oleh user yang boleh edit, hanya untuk baris draf yang belum disentuh dan PIC kosong. Tidak boleh ada PIC yang hanya tampil sebagai saran visual sementara datanya null bila match-nya exact dan unik.
+- Dropdown Meeting AI memakai komponen dashboard (`SelectField`, `MemberPicker`/`MemberSelect` beravatar, `SearchableSelect` untuk project), bukan native `<select>`.
 - Analisis ulang mengganti hanya draf action yang belum disentuh (updated_at ≈ created_at, belum dikonversi); baris yang diedit, di-assign, atau dikonversi dipertahankan.
 
 ## 15 Desember 2026 — Timeline dan kualitas report Meeting AI

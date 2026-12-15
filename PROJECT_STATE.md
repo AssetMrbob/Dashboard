@@ -2,7 +2,7 @@
 
 ## 15 Desember 2026 — Meeting AI
 
-PR #145 (timeline harian, progres checkpoint, PDF A4, judul otomatis) live; migration production `20261215013701_meeting_ai_normalized_transcript` diterapkan. Revisi lanjutan belum rilis (uncommitted di worktree `meeting-ai`): report default tiga section, Timeline & Action Plan tunggal dengan avatar/MemberPicker, entity resolution PIC ke member ID (exact otomatis, fuzzy hanya saran), regenerasi analisis yang mempertahankan perubahan manual. Typecheck, lint, 723 test, build lulus; visual QC owner dan acceptance regenerasi belum.
+Live: PR #145 dan PR #147 (report tiga section, timeline tunggal, entity resolution); migration `20261215013701` terpasang. Belum rilis (uncommitted di worktree `meeting-ai`): PIC exact match tersimpan otomatis dan konsisten sampai konversi, dialog Convert ringkas, Select/Combobox dashboard menggantikan native select, spacing timeline, bahasa AI lebih natural, tombol Perbarui laporan untuk analisis lama. Typecheck, lint, 725 test, build lulus; visual QC owner belum. Meeting uji `45a6ae35` belum diregenerasi.
 
 ## 14 Desember 2026 — Shortcut izin mikrofon
 
