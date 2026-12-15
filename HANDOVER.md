@@ -1,5 +1,9 @@
 # Handover operasional terkini
 
+## AI Control Center — remove chart summary strip (15 Desember 2026, ChatGPT)
+
+- Owner requested removal of the four statistics below daily cost chart (request model, most active feature, pages/features, active users). Base production/main `62802c5` READY; branch `chatgpt/ai-remove-chart-summary`. Removed only strip and unused topFeature variable; retained chart, ActivityBreakdown, detail, balance, permissions and provider cache. No DB or API changes. Source diff checked; CI and authenticated browser smoke not yet verified. premium-ui-ux skill unavailable via connector; no new design elements.
+
 ## Content Calendar bulk reschedule — 15 Desember 2026 (ChatGPT)
 
 - Base production READY `8b975110` (#159); branch `chatgpt/content-calendar-bulk-drag`. Calendar Sosmed only; retains platform tabs, detail links, quick add, status chips and existing role checks. Desktop marquee, Ctrl/⌘ click, day selection, group drag with grabbed card anchor, drop counts, adjacent/other month drop panel, Undo; mobile/keyboard use select mode and exact date input (earliest anchor). Existing single-card update remains available. No KPI, status, permission or unrelated page changes.

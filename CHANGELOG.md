@@ -1,5 +1,9 @@
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+## 2026-12-15 — AI Control Center chart cleanup
+
+- Remove redundant four-stat strip below daily costs chart; retain activity details.
+
 ## 2026-12-15 — AI usage reliability (ChatGPT)
 
 - Apply reviewed credit migration in production; align recorded version. Preserve official usage snapshot during provider failures and separate manual balance from unavailable cost baseline. 15-minute shared cooldown.
