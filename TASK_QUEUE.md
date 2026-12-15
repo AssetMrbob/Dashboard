@@ -1,8 +1,8 @@
 # Antrean kerja aktif
 
-## Meeting AI strict simplification & member linking — 15 Desember 2026
+## Meeting AI final UX & functional polish — 15 Desember 2026
 
-Owner: Claude Code. PR #145 sudah live. Perubahan baru uncommitted di worktree `meeting-ai`. Selesai: tsc, lint, 723 test, build. Terbuka: (1) visual QC owner di local preview port 3100; (2) branch baru dari `origin/main`, commit (tanpa `.claude-tmp/`, `desktop/dist/`); (3) `npm run test:rls`; (4) PR/CI, merge, satu deploy; (5) acceptance: Regenerasi analisis meeting `45a6ae35` di production, tanpa Convert. Tidak ada migration baru.
+Owner: Claude Code. PR #147 live. Revisi polish (PIC persisten end-to-end, dialog Convert ringkas, Select/Combobox dashboard, spacing timeline, bahasa AI, tombol Perbarui laporan) uncommitted di worktree `meeting-ai`. Selesai: tsc, lint, 725 test, build. Terbuka: visual QC lokal → ACC → satu PR/deploy → Perbarui laporan meeting `45a6ae35` di production tanpa konversi. Tidak ada migration.
 
 ## Shortcut izin mikrofon — 14 Desember 2026
 

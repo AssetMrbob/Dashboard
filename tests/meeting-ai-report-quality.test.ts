@@ -5,7 +5,7 @@ import { meetingReportView } from "../src/lib/meeting-ai/report-view";
 import { formatDeadline, formatMeetingDateTime, meetingDateTimeInput, meetingInputToIso } from "../src/lib/meeting-ai/datetime";
 import { analyzedMeetingTitle } from "../src/lib/meeting-ai/title";
 import { linkedMemberId, resolvePic } from "../src/lib/meeting-ai/member-resolution";
-import { planActionSync } from "../src/lib/meeting-ai/action-sync";
+import { pendingExactLinks, planActionSync } from "../src/lib/meeting-ai/action-sync";
 import { meetingProcessingProgress } from "../src/lib/meeting-ai/processing-progress";
 import { normalizeTranscriptSafe } from "../src/lib/meeting-ai/transcript-normalization";
 import type { MeetingAnalysis } from "../src/lib/meeting-ai/schema";
@@ -70,6 +70,23 @@ describe("Meeting AI action sync on (re)analysis", () => {
     expect(plan.remove).toEqual(["old-draft"]);
     expect(plan.insert.map(row => [row.title, row.pic_id])).toEqual([["Buat tiga naskah iklan", "reni"], ["Produksi video", null], ["Riset lima konten kompetitor", null]]);
     expect(plan.link).toEqual([{ id: "edited", pic_id: "alin" }]);
+  });
+
+  it("does not duplicate work that a kept row already covers under a reworded title", () => {
+    const plan = planActionSync([
+      { id: "linked", title: "Buat tiga naskah video iklan", pic_id: "reni", project_task_id: null, todo_id: null, created_at: now, updated_at: later },
+    ], analysis.actions, members);
+    expect(plan.insert.map(row => row.title)).not.toContain("Buat tiga naskah iklan");
+    expect(plan.insert).toHaveLength(3);
+  });
+
+  it("stores exact matches for untouched legacy rows only, never fuzzy or manual ones", () => {
+    const rows = [
+      { id: "r1", title: "Buat tiga naskah iklan", pic_id: null, project_task_id: null, todo_id: null, created_at: now, updated_at: now },
+      { id: "r2", title: "Produksi video", pic_id: null, project_task_id: null, todo_id: null, created_at: now, updated_at: now },
+      { id: "r3", title: "Buat tiga desain poster", pic_id: null, project_task_id: null, todo_id: null, created_at: now, updated_at: later },
+    ];
+    expect(pendingExactLinks(rows, analysis.actions, members)).toEqual([{ id: "r1", pic_id: "reni" }]);
   });
 });
 

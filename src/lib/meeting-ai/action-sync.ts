@@ -1,4 +1,5 @@
-import { linkedMemberId, normalizeName, type DirectoryMember } from "./member-resolution";
+import { linkedMemberId, normalizeName, spokenPicFor, type DirectoryMember } from "./member-resolution";
+import { sameWork } from "./timeline";
 
 export type ExistingAction = { id: string; title: string; pic_id: string | null; project_task_id: string | null; todo_id: string | null; created_at: string; updated_at: string };
 export type AnalysisAction = { title: string; description: string; pic: string | null; deadline: string | null; priority: "low" | "normal" | "high"; source_reference: string | null };
@@ -18,8 +19,10 @@ export function planActionSync(existing: ExistingAction[], actions: AnalysisActi
   const kept = existing.filter(isUserTouched);
   const keptTitles = new Set(kept.map(action => normalizeName(action.title)));
   const remove = existing.filter(action => !isUserTouched(action)).map(action => action.id);
+  // Skip new actions that describe the same work as a kept row (title reworded by the new analysis).
+  const duplicateOfKept = (title: string) => keptTitles.has(normalizeName(title)) || kept.some(row => sameWork(row.title, title));
   const insert = actions
-    .filter(action => action.title.trim() && !keptTitles.has(normalizeName(action.title)))
+    .filter(action => action.title.trim() && !duplicateOfKept(action.title))
     .map(action => ({
       title: action.title.trim().slice(0, 300),
       description: action.description,
@@ -29,9 +32,21 @@ export function planActionSync(existing: ExistingAction[], actions: AnalysisActi
       deadline: /^\d{4}-\d{2}-\d{2}$/.test(action.deadline ?? "") ? action.deadline : null,
     }));
   const byTitle = new Map(actions.map(action => [normalizeName(action.title), action]));
+  const matchFor = (title: string) => byTitle.get(normalizeName(title)) ?? actions.find(action => sameWork(title, action.title));
   const link = kept
     .filter(action => !action.pic_id && !action.project_task_id && !action.todo_id)
-    .map(action => ({ id: action.id, pic_id: linkedMemberId(byTitle.get(normalizeName(action.title))?.pic, members) }))
+    .map(action => ({ id: action.id, pic_id: linkedMemberId(matchFor(action.title)?.pic, members) }))
     .filter((row): row is { id: string; pic_id: string } => !!row.pic_id);
   return { remove, insert, link };
+}
+
+/**
+ * Exact, unique PIC matches that are not stored yet (e.g. rows seeded before the member directory existed).
+ * Only untouched, unconverted rows with an empty PIC qualify, so manual choices are never overwritten.
+ */
+export function pendingExactLinks(actions: ExistingAction[], analysisActions: Array<{ title: string; pic: string | null }> | undefined, members: DirectoryMember[]) {
+  return actions
+    .filter(action => !action.pic_id && !action.project_task_id && !action.todo_id && !isUserTouched(action))
+    .map(action => ({ id: action.id, pic_id: linkedMemberId(spokenPicFor(action.title, analysisActions), members) }))
+    .filter((row): row is { id: string; pic_id: string } => !!row.pic_id);
 }
