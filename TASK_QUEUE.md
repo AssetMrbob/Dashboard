@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## AI Control Center chart cleanup — 15 Desember 2026
+
+ChatGPT / `chatgpt/ai-remove-chart-summary`: remove four-metric strip below daily chart; preserve standalone activity breakdown and details. CI and visual smoke pending. No migration.
+
 ## Content Calendar bulk reschedule — 15 Desember 2026
 
 ChatGPT / `chatgpt/content-calendar-bulk-drag`: source calendar, helper, atomic SQL candidate, unit/RLS tests. Acceptance: CI, actual desktop drag, month boundary, undo and rollback, mobile select/date input, permissions; migration not applied and production release pending. No redesign.
