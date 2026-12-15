@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, CalendarDays, CircleDot, Hourglass, LayoutGrid, List, ListChecks, Maximize2, Plus, SlidersHorizontal, Trash2, TrendingUp, UserRound, Users, X } from "lucide-react";
 import { NotionDate, NotionSelect, NTag } from "@/components/spv3/notion-fields";
 import type { Tone } from "@/components/spv3/content-chips";
+import { ProjectBriefFields, ProjectBriefDetail } from "@/components/spv3/project-brief";
+import { validOutputs, allOutputQcDone, type ProjectOutput } from "@/lib/project-brief";
 import { ProjectDocument } from "@/components/spv3/project-doc";
 import { ProjectTaskPlacement, type TaskControls } from "@/components/spv3/editor-task-list";
 import { fromProjectTasks, totalTaskProgress, taskValue } from "@/lib/editor-tasks";
@@ -65,6 +67,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const [detail, setDetail] = useState<string | null>(initialOpen && initial.some((p) => p.id === initialOpen) ? initialOpen : null);
   const [newOpen, setNewOpen] = useState(false);
   const [form, setForm] = useState({ title: "", owner: me.id, status: "belum_mulai" as ProjectStatus, deadline: "", extra: [] as string[] });
+  const [outputs, setOutputs] = useState<ProjectOutput[]>([]);
   const [memberPick, setMemberPick] = useState("");
   const [formError, setFormError] = useState("");
 
@@ -109,9 +112,11 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
     if (title.length > 300) return setFormError("Nama project maksimal 300 karakter.");
     if (!owners.some((o) => o.id === form.owner)) return setFormError("Pilih PIC utama.");
     if (!writable) return setFormError("Mode ini hanya baca; project tidak disimpan.");
+    if (outputs.length && (!validOutputs(outputs) || !form.deadline)) return setFormError("Lengkapi ukuran output dan deadline project.");
+    if (outputs.length && form.status === "selesai") return setFormError("Selesaikan Technical QC sebelum menandai project selesai.");
     if (!(await confirm({ title: "Buat project baru?", message: `Project "${title}" akan dibuat${form.extra.length ? ` dengan ${form.extra.length} anggota tambahan` : ""}.`, confirmLabel: "Buat project" }))) return;
     await run(async () => {
-      const r = await supabase.from("projects").insert({ user_id: form.owner, title, status: form.status, deadline: form.deadline || null }).select(PROJECT_FIELDS).single<Project>();
+      const r = await supabase.from("projects").insert({ user_id: form.owner, title, status: form.status, deadline: form.deadline || null, ...(outputs.length ? { technical_outputs: outputs } : {}) }).select(PROJECT_FIELDS).single<Project>();
       if (r.error || !r.data) throw r.error ?? new Error("Project tidak dikembalikan.");
       const saved = r.data;
       for (const uid of form.extra) { if (uid === form.owner) continue; const a = await supabase.rpc("project_add_member", { p_project: saved.id, p_user: uid, p_role: "anggota" }); if (a.error) throw a.error; }
@@ -119,8 +124,9 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       setNewOpen(false); setView("board"); setTeam("all"); setMember("all"); setDeadline("semua");
     }, "Project baru tersimpan.", "Project belum dibuat.");
   }
-  async function patchProject(p: Project, patch: Partial<Pick<Project, "status" | "progress" | "archived" | "title" | "deadline">>, label: string) {
+  async function patchProject(p: Project, patch: Partial<Pick<Project, "status" | "progress" | "archived" | "title" | "deadline" | "technical_outputs">>, label: string) {
     if (!writable || !canArchive(p) && !(p.user_id === me.id || canManage(p))) return;
+    if (patch.status === "selesai" && p.technical_outputs?.length && !allOutputQcDone(p.technical_outputs)) { setMessage("Selesaikan Technical QC sebelum menandai project selesai."); setMessageIsError(true); return; }
     await run(async () => {
       const r = await supabase.from("projects").update(patch).eq("id", p.id).eq("updated_at", p.updated_at).is("request_id", null).select(PROJECT_FIELDS).single<Project>();
       if (r.error || !r.data) throw r.error ?? new Error("Project berubah atau tidak dapat diakses.");
@@ -202,7 +208,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const dueNote = (p: Project) => { if (!p.deadline || p.status === "selesai") return null; const n = diffDays(today, p.deadline); return n < 0 ? <span className="text-[11px] text-[var(--s3-bad)]">Terlambat {-n} hari</span> : n <= 2 ? <span className="text-[11px] text-[var(--s3-warn)]">{n === 0 ? "Hari ini" : `${n} hari lagi`}</span> : null; };
 
   function openNew(status: ProjectStatus = "belum_mulai") {
-    setForm({ title: "", owner: owners.find((o) => o.id === member)?.id ?? owners.find((o) => o.id === me.id)?.id ?? owners[0]?.id ?? "", status, deadline: "", extra: [] }); setFormError(""); setNewOpen(true);
+    setForm({ title: "", owner: owners.find((o) => o.id === member)?.id ?? owners.find((o) => o.id === me.id)?.id ?? owners[0]?.id ?? "", status, deadline: "", extra: [] }); setOutputs([]); setFormError(""); setNewOpen(true);
   }
   const candidates = (p: Project) => members.filter((m) => m.active && !rosterOf(p.id).some((r) => r.user_id === m.id));
 
@@ -251,6 +257,7 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
           <PropRow icon={Archive} label="Arsip"><label className="flex h-8 items-center px-1.5"><input type="checkbox" aria-label="Arsipkan project" className="size-4 cursor-pointer accent-[var(--s3-action)] disabled:cursor-default" checked={p.archived} disabled={!canArchive(p) || !writable || saving} onChange={() => archiveOne(p, !p.archived)} /></label></PropRow>
         </DetailProperties>
         {requestDetail?.info}
+        {!p.request_id && <ProjectBriefDetail key={p.id} outputs={p.technical_outputs??[]} editable={editProps && p.status !== "selesai" && !p.archived} saving={saving} onSave={technical_outputs=>void patchProject(p,{technical_outputs},"Spesifikasi teknis tersimpan.")}/> }
         {canDelete(p) && writable && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => deleteProject(p)}><Trash2 className="size-4" />{p.request_id?"Hapus request & project":"Hapus project"}</Button></div>}
 
         <ProjectTaskPlacement key={p.id} model={model}>
@@ -302,8 +309,9 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       <label className="block space-y-1 text-sm">Nama project<Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} /></label>
       <Select value={form.owner} onValueChange={(v) => setForm((f) => ({ ...f, owner: v, extra: f.extra.filter((x) => x !== v) }))}><SelectTrigger aria-label="PIC utama"><SelectValue placeholder="PIC utama" /></SelectTrigger><SelectContent>{owners.map((m) => <SelectItem key={m.id} value={m.id}>{m.nickname}</SelectItem>)}</SelectContent></Select>
       <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v as ProjectStatus }))}><SelectTrigger aria-label="Status awal"><SelectValue /></SelectTrigger><SelectContent>{COLUMNS.map((c) => <SelectItem key={c} value={c}>{STATUS_LABEL[c]}</SelectItem>)}</SelectContent></Select>
-      <DateField ariaLabel="Deadline project" placeholder="Deadline (opsional)" value={form.deadline} onChange={(v) => setForm((f) => ({ ...f, deadline: v }))} />
-      {me.role !== "member" && <fieldset className="space-y-1"><legend className="text-sm">Anggota tambahan (PIC lain){me.role === "leader" ? " — timmu" : " — boleh lintas divisi"}</legend><div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[var(--s3-border)] p-2">{members.filter((m) => m.active && m.id !== form.owner).map((m) => <label key={m.id} className="flex cursor-pointer items-center gap-2 text-[13px]"><input type="checkbox" className="size-4 accent-[var(--s3-action)]" checked={form.extra.includes(m.id)} onChange={(e) => setForm((f) => ({ ...f, extra: e.target.checked ? [...f.extra, m.id] : f.extra.filter((x) => x !== m.id) }))} />{m.nickname}<span className={`text-[11px] ${muted}`}>{teams.find((t) => t.id === m.team_id)?.name ?? ""}</span></label>)}</div></fieldset>}
+      <DateField ariaLabel="Deadline project" placeholder={outputs.length ? "Deadline (wajib)" : "Deadline (opsional)"} value={form.deadline} onChange={(v) => setForm((f) => ({ ...f, deadline: v }))} />
+      <ProjectBriefFields value={outputs} onChange={setOutputs} disabled={saving}/>
+       {me.role !== "member" && <fieldset className="space-y-1"><legend className="text-sm">Anggota tambahan (PIC lain){me.role === "leader" ? " — timmu" : " — boleh lintas divisi"}</legend><div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[var(--s3-border)] p-2">{members.filter((m) => m.active && m.id !== form.owner).map((m) => <label key={m.id} className="flex cursor-pointer items-center gap-2 text-[13px]"><input type="checkbox" className="size-4 accent-[var(--s3-action)]" checked={form.extra.includes(m.id)} onChange={(e) => setForm((f) => ({ ...f, extra: e.target.checked ? [...f.extra, m.id] : f.extra.filter((x) => x !== m.id) }))} />{m.nickname}<span className={`text-[11px] ${muted}`}>{teams.find((t) => t.id === m.team_id)?.name ?? ""}</span></label>)}</div></fieldset>}
       {formError && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{formError}</p>}{message && <p role={messageIsError?"alert":"status"} className={`text-[12px] ${messageIsError?"text-[var(--s3-bad)]":muted}`}>{message}</p>}
       <Button type="submit" disabled={saving}>{saving ? "Menyimpan…" : "Buat project"}</Button></form></DialogContent></Dialog>
     {confirmDialog}
