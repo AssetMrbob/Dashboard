@@ -58,6 +58,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261214011807_meeting_ai.sql" ] && continue
   [ "$(basename "$f")" = "20261214011814_meeting_ai_shared_ledger.sql" ] && continue
   [ "$(basename "$f")" = "20261215013701_meeting_ai_normalized_transcript.sql" ] && continue
+  [ "$(basename "$f")" = "20261215031751_marketing_calendar_plans.sql" ] && continue
   # Credit balance policies require the QA-only profile flag loaded below.
   [ "$(basename "$f")" = "20261215033000_ai_credit_balance.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
@@ -196,6 +197,9 @@ psql_local -f "$ROOT/supabase/tests/kpi_todo_production_test.sql"
 for f in "$ROOT"/supabase/migrations/20261210160[012]00_qa_*.sql; do
   psql_local -f "$f"
 done
+
+# Marketing Calendar depends on QA-only functions loaded above.
+psql_local -f "$ROOT/supabase/migrations/20261215031751_marketing_calendar_plans.sql"
 
 # QC is the review workspace; new To-do outputs no longer request manual ACC.
 psql_local -f "$ROOT/supabase/migrations/20261211072150_todo_skip_new_manual_approval.sql"
