@@ -61,7 +61,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261215031751_marketing_calendar_plans.sql" ] && continue
   # Credit balance policies require the QA-only profile flag loaded below.
   [ "$(basename "$f")" = "20261215035808_ai_credit_balance.sql" ] && continue
-  [ "$(basename "$f")" = "20261215035900_ai_admin_usage_reliability.sql" ] && continue
+  [ "$(basename "$f")" = "20261215041224_ai_admin_usage_reliability.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -218,7 +218,7 @@ psql_local -f "$ROOT/supabase/tests/ai_credit_balance_test.sql"
 echo "PASS: AI credit balance SPV-only RLS."
 
 # Provider snapshot and nullable manual baseline depend on credit table.
-psql_local -f "$ROOT/supabase/migrations/20261215035900_ai_admin_usage_reliability.sql"
+psql_local -f "$ROOT/supabase/migrations/20261215041224_ai_admin_usage_reliability.sql"
 psql_local -f "$ROOT/supabase/tests/ai_admin_usage_reliability_test.sql"
 
 # Content Calendar atomic group movement: apply candidate only to disposable QA cluster.
