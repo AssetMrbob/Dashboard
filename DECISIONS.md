@@ -1,5 +1,11 @@
 # Keputusan permanen
 
+## 15 Desember 2026 — Report Meeting AI tiga section dan PIC terhubung anggota
+
+- Report default hanya Ringkasan, Timeline & Action Plan (satu komponen), dan Catatan Penting, dengan struktur yang sama di Center Peek, PDF, Markdown, Text. Section analisis lain hanya tersedia melalui export analisis detail; transkrip export terpisah.
+- PIC disimpan sebagai `pic_id`. Resolusi: hapus sapaan, normalisasi, exact match unik terhadap direktori anggota aktif non-QA sesuai jangkauan pemohon (SPV semua, lainnya tim sendiri/tim meeting, plus peserta). Fuzzy match hanya saran berlabel Konfirmasi dan tidak pernah ditetapkan otomatis; PIC tidak ditentukan dari jenis pekerjaan. AI menulis nama persis seperti diucapkan.
+- Analisis ulang mengganti hanya draf action yang belum disentuh (updated_at ≈ created_at, belum dikonversi); baris yang diedit, di-assign, atau dikonversi dipertahankan.
+
 ## 15 Desember 2026 — Timeline dan kualitas report Meeting AI
 
 - Dynamic Design Authority — Production First dan `premium-ui-ux` profil MINIMAL berlaku untuk report. Timeline vertikal compact setelah Ringkasan; sumbernya action rows, status task terkait, dan event analisis dengan tanggal serta source reference valid. Tidak ada Gantt atau tanggal kosong.

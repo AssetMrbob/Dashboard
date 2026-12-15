@@ -21,11 +21,18 @@ export function MemberPicker({
   onChange,
   allLabel = "Semua anggota",
   membersList,
+  trigger,
+  triggerClassName,
+  ariaLabel = "Pilih anggota",
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
   allLabel?: string;
   membersList?: Profile[];
+  /** Optional custom trigger content (e.g. avatar + name). Default keeps the filter button look. */
+  trigger?: React.ReactNode;
+  triggerClassName?: string;
+  ariaLabel?: string;
 }) {
   const spv = useSpvData();
   const list = membersList ?? spv?.members ?? MEMBERS;
@@ -33,9 +40,8 @@ export function MemberPicker({
   const cur = list.find((m) => m.id === value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={triggerCls} aria-label="Pilih anggota">
-        {cur?.nickname ?? allLabel}
-        <ChevronDown className="size-4 opacity-70" aria-hidden />
+      <PopoverTrigger className={triggerClassName ?? triggerCls} aria-label={ariaLabel}>
+        {trigger ?? <>{cur?.nickname ?? allLabel}<ChevronDown className="size-4 opacity-70" aria-hidden /></>}
       </PopoverTrigger>
       <PopoverContent className="w-[240px]">
         <Command>
