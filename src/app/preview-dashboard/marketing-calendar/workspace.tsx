@@ -63,7 +63,7 @@ export function CalendarWorkspace({month,today,plans,projects,sources,leadTrend,
   return <div className="marketing-calendar space-y-4 py-5">
     <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold tracking-tight">Marketing Calendar</h1><div className="flex items-center gap-1"><Button variant="ghost" size="icon" aria-label="Bulan sebelumnya" onClick={()=>move(-1)}><ChevronLeft size={18}/></Button><h2 className="text-base font-semibold tabular-nums">{new Date(range.start+"T00:00:00Z").toLocaleDateString("id-ID",{month:"long",year:"numeric",timeZone:"UTC"})}</h2><Button variant="ghost" size="icon" aria-label="Bulan berikutnya" onClick={()=>move(1)}><ChevronRight size={18}/></Button></div></div>
     <Tabs value={tab} onValueChange={v=>navigateTab(v)}>
-      <TabsList aria-label="Marketing Calendar"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="planning">Planning</TabsTrigger></TabsList>
+      <TabsList aria-label="Marketing Calendar" className="calendar-tabs"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="planning">Planning</TabsTrigger></TabsList>
       <TabsContent value="overview" className="!mt-3 space-y-4">
         {planError&&<p role="alert" className="text-sm text-[var(--s3-warn)]">Data planning belum dapat dimuat.</p>}
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{stats.map(s=><section key={s.title} className={card+" flex min-h-[132px] flex-col gap-2"}><div className="flex items-center gap-2 text-sm text-[var(--s3-muted)]"><s.icon size={16} className="shrink-0" style={{color:s.color}}/>{s.title}</div><div className="text-[clamp(20px,2vw,28px)] font-semibold tabular-nums leading-tight">{s.value}</div>
@@ -79,7 +79,7 @@ export function CalendarWorkspace({month,today,plans,projects,sources,leadTrend,
           </section>;
         })}</section>
         <section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Monthly Performance</h2><Link className="text-xs text-[var(--s3-action-text)] hover:underline" href={href("/preview-dashboard/creative-v3",platform==="all"||platform==="meta"?(performance?{s:String(performance.snapshotId)}:{}):{platform})}>Creative Iklan <span aria-hidden>→</span></Link></div>
-          <Tabs value={platform} onValueChange={v=>setPlatform(v as CalendarPlatform|"all")}><TabsList aria-label="Platform iklan" className="flex w-fit max-w-full">{(["all",...calendarPlatforms] as const).map(p=><TabsTrigger className="px-3" key={p} value={p}>{p==="all"?"All Platforms":platformLabel[p]}</TabsTrigger>)}</TabsList></Tabs>
+          <Tabs value={platform} onValueChange={v=>setPlatform(v as CalendarPlatform|"all")}><TabsList aria-label="Platform iklan" className="calendar-tabs flex w-fit max-w-full">{(["all",...calendarPlatforms] as const).map(p=><TabsTrigger className="px-3" key={p} value={p}>{p==="all"?"All Platforms":platformLabel[p]}</TabsTrigger>)}</TabsList></Tabs>
           {platform==="all"?<><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Metric title="Iklan tayang" value={num(aggregate.served)} note="Terdeteksi dari impresi"/>
             <Metric title="CTR di atas 1%" value={num(aggregate.aboveCtr)} note="Iklan lolos target"/>
@@ -92,7 +92,7 @@ export function CalendarWorkspace({month,today,plans,projects,sources,leadTrend,
         </section>
       </TabsContent>
       <TabsContent value="planning" className="!mt-3 space-y-3">
-        <div className="flex items-center justify-between gap-2 flex-wrap"><h2 className="text-base font-semibold">Manage Planning</h2><Tabs value={kindFilter} onValueChange={v=>navigateTab("planning",v)}><TabsList aria-label="Jenis planning"><TabsTrigger value="all">Semua</TabsTrigger><TabsTrigger value="production">Production</TabsTrigger><TabsTrigger value="publishing">Publishing</TabsTrigger></TabsList></Tabs></div>
+        <div className="flex items-center justify-between gap-2 flex-wrap"><h2 className="text-base font-semibold">Manage Planning</h2><Tabs value={kindFilter} onValueChange={v=>navigateTab("planning",v)}><TabsList aria-label="Jenis planning" className="calendar-tabs"><TabsTrigger value="all">Semua</TabsTrigger><TabsTrigger value="production">Production</TabsTrigger><TabsTrigger value="publishing">Publishing</TabsTrigger></TabsList></Tabs></div>
         {planError&&<p role="alert" className="text-sm text-[var(--s3-warn)]">Planning belum dapat dimuat.</p>}
         <div className={kindFilter==="all"?"grid gap-3 lg:grid-cols-2":"grid gap-3"}>{(["production","publishing"] as const).filter(k=>kindFilter==="all"||k===kindFilter).map(kind=>{
           const list=kind==="production"?production:publishing;

@@ -33,3 +33,59 @@
     box-shadow: none;
   }
 }
+
+/* Flat navigation: keep the glass material on data cards, not tab controls. */
+[data-spv3] .marketing-calendar .calendar-tabs {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--s3-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+[data-spv3] .marketing-calendar .calendar-tabs > [role="tab"] {
+  position: relative;
+  flex-shrink: 0;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 500;
+  color: var(--s3-muted);
+}
+[data-spv3] .marketing-calendar .calendar-tabs > [role="tab"]:hover {
+  color: var(--s3-text);
+}
+[data-spv3] .marketing-calendar .calendar-tabs > [role="tab"][data-state="active"] {
+  color: var(--s3-action-text);
+  border-bottom-color: var(--s3-brand);
+  background: transparent;
+  box-shadow: none;
+  font-weight: 600;
+}
+[data-spv3] .marketing-calendar .calendar-tabs > [role="tab"]:focus-visible {
+  outline: 2px solid var(--s3-action-text);
+  outline-offset: -3px;
+}
+@media (max-width: 640px) {
+  [data-spv3] .marketing-calendar .calendar-tabs { gap: 6px; }
+  [data-spv3] .marketing-calendar .calendar-tabs > [role="tab"] {
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+}
+@media (forced-colors: active) {
+  [data-spv3] .marketing-calendar .calendar-tabs > [role="tab"][data-state="active"] {
+    border-bottom-color: Highlight;
+    color: Highlight;
+  }
+}
