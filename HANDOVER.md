@@ -1,5 +1,11 @@
 # Handover operasional terkini
 
+## Checkpoint — Meeting AI home alignment (15 Desember 2026, ChatGPT)
+
+- Owner meminta panel Mulai Meeting dan Riwayat Meeting sama lebar, panel compact, toast sementara, serta draft terpisah. PR #149 sudah merged oleh owner (`b64515a`); branch `chatgpt/meeting-ai-home-refinement` dibuat dari commit tersebut.
+- Workspace memakai satu max-w-4xl untuk panel dan riwayat, CTA tetap center, status ringkas, draf idle collapse (tanpa penghapusan), metadata tanggal WIB/durasi/jumlah action yang tersedia melalui RLS, notifikasi auto-dismiss 5 detik. Tidak ada perubahan migration, assignment, model, worker, API, budget, atau data meeting. Hasil pencarian di luar daftar awal tetap dapat dibuka; metadata tambahan tidak direka.
+- Verifikasi saat checkpoint: anchor perubahan diperiksa; CI/typecheck/build dan visual smoke belum dijalankan. Rilis melalui PR/CI. Jangan mengulang deployment atau menghapus draft production.
+
 ## Checkpoint — Meeting AI focused processing & natural language (15 Desember 2026, ChatGPT)
 
 - Owner menolak progress native hijau dan meminta perbaikan langsung oleh ChatGPT, bahasa report yang natural, serta merge melalui PR. Basis main/production READY `b560b8c` (#148), branch `chatgpt/meeting-ai-focused-progress`. Perbaikan PIC, dropdown dan conversion #148 dipertahankan.

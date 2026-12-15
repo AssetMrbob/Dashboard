@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## Meeting AI home alignment — 15 Desember 2026
+
+Owner: ChatGPT / `chatgpt/meeting-ai-home-refinement`. Basis PR #149 merged. Panel dan riwayat satu lebar; draf collapse, toast sementara, metadata compact. Acceptance: CI, visual desktop/mobile, data draf tetap dapat dibuka. Tidak ada migration. Belum rilis saat checkpoint.
+
 ## Meeting AI focused processing & natural language — 15 Desember 2026
 
 Owner: ChatGPT / `chatgpt/meeting-ai-focused-progress`. Implementasi terarah UI processing dan prompt bahasa dari production #148. File: workspace.tsx, openai.ts. Acceptance: ring turquoise, tidak ada report lama saat processing, progress dari checkpoint, retry/error tetap, AI ringkas dan tidak mengarang, CI lulus, satu release. Tidak ada migration. QC visual dan hasil bahasa live belum diverifikasi.
