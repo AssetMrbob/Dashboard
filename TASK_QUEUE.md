@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## AI Control Center compact — 15 Desember 2026
+
+Owner: ChatGPT / `chatgpt/ai-control-center-simple`. Basis #151 live. Implementasi summary-first, detail collapse, status limit internal, cache 15 menit dan refresh SPV. Acceptance: CI, visual desktop/mobile, validasi actual vs Billing dan cache. Tidak ada migration. Belum rilis.
+
 ## AI Control Center — 15 Desember 2026
 
 Owner: ChatGPT / `chatgpt/ai-control-center-live`. Implementasi biaya/usage OpenAI aktual dan menu SPV; acceptance: CI, visual QC, SPV-only, key production, biaya cocok dengan provider, saldo melalui Billing. Tidak ada migration. Belum rilis.
