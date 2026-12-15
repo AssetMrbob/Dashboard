@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { monthRange,actualQuantity,calendarPerformance,apiCalendarPerformance,comparablePerformance,publishingDetected,type PlatformResults,type Plan,type PlanProject } from "@/lib/marketing-calendar";
+import { monthRange,actualQuantity,calendarPerformance,apiCalendarPerformance,comparablePerformance,publishingDetected,leadTrendFromSnapshots,type PlatformResults,type Plan,type PlanProject } from "@/lib/marketing-calendar";
 describe("marketing calendar",()=>{
  it("handles December rollover and invalid month",()=>{
   expect(monthRange("2026-12","2026-12-15").next).toBe("2027-01-01");
