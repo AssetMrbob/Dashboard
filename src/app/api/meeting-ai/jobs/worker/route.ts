@@ -7,7 +7,8 @@ import { AnalysisSchema } from "@/lib/meeting-ai/schema";
 import { enqueueFollowupAnalysis } from "@/lib/meeting-ai/auto-chain";
 import { isMeetingAudioObjectPath } from "@/lib/meeting-ai/audio-formats";
 import { analyzedMeetingTitle } from "@/lib/meeting-ai/title";
-import { confirmedPicId, loadMeetingContext } from "@/lib/meeting-ai/context";
+import { loadMeetingContext } from "@/lib/meeting-ai/context";
+import { planActionSync, type ExistingAction } from "@/lib/meeting-ai/action-sync";
 import { normalizeTranscriptSafe } from "@/lib/meeting-ai/transcript-normalization";
 
 export const runtime = "nodejs";
@@ -154,13 +155,22 @@ export async function POST(request:NextRequest){
       const title=analyzedMeetingTitle(meeting.title,analysis.title_suggestion);
       const {data:saved,error:saveError}=await admin.from("meetings").update({title,analysis,process_status:"completed",status:"ready"}).eq("id",meeting.id).eq("updated_at",stage.updated_at).select("id").maybeSingle();
       if(saveError||!saved)throw new Error("Meeting berubah selama analisis; hasil tidak diterapkan.");
+      const {data:existingActions,error:existingError}=await admin.from("meeting_actions").select("id,title,pic_id,project_task_id,todo_id,created_at,updated_at").eq("meeting_id",meeting.id);
+      if(existingError)throw new Error("Action item gagal dibaca.");
+      const plan=planActionSync((existingActions||[]) as ExistingAction[],analysis.actions,meetingContext.members);
+      if(plan.remove.length){
+        const {error:removeError}=await admin.from("meeting_actions").delete().in("id",plan.remove).is("project_task_id",null).is("todo_id",null);
+        if(removeError)throw new Error("Action item lama gagal diperbarui.");
+      }
+      if(plan.insert.length){
+        const {error:actionError}=await admin.from("meeting_actions").insert(plan.insert.map(row=>({...row,meeting_id:meeting.id})));
+        if(actionError)throw new Error("Action item gagal disimpan.");
+      }
+      for(const row of plan.link){
+        const {error:linkError}=await admin.from("meeting_actions").update({pic_id:row.pic_id}).eq("id",row.id).is("pic_id",null);
+        if(linkError)throw new Error("PIC gagal dihubungkan.");
+      }
       if(!meeting.actions_seeded){
-        const {count}=await admin.from("meeting_actions").select("id",{count:"exact",head:true}).eq("meeting_id",meeting.id);
-        if(!count&&analysis.actions.length){
-          const rows=analysis.actions.map(a=>({meeting_id:meeting.id,title:a.title,description:a.description,priority:a.priority,source_reference:a.source_reference,pic_id:confirmedPicId(a.pic,meetingContext.members),deadline:/^\d{4}-\d{2}-\d{2}$/.test(a.deadline??"")?a.deadline:null}));
-          const {error:actionError}=await admin.from("meeting_actions").insert(rows);
-          if(actionError)throw new Error("Action item gagal disimpan.");
-        }
         const {error:seedError}=await admin.from("meetings").update({actions_seeded:true}).eq("id",meeting.id);
         if(seedError)throw new Error("Checkpoint action item gagal disimpan.");
       }

@@ -1,59 +1,132 @@
 import { describe, expect, it } from "vitest";
-import { buildMeetingTimeline } from "../src/lib/meeting-ai/timeline";
+import { buildMeetingTimeline, picLabel } from "../src/lib/meeting-ai/timeline";
 import { meetingReportExport } from "../src/lib/meeting-ai/report-export";
+import { meetingReportView } from "../src/lib/meeting-ai/report-view";
 import { formatDeadline, formatMeetingDateTime, meetingDateTimeInput, meetingInputToIso } from "../src/lib/meeting-ai/datetime";
 import { analyzedMeetingTitle } from "../src/lib/meeting-ai/title";
-import { confirmedPicId, unconfirmedPic } from "../src/lib/meeting-ai/pic-match";
+import { linkedMemberId, resolvePic } from "../src/lib/meeting-ai/member-resolution";
+import { planActionSync } from "../src/lib/meeting-ai/action-sync";
 import { meetingProcessingProgress } from "../src/lib/meeting-ai/processing-progress";
 import { normalizeTranscriptSafe } from "../src/lib/meeting-ai/transcript-normalization";
+import type { MeetingAnalysis } from "../src/lib/meeting-ai/schema";
 
-const actions = [
-  { id: "1", title: "Tiga naskah iklan", pic_id: "reni", deadline: "2026-12-16", project_task_id: "task1", project_tasks: { status: "selesai", deadline: "2026-12-17" } },
-  { id: "2", title: "Riset kompetitor", pic_id: null, deadline: "2026-12-16" },
-  { id: "3", title: "Siapkan brief", pic_id: null, deadline: null },
+// Directory shaped like real data (nickname differs from full name for some people). Not a hardcoded mapping.
+const members = [
+  { id: "reni", nickname: "Reni", full_name: "Desnita Reni", job_title: "Copywriter" },
+  { id: "alin", nickname: "Alin", full_name: "Linda Alin", job_title: "Designer" },
+  { id: "amar", nickname: "Amar", full_name: "Amar Jaya", job_title: "Video" },
+  { id: "mario", nickname: "Mario", full_name: "Mario Putra", job_title: "Sosmed" },
+  { id: "ajib", nickname: "Ajib", full_name: "Ajib", job_title: "Marketing" },
+  { id: "dewi", nickname: "Dewi", full_name: "Dewi", job_title: "Leader" },
 ];
+const names = Object.fromEntries(members.map(member => [member.id, member.nickname]));
 
-describe("Meeting AI report quality", () => {
-  it("groups actual deadlines chronologically, includes status and omits empty or duplicate events", () => {
-    const groups = buildMeetingTimeline(actions, [
-      { date: "2026-12-21", title: "Evaluasi progres", kind: "meeting", source_reference: "tanggal 21 Desember" },
-      { date: "2026-12-17", title: "Tiga naskah iklan", kind: "milestone", source_reference: "tanggal 17" },
-      { date: "2026-12-17", title: "Naskah iklan selesai", kind: "milestone", source_reference: "tanggal 17" },
-      { date: "2026-12-18", title: "Tanpa sumber", kind: "milestone", source_reference: null },
-    ], { reni: "Reni" });
-    expect(groups.map(group => group.date)).toEqual(["2026-12-16", "2026-12-17", "2026-12-21", null]);
-    expect(groups[1].items).toEqual([{ title: "Tiga naskah iklan", pic: "Reni", status: "Selesai", kind: "action" }]);
-    expect(groups[3].items[0].title).toBe("Siapkan brief");
+const analysis: MeetingAnalysis = {
+  title_suggestion: "Rencana Kampanye Akhir Tahun",
+  executive_summary: "Tim menyepakati materi kampanye akhir tahun. Produksi dimulai setelah naskah siap.",
+  key_notes: ["Konsep visual mengikuti key visual November.", "Budget ads belum diputuskan."],
+  detailed_summary: "Pembahasan panjang", discussions: ["Diskusi"], decisions: ["Pakai konsep A"], pending_decisions: [], risks: ["Jadwal mepet"],
+  open_issues: [], ideas: [], recommendations: ["Uji dua hook"], next_agenda: [], follow_up: [],
+  actions: [
+    { title: "Buat tiga naskah iklan", description: "", pic: "Mbak Reni", deadline: "2026-12-17", priority: "normal", source_reference: null },
+    { title: "Buat tiga desain poster", description: "", pic: "Mbak Alin", deadline: "2026-12-17", priority: "normal", source_reference: null },
+    { title: "Produksi video", description: "", pic: "Mas Amr", deadline: "2026-12-19", priority: "normal", source_reference: null },
+    { title: "Riset lima konten kompetitor", description: "", pic: "Mas Marius", deadline: null, priority: "normal", source_reference: null },
+  ],
+  timeline_events: [{ date: "2026-12-21", title: "Evaluasi progres", kind: "meeting", source_reference: "tanggal 21" }],
+};
+
+describe("Meeting AI member resolution", () => {
+  it("links exact unique names after removing honorifics", () => {
+    expect(resolvePic("Mbak Reni", members)).toEqual({ status: "linked", memberId: "reni", spoken: "Mbak Reni" });
+    expect(linkedMemberId("Mbak Alin", members)).toBe("alin");
+    expect(linkedMemberId("kak  DEWI", members)).toBe("dewi");
+    expect(linkedMemberId("Desnita", members)).toBe("reni");
   });
 
-  it("exports timeline and complete action fields but keeps the transcript separate", () => {
-    const groups = buildMeetingTimeline(actions, [], { reni: "Reni" });
-    const report = meetingReportExport({ title: "Rencana Kampanye", starts_at: "2026-12-14T14:31:57Z", duration_seconds: 75, agenda: "Materi promosi", notes: "", transcript: "Transkrip privat", analysis: null }, actions.map(action => ({ ...action, description: "" })), groups, { reni: "Reni" }, true);
-    expect(report).toContain("## Timeline");
-    expect(report).toContain("PIC: Reni | Deadline: 17 Des 2026 | Selesai");
-    expect(report).toContain("PIC: Belum ditentukan");
+  it("only suggests fuzzy matches and never links them automatically", () => {
+    expect(resolvePic("Mas Amr", members)).toMatchObject({ status: "candidate", memberId: "amar" });
+    expect(resolvePic("Mas Marius", members)).toMatchObject({ status: "candidate", memberId: "mario" });
+    expect(linkedMemberId("Mas Amr", members)).toBeNull();
+    expect(resolvePic("Pak Budi", members)).toMatchObject({ status: "unknown" });
+    expect(resolvePic(null, members)).toEqual({ status: "unknown", spoken: null });
+  });
+
+  it("keeps duplicate or close names ambiguous", () => {
+    expect(resolvePic("Reni", [...members, { id: "reni2", nickname: "Reni", full_name: null, job_title: null }])).toMatchObject({ status: "ambiguous", candidateIds: ["reni", "reni2"] });
+    expect(resolvePic("Mari", [...members, { id: "maria", nickname: "Maria", full_name: null, job_title: null }])).toMatchObject({ status: "ambiguous" });
+  });
+});
+
+describe("Meeting AI action sync on (re)analysis", () => {
+  const now = "2026-12-15T01:00:00.000Z";
+  const later = "2026-12-15T01:05:00.000Z";
+  it("replaces untouched drafts, keeps edited or converted rows, and stores only exact PIC matches", () => {
+    const plan = planActionSync([
+      { id: "old-draft", title: "Buat naskah", pic_id: null, project_task_id: null, todo_id: null, created_at: now, updated_at: now },
+      { id: "edited", title: "Buat tiga desain poster", pic_id: null, project_task_id: null, todo_id: null, created_at: now, updated_at: later },
+      { id: "converted", title: "Lama", pic_id: "ajib", project_task_id: "t1", todo_id: null, created_at: now, updated_at: later },
+    ], analysis.actions, members);
+    expect(plan.remove).toEqual(["old-draft"]);
+    expect(plan.insert.map(row => [row.title, row.pic_id])).toEqual([["Buat tiga naskah iklan", "reni"], ["Produksi video", null], ["Riset lima konten kompetitor", null]]);
+    expect(plan.link).toEqual([{ id: "edited", pic_id: "alin" }]);
+  });
+});
+
+describe("Meeting AI simplified report", () => {
+  const actions = [
+    { id: "a1", title: "Buat tiga naskah iklan", pic_id: "reni", deadline: "2026-12-17" },
+    { id: "a2", title: "Produksi video", pic_id: null, deadline: "2026-12-19", project_task_id: "t", project_tasks: { status: "selesai", deadline: "2026-12-20" } },
+    { id: "a3", title: "Riset lima konten kompetitor", pic_id: null, deadline: null },
+  ];
+  it("builds one chronological timeline with PIC state, milestones and an unscheduled group", () => {
+    const groups = buildMeetingTimeline(actions, analysis.timeline_events, { members, analysisActions: analysis.actions });
+    expect(groups.map(group => group.date)).toEqual(["2026-12-17", "2026-12-20", "2026-12-21", null]);
+    expect(groups[0].items[0]).toMatchObject({ actionId: "a1", pic: { state: "assigned", memberId: "reni" } });
+    expect(groups[1].items[0]).toMatchObject({ status: "Selesai", converted: true, pic: { state: "candidate", memberId: "amar" } });
+    expect(groups[2].items[0]).toMatchObject({ kind: "meeting", title: "Evaluasi progres" });
+    expect(groups[3].items[0].pic).toMatchObject({ state: "candidate", memberId: "mario" });
+    expect(picLabel(groups[0].items[0].pic, names)).toBe("Reni");
+    expect(picLabel(groups[3].items[0].pic, names)).toBe("Mario (perlu konfirmasi)");
+  });
+
+  it("exports only Ringkasan, Timeline & Action Plan and Catatan Penting by default", () => {
+    const groups = buildMeetingTimeline(actions, analysis.timeline_events, { members, analysisActions: analysis.actions });
+    const report = meetingReportExport({ title: "Rencana Kampanye", starts_at: "2026-12-14T14:31:57Z", duration_seconds: 75, agenda: "Materi", notes: "", transcript: "Transkrip privat", analysis, links: ["https://contoh.id/brief"] }, groups, names, { markdown: true, participantNames: ["Reni", "Amar"] });
+    const headings = report.split("\n").filter(line => /^## /.test(line));
+    expect(headings).toEqual(["## Ringkasan", "## Timeline & Action Plan", "## Catatan Penting"]);
+    expect(report).toContain("Peserta: Reni, Amar");
+    expect(report).toContain("- Buat tiga naskah iklan — PIC: Reni");
+    expect(report).toContain("### Belum Terjadwal");
+    expect(report).toContain("- Meeting: Evaluasi progres");
+    expect(report).not.toContain("Pembahasan panjang");
     expect(report).not.toContain("Transkrip privat");
+    expect(report.match(/Buat tiga naskah iklan/g)).toHaveLength(1);
   });
 
-  it("uses Jakarta time consistently and preserves manually edited titles", () => {
+  it("puts detail analysis behind a separate option", () => {
+    const report = meetingReportExport({ title: "X", starts_at: "2026-12-14T03:00:00Z", duration_seconds: null, agenda: "", notes: "", transcript: "", analysis }, [], names, { markdown: true, detail: true });
+    expect(report).toContain("## Analisis detail");
+    expect(report).toContain("### Rekomendasi AI");
+  });
+
+  it("derives short key notes for older analyses without repeating actions", () => {
+    const legacy = { ...analysis, key_notes: [], decisions: ["Pakai konsep A", "Buat tiga naskah iklan"], pending_decisions: ["Budget ads"], risks: ["Jadwal mepet"], next_agenda: ["Review 21 Desember"] };
+    expect(meetingReportView(legacy).notes).toEqual(["Pakai konsep A", "Belum diputuskan: Budget ads", "Jadwal mepet", "Agenda berikutnya: Review 21 Desember"]);
+  });
+});
+
+describe("Meeting AI basics", () => {
+  it("uses Jakarta time, readable deadlines and protects manual titles", () => {
     expect(formatMeetingDateTime("2026-12-14T14:31:57Z")).toContain("21.31");
     expect(meetingDateTimeInput("2026-12-14T14:31:57Z")).toBe("2026-12-14T21:31");
     expect(meetingInputToIso("2026-12-14T21:31")).toBe("2026-12-14T14:31:00.000Z");
+    expect(formatDeadline("2026-12-17")).toBe("17 Des 2026");
     expect(analyzedMeetingTitle("Meeting baru", "Rencana Kampanye Akhir Tahun")).toBe("Rencana Kampanye Akhir Tahun");
     expect(analyzedMeetingTitle("Judul manual", "Rencana Kampanye Akhir Tahun")).toBe("Judul manual");
   });
 
-  it("matches only one exact scoped member and keeps ambiguous names unassigned", () => {
-    const members = [{ id: "1", nickname: "Reni", full_name: "Reni Putri", job_title: "Marketing" }, { id: "2", nickname: "Amar", full_name: "Amar Jaya", job_title: "Video" }];
-    expect(confirmedPicId("Mbak Reni", members)).toBe("1");
-    expect(confirmedPicId("Mas Amr", members)).toBeNull();
-    expect(confirmedPicId("Reni", [...members, { id: "3", nickname: "Reni", full_name: null, job_title: null }])).toBeNull();
-    expect(unconfirmedPic("Tiga naskah", [{ title: "Tiga naskah", pic: "Mbak Reni" }], "Mbak Reni menyiapkan tiga naskah")).toBe("Mbak Reni");
-    expect(unconfirmedPic("Tiga naskah", [{ title: "Tiga naskah", pic: "Mario" }], "Mas Marius menyiapkan tiga naskah")).toBeNull();
-  });
-
   it("normalizes only safe formatting and confirmed names", () => {
-    const members = [{ id: "1", nickname: "Reni", full_name: "Reni Putri", job_title: null }];
     expect(normalizeTranscriptSafe("mbak reni  menyiapkan 3 nasikat", members)).toBe("mbak Reni menyiapkan 3 nasikat");
     expect(normalizeTranscriptSafe("Mas Amr deadline 19", members)).toBeNull();
   });
@@ -61,18 +134,6 @@ describe("Meeting AI report quality", () => {
   it("never reports 100% until the saved report is complete", () => {
     const meeting = { process_status: "analyzing", process_error: null, recording_path: "audio.webm", recording_parts: [{}], transcript: "Teks", notes: "", analysis: null };
     expect(meetingProcessingProgress(meeting, [{ operation: "analyze", status: "running", progress_completed: 1, progress_total: 1, error: null }]).percent).toBe(95);
-    expect(meetingProcessingProgress({ ...meeting, process_status: "completed", analysis: {} }, []).percent).toBe(100);
-  });
-
-  it("exports participants, links and every non-empty report section with readable deadlines", () => {
-    const analysis = { title_suggestion: "", executive_summary: "Ringkas", detailed_summary: "", discussions: [], decisions: ["Pakai konsep A"], pending_decisions: [], actions: [], risks: [], open_issues: ["Budget belum final"], ideas: [], recommendations: ["Uji dua hook"], next_agenda: [], follow_up: [], timeline_events: [] };
-    const report = meetingReportExport({ title: "Kampanye", starts_at: "2026-12-14T03:00:00Z", duration_seconds: null, agenda: "", notes: "", transcript: "", analysis, links: ["https://contoh.id/brief"] }, [], [], {}, true, false, ["Reni", "Amar"]);
-    expect(report).toContain("Peserta: Reni, Amar");
-    expect(report).toContain("## Isu terbuka");
-    expect(report).toContain("## Rekomendasi AI");
-    expect(report).toContain("- https://contoh.id/brief");
-    expect(report).not.toContain("## Pembahasan");
-    expect(formatDeadline("2026-12-17")).toBe("17 Des 2026");
-    expect(formatDeadline(null)).toBe("Belum ditentukan");
+    expect(meetingProcessingProgress({ ...meeting, process_status: "completed", analysis: {} }, []).percent).toBe(95 + 5);
   });
 });

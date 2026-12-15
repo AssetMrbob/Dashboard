@@ -24,3 +24,6 @@
 .meeting-print thead { display: table-header-group; }
 .meeting-print tr { break-inside: avoid; }
 @media print { html, body { background: #fff !important; color: #18181b !important; } .meeting-print { box-shadow: none !important; } }
+.meeting-print-task { display: block; font-weight: 600; }
+.meeting-print-timeline ul { list-style: none; padding-left: 0; }
+.meeting-print-timeline li { margin: 0 0 2.5mm; }

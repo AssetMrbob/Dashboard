@@ -1,8 +1,8 @@
 # Antrean kerja aktif
 
-## Meeting AI quality & daily timeline — 15 Desember 2026
+## Meeting AI strict simplification & member linking — 15 Desember 2026
 
-Owner: Claude Code (alih dari Codex), branch `codex/meeting-ai-quality-timeline`, uncommitted. Selesai: typecheck, lint, 719 unit test, build (15 Des). Terbuka: (1) owner jalankan local preview port 3100 dan visual QC report, rekam, progres, mobile, light/dark, PDF; (2) commit di Mac; (3) `npm run test:rls`; (4) migration `20261214153000` ke production **sebelum** deploy; (5) PR/CI, merge, satu deploy, smoke 1 audio pendek. Jangan menebak nama PIC ambigu.
+Owner: Claude Code. PR #145 sudah live. Perubahan baru uncommitted di worktree `meeting-ai`. Selesai: tsc, lint, 723 test, build. Terbuka: (1) visual QC owner di local preview port 3100; (2) branch baru dari `origin/main`, commit (tanpa `.claude-tmp/`, `desktop/dist/`); (3) `npm run test:rls`; (4) PR/CI, merge, satu deploy; (5) acceptance: Regenerasi analisis meeting `45a6ae35` di production, tanpa Convert. Tidak ada migration baru.
 
 ## Shortcut izin mikrofon — 14 Desember 2026
 
