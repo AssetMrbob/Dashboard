@@ -19,7 +19,7 @@ export function openAiCreditScope() {
 
 function emptyMonthly(start:number,reason:Failure["reason"]):MonthlySnapshot {
   const failure:Failure={ok:false,reason};
-  return {start,end:Math.floor(Date.now()/1000),costs:failure,text:failure,audio:failure,issues:[reason]};
+  return {start,end:Math.floor(Date.now()/1000),costs:failure,text:failure,audio:failure,issues:["costs:"+reason,"text:"+reason,"audio:"+reason]};
 }
 function mergeMonthly(fresh:Monthly,previous:MonthlySnapshot|null):MonthlySnapshot {
   return {
@@ -27,7 +27,7 @@ function mergeMonthly(fresh:Monthly,previous:MonthlySnapshot|null):MonthlySnapsh
     costs:retainSuccessful(fresh.costs,previous?.costs),
     text:retainSuccessful(fresh.text,previous?.text),
     audio:retainSuccessful(fresh.audio,previous?.audio),
-    issues:[fresh.costs,fresh.text,fresh.audio].flatMap(r=>r.ok?[]:[r.reason]),
+    issues:[...(fresh.costs.ok?[]:["costs:"+fresh.costs.reason]),...(fresh.text.ok?[]:["text:"+fresh.text.reason]),...(fresh.audio.ok?[]:["audio:"+fresh.audio.reason])],
   };
 }
 

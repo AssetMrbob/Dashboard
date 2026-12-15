@@ -53,7 +53,7 @@ export async function saveCreditBalance(input:unknown):Promise<{ok:boolean;messa
   const start=Math.floor(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)/1000);
   const actual=await getCachedOpenAiUsage(supabase);
   const cost=actual.costs;
-  const baseline=actual.start===start&&cost.ok&&!isUsageStale(cost.fetchedAt)&&actual.issues.length===0?cost:null;
+  const baseline=actual.start===start&&cost.ok&&!isUsageStale(cost.fetchedAt)&&!actual.issues.some(issue=>issue.startsWith("costs:"))?cost:null;
   const {error}=await supabase.from("ai_credit_balance").upsert({scope,balance_usd:parsed.data,baseline_cost_usd:baseline?.data.total??null,anchor_start:start,confirmed_at:new Date().toISOString(),costs_fetched_at:baseline?.fetchedAt??null,updated_by:profile.id},{onConflict:"scope"});
   if(error) return {ok:false,message:"Saldo belum tersimpan. Coba lagi atau periksa konfigurasi database."};
   revalidatePath("/preview-dashboard/ai-usage");

@@ -62,7 +62,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
   const current=historical?historicalCost?.ok?{...historicalCost.data,fetchedAt:historicalCost.fetchedAt}:null:costs.ok?{start:actual.start,total:costs.data.total,fetchedAt:costs.fetchedAt}:null;
   const creditRemaining=credit?estimateCredit({...credit,anchor_start:Number(credit.anchor_start)},current):null;
   const creditTime=credit?new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(new Date(credit.confirmed_at)):null;
-  const costStale=costs.ok&&(isUsageStale(costs.fetchedAt)||actual.issues.length>0);
+  const costStale=costs.ok&&(isUsageStale(costs.fetchedAt)||actual.issues.some(issue=>issue.startsWith("costs:")));
   const hasStale=[costs,text,audio].some(r=>r.ok&&isUsageStale(r.fetchedAt));
   const allOk = costs.ok && text.ok && audio.ok && !hasStale && actual.issues.length===0;
   const anyOk = costs.ok || text.ok || audio.ok;
@@ -93,9 +93,9 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
         </div>
         <section className="s3-surface grid min-w-0 sm:grid-cols-2" aria-label="Ringkasan biaya dan saldo">
           <div className="flex min-w-0 flex-col items-center justify-center gap-2 px-4 py-5 text-center sm:py-6">
-            <p className="text-sm font-medium text-[var(--s3-muted)]">Sisa saldo kredit</p>
+            <p className="text-sm font-medium text-[var(--s3-muted)]">{credit&&creditRemaining===null?"Saldo terakhir dicatat":"Sisa saldo kredit"}</p>
             <p className="s3-tnum break-words text-3xl font-bold tracking-tight text-[var(--s3-action-text)] sm:text-4xl">{creditRemaining!==null?money(creditRemaining):credit?money(Number(credit.balance_usd)):"—"}</p>
-            <p className="text-xs text-[var(--s3-muted)]">{creditRemaining!==null?(current&&isUsageStale(current.fetchedAt)?"Estimasi berdasarkan biaya terakhir":"Estimasi dari saldo manual + biaya resmi"):credit?(credit.baseline_cost_usd===null?"Saldo manual · belum dikurangi biaya, konfirmasi ulang setelah sinkron":"Saldo terakhir dicatat · biaya belum tersinkron"):"Belum ada saldo yang dikonfirmasi"}</p>
+            <p className="text-xs text-[var(--s3-muted)]">{creditRemaining!==null?(current&&(isUsageStale(current.fetchedAt)||(historical?historical.issues.length>0:costStale))?"Estimasi berdasarkan biaya terakhir":"Estimasi dari saldo manual + biaya resmi"):credit?(credit.baseline_cost_usd===null?"Saldo manual · belum dikurangi biaya, konfirmasi ulang setelah sinkron":"Saldo terakhir dicatat · biaya belum tersinkron"):"Belum ada saldo yang dikonfirmasi"}</p>
             {creditRemaining!==null&&creditRemaining<=1&&<Pill tone="warn">Cek saldo / pertimbangkan top-up</Pill>}
             {credit&&<p className="text-xs text-[var(--s3-muted)]">Dicatat {money(Number(credit.balance_usd))} · {creditTime} WIB</p>}
             {creditResult.error&&<p className="text-xs text-[var(--s3-warn)]">Penyimpanan saldo belum tersedia.</p>}
