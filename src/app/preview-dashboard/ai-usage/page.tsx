@@ -13,6 +13,8 @@ import { AiSettingsForm, type AiSettingRow } from "./settings-form";
 import { refreshAiUsage } from "./actions";
 import { RefreshUsageButton } from "./refresh-button";
 import { DailyCostChart } from "./daily-cost-chart";
+import { summarizeAiActivity } from "@/lib/ai/activity-breakdown";
+import { ActivityBreakdown } from "./activity-breakdown";
 import { CreditEditor } from "./credit-editor";
 import "@/components/spv3/theme.css";
 
@@ -77,6 +79,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
   }
   const ranked = [...totals.values()].sort((a,b)=>b.requests-a.requests);
   const topFeature = ranked.find(r=>r.requests>0);
+  const activity = error ? null : summarizeAiActivity(rows);
   const topDay = costs.ok ? [...costs.data.daily].filter(r=>r.value>0).sort((a,b)=>b.value-a.value)[0] : undefined;
   const reserved = error ? null : ranked.reduce((sum,r)=>sum+r.reserved,0);
   const audioDiscrepancy = audio.ok && audio.data.requests===0 && audio.data.seconds===0 && ((text.ok&&text.data.models.some(r=>/transcrib/i.test(r.name)&&r.requests>0))||(costs.ok&&costs.data.items.some(r=>/transcrib/i.test(r.name)&&r.value>0)));
@@ -114,11 +117,14 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
             {topDay&&<p className="text-xs text-[var(--s3-muted)]">Tertinggi: <span className="font-semibold text-[var(--s3-text)]">{date(topDay.day)} · {money(topDay.value)}</span></p>}
           </div>
           {costs.ok?costs.data.daily.length>0?<DailyCostChart data={costs.data.daily.map(r=>({date:date(r.day),value:r.value}))}/>:<p className="py-3 text-center text-sm text-[var(--s3-muted)]">Belum ada biaya yang dilaporkan.</p>:<p className="py-3 text-center text-sm text-[var(--s3-muted)]">Data biaya belum tersedia.</p>}
-          <div className="grid grid-cols-2 items-center divide-x divide-[var(--s3-border)] border-t border-[var(--s3-border)] pt-3 text-center">
+          <div className="grid grid-cols-2 gap-y-4 items-start border-t border-[var(--s3-line)] pt-4 text-center md:grid-cols-4">
             <div className="min-w-0 space-y-1 px-2"><p className="text-xs text-[var(--s3-muted)]">Request model</p><p className="s3-tnum text-xl font-semibold">{text.ok?num.format(text.data.requests):"—"}</p></div>
-            <div className="min-w-0 space-y-1 px-2"><p className="text-xs text-[var(--s3-muted)]">Fitur paling aktif</p><p className="break-words text-sm font-semibold">{error?"Tidak tersedia":topFeature?FEATURE[topFeature.feature]??topFeature.feature:"—"}</p>{!error&&topFeature&&<p className="text-xs text-[var(--s3-muted)]">{num.format(topFeature.requests)} percobaan</p>}</div>
+            <div className="min-w-0 space-y-1 border-l border-[var(--s3-line)] px-2"><p className="text-xs text-[var(--s3-muted)]">Fitur paling aktif</p><p className="break-words text-sm font-semibold">{error?"Tidak tersedia":topFeature?FEATURE[topFeature.feature]??topFeature.feature:"—"}</p>{!error&&topFeature&&<p className="text-xs text-[var(--s3-muted)]">{num.format(topFeature.requests)} percobaan</p>}</div>
+            <div className="min-w-0 space-y-1 px-3 md:border-l md:border-[var(--s3-line)]"><p className="text-xs text-[var(--s3-muted)]">Halaman / fitur digunakan</p><p className="s3-tnum text-xl font-semibold">{activity?num.format(activity.features.length):"—"}</p><p className="break-words text-xs leading-5 text-[var(--s3-muted)]">{activity?activity.features.map(r=>r.label).join(" · ")||"Belum ada aktivitas":"Log tidak tersedia"}</p></div>
+            <div className="min-w-0 space-y-1 border-l border-[var(--s3-line)] px-3"><p className="text-xs text-[var(--s3-muted)]">Pengguna aktif</p><p className="s3-tnum text-xl font-semibold">{activity?num.format(activity.users.length):"—"}</p><p className="break-words text-xs leading-5 text-[var(--s3-muted)]">{activity?activity.users.map(r=>r.label).join(" · ")||"Belum ada aktivitas":"Log tidak tersedia"}</p></div>
           </div>
         </section>
+        <ActivityBreakdown activity={activity}/>
         <section className="space-y-2" aria-label="Detail penggunaan">
           <h2 className="px-1 text-sm font-semibold">Detail</h2>
           <Detail title="Rincian biaya" sub="Biaya harian dan kategori" icon={ChartNoAxesCombined}>
