@@ -264,7 +264,8 @@ grant select on public.ai_messages, public.ai_conversation_summaries to authenti
 grant select, delete on public.ai_user_memories to authenticated;
 grant insert(user_id, category, content), update(category, content, status) on public.ai_user_memories to authenticated;
 grant select on public.ai_user_settings to authenticated;
-grant insert(user_id, memory_enabled, preferences), update(memory_enabled, preferences) on public.ai_user_settings to authenticated;
+-- user_id ikut karena upsert PostgREST menulis ulang kolom kunci; policy WITH CHECK tetap mengunci pemilik.
+grant insert(user_id, memory_enabled, preferences), update(user_id, memory_enabled, preferences) on public.ai_user_settings to authenticated;
 grant select on public.ai_creative_models, public.ai_creative_settings, public.ai_creative_user_limits, public.ai_creative_budget_alerts to authenticated;
 
 create policy ai_conversations_own_read on public.ai_conversations for select to authenticated

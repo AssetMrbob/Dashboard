@@ -9,7 +9,7 @@ import { CreativeAIBrand } from "./logo";
 import { ChatView, iconBtn } from "./chat-view";
 import { ConversationMenu, HistoryList } from "./history";
 import { useCreativeAi, WORKSPACE } from "./provider";
-import { useVisibleViewport } from "./launcher";
+import { useVisibleViewport } from "./use-viewport";
 
 const row = "s3-focus flex min-h-10 w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-left text-[13.5px] font-medium hover:bg-[var(--s3-soft)] disabled:cursor-default disabled:opacity-50";
 const ROLE = { super_admin: "SPV", leader: "Leader", member: "Staff" } as const;
@@ -38,7 +38,7 @@ export function CreativeAiWorkspace({ home }: { home: string }) {
   </div>;
 
   return <div style={box} className="cai fixed inset-x-0 top-0 z-40 flex h-dvh min-w-0 overflow-hidden bg-[var(--s3-card)] md:static md:z-auto md:h-[var(--cai-h,calc(100dvh-8.5rem))] md:min-h-[460px] md:rounded-[20px] md:border md:border-[var(--s3-border)]">
-    {side && <aside aria-label="Riwayat Creative AI" className="hidden w-[272px] shrink-0 border-r border-[var(--s3-border)] lg:block">{sidebar()}</aside>}
+    {side && <aside aria-label="Riwayat Creative AI" className="hidden w-[292px] shrink-0 border-r border-[var(--s3-border)] lg:block">{sidebar()}</aside>}
     {drawer && <div className="absolute inset-0 z-10 flex"><aside aria-label="Riwayat Creative AI" className="w-[min(320px,86%)] border-r border-[var(--s3-border)] bg-[var(--s3-card)] pt-[env(safe-area-inset-top)]">{sidebar(() => setDrawer(false))}</aside><button type="button" aria-label="Tutup riwayat" className="flex-1 bg-[var(--s3-overlay)]" onClick={() => setDrawer(false)} /></div>}
     <section aria-label="Percakapan" className="flex min-w-0 flex-1 flex-col">
       <header className="flex shrink-0 items-center gap-1 border-b border-[var(--s3-border)] px-2 py-2 pt-[max(.5rem,env(safe-area-inset-top))]">

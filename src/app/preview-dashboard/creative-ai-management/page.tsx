@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
+import { previewRoleHome } from "@/lib/preview-navigation";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader } from "@/components/spv3/page-header";
 import { ManagementView, type ModelRow, type Overview, type Settings } from "./view";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function CreativeAiManagementPage({ searchParams }: { searchParams: Promise<{ tema?: string }> }) {
   const { supabase, profile, team } = await getMe();
   if (profile.qa_only) redirect("/preview-dashboard/qc-v3?mode=operasional");
-  if (profile.role !== "super_admin" || !profile.active) redirect("/preview-dashboard");
+  if (profile.role !== "super_admin" || !profile.active) redirect(previewRoleHome(profile.role));
   const { tema } = await searchParams;
   const [overview, ai, cfg, models] = await Promise.all([
     supabase.rpc("creative_ai_admin_overview"),

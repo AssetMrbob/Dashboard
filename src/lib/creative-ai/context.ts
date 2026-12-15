@@ -39,7 +39,7 @@ export async function resolveContext(v: AiViewer, rawPath: string | null): Promi
   const period = asked ?? periods.find((p) => p.status === "berjalan") ?? null;
   const prevPeriod = period ? periods.find((p) => p.start_date < period.start_date) ?? null : null;
   const pf = sp.get("platform");
-  const platform = pf === "instagram" || pf === "tiktok" || pf === "google" || pf === "meta" ? pf : page.id === "social" ? "instagram" : null;
+  const platform = page.id !== "social" && page.id !== "ads" ? null : pf === "instagram" || pf === "tiktok" || pf === "google" || pf === "meta" ? pf : page.id === "social" ? "instagram" : null;
   const member = isUuid(sp.get("u")) ? v.members.find((m) => m.id === sp.get("u")) ?? null : null;
 
   let entity: string | null = null;

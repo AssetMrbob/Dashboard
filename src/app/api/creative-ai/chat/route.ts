@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // Lapisan tambahan per instance; batas sebenarnya ada di creative_ai_reserve (database).
-const burst = createLimiter({ max: 20, windowMs: 60_000 });
+const burst = createLimiter({ max: 60, windowMs: 60_000 });
 const schema = z.object({
   requestId: z.uuid(), conversationId: z.uuid().nullable().default(null), message: z.string().max(12_000).default(""), path: z.string().max(600).nullable().default(null),
   useContext: z.boolean().default(true), temporary: z.boolean().default(false), regenerate: z.uuid().nullable().default(null),

@@ -1,5 +1,14 @@
 # Handover operasional terkini
 
+## Creative AI — 15 Desember 2026 (Claude, Pak Jatmiko)
+
+- Tujuan: asisten pribadi untuk semua user. Branch `claude/creative-ai`. **Belum merge, belum deploy, migration belum diterapkan di production.**
+- File utama: `src/lib/creative-ai/*`, `src/components/creative-ai/*`, `src/app/api/creative-ai/*`, halaman `creative-ai` dan `creative-ai-management`, `streamResponses` di `src/lib/ai/openai.ts`, menu di `role-nav`/`preview-navigation`/`desktop-rail`, provider di layout preview-dashboard. Kontrak dan langkah rilis: `docs/ai/creative-ai.md`.
+- Migration additive `20261215080000_creative_ai.sql`: diuji di Postgres 16 lokal saja.
+- Lulus lokal: typecheck, lint 0 error, unit, RLS lengkap termasuk transaksi serentak, build, 86 uji API dan 15 uji browser dengan OpenAI tiruan. **Belum diuji:** jawaban model OpenAI asli, data production, perangkat fisik/keyboard virtual, visual QC owner.
+- Catatan: kuota 60.000 token bisa habis sebelum 20 chat pada pertanyaan data yang panjang. `SUPABASE_SERVICE_ROLE_KEY` tidak ada di Preview, jadi generation hanya jalan di Production.
+- Berikutnya: ACC owner → terapkan migration → merge → smoke satu chat per role. Jangan mengulang migration bila sudah tercatat.
+
 ## AI Control Center — remove chart summary strip (15 Desember 2026, ChatGPT)
 
 - Owner requested removal of the four statistics below daily cost chart (request model, most active feature, pages/features, active users). Base production/main `62802c5` READY; branch `chatgpt/ai-remove-chart-summary`. Removed only strip and unused topFeature variable; retained chart, ActivityBreakdown, detail, balance, permissions and provider cache. No DB or API changes. Source diff checked; CI and authenticated browser smoke not yet verified. premium-ui-ux skill unavailable via connector; no new design elements.

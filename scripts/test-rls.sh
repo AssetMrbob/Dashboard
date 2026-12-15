@@ -32,7 +32,8 @@ if [ "$(id -u)" = "0" ]; then
   fi
 fi
 # Short socket path for macOS; never use the existing PostgreSQL data directory.
-TMP="$(mktemp -d /tmp/mrbob-rls.XXXXXX)"
+# RLS_TMP/RLS_KEEP/RLS_STOP: dipakai scripts/creative-ai-local/run.sh agar cluster sementara bisa diuji lewat HTTP.
+if [ -n "${RLS_TMP:-}" ]; then TMP="$RLS_TMP"; mkdir -p "$TMP"; else TMP="$(mktemp -d /tmp/mrbob-rls.XXXXXX)"; fi
 cleanup() {
   if [ -f "$TMP/data/postmaster.pid" ]; then
     if ! run_pg "$PGBIN/pg_ctl" -D "$TMP/data" -m immediate -w stop >/dev/null 2>&1; then
@@ -41,7 +42,8 @@ cleanup() {
   fi
   rm -rf -- "$TMP"
 }
-trap cleanup EXIT
+if [ -n "${RLS_STOP:-}" ]; then cleanup; exit 0; fi
+[ -n "${RLS_KEEP:-}" ] || trap cleanup EXIT
 if [ "$(id -u)" = "0" ]; then chown postgres "$TMP"; fi
 echo "RLS QA: $("$PGBIN/psql" --version); temporary local cluster only."
 run_pg "$PGBIN/initdb" -D "$TMP/data" -U postgres -A trust >/dev/null

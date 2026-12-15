@@ -43,7 +43,8 @@ export function planData(i: PlanInput): DataCall[] {
   const social = platform === "tiktok" ? "tiktok" as const : platform === "instagram" ? "instagram" as const : null;
   if (R.konten.test(q) && !R.iklan.test(q) && !R.youtube.test(q) && !R.kreatif.test(q)) want.push(call("konten", { platform: social, anggota: named ?? (/(konten|video|reels) (saya|ku)\b|kontenku/i.test(q) ? "saya" : null) }));
   if (R.kpi.test(q)) want.push(team ? call("kpi_tim") : call("kpi", { anggota: person }));
-  if (R.sosmed.test(q) && !R.iklan.test(q) && !R.youtube.test(q)) want.push(call("sosmed", { platform: social }));
+  // Nama platform saja pada pertanyaan konten tidak perlu data akun.
+  if (R.sosmed.test(q) && !R.iklan.test(q) && !R.youtube.test(q) && (!want.some((w) => w.sumber === "konten") || /\b(follower\w*|akun|reach)\b/i.test(q))) want.push(call("sosmed", { platform: social }));
   if (R.todo.test(q)) want.push(call("todo", { anggota: person }));
   if (R.laporan.test(q)) want.push(team ? call("tim") : call("laporan", { anggota: person }));
   if (R.project.test(q)) want.push(call("project", { anggota: person }));

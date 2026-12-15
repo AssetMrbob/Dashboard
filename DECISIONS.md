@@ -1,5 +1,12 @@
 # Keputusan permanen
 
+## 15 Desember 2026 — Creative AI (keputusan owner)
+
+- Kuota harian setara untuk semua user tanpa membedakan role: 20 chat dan 60.000 token input+output, reset 00.00 WIB, tanpa akumulasi. Anggaran khusus Creative AI US$5/bulan, reset tanggal 1. Satu generation bersamaan per user. SPV mengubah semuanya lewat Creative AI Management, termasuk kuota khusus per user. Ini menggantikan kuota per role.
+- Kuota setara bukan akses data setara: data mengikuti gerbang halaman existing dan RLS. Leader/Staff tidak mendapat lintas tim.
+- Percakapan dan memory hanya milik user; SPV hanya melihat agregat pemakaian. Creative AI baca-saja terhadap data bisnis; biaya iklan dan omzet di luar cakupan.
+- Memakai ledger `ai_usage_events`/`ai_settings` dan key OpenAI existing. Anggaran kosong = berhenti. Kontrak: `docs/ai/creative-ai.md`.
+
 ## 15 Desember 2026 — Report Meeting AI tiga section dan PIC terhubung anggota
 
 - Report default hanya Ringkasan, Timeline & Action Plan (satu komponen), dan Catatan Penting, dengan struktur yang sama di Center Peek, PDF, Markdown, Text. Section analisis lain hanya tersedia melalui export analisis detail; transkrip export terpisah.

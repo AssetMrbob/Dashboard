@@ -1,5 +1,8 @@
 # Antrean kerja aktif
 
+
+- **Creative AI** — agent Claude, branch `claude/creative-ai`; implementasi dan uji lokal selesai; menunggu ACC owner untuk migration + merge, lalu smoke dengan OpenAI asli per role.
+
 ## AI Control Center chart cleanup — 15 Desember 2026
 
 ChatGPT / `chatgpt/ai-remove-chart-summary`: remove four-metric strip below daily chart; preserve standalone activity breakdown and details. CI and visual smoke pending. No migration.

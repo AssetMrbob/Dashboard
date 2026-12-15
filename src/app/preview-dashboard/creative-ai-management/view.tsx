@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SimpleBarChart } from "@/components/spv3/charts";
+import { DailyCostChart } from "../ai-usage/daily-cost-chart";
 import { cn } from "@/lib/utils";
 import { saveSettings, saveUserLimit, setModel } from "./actions";
 
@@ -94,7 +94,7 @@ function UserLine({ r, s }: { r: UserRow; s: Settings }) {
   </tr>;
 }
 function TrendCard({ title, points }: { title: string; points: { x: string; y: number }[] }) {
-  return <section className="s3-surface min-w-0 p-4 sm:p-5"><h2 className={cn(h2, "mb-3")}>{title}</h2>{points.length ? <SimpleBarChart data={points} xKey="x" bars={[{ key: "y", label: "Biaya", color: "var(--s3-chart)" }]} height={180} yMax={Math.max(...points.map((p) => p.y)) * 1.15 || 1} ariaLabel={title} valueFormatter={(v) => usd(Number(v))} /> : <p className="text-[13.5px] text-[var(--s3-muted)]">Belum ada pemakaian.</p>}</section>;
+  return <section className="s3-surface min-w-0 p-4 sm:p-5"><h2 className={cn(h2, "mb-3")}>{title}</h2>{points.length ? <DailyCostChart data={points.map((p) => ({ date: p.x, value: p.y }))} /> : <p className="text-[13.5px] text-[var(--s3-muted)]">Belum ada pemakaian.</p>}</section>;
 }
 function Table({ title, head, rows }: { title: string; head: string[]; rows: string[][] }) {
   return <section className="s3-surface min-w-0 p-4 sm:p-5"><h2 className={cn(h2, "mb-2")}>{title}</h2>{rows.length ? <table className="w-full text-left text-[13px]"><thead className="text-[12px] text-[var(--s3-muted)]"><tr>{head.map((t, i) => <th key={t} scope="col" className={cn("pb-2 font-medium", i && "text-right")}>{t}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r[0]} className="border-t border-[var(--s3-border)]">{r.map((c, i) => <td key={i} className={cn("s3-tnum py-2", i && "text-right")}>{c}</td>)}</tr>)}</tbody></table> : <p className="text-[13.5px] text-[var(--s3-muted)]">Belum ada pemakaian.</p>}</section>;
