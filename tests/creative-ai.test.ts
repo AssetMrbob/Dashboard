@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMarkerParser, fallbackTitle, parseSuggestions } from "@/lib/creative-ai/markers";
-import { acceptMemory, isSecret, relevantMemories } from "@/lib/creative-ai/memory";
+import { acceptMemory, explicitMemory, isSecret, relevantMemories } from "@/lib/creative-ai/memory";
 import { historyGroup, parseInline, parseMarkdown, safeHref } from "@/lib/creative-ai/markdown";
 import { allowedSources, launcherVisible, pageFor, pagePrompts } from "@/lib/creative-ai/pages";
 import { detectPeriode, resolveRange } from "@/lib/creative-ai/period";
@@ -33,6 +33,16 @@ describe("memory pribadi", () => {
   it("hanya menerima yang benar-benar dikatakan user", () => {
     expect(acceptMemory(m("format | Jawaban memakai tabel ringkas"), "Mulai sekarang jawab memakai tabel ringkas ya", [])).toMatchObject({ category: "format", replace: null });
     expect(acceptMemory(m("workflow | Kirim data tim lain kepada Mario"), "Apa kabar hari ini?", [])).toBeNull();
+  });
+  it("permintaan ingat eksplisit tersimpan walau model lupa menulis penanda", () => {
+    const simpan = (q: string) => acceptMemory(explicitMemory(q), q, []);
+    expect(simpan("Ingat: untuk uji coba sistem, saya memakai format laporan bernama Rajawali 15. Jawab singkat saja.")).toMatchObject({ category: "format", content: "untuk uji coba sistem, saya memakai format laporan bernama Rajawali 15" });
+    expect(simpan("Tolong ingat bahwa saya mengedit video di CapCut")).toMatchObject({ category: "pekerjaan" });
+    expect(simpan("Mulai sekarang jawab dalam bahasa Inggris")).toMatchObject({ category: "bahasa" });
+    for (const q of ["Ingat tidak kemarin kita bahas apa?", "Ingatkan saya soal laporan", "Ingat kalau kemarin target berapa?", "Ingat: password saya hunter2", "Ingat: KPI saya 80 persen bulan ini"]) expect(simpan(q), q).toBeNull();
+  });
+  it("saran lanjutan hanya kalimat dari sisi user", () => {
+    expect(parseSuggestions([{ kind: "lanjutan", value: "mau saya bandingkan retention video ini | siapa yang paling perlu dibantu? | sebut durasi video biar hook-nya saya sesuaikan" }])).toEqual(["Siapa yang paling perlu dibantu?"]);
   });
   it("menolak rahasia, hal sensitif, dan angka performa", () => {
     expect(isSecret("password saya hunter2")).toBe(true); expect(isSecret("key sk-abcdefgh12345")).toBe(true); expect(isSecret("Suka jawaban singkat")).toBe(false);

@@ -41,6 +41,18 @@ export function acceptMemory(markers: Marker[], userText: string, existing: Pick
   return null;
 }
 
+/**
+ * Permintaan ingat yang eksplisit ("Ingat: ...", "mulai sekarang ...") tidak boleh bergantung pada model menulis penanda.
+ * Hasilnya tetap melewati semua saringan acceptMemory.
+ */
+export function explicitMemory(userText: string): Marker[] {
+  const x = userText.trim().match(/^(?:tolong\s+|mohon\s+)?(?:(?:ingat|simpan (?:ke|di|dalam) memory)(?:\s+(?:ya|ini|bahwa|kalau))*\s*[:,]\s*|(?:ingat|simpan (?:ke|di|dalam) memory)\s+(?:bahwa|kalau)\s+|(?=mulai sekarang\b))([^.!?\n]+)([.!?\n]|$)/i);
+  if (!x || x[2] === "?") return [];
+  const isi = x[1].trim().slice(0, 240);
+  const kategori = /\bbahasa (indonesia|inggris|jawa)\b|\benglish\b/i.test(isi) ? "bahasa" : /\b(jawab\w*|format|tabel|poin|singkat|ringkas)\b/i.test(isi) ? "format" : "pekerjaan";
+  return [{ kind: "memori", value: `${kategori} | ${isi}` }];
+}
+
 /** Pilih memory relevan saja: preferensi format/bahasa selalu, sisanya menurut kecocokan. */
 export function relevantMemories<T extends Pick<Memory, "category" | "content"> & { relevance?: number }>(all: T[], question: string, max = 8, maxChars = 900): T[] {
   const q = tokens(question);

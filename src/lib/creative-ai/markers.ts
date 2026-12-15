@@ -43,4 +43,6 @@ export function fallbackTitle(q: string): string {
   const t = cleanTitle(q);
   return (t.length > 48 ? t.slice(0, 48).replace(/\s+\S*$/, "") + "…" : t) || "Percakapan baru";
 }
-export const parseSuggestions = (m: Marker[]) => m.filter((x) => x.kind === "lanjutan").flatMap((x) => x.value.split("|")).map((s) => s.trim().slice(0, 120)).filter(Boolean).slice(0, 3);
+/** Saran adalah kalimat user; tawaran atau pertanyaan balik dari model dibuang. */
+const TANYA_BALIK = /^(mau|ingin|perlu|boleh|sebut(kan)?)\b.*\b(saya|kamu|anda)\b|\bsaya (sesuaikan|buatkan|bandingkan|bantu|ambil)\b|\bapakah (kamu|anda)\b/i;
+export const parseSuggestions = (m: Marker[]) => m.filter((x) => x.kind === "lanjutan").flatMap((x) => x.value.split("|")).map((s) => s.trim().slice(0, 120)).filter((s) => s && !TANYA_BALIK.test(s)).map((s) => s[0].toUpperCase() + s.slice(1)).slice(0, 3);

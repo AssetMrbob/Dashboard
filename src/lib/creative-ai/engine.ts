@@ -5,7 +5,7 @@ import { bersih, loadViewer, resolveContext } from "./context";
 import { fetchData, type DataResult } from "./data";
 import { isSimple, planData } from "./planner";
 import { pageData } from "./pages";
-import { acceptMemory, relevantMemories } from "./memory";
+import { acceptMemory, explicitMemory, relevantMemories } from "./memory";
 import { cleanTitle, createMarkerParser, fallbackTitle, parseSuggestions } from "./markers";
 import { buildInstructions, dataTool, estimateTokens, SUMMARY_INSTRUCTIONS, tokensForLength } from "./prompt";
 import { creativeAiMessage, dataCallSchema, snapshotSchema, type ChatMessage, type DataCall, type Memory, type StreamEvent } from "./types";
@@ -208,7 +208,7 @@ export async function prepareChat(s: Session, input: ChatInput): Promise<Prepare
         const named = cleanTitle(parser.markers.find((m) => m.kind === "judul")?.value ?? "");
         if (isNew && ok && named) { title = named; await svc.from("ai_conversations").update({ title }).eq("id", conversationId).eq("user_id", profile.id); }
         if (ok && memoryOn && !input.regenerate) {
-          const draft = acceptMemory(parser.markers, question, memories);
+          const draft = acceptMemory([...parser.markers, ...explicitMemory(question)], question, memories);
           if (draft) {
             const m = await svc.rpc("creative_ai_memory_save", { p_user: profile.id, p_conversation: conversationId, p_category: draft.category, p_content: draft.content, p_replace: draft.replace });
             const st = m.data as { status?: string; content?: string } | null;
