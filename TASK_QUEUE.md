@@ -1,5 +1,9 @@
 # Antrean kerja aktif
 
+## AI usage reliability — 15 Desember 2026
+
+ChatGPT / `chatgpt/ai-usage-reliability`: production credit migration applied and verified; follow-up persistent official snapshot/cooldown, manual save without cost baseline, CI and migration pending. No data deletion. Confirm Billing balance again after provider sync.
+
 ## AI credit & layout — 15 Desember 2026
 
 ChatGPT / `chatgpt/ai-control-center-credit`: chart biaya aktual, saldo manual terpusat dan estimasi pengurangan biaya. Acceptance: CI, additive migration/RLS, owner visual QC dan cek Billing. Belum rilis.
