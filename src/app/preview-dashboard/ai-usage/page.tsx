@@ -18,7 +18,7 @@ const num = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 const ROLE: Record<string, string> = { super_admin: "SPV", leader: "Leader", member: "Staff" };
 const FEATURE: Record<string, string> = { global: "Semua fitur AI", deep_insight: "Deep Insight", meeting_ai: "Meeting AI" };
 const date = (day: number) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day * 1000));
-const failure = (reason: string) => ({ not_configured: "Admin API Key belum tersedia pada environment ini.", unauthorized: "OpenAI menolak akses admin. Periksa key dan organisasi.", rate_limit: "Batas request monitoring tercapai. Coba muat ulang.", unavailable: "Data OpenAI belum tersedia. Coba muat ulang." }[reason] || "Data tidak tersedia.");
+const failure = (reason: "not_configured" | "unauthorized" | "rate_limit" | "unavailable") => ({ not_configured: "Admin API Key belum tersedia pada environment ini.", unauthorized: "OpenAI menolak akses admin. Periksa key dan organisasi.", rate_limit: "Batas request monitoring tercapai. Coba muat ulang.", unavailable: "Data OpenAI belum tersedia. Coba muat ulang." }[reason] || "Data tidak tersedia.");
 
 export default async function AiUsagePage({ searchParams }: { searchParams: Promise<{ tema?: string }> }) {
   const { supabase, profile, team } = await getMe();
