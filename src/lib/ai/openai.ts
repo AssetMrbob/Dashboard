@@ -84,3 +84,70 @@ export function estimateUsdFromUsage(usage: ResponsesUsage): number | null {
   if (!(inRate > 0) || !(outRate > 0)) return null;
   return ((usage.input_tokens ?? 0) * inRate + (usage.output_tokens ?? 0) * outRate) / 1_000_000;
 }
+
+export type StreamToolCall = { callId: string; name: string; arguments: string };
+export type StreamUsage = { input: number; cached: number; output: number };
+export type StreamResult =
+  | { ok: true; text: string; toolCalls: StreamToolCall[]; usage: StreamUsage | null; truncated: boolean }
+  /** billable=false: provider menolak sebelum generation, jadi tidak ada token yang ditagih. */
+  | { ok: false; code: AiErrorCode | "cancelled"; text: string; usage: StreamUsage | null; billable: boolean };
+
+const errorCodeOf = (status: number, providerCode: string): AiErrorCode =>
+  providerCode === "insufficient_quota" || status === 402 ? "insufficient_credit" : status === 429 ? "rate_limit" : status === 401 || status === 403 ? "auth" : "provider_error";
+
+/**
+ * Responses API dengan streaming (SSE). Satu retry hanya untuk 429/503 yang ditolak SEBELUM generation
+ * dimulai (tidak ditagih); setelah token pertama tidak pernah diulang otomatis.
+ */
+export async function streamResponses(body: Record<string, unknown>, opts: { signal: AbortSignal; onDelta: (text: string) => void; timeoutMs?: number }): Promise<StreamResult> {
+  const apiKey = resolveInternalInsightKey(process.env);
+  if (!apiKey) return { ok: false, code: "not_configured", text: "", usage: null, billable: false };
+  const timeout = AbortSignal.timeout(opts.timeoutMs ?? 45_000);
+  const signal = AbortSignal.any([opts.signal, timeout]);
+  let text = "", usage: StreamUsage | null = null, truncated = false, finished = false;
+  const toolCalls: StreamToolCall[] = [];
+  const stopped = (): "cancelled" | "timeout" | "network" => (opts.signal.aborted ? "cancelled" : timeout.aborted ? "timeout" : "network");
+  try {
+    let response: Response | null = null;
+    for (let attempt = 0; ; attempt++) {
+      response = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ store: false, ...body, stream: true }), cache: "no-store", signal,
+      });
+      if (response.ok) break;
+      const err = (await response.json().catch(() => null)) as { error?: { code?: string } } | null;
+      const code = errorCodeOf(response.status, String(err?.error?.code ?? ""));
+      if (attempt === 0 && code !== "insufficient_credit" && (response.status === 429 || response.status === 503)) { await new Promise((r) => setTimeout(r, 800)); continue; }
+      return { ok: false, code, text: "", usage: null, billable: false };
+    }
+    if (!response.body) return { ok: false, code: "provider_error", text: "", usage: null, billable: true };
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    let buffer = "", failed: AiErrorCode | null = null;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      let cut: number;
+      while ((cut = buffer.indexOf("\n\n")) >= 0) {
+        const raw = buffer.slice(0, cut).split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+        buffer = buffer.slice(cut + 2);
+        if (!raw || raw === "[DONE]") continue;
+        let ev: { type?: string; delta?: string; item?: { type?: string; call_id?: string; name?: string; arguments?: string }; response?: { usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } }; error?: { code?: string } } };
+        try { ev = JSON.parse(raw); } catch { continue; }
+        if (ev.type === "response.output_text.delta" && typeof ev.delta === "string") { text += ev.delta; opts.onDelta(ev.delta); }
+        else if (ev.type === "response.output_item.done" && ev.item?.type === "function_call") toolCalls.push({ callId: String(ev.item.call_id ?? ""), name: String(ev.item.name ?? ""), arguments: String(ev.item.arguments ?? "") });
+        else if (ev.type === "response.completed" || ev.type === "response.incomplete" || ev.type === "response.failed") {
+          const u = ev.response?.usage;
+          if (u) usage = { input: u.input_tokens ?? 0, cached: u.input_tokens_details?.cached_tokens ?? 0, output: u.output_tokens ?? 0 };
+          finished = true; truncated = ev.type === "response.incomplete";
+          if (ev.type === "response.failed") failed = ev.response?.error?.code === "rate_limit_exceeded" ? "rate_limit" : "provider_error";
+        } else if (ev.type === "error") failed = "provider_error";
+      }
+    }
+    if (failed) return { ok: false, code: failed, text, usage, billable: true };
+    if (!finished) return { ok: false, code: opts.signal.aborted ? "cancelled" : "incomplete", text, usage, billable: true };
+    return { ok: true, text, toolCalls, usage, truncated };
+  } catch {
+    return { ok: false, code: stopped(), text, usage, billable: true };
+  }
+}

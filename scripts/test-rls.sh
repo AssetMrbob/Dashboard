@@ -32,7 +32,8 @@ if [ "$(id -u)" = "0" ]; then
   fi
 fi
 # Short socket path for macOS; never use the existing PostgreSQL data directory.
-TMP="$(mktemp -d /tmp/mrbob-rls.XXXXXX)"
+# RLS_TMP/RLS_KEEP/RLS_STOP: dipakai scripts/creative-ai-local/run.sh agar cluster sementara bisa diuji lewat HTTP.
+if [ -n "${RLS_TMP:-}" ]; then TMP="$RLS_TMP"; mkdir -p "$TMP"; else TMP="$(mktemp -d /tmp/mrbob-rls.XXXXXX)"; fi
 cleanup() {
   if [ -f "$TMP/data/postmaster.pid" ]; then
     if ! run_pg "$PGBIN/pg_ctl" -D "$TMP/data" -m immediate -w stop >/dev/null 2>&1; then
@@ -41,7 +42,8 @@ cleanup() {
   fi
   rm -rf -- "$TMP"
 }
-trap cleanup EXIT
+if [ -n "${RLS_STOP:-}" ]; then cleanup; exit 0; fi
+[ -n "${RLS_KEEP:-}" ] || trap cleanup EXIT
 if [ "$(id -u)" = "0" ]; then chown postgres "$TMP"; fi
 echo "RLS QA: $("$PGBIN/psql" --version); temporary local cluster only."
 run_pg "$PGBIN/initdb" -D "$TMP/data" -U postgres -A trust >/dev/null
@@ -62,6 +64,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Credit balance policies require the QA-only profile flag loaded below.
   [ "$(basename "$f")" = "20261215035808_ai_credit_balance.sql" ] && continue
   [ "$(basename "$f")" = "20261215041224_ai_admin_usage_reliability.sql" ] && continue
+  # Creative AI depends on the QA-only flag and the shared AI ledger loaded below.
+  [ "$(basename "$f")" = "20261215082523_creative_ai.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -224,3 +228,9 @@ psql_local -f "$ROOT/supabase/tests/ai_admin_usage_reliability_test.sql"
 # Content Calendar atomic group movement: apply candidate only to disposable QA cluster.
 psql_local -f "$ROOT/supabase/drafts/content_calendar_bulk_move.sql"
 psql_local -f "$ROOT/supabase/tests/content_calendar_bulk_move_test.sql"
+
+# Creative AI: private workspaces, atomic equal quota, monthly budget.
+psql_local -f "$ROOT/supabase/migrations/20261215082523_creative_ai.sql"
+psql_local -f "$ROOT/supabase/tests/creative_ai_test.sql"
+bash "$ROOT/supabase/tests/creative_ai_concurrency.sh" "$PGBIN/psql" "$TMP"
+echo "PASS: Creative AI isolation, quota, budget and concurrency."

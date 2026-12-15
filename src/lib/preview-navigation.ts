@@ -16,7 +16,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
   const operational=!fixture&&ctx.mode==="operasional";
   const root=ctx.role==="member"?"staff-v3":ctx.role==="leader"?"leader-v3":fixture?"spv-v3":"spv-live";
   const paths:Record<string,string>={
-    "/":root, "/todo":fixture?"todo-v3-fixture":"todo-v3", "/project":"project-v3", "/meeting-ai":"meeting-ai",
+    "/":root, "/todo":fixture?"todo-v3-fixture":"todo-v3", "/project":"project-v3", "/meeting-ai":"meeting-ai", "/creative-ai":"creative-ai", "/creative-ai-management":"creative-ai-management",
     "/laporan":ctx.role==="member"?"reporting-v3":"laporan-v3",
     "/laporan-harian":"reporting-v3", "/absen":"absen-v3",
     "/target-kpi":ctx.role==="member"?"kpi-v3":"kpi-management-v3?tab=target",
@@ -30,7 +30,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
     "/marketing-calendar":"marketing-calendar", "/performa/creative":"creative-v3", "/performa/youtube":"youtube-v3",
   };
   if(href==="/marketing-calendar"&&ctx.role!=="super_admin"&&ctx.teamSlug!=="marketing")return null;
-  if(href==="/ai-usage"&&ctx.role!=="super_admin")return null;
+  if((href==="/ai-usage"||href==="/creative-ai-management")&&ctx.role!=="super_admin")return null;
   const target=paths[href];if(!target)return null;
   const [path,query]=target.split("?");
   // Only guaranteed fixture routes may be opened without moving to actual data.
@@ -49,7 +49,7 @@ export function resolvePreviewNavigation(href:string,ctx:PreviewNavigationContex
 }
 
 const KLASIK_LANGSUNG = new Set([
-  "/todo", "/project", "/meeting-ai", "/laporan", "/laporan-harian", "/target-kpi", "/scorecard", "/validasi", "/anggota", "/leaderboard",
+  "/todo", "/project", "/meeting-ai", "/creative-ai", "/laporan", "/laporan-harian", "/target-kpi", "/scorecard", "/validasi", "/anggota", "/leaderboard",
   "/panduan", "/pengaturan", "/request", "/qc", "/booking", "/kalender", "/naskah", "/target-mingguan",
   "/marketing-calendar", "/performa/creative", "/performa/youtube",
 ]);

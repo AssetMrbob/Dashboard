@@ -236,6 +236,28 @@ async function youtubeKpiVideos(ids:string[]){
  return out;
 }
 
+/** Kurva retention asli satu video YouTube (sepanjang waktu): x = posisi video %, y = penonton %. */
+async function youtubeRetensi(videoId: string, akhir: string) {
+  const env = wajib(["YOUTUBE_CHANNEL_ID"]);
+  if (!/^[\w-]{11}$/.test(videoId)) throw new IntegrasiError("ID video tidak valid.");
+  const token = await googleAccessToken();
+  const r = await ambilJson("YouTube Analytics", `https://youtubeanalytics.googleapis.com/v2/reports?${new URLSearchParams({
+    ids: `channel==${env.YOUTUBE_CHANNEL_ID}`, startDate: "2015-01-01", endDate: akhir, metrics: "audienceWatchRatio", dimensions: "elapsedVideoTimeRatio", filters: `video==${videoId}`, sort: "elapsedVideoTimeRatio",
+  })}`, { method: "GET", headers: { Authorization: `Bearer ${token}` } });
+  return parseYtReport(r).map((x) => ({ posisi: Math.round(Number(x.elapsedVideoTimeRatio) * 100), persen: Math.round(Number(x.audienceWatchRatio) * 1000) / 10 })).filter((x) => Number.isFinite(x.posisi) && Number.isFinite(x.persen));
+}
+
+/** Retention kuartil per iklan TikTok (mulai, 25, 50, 75, 100% durasi). Baca saja. */
+export type TikTokRetensi = { adId: string; plays: number; kuartil: number[] };
+async function tiktokRetensi(start: string, end: string): Promise<TikTokRetensi[]> {
+  const env = wajib(["TIKTOK_ACCESS_TOKEN", "TIKTOK_ADVERTISER_ID"]);
+  const metrik = ["video_play_actions", "video_views_p25", "video_views_p50", "video_views_p75", "video_views_p100"];
+  const q = new URLSearchParams({ advertiser_id: env.TIKTOK_ADVERTISER_ID.replace(/\D/g, ""), report_type: "BASIC", data_level: "AUCTION_AD", dimensions: JSON.stringify(["ad_id"]), metrics: JSON.stringify(metrik), start_date: start, end_date: end, page: "1", page_size: "1000" });
+  const r = (await ambilJson("TikTok Ads", `https://business-api.tiktok.com/open_api/v1.3/report/integrated/get/?${q}`, { method: "GET", headers: { "Access-Token": env.TIKTOK_ACCESS_TOKEN } })) as { code?: number; data?: { list?: { dimensions?: { ad_id?: string }; metrics?: Record<string, string> }[] } };
+  if (r.code !== 0) throw new IntegrasiError("TikTok Ads menolak permintaan retention.");
+  return (r.data?.list ?? []).map((x) => ({ adId: String(x.dimensions?.ad_id ?? ""), plays: Number(x.metrics?.video_play_actions) || 0, kuartil: metrik.slice(1).map((m) => Number(x.metrics?.[m]) || 0) })).filter((x) => x.adId && x.plays > 0);
+}
+
 // ---------------- Pembungkus cache + hasil ramah layar ----------------
 const dicache = <A extends unknown[], T>(kunci: string, fn: (...a: A) => Promise<T>) =>
   unstable_cache(async (...a: A) => ({ data: await fn(...a), diambil: new Date().toISOString() }), [kunci], {
@@ -246,6 +268,8 @@ const dicache = <A extends unknown[], T>(kunci: string, fn: (...a: A) => Promise
 const googleAdsCache = dicache("google-ads-harian-v1", googleAdsHarian);
 const tiktokAdsCache = dicache("tiktok-ads-harian-v1", tiktokAdsHarian);
 const youtubeCache = dicache("youtube-v1", youtube);
+const youtubeRetensiCache = dicache("youtube-retensi-v1", youtubeRetensi);
+const tiktokRetensiCache = dicache("tiktok-ads-retensi-v1", tiktokRetensi);
 const youtubeKpiCache=dicache("youtube-kpi-video-v1",youtubeKpiVideos);
 
 async function aman<T>(p: Promise<{ data: T; diambil: string }>): Promise<HasilSumber<T>> {
@@ -265,3 +289,6 @@ export const muatIklanApi = (platform: "google" | "tiktok", start: string, end: 
 export const muatYoutube = (start: string, end: string) => aman(youtubeCache(start, end));
 
 export const muatYoutubeKpiVideos=(ids:string[])=>aman(youtubeKpiCache(ids));
+
+export const muatRetensiYoutube = (videoId: string, akhir: string) => aman(youtubeRetensiCache(videoId, akhir));
+export const muatRetensiTiktok = (start: string, end: string) => aman(tiktokRetensiCache(start, end));

@@ -7,7 +7,7 @@ import { updateAiSettings } from "./actions";
 
 export type AiSettingRow = { feature: string; enabled: boolean; monthly_budget_usd: number | null; monthly_request_cap: number | null; user_hourly_limit: number; user_daily_limit: number };
 
-const LABEL: Record<string, string> = { global: "Semua fitur AI", deep_insight: "Deep Insight", meeting_ai: "Meeting AI" };
+const LABEL: Record<string, string> = { global: "Semua fitur AI", deep_insight: "Deep Insight", meeting_ai: "Meeting AI", creative_ai: "Creative AI" };
 
 export function AiSettingsForm({ row, status }: { row: AiSettingRow; status?: ReactNode }) {
   const [enabled, setEnabled] = useState(row.enabled);

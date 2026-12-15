@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## Creative AI — 15 Desember 2026 (Claude, Pak Jatmiko)
+
+- Owner memberi ACC rilis production 15 Des 15.05 WIB dan mengubah jatah menjadi 10.000 token per user per hari (bukan per chat), tampil sebagai lingkaran persen sisa dengan kurva 7 hari. PR #167, branch `claude/creative-ai`.
+- Migration additive `20261215082523_creative_ai.sql` SUDAH diterapkan ke production 15 Des 15.25 WIB (versi `20261215082523`); isi dicocokkan dengan file repo. Jangan diulang.
+- Kontrak, uji, dan rollback: `docs/ai/creative-ai.md`. Rollback cepat: matikan "Creative AI aktif" di Creative AI Management.
+- Uji lokal: 784 unit, RLS + transaksi serentak, 86 API, 16 browser (OpenAI tiruan). Hasil smoke production dicatat di dokumen Project `claude/CREATIVE-AI-2026-12-15.md`.
+
 ## AI Control Center — remove chart summary strip (15 Desember 2026, ChatGPT)
 
 - Owner requested removal of the four statistics below daily cost chart (request model, most active feature, pages/features, active users). Base production/main `62802c5` READY; branch `chatgpt/ai-remove-chart-summary`. Removed only strip and unused topFeature variable; retained chart, ActivityBreakdown, detail, balance, permissions and provider cache. No DB or API changes. Source diff checked; CI and authenticated browser smoke not yet verified. premium-ui-ux skill unavailable via connector; no new design elements.
