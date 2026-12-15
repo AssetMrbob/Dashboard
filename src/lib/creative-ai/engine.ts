@@ -208,7 +208,7 @@ export async function prepareChat(s: Session, input: ChatInput): Promise<Prepare
         const named = cleanTitle(parser.markers.find((m) => m.kind === "judul")?.value ?? "");
         if (isNew && ok && named) { title = named; await svc.from("ai_conversations").update({ title }).eq("id", conversationId).eq("user_id", profile.id); }
         if (ok && memoryOn && !input.regenerate) {
-          const draft = acceptMemory([...parser.markers, ...explicitMemory(question)], question, memories);
+          const draft = acceptMemory([...explicitMemory(question), ...parser.markers], question, memories) /* kalimat user didahulukan: penanda model bisa kehilangan konteks */;
           if (draft) {
             const m = await svc.rpc("creative_ai_memory_save", { p_user: profile.id, p_conversation: conversationId, p_category: draft.category, p_content: draft.content, p_replace: draft.replace });
             const st = m.data as { status?: string; content?: string } | null;

@@ -1,7 +1,7 @@
 # Antrean kerja aktif
 
 
-- **Creative AI** — agent Claude, PR #167; rilis production 15 Des; perbaikan memory eksplisit di `claude/creative-ai-memory-fix`; tersisa smoke akun Leader/Staff dan visual QC owner.
+- **Creative AI** — agent Claude, PR #167; rilis production 15 Des (#167, #169, konteks memory); tersisa smoke akun Leader/Staff dan visual QC owner.
 
 ## AI Control Center chart cleanup — 15 Desember 2026
 

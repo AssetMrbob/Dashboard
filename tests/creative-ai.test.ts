@@ -41,6 +41,10 @@ describe("memory pribadi", () => {
     expect(simpan("Mulai sekarang jawab dalam bahasa Inggris")).toMatchObject({ category: "bahasa" });
     for (const q of ["Ingat tidak kemarin kita bahas apa?", "Ingatkan saya soal laporan", "Ingat kalau kemarin target berapa?", "Ingat: password saya hunter2", "Ingat: KPI saya 80 persen bulan ini"]) expect(simpan(q), q).toBeNull();
   });
+  it("kalimat user didahulukan daripada penanda model yang kehilangan konteks", () => {
+    const q = "Ingat: saya memakai format laporan bernama Rajawali 15.";
+    expect(acceptMemory([...explicitMemory(q), ...m("format | Rajawali 15")], q, [])?.content).toBe("saya memakai format laporan bernama Rajawali 15");
+  });
   it("saran lanjutan hanya kalimat dari sisi user", () => {
     expect(parseSuggestions([{ kind: "lanjutan", value: "mau saya bandingkan retention video ini | siapa yang paling perlu dibantu? | sebut durasi video biar hook-nya saya sesuaikan" }])).toEqual(["Siapa yang paling perlu dibantu?"]);
   });
