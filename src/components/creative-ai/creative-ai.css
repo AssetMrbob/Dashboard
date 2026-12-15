@@ -1,0 +1,26 @@
+/* Creative AI: hanya gerak, posisi tombol, dan teks jawaban. Warna memakai token SPV V3. */
+.cai-launcher { right: max(1rem, env(safe-area-inset-right)); bottom: calc(5.25rem + env(safe-area-inset-bottom)); box-shadow: 0 8px 20px -8px rgb(6 49 59 / .45); transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms ease, background-color 180ms ease; }
+.cai-launcher:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 12px 24px -8px rgb(6 49 59 / .5); }
+@media (min-width: 768px) { .cai-launcher { right: 1.5rem; bottom: 1.5rem; } }
+/* Ruang di akhir halaman agar tombol tidak menutupi pagination/aksi terakhir. */
+html[data-creative-ai] .s3-shell-layout:not(.s3-shell-layout--focus) { padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { html[data-creative-ai] .s3-shell-layout:not(.s3-shell-layout--focus) { padding-bottom: 5.5rem; } }
+/* Di ponsel, sembunyikan tombol saat user mengetik di form halaman. */
+@media (max-width: 767px) { body:has(main :is(input, textarea, [contenteditable="true"]):focus) .cai-launcher { display: none; } }
+.cai-panel { transform-origin: bottom right; animation: cai-in 200ms cubic-bezier(.2,.8,.2,1); }
+@keyframes cai-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.cai-msg { animation: cai-msg 180ms ease-out; }
+@keyframes cai-msg { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.cai-eye { transform-box: fill-box; transform-origin: center; animation: cai-blink 1.5s ease-in-out infinite; }
+@keyframes cai-blink { 0%, 60%, 100% { transform: scaleY(1); } 75% { transform: scaleY(.25); } }
+.cai-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--s3-line) transparent; }
+.cai-md { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.cai-md > * + * { margin-top: .6rem; }
+.cai-md :is(h3, h4, h5) { font-weight: 700; line-height: 1.35; } .cai-md h3 { font-size: 16px; } .cai-md :is(h4, h5) { font-size: 14.5px; } .cai-md > * + :is(h3, h4, h5) { margin-top: 1rem; }
+.cai-md ul { list-style: disc; padding-left: 1.15rem; } .cai-md ol { list-style: decimal; padding-left: 1.35rem; } .cai-md li + li { margin-top: .25rem; } .cai-md li::marker { color: var(--s3-muted); }
+.cai-md code { border-radius: 6px; background: var(--s3-soft); padding: .08rem .3rem; font-size: .9em; } .cai-md pre { overflow-x: auto; border-radius: 12px; border: 1px solid var(--s3-border); background: var(--cai-raised); padding: .7rem .85rem; } .cai-md pre code { background: none; padding: 0; }
+.cai-md blockquote { border-left: 3px solid var(--s3-brand); padding-left: .75rem; color: var(--s3-muted); }
+.cai-table { overflow-x: auto; border: 1px solid var(--s3-border); border-radius: 12px; } .cai-table table { width: 100%; border-collapse: collapse; font-size: 13px; } .cai-table :is(th, td) { padding: .45rem .65rem; text-align: left; vertical-align: top; } .cai-table th { font-weight: 600; background: var(--cai-raised); white-space: nowrap; } .cai-table tr + tr td, .cai-table tbody tr td { border-top: 1px solid var(--s3-border); } .cai-table td { font-variant-numeric: tabular-nums; min-width: 5.5rem; }
+/* Permukaan solid: token --s3-nested transparan di dalam shell glass. */
+.cai { --cai-raised: #f5f7f8; } [data-spv3="dark"] .cai, .cai[data-spv3="dark"] { --cai-raised: #25292e; }
+@media (prefers-reduced-motion: reduce) { .cai-panel, .cai-msg, .cai-eye { animation: none; } .cai-launcher, .cai-launcher:hover { transition: none; transform: none; } }

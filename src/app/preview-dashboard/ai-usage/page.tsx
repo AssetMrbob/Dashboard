@@ -27,7 +27,7 @@ const compactUsd = new Intl.NumberFormat("en-US", { style: "currency", currency:
 const money = (value:number) => value !== 0 && Math.abs(value)<0.001 ? usd.format(value) : compactUsd.format(value);
 const num = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 const ROLE: Record<string, string> = { super_admin: "SPV", leader: "Leader", member: "Staff" };
-const FEATURE: Record<string, string> = { global: "Semua fitur AI", deep_insight: "Deep Insight", meeting_ai: "Meeting AI" };
+const FEATURE: Record<string, string> = { global: "Semua fitur AI", deep_insight: "Deep Insight", meeting_ai: "Meeting AI", creative_ai: "Creative AI" };
 const date = (day: number) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day * 1000));
 const failure = (reason: "not_configured" | "unauthorized" | "rate_limit" | "unavailable") => ({ not_configured: "Admin API Key belum tersedia.", unauthorized: "Akses admin OpenAI ditolak.", rate_limit: "OpenAI mengembalikan HTTP 429 saat membaca data biaya/penggunaan.", unavailable: "Data OpenAI belum tersedia." }[reason]);
 const BUDGET_LABEL = {disabled:"Nonaktif",unavailable:"Tidak tersedia",unset:"Belum diatur",exhausted:"Limit habis",critical:"Hampir habis",warning:"Waspada",ok:"Aman"} as const;
@@ -148,8 +148,8 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
             </>}
           </Detail>
           <Detail title="Pengaturan anggaran" sub="Limit global dan per fitur" icon={Settings}>
-            <p className="text-xs text-[var(--s3-muted)]">Batas pengeluaran internal dashboard, bukan saldo kredit OpenAI.</p>
-            {settingsError?<p className="text-sm text-[var(--s3-warn)]">Pengaturan tidak dapat dimuat.</p>:[...(settings??[])].sort((a,b)=>Number(b.feature==="global")-Number(a.feature==="global")).map(row=>{
+            <p className="text-xs text-[var(--s3-muted)]">Batas pengeluaran internal dashboard, bukan saldo kredit OpenAI. Kuota dan anggaran Creative AI diatur di <a href="/preview-dashboard/creative-ai-management" className="s3-focus rounded font-medium text-[var(--s3-action-text)] underline underline-offset-2">Creative AI Management</a>.</p>
+            {settingsError?<p className="text-sm text-[var(--s3-warn)]">Pengaturan tidak dapat dimuat.</p>:(settings??[]).filter(row=>row.feature!=="creative_ai").sort((a,b)=>Number(b.feature==="global")-Number(a.feature==="global")).map(row=>{
               const limit=row.monthly_budget_usd==null?null:Number(row.monthly_budget_usd);
               const summary=summarizeAiBudget(limit,row.enabled,error?null:row.feature==="global"?reserved:totals.get(row.feature)?.reserved??0);
               return <AiSettingsForm key={row.feature} row={row} status={<><Pill tone={budgetTone(summary.state)}>{BUDGET_LABEL[summary.state]}</Pill>{summary.remaining!==null&&<span className="text-xs text-[var(--s3-muted)]">Sisa limit {money(summary.remaining)} dari {money(limit!)}</span>}</>}/>;

@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { InstagramMark, TikTokMark } from "@/components/spv3/social-icons";
+import { CreativeAIMark } from "@/components/creative-ai/logo";
 import type { Role } from "@/lib/types";
 
 export type NavItemDef = {
@@ -64,6 +65,7 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
       previewHref: "/preview-dashboard/project-v3",
     },
     { href: "/meeting-ai", label: "Meeting AI", icon: NotebookTabs },
+    ...(splitSocial ? [{ href: "/creative-ai", label: "Creative AI", icon: CreativeAIMark, previewHref: "/preview-dashboard/creative-ai" }] : []),
     {
       href: "/laporan",
       label: isMember ? "Laporan Harian" : "Laporan Tim",
@@ -128,6 +130,7 @@ export function getRoleNavItems(role: Role = "super_admin", teamSlug?: string, s
 
   moreItems.push({ href: "/panduan", label: "Panduan KPI", icon: BookOpen });
   if (role === "super_admin" && splitSocial) moreItems.push({ href: "/ai-usage", label: "AI Control Center", icon: Cpu, previewHref: "/preview-dashboard/ai-usage" });
+  if (role === "super_admin" && splitSocial) moreItems.push({ href: "/creative-ai-management", label: "Creative AI Management", icon: Cpu, previewHref: "/preview-dashboard/creative-ai-management" });
   moreItems.push({ href: "/pengaturan", label: "Pengaturan", icon: Settings });
 
   return { mainItems, moreItems };

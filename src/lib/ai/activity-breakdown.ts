@@ -1,7 +1,7 @@
 /** Monthly internal activity, not official provider billing/request totals. */
 export type ActivitySource = {feature:string;user_id:string;nickname:string|null;paid_requests:number;cache_hits:number};
 export type ActivityBar = {id:string;label:string;requests:number;cache:number;total:number};
-export const ACTIVITY_FEATURE_LABEL:Record<string,string>={deep_insight:"Deep Insight",meeting_ai:"Meeting AI"};
+export const ACTIVITY_FEATURE_LABEL:Record<string,string>={deep_insight:"Deep Insight",meeting_ai:"Meeting AI",creative_ai:"Creative AI"};
 const count=(value:number)=>{const n=Number(value);return Number.isFinite(n)&&n>=0?n:0;};
 function add(map:Map<string,ActivityBar>,id:string,label:string,requests:number,cache:number) {
   const item=map.get(id)??{id,label,requests:0,cache:0,total:0};
