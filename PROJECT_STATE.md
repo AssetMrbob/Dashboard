@@ -1,5 +1,9 @@
 # Keadaan proyek
 
+## 15 Desember 2026 — Revisi kualitas Meeting AI dalam branch
+
+`codex/meeting-ai-quality-timeline` (uncommitted, worktree Codex `meeting-ai`, diambil alih Claude Code 15 Des 08.35 WIB) menyiapkan Timeline harian, progres persisten berbasis job checkpoint, pemisahan transkrip raw/koreksi, judul otomatis, konteks anggota, prompt notulen ringkas, export/PDF lengkap dengan PIC/deadline terbaca, dan PDF A4 independen dari tema. Typecheck, lint, 719 unit test, dan build lulus; RLS lokal belum. Migration additive `20261214153000` belum diterapkan di production (terverifikasi) dan wajib diterapkan sebelum deploy. Menunggu visual QC owner; production tetap versi PR #144.
+
 ## 14 Desember 2026 — Shortcut izin mikrofon
 
 PR #143 telah merged. Meeting AI menyiapkan bantuan izin sesuai platform, retry pada draft yang sama, dan bridge desktop 1.3.6 untuk membuka pengaturan Mac/Windows secara aman. Izin tidak dapat diaktifkan otomatis oleh situs. Browser dan HP memakai panduan kontekstual. Paket desktop Mac ARM, Mac Intel, dan Windows tersedia di GitHub Release `desktop-v1.3.6`; manifest update menggunakan URL HTTPS dan SHA-256.

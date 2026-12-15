@@ -1,5 +1,13 @@
 # Keputusan permanen
 
+## 15 Desember 2026 — Timeline dan kualitas report Meeting AI
+
+- Dynamic Design Authority — Production First dan `premium-ui-ux` profil MINIMAL berlaku untuk report. Timeline vertikal compact setelah Ringkasan; sumbernya action rows, status task terkait, dan event analisis dengan tanggal serta source reference valid. Tidak ada Gantt atau tanggal kosong.
+- Persentase pemrosesan adalah estimasi tahapan dari byte upload aktual dan jumlah checkpoint job tersimpan. Angka 100% hanya setelah report tersimpan. Browser hanya membaca penghitung job, bukan payload transkrip.
+- Output provider disimpan utuh pada `meetings.transcript`; normalisasi aman/koreksi pengguna pada `transcript_normalized`. PIC menjadi `pic_id` hanya jika satu anggota dalam scope meeting cocok tepat. Nama yang belum terkonfirmasi boleh tampil dengan label konfirmasi bila ada bukti teks, tanpa dianggap assignment.
+- Judul AI mengganti hanya placeholder `Meeting baru`; judul manual dilindungi. Semua tampilan/ekspor memakai Asia/Jakarta. PDF A4 putih dengan teks gelap terisolasi dari tema.
+- Hash checkpoint worker hanya mencakup identitas audio/isi sumber, bukan konteks anggota, agar edit peserta dan job yang sedang berjalan saat release tidak gagal. Export Markdown/Text/PDF mencerminkan semua bagian laporan yang terisi di UI; transkrip diekspor terpisah. Migration additive diterapkan sebelum kode yang membacanya dideploy.
+
 ## 2026-12-14 — Shortcut izin mikrofon lintas platform
 
 - UI menjelaskan cara mengizinkan mikrofon saat ditolak, menyediakan retry tanpa membuat meeting baru, dan membuka pengaturan OS hanya melalui aplikasi desktop dengan IPC yang memverifikasi origin serta route Meeting AI. Browser/HP menampilkan langkah manual karena halaman web tidak boleh mengubah izin perangkat secara otomatis. Akses kamera dan origin lain tetap tertutup.
