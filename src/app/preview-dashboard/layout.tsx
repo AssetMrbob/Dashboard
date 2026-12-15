@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
+import { DashboardRealtime } from "@/components/spv3/dashboard-realtime";
 import { ConfirmHost } from "@/components/spv3/confirm-dialog";
 
 export default function PreviewDashboardLayout({ children }: { children: React.ReactNode }) {
@@ -8,5 +9,5 @@ export default function PreviewDashboardLayout({ children }: { children: React.R
     delete document.documentElement.dataset.spv3;
   }, []);
 
-  return <>{children}<ConfirmHost /></>;
+  return <>{children}<ConfirmHost /><Suspense fallback={null}><DashboardRealtime /></Suspense></>;
 }

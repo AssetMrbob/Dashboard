@@ -28,6 +28,8 @@ import { ScriptPeekContext } from "@/components/spv3/script-peek-context";
 import { isHttpUrl, PLATFORM_LABEL, PRODUCTION_LABEL, THUMB_LABEL, CONTENT_LABEL, type ContentItem, type Person, type ScriptStatus, type ProductionStatus, type ThumbnailStatus, type ContentStatus } from "@/lib/content";
 import { createClient } from "@/lib/supabase/client";
 import { useVersionedSave, useLeaveGuard } from "@/lib/use-autosave";
+import { isNewerVersion } from "@/lib/dashboard-sync";
+import { useDashboardSync } from "@/lib/use-dashboard-sync";
 import { canOperateContent, canEditOperationalScript, validateContentLinks } from "@/lib/content-operational";
 import type { Profile } from "@/lib/types";
 
@@ -203,6 +205,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     const focus=()=>{if(!commentLock.current)void refreshComments();};window.addEventListener("focus",focus);
     return()=>{commentSeq.current++;window.clearInterval(timer);window.removeEventListener("focus",focus);};
   },[liveComments,refreshComments]);
+  useDashboardSync(["workflow"],()=>{if(!commentLock.current)void refreshComments();},liveComments);
   async function mutateComment(payload:Record<string,unknown>,resolve?:{id:string;value:boolean;ready?:boolean},onSaved?:(id:string)=>void){
     if(!liveComments||!canComment||commentLock.current)return false;
     commentLock.current=true;setCommentBusy(true);commentSeq.current++;setCommentError("");
@@ -285,13 +288,23 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     flushInFlight.current=active;
     return active;
   },[writable,conflict,save,busy,embedded]);
-  // Only adopt the refreshed QC row when no local edits are pending.
+  // A refreshed server row must update the actual editor, not just its QC metadata.
+  // Never adopt a new concurrency token while unsaved local content is present.
   useEffect(()=>{
-    if(!operational||isAd||Date.parse(item.updated_at)<=Date.parse(actual.updated_at))return;
-    if(pendingDraft.current||metaDirty.current||metaLock.current||busy())return;
+    if(!operational||fixture||!isNewerVersion(item.updated_at,actual.updated_at))return;
+    if(pendingDraft.current||flushInFlight.current||metaDirty.current||metaLock.current||busy()||conflict)return;
     if(!adoptVersion(item.updated_at))return;
-    setActual(item);setProperties(p=>({...p,status:item.script_status}));
-  },[item,actual.updated_at,operational,isAd,busy,adoptVersion]);
+    const contentChanged=JSON.stringify(item.content)!==JSON.stringify(actual.content);
+    setActual(item);
+    if(item.title!==actual.title)setTitle(item.title==="Tanpa judul"?"":item.title);
+    if(contentChanged){setBlocks(Array.isArray(item.content)?item.content:[]);setEditorKey(key=>key+1);}
+    if(isAd){setAdPlatform(ad?.platform??"instagram");setAdPic(ad?.picId??null);}
+    else{
+      setProperties(previous=>({...previous,...initialProperties(item),finalVideo:item.post_url??""}));
+      setPublishAt(item.publish_at?new Date(new Date(item.publish_at).getTime()+7*3600000).toISOString().slice(0,16):"");
+      setProduction(item.production_status);setThumbnail(item.thumbnail_status);setContentStatus(item.content_status);
+    }
+  },[item,actual,operational,fixture,isAd,ad?.platform,ad?.picId,busy,adoptVersion,conflict,versioned.state,metaBusy,saveState]);
   const reload=useLeaveGuard(()=>writable&&(Boolean(pendingDraft.current)||Boolean(flushInFlight.current)||busy()||metaDirty.current||metaLock.current),()=>{if(writable&&!metaLock.current)void flushActual();});
   const saveDraft = useCallback((nextTitle: string, nextBlocks: unknown[]) => {
     if (!canEdit) return;
@@ -656,7 +669,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
         </div>;})}
       </aside>}
     </div>
-    {qcPanel && <div className={embedded||peek?"min-w-0":"min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0"}><ScriptReviewContext.Provider value={{id:item.id,kind:isAd?"ad":"content",version:actual.updated_at,ready:!pendingDraft.current&&!busy()&&!metaDirty.current&&!conflict&&blocksToText(actual.content)===blocksToText(blocks)}}>{qcPanel}</ScriptReviewContext.Provider></div>}
+    {qcPanel && <div className={embedded||peek?"min-w-0":"min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0"}><ScriptReviewContext.Provider value={{id:item.id,kind:isAd?"ad":"content",version:actual.updated_at,ready:!pendingDraft.current&&!busy()&&!metaDirty.current&&!conflict&&!isNewerVersion(item.updated_at,actual.updated_at)&&blocksToText(actual.content)===blocksToText(blocks)}}>{qcPanel}</ScriptReviewContext.Provider></div>}
     </div>
   </>;
   return embedded||peek?body:<AppShell role={me.role} teamSlug={teamSlug} activeHref={requestDoc?"/request":"/naskah"} initialTheme={theme} dataFixture={fixture}>{body}</AppShell>;

@@ -80,6 +80,7 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
   const [dropGroup,setDropGroup]=useState<string|null>(null);
   const [limits,setLimits]=useState<Record<string,number>>({});
   const [theme,setLocalTheme]=useState(initialTheme);
+  useEffect(()=>{if(operational&&!publicView&&!saving&&!busy.current){setRequests(initialRequests);setTracking(initialTracking);}},[initialRequests,initialTracking,operational,publicView,saving]);
   // Tracking publik ikut tema pilihan pengguna (sama dengan halaman lain), bukan selalu terang.
   const {theme:storedTheme,resolvedTheme,setTheme:setStoredTheme}=useTheme();
   useEffect(()=>{

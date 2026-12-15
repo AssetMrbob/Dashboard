@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pesanError } from "@/lib/errors";
+import { isNewerVersion } from "@/lib/dashboard-sync";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -73,7 +74,7 @@ export function useVersionedSave<Row extends { updated_at: string }>(opts: {
 
   const busy = useCallback(() => inflight.current > 0, []);
   const adoptVersion=useCallback((next:string)=>{
-    if(inflight.current||conflictRef.current||Date.parse(next)<=Date.parse(version.current))return false;
+    if(inflight.current||conflictRef.current||!isNewerVersion(next,version.current))return false;
     version.current=next;return true;
   },[]);
   return { save, state, setState, conflict, error, setError, busy, conflictRef,adoptVersion };
