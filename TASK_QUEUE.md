@@ -1,5 +1,8 @@
 # Antrean kerja aktif
 
+
+- **Creative AI** — agent Claude, PR #167; migration sudah masuk production, merge atas ACC owner; tersisa smoke production per role dan visual QC owner.
+
 ## AI Control Center chart cleanup — 15 Desember 2026
 
 ChatGPT / `chatgpt/ai-remove-chart-summary`: remove four-metric strip below daily chart; preserve standalone activity breakdown and details. CI and visual smoke pending. No migration.
