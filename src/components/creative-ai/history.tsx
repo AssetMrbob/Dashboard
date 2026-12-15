@@ -20,12 +20,14 @@ export function ConversationMenu({ item, className, onDone }: { item: Item; clas
   const [title, setTitle] = React.useState(item.title), [count, setCount] = React.useState(0), [withMemory, setWithMemory] = React.useState(false), [error, setError] = React.useState<string | null>(null), [pending, setPending] = React.useState(false);
   const locked = ai.busy !== null && ai.chat.id === item.id;
   const act = async (f: () => Promise<string | null>) => { setPending(true); const e = await f(); setPending(false); setError(e); if (!e) { setMode(null); onDone?.(); } };
-  const askDelete = async () => { setOpen(false); setMode("delete"); setWithMemory(false); setCount(0); setError(null); try { setCount((await api<{ memoryCount: number }>(`/conversations/${item.id}`)).memoryCount); } catch { /* jumlah opsional */ } };
+  const toDialog = React.useRef(false);
+  const askDelete = async () => { toDialog.current = true; setOpen(false); setMode("delete"); setWithMemory(false); setCount(0); setError(null); try { setCount((await api<{ memoryCount: number }>(`/conversations/${item.id}`)).memoryCount); } catch { /* jumlah opsional */ } };
   return <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild><button type="button" aria-label={`Aksi untuk ${item.title}`} className={cn("s3-focus grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-[var(--s3-muted)] hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]", className)}><EllipsisVertical className="size-4" /></button></PopoverTrigger>
-      <PopoverContent align="end" className="w-48 p-1.5">
-        <button type="button" className={menuItem} onClick={() => { setOpen(false); setTitle(item.title); setError(null); setMode("rename"); }}><Pencil className="size-4" />Ganti nama</button>
+      {/* Dialog mengambil fokus; tanpa ini popover mengembalikannya ke tombol menu. */}
+      <PopoverContent align="end" className="w-48 p-1.5" onCloseAutoFocus={(e) => { if (toDialog.current) e.preventDefault(); toDialog.current = false; }}>
+        <button type="button" className={menuItem} onClick={() => { toDialog.current = true; setOpen(false); setTitle(item.title); setError(null); setMode("rename"); }}><Pencil className="size-4" />Ganti nama</button>
         <button type="button" className={menuItem} onClick={() => { setOpen(false); void act(() => ai.patchItem(item.id, { archived: !item.archived_at })); }}>{item.archived_at ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}{item.archived_at ? "Keluarkan dari arsip" : "Arsipkan"}</button>
         <button type="button" disabled={locked} className={cn(menuItem, "text-[var(--s3-bad)] disabled:opacity-40")} onClick={() => void askDelete()}><Trash2 className="size-4" />Hapus</button>
       </PopoverContent>
