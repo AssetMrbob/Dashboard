@@ -1,5 +1,7 @@
 import type { PlatformResults, CalendarPlatform } from "@/lib/marketing-calendar";
 
+// Inner cards use a distinct solid surface and stronger neutral rim; outer shell retains existing glass.
+export const performanceTile="min-w-0 rounded-xl border border-[var(--s3-line)] bg-[var(--s3-card)] shadow-[inset_0_1px_0_var(--s3-glass-sheen,transparent)]";
 const muted="text-xs text-[var(--s3-muted)]";
 const num=(n:number|null|undefined)=>n==null?"—":n.toLocaleString("id-ID");
 const label=(d:string)=>new Date(d+"T00:00:00Z").toLocaleDateString("id-ID",{day:"numeric",month:"short",timeZone:"UTC"});
@@ -9,7 +11,7 @@ export function Progress({value,color}:{value:number;color:string}) {
   return <div className="w-full h-1.5 overflow-hidden rounded-full bg-[var(--s3-track)]" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><div className="h-full rounded-full" style={{width:pct+"%",background:color}}/></div>;
 }
 export function Metric({title,value,note}:{title:string;value:string;note:string}) {
-  return <div className="min-w-0 rounded-xl border border-[var(--s3-border)] p-3"><p className="text-sm text-[var(--s3-muted)]">{title}</p><p className="my-1 text-2xl font-semibold tabular-nums">{value}</p><p className={muted}>{note}</p></div>;
+  return <div className={performanceTile+" p-3"}><p className="text-sm text-[var(--s3-muted)]">{title}</p><p className="my-1 text-2xl font-semibold tabular-nums">{value}</p><p className={muted}>{note}</p></div>;
 }
 export function sourceMessage(status:PlatformResults[CalendarPlatform]["status"]) {
   return status==="error"?"Gagal memuat data":status==="future"?"Belum ada hari selesai":status==="missing"?"Snapshot belum tersedia":"Data belum tersedia";
