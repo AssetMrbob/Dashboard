@@ -1,5 +1,7 @@
 /** Internal guard headroom, NOT provider balance or billed cost. */
-export function summarizeAiBudget(limit: number | null | undefined, enabled: boolean | undefined, reserved: number | null) {
+export type AiBudgetState = "disabled" | "unavailable" | "unset" | "exhausted" | "critical" | "warning" | "ok";
+
+export function summarizeAiBudget(limit: number | null | undefined, enabled: boolean | undefined, reserved: number | null): { state: AiBudgetState; remaining: number | null; percent: number | null } {
   if (enabled === false) return { state: "disabled" as const, remaining: null, percent: null };
   if (enabled !== true || reserved === null || !Number.isFinite(reserved) || reserved < 0) return { state: "unavailable" as const, remaining: null, percent: null };
   if (limit === null || limit === undefined) return { state: "unset" as const, remaining: null, percent: null };
