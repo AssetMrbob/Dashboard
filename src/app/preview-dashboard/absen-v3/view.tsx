@@ -166,7 +166,10 @@ export function AbsenView({
                     <strong className="block truncate text-[15px]">{nama[m.id]}</strong>
                     <span className="block truncate text-[13px] text-[var(--s3-muted)]">{m.job_title}</span>
                   </span>
-                  <AbsenceControl userId={m.id} name={nama[m.id]} date={date} absence={absenceOn(absences, m.id, date)} />
+                  {/* HP: tombol turun ke baris kedua supaya nama tidak terhimpit. */}
+                  <div className="order-last flex w-full justify-end sm:order-none sm:w-auto">
+                    <AbsenceControl userId={m.id} name={nama[m.id]} date={date} absence={absenceOn(absences, m.id, date)} />
+                  </div>
                   <span className="w-28 shrink-0">
                     <span className="s3-tnum block text-right text-[13px] font-semibold">{done} dari {list.length}</span>
                     {list.length ? <Meter value={done} total={list.length} label={`To-do ${nama[m.id]}`} /> : null}

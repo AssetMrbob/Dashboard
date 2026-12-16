@@ -5,6 +5,8 @@
 /* Ruang di akhir halaman agar tombol tidak menutupi pagination/aksi terakhir. */
 html[data-creative-ai] .s3-shell-layout:not(.s3-shell-layout--focus) { padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { html[data-creative-ai] .s3-shell-layout:not(.s3-shell-layout--focus) { padding-bottom: 5.5rem; } }
+/* Ponsel: saat menggulir ke bawah, tombol keluar layar. */
+@media (max-width: 767px) { .cai-launcher[data-tucked]:not(:focus-visible) { transform: translateX(calc(100% + 1.5rem)); pointer-events: none; } }
 /* Di ponsel, sembunyikan tombol saat user mengetik di form halaman. */
 @media (max-width: 767px) { body:has(main :is(input, textarea, [contenteditable="true"]):focus) .cai-launcher { display: none; } }
 .cai-panel { transform-origin: bottom right; animation: cai-in 200ms cubic-bezier(.2,.8,.2,1); }

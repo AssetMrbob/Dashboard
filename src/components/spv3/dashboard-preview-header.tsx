@@ -118,9 +118,9 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   return <div className="s3-surface s3-premium-rail s3-preview-topbar flex min-h-[64px] items-center justify-between gap-3 px-3 sm:px-4">
     <Popover open={searchOpen} onOpenChange={(open) => { setSearchOpen(open); if (!open) setQuery(""); }}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Cari di dashboard" className="s3-control s3-focus s3-dashboard-search-trigger flex h-10 min-w-0 w-[min(320px,48vw)] items-center gap-2.5 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)]/70 px-3 text-left text-[12px] text-[var(--s3-muted)] shadow-sm cursor-pointer">
+        <button type="button" aria-label="Cari di dashboard" className="s3-control s3-focus s3-dashboard-search-trigger flex h-10 w-10 shrink-0 items-center justify-center gap-2.5 rounded-xl min-[480px]:w-[min(320px,48vw)] min-[480px]:min-w-0 min-[480px]:shrink min-[480px]:justify-start border border-[var(--s3-border)] bg-[var(--s3-card)]/70 px-0 text-left text-[12px] text-[var(--s3-muted)] shadow-sm cursor-pointer min-[480px]:px-3">
           <Search className="size-4 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">Cari apa saja</span>
+          <span className="hidden min-w-0 flex-1 truncate min-[480px]:block">Cari apa saja</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="s3-dashboard-search w-[min(480px,calc(100vw-32px))] p-2">

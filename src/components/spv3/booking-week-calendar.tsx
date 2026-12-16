@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Camera, ChevronLeft, ChevronRight, Clock, MapPin, Mic, Plus, Smartphone, Trash2, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BOOKING_UNITS, bookingInstant, findBookingConflicts, localDate, localTime, unitName, type BookingPerson, type BookingStatus, type TakeBooking } from "@/lib/booking-v3";
@@ -248,7 +249,8 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
         </div>
       </div>
 
-      {draft && (
+      {/* Dirender di luar kartu: efek kaca kartu membuat `fixed` terkurung di dalamnya. */}
+      {draft && createPortal(
         <div role="dialog" aria-modal="true" aria-label={draft.id ? "Ubah booking" : "Booking baru"} className="fixed inset-0 z-50 grid place-items-center bg-[var(--s3-overlay)] p-4" onClick={() => setDraft(null)}>
           <div onClick={(e) => e.stopPropagation()} className="flex max-h-[90dvh] w-full max-w-[520px] flex-col gap-3 overflow-y-auto rounded-[20px] border border-[var(--s3-border)] bg-[var(--s3-card)] p-5 text-[var(--s3-text)] shadow-xl">
             <div className="flex items-start justify-between gap-3">
@@ -258,8 +260,8 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
               </div>
               <button type="button" aria-label="Tutup" onClick={() => setDraft(null)} className="s3-focus grid size-10 cursor-pointer place-items-center rounded-xl hover:bg-[var(--s3-soft)]"><X className="size-5" /></button>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <label className="flex flex-col gap-1 text-[12px] font-semibold">Tanggal<input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className="h-10 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-[13px] font-normal" /></label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <label className="col-span-2 flex flex-col sm:col-span-1 gap-1 text-[12px] font-semibold">Tanggal<input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className="h-10 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-[13px] font-normal" /></label>
               <label className="flex flex-col gap-1 text-[12px] font-semibold">Mulai<select value={draft.start} onChange={(e) => setDraft({ ...draft, start: Number(e.target.value) })} className="h-10 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-[13px] font-normal">{SLOTS.map((m) => <option key={m} value={m}>{hhmm(m)}</option>)}</select></label>
               <label className="flex flex-col gap-1 text-[12px] font-semibold">Selesai<select value={draft.end} onChange={(e) => setDraft({ ...draft, end: Number(e.target.value) })} className="h-10 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-[13px] font-normal">{[...SLOTS.slice(1), END_MIN].map((m) => <option key={m} value={m}>{hhmm(m)}</option>)}</select></label>
             </div>
@@ -298,7 +300,8 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
               <Button onClick={save} disabled={saving}>{saving ? "Menyimpan…" : "Simpan booking"}</Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.querySelector<HTMLElement>("[data-spv3]") ?? document.body,
       )}
     </div>
   );

@@ -17,10 +17,18 @@ export function CreativeAiLauncher() {
   React.useEffect(() => { if (!visible) return; document.documentElement.dataset.creativeAi = ""; return () => { delete document.documentElement.dataset.creativeAi; }; }, [visible]);
   React.useEffect(() => { if (wasOpen.current && !shown && visible) button.current?.focus(); wasOpen.current = shown; }, [shown, visible]);
   React.useEffect(() => { if (ai.memoryOpen) setMemoryUsed(true); }, [ai.memoryOpen]);
+  // Ponsel: tombol minggir saat menggulir ke bawah supaya isi tidak tertutup, muncul lagi saat ke atas.
+  const [tucked, setTucked] = React.useState(false);
+  React.useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => { const y = window.scrollY; if (Math.abs(y - last) < 8) return; setTucked(y > last && y > 40); last = y; };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const memory = ai.user && memoryUsed ? <MemoryDialog /> : null;
   if (!visible) return memory;
   return <TooltipProvider delayDuration={200}>
-    {shown ? <QuickChatPanel /> : <Hint label="Creative AI" side="left"><button ref={button} type="button" onClick={() => setOpen(true)} aria-label="Buka Creative AI" aria-haspopup="dialog" aria-expanded={false} className="cai-launcher s3-focus fixed z-[35] grid size-[52px] cursor-pointer place-items-center rounded-full bg-[var(--s3-action,#13c4e9)] hover:bg-[var(--s3-action-hover,#0db0d2)] md:size-14"><CreativeAILogo variant="floating" size={34} /></button></Hint>}
+    {shown ? <QuickChatPanel /> : <Hint label="Creative AI" side="left"><button ref={button} type="button" onClick={() => setOpen(true)} aria-label="Buka Creative AI" aria-haspopup="dialog" aria-expanded={false} data-tucked={tucked || undefined} className="cai-launcher s3-focus fixed z-[35] grid size-11 cursor-pointer place-items-center rounded-full bg-[var(--s3-action,#13c4e9)] hover:bg-[var(--s3-action-hover,#0db0d2)] md:size-14"><CreativeAILogo variant="floating" size={30} /></button></Hint>}
     {memory}
   </TooltipProvider>;
 }
