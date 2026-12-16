@@ -16,23 +16,42 @@ export function DashboardRealtime() {
     let relay: BroadcastChannel | undefined;
     const subscribed = new Set<string>();
     const pending = new Set<SyncSignal>();
+    // Hemat database: banyak tab di banyak HP/laptop menerima sinyal yang sama. Supaya tidak memuat ulang
+    // bersamaan, tunggu sebentar dengan jeda acak, beri jarak minimal antar muat ulang, dan tab yang
+    // tidak sedang dilihat cukup menandai "perlu diperbarui" lalu memuat ulang saat dibuka lagi.
+    const MIN_GAP = 15000;
+    let lastRun = 0, dirty = false;
+    const flush = () => {
+      timer = undefined;
+      if (!alive) return;
+      if (document.visibilityState !== "visible") { dirty = true; return; }
+      const batch = new Set(pending);
+      pending.clear();
+      dirty = false;
+      lastRun = Date.now();
+      if (batch.has("all")) window.dispatchEvent(new CustomEvent(SYNC_EVENT,{detail:"all"}));
+      else for (const value of batch) window.dispatchEvent(new CustomEvent(SYNC_EVENT,{detail:value}));
+      if (shouldRefreshRoute(window.location.pathname,batch)) router.refresh();
+    };
+    const arm = () => {
+      if (timer !== undefined) return;
+      const wait = Math.max(500 + Math.random() * 2500, lastRun + MIN_GAP - Date.now());
+      timer = setTimeout(flush, wait);
+    };
     const schedule = (scope: SyncSignal) => {
       if (!alive) return;
       pending.add(scope);
-      if (timer !== undefined) return;
-      timer = setTimeout(() => {
-        timer = undefined;
-        if (!alive) return;
-        const batch = new Set(pending);
-        pending.clear();
-        if (batch.has("all")) window.dispatchEvent(new CustomEvent(SYNC_EVENT,{detail:"all"}));
-        else for (const value of batch) window.dispatchEvent(new CustomEvent(SYNC_EVENT,{detail:value}));
-        if (shouldRefreshRoute(window.location.pathname,batch)) router.refresh();
-      }, 350);
+      if (document.visibilityState !== "visible") { dirty = true; return; }
+      arm();
     };
     const resync = () => schedule("all");
-    const onVisible = () => { if (document.visibilityState === "visible") resync(); };
-    const onFocus = () => { if (document.visibilityState === "visible") resync(); };
+    // Tab dibuka lagi: perbarui hanya bila ada perubahan tertunda atau sudah lama (lebih dari 2 menit).
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (dirty && pending.size) arm();
+      else if (Date.now() - lastRun > 120000) resync();
+    };
+    const onFocus = onVisible;
     const connect = async () => {
       try {
         const {data:{session}} = await db.auth.getSession();
@@ -72,8 +91,8 @@ export function DashboardRealtime() {
     // Safety net for disconnected sockets or missed changes, never a full browser reload.
     const fallback = setInterval(() => {
       if (document.visibilityState === "visible" && !connected) resync();
-    }, 15000);
-    const reconcile = setInterval(onVisible, 120000);
+    }, 60000);
+    const reconcile = setInterval(onVisible, 600000);
     return () => {
       alive = false;
       clearTimeout(timer);
