@@ -554,7 +554,7 @@ export function QcDashboardPreview({
           {/* Di HP selalu tampil kartu agar tidak perlu geser ke samping; tabel hanya di layar lebar. */}
           <div className="md:hidden">{qcCards}</div>
           <div className="hidden md:block">
-        /* TAMPILAN BARIS KOLOM (TABEL) DENGAN PILL TERPISAH */
+        {/* TAMPILAN BARIS KOLOM (TABEL) DENGAN PILL TERPISAH */}
         <div className="s3-surface overflow-hidden rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[920px]">
