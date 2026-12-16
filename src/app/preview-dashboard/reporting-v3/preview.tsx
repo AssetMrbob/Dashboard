@@ -182,8 +182,8 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
             <div className="p-4 sm:p-5">
               {step === 0 ? (
                 todos.length ? (
-                  <div className="overflow-x-auto rounded-[10px] border border-[var(--s3-border)]">
-                    <table className="w-full min-w-[520px] border-collapse text-[13px] [&_td+td]:border-l [&_th+th]:border-l [&_td]:border-[var(--s3-border)] [&_th]:border-[var(--s3-border)] [&_td]:px-2 [&_th]:px-2">
+                  <div className="overflow-x-auto rounded-[10px] border-[var(--s3-border)] md:border">
+                    <table className="s3-stack s3-stack-check w-full min-w-[520px] border-collapse text-[13px] [&_td+td]:border-l [&_th+th]:border-l [&_td]:border-[var(--s3-border)] [&_th]:border-[var(--s3-border)] [&_td]:px-2 [&_th]:px-2">
                       <thead><tr className="bg-[var(--s3-nested)] text-left text-[12px] text-[var(--s3-muted)] [&>th]:py-2"><th className="w-10 font-medium" /><th className="font-medium">Pekerjaan</th><th className="w-40 font-medium">Kategori</th><th className="w-36 font-medium">Progress</th></tr></thead>
                       <tbody>
                         {todos.map((t) => (

@@ -1,0 +1,34 @@
+/*
+ * Tabel "bertumpuk" untuk HP: beri class s3-stack pada <table>.
+ * Di bawah 768px setiap baris jadi kartu: kolom pertama penuh, kolom lain
+ * tersusun dua kolom dengan judul kolom kecil di atas nilainya.
+ * Judul kolom diisi otomatis oleh <StackTableLabels /> (atribut data-label).
+ */
+@media (max-width: 767.98px) {
+  table.s3-stack { display: block; width: 100% !important; min-width: 0 !important; table-layout: auto; }
+  table.s3-stack thead, table.s3-stack colgroup { display: none; }
+  table.s3-stack tbody, table.s3-stack tfoot { display: block; }
+  table.s3-stack tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px;
+    margin: 0 0 8px; padding: 12px; border: 1px solid var(--s3-border, rgba(127,127,127,.25)) !important;
+    border-radius: 14px; background: var(--s3-card, transparent);
+  }
+  table.s3-stack td, table.s3-stack th {
+    display: block; padding: 0 !important; border: 0 !important; text-align: left !important;
+    width: auto !important; min-width: 0 !important; max-width: none !important; height: auto !important; white-space: normal;
+  }
+  table.s3-stack td:first-child, table.s3-stack td[colspan], table.s3-stack th[colspan] { grid-column: 1 / -1; }
+  table.s3-stack td[data-label]:not(:first-child)::before {
+    content: attr(data-label); display: block; margin-bottom: 2px;
+    font-size: 11px; font-weight: 500; line-height: 1.2; color: var(--s3-muted, #8a8f98);
+  }
+  table.s3-stack td:empty { display: none; }
+}
+
+/* Varian dengan kotak centang di kolom pertama: centang dan judul berdampingan. */
+@media (max-width: 767.98px) {
+  table.s3-stack.s3-stack-check tr { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  table.s3-stack.s3-stack-check td:first-child { grid-column: auto; padding-top: 1px !important; }
+  table.s3-stack.s3-stack-check td:nth-child(2)::before { content: none; }
+  table.s3-stack.s3-stack-check td:nth-child(n + 3) { grid-column: 1 / -1; }
+}

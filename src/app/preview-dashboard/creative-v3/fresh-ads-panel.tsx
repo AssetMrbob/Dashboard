@@ -11,12 +11,15 @@ export function FreshAdsPanel({period,rows,people,canEdit,ready}:{period:Period;
   const [url,setUrl]=useState("");const [date,setDate]=useState("");const [creatorId,setCreator]=useState("");const [editorId,setEditor]=useState("");
   const [fresh,setFresh]=useState(false);const [winning,setWinning]=useState(false);const [message,setMessage]=useState("");const [busy,setBusy]=useState(false);
   const [edit,setEdit]=useState<string|null>(null);
+  // HP: form validasi disembunyikan di balik tombol supaya halaman ringkas.
+  const [formOpen,setFormOpen]=useState(false);
   const save=async()=>{setBusy(true);setMessage("");try{const result=await saveFreshAdReview({periodId:period.id,url,date,creatorId,editorId,fresh,winning});setMessage(result.message);if(result.ok){setUrl("");setDate("");setCreator("");setEditor("");setFresh(false);setWinning(false);setEdit(null);router.refresh();}}catch{setMessage("Validasi gagal disimpan.");}finally{setBusy(false);}};
   return <section className="card space-y-3 p-4">
     <h2 className="text-lg font-bold text-main">Validasi Winning Creative</h2>
-    <p className="text-xs text-muted">Periode {period.start_date} – {period.end_date}. Creative baru hasil tim dari periode ini atau satu periode sebelumnya, bukan tanggal iklan mulai berjalan. Link karya yang sama dihitung sekali.</p>
+    <p className="hidden text-xs text-muted md:block">Periode {period.start_date} – {period.end_date}. Creative baru hasil tim dari periode ini atau satu periode sebelumnya, bukan tanggal iklan mulai berjalan. Link karya yang sama dihitung sekali.</p>
     {!ready?<p role="alert" className="text-xs text-amber-600">Penyimpanan review belum siap. KPI winning tidak dihitung dari data ini sampai schema tersedia.</p>:<>
-      {canEdit&&<div className="grid gap-2 sm:grid-cols-2">
+      {canEdit&&<button type="button" onClick={()=>setFormOpen(v=>!v)} aria-expanded={formOpen} className="w-full rounded-full border border-line px-4 py-2.5 text-xs font-bold text-main md:hidden">{formOpen?"Tutup form validasi":"+ Validasi creative"}</button>}
+      {canEdit&&<div className={`${formOpen?"grid":"hidden"} gap-2 sm:grid-cols-2 md:grid`}>
         <label className="text-xs text-muted">Link konten asli<input className="input mt-1 block w-full" type="url" value={url} readOnly={!!edit} onChange={e=>setUrl(e.target.value)} placeholder="https://..." /></label>
         <label className="text-xs text-muted">Tanggal upload asli (jika tidak ditemukan sistem)<input className="input mt-1 block w-full" type="date" value={date} onChange={e=>setDate(e.target.value)} /></label>
         <label className="text-xs text-muted">Creator<select className="input mt-1 block w-full" value={creatorId} onChange={e=>setCreator(e.target.value)}><option value="">–</option>{people.map(p=><option key={p.id} value={p.id}>{p.nickname}</option>)}</select></label>
@@ -31,7 +34,7 @@ export function FreshAdsPanel({period,rows,people,canEdit,ready}:{period:Period;
         {rows.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-line p-2 text-xs">
           <div className="min-w-0"><a href={r.content_url} target="_blank" rel="noreferrer" className="break-all font-semibold text-main">{r.content_url}</a><p className="text-muted">{r.original_published_date} · {r.date_source==="social"?"Tanggal sistem":"Tanggal manual tervalidasi"}</p></div>
           <span>{r.leader_marked_winning?"Winning fresh":r.leader_confirmed_fresh?"Fresh, bukan winning":"Bukan fresh"}</span>
-          {canEdit&&<button type="button" className="font-bold" onClick={()=>{setEdit(r.id);setUrl(r.content_url);setDate(r.original_published_date);setCreator(r.creator_id??"");setEditor(r.editor_id??"");setFresh(r.leader_confirmed_fresh);setWinning(r.leader_marked_winning);setMessage("");}}>Koreksi</button>}
+          {canEdit&&<button type="button" className="font-bold" onClick={()=>{setFormOpen(true);setEdit(r.id);setUrl(r.content_url);setDate(r.original_published_date);setCreator(r.creator_id??"");setEditor(r.editor_id??"");setFresh(r.leader_confirmed_fresh);setWinning(r.leader_marked_winning);setMessage("");}}>Koreksi</button>}
         </div>)}
       </div>
     </>}

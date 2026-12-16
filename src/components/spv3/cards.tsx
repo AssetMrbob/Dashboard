@@ -26,8 +26,10 @@ export function CardButton({ className, children, onClick, label }: { className?
   );
 }
 
-export function MetricCard({ label, value, suffix, total, indicator, onOpen, className, compactOnMobile, empty = false }: {
+export function MetricCard({ label, value, suffix, total, indicator, onOpen, className, compactOnMobile, dense, empty = false }: {
   label: string; value: number; suffix?: string; total?: number; indicator?: React.ReactNode; onOpen: () => void; className?: string; compactOnMobile?: boolean;
+  /** HP: kartu pendek tanpa ikon samping, supaya empat angka muat ringkas. */
+  dense?: boolean;
   /** Belum ada data untuk dihitung: tampilkan "–" alih-alih angka. */
   empty?: boolean;
 }) {
@@ -38,17 +40,18 @@ export function MetricCard({ label, value, suffix, total, indicator, onOpen, cla
       className={cn(
         "flex min-h-[112px] items-center justify-between gap-3 p-4",
         compactOnMobile && "max-sm:col-span-2 max-sm:min-h-[64px] max-sm:items-center max-sm:py-3.5 max-sm:px-4",
+        dense && "max-md:min-h-[64px] max-md:p-3",
         className
       )}
     >
       <span className={cn("min-w-0 flex flex-col justify-center", compactOnMobile && "max-sm:flex-row max-sm:items-baseline max-sm:gap-3")}>
-        <span className="block text-[13px] font-semibold leading-tight text-[var(--s3-muted)]">{label}</span>
-        <strong className={cn("mt-1.5 block text-[30px] font-bold leading-none tracking-[-0.03em]", compactOnMobile && "max-sm:mt-0 max-sm:text-[24px]")}>
+        <span className={cn("block text-[13px] font-semibold leading-tight text-[var(--s3-muted)]", dense && "max-md:text-[11px]")}>{label}</span>
+        <strong className={cn("mt-1.5 block text-[30px] font-bold leading-none tracking-[-0.03em]", compactOnMobile && "max-sm:mt-0 max-sm:text-[24px]", dense && "max-md:mt-1 max-md:text-[22px]")}>
           {empty ? "–" : <CountUp value={value} suffix={suffix} />}
           {!empty && total !== undefined ? <span className="text-[18px] font-semibold text-[var(--s3-muted)]">/{total}</span> : null}
         </strong>
       </span>
-      {indicator && !empty ? <span aria-hidden className="flex shrink-0 items-center justify-center">{indicator}</span> : null}
+      {indicator && !empty ? <span aria-hidden className={cn("flex shrink-0 items-center justify-center", dense && "max-md:hidden")}>{indicator}</span> : null}
     </CardButton>
   );
 }

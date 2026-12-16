@@ -233,7 +233,7 @@ export function DaftarKonten({
 
       <div className="s3-surface min-w-0 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse text-[12px]">
+          <table className="s3-stack w-full min-w-[980px] border-collapse text-[12px]">
             <thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]">
               <tr>
                 <th scope="col" className="min-w-[260px] px-3 py-2 text-left font-medium">{urut("konten","Konten")}</th>

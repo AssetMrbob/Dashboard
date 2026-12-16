@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Circle, Copy, Pencil, Send } from "lucide-react";
+import { Check, ChevronDown, Circle, Copy, Pencil, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/spv3/app-shell";
 import { DateField } from "@/components/spv3/date-field";
@@ -70,6 +70,9 @@ export function AbsenView({
     return `/preview-dashboard/absen-v3${qs ? `?${qs}` : ""}`;
   };
   const [catatan, setCatatan] = React.useState("");
+  // HP: rincian to-do tiap anggota tertutup dulu; ditekan untuk membuka.
+  const [buka, setBuka] = React.useState<Set<string>>(() => new Set());
+  const toggleBuka = (id: string) => setBuka((old) => { const next = new Set(old); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const [copied, setCopied] = React.useState(false);
   const nama = React.useMemo(() => Object.fromEntries(members.map((m) => [m.id, m.nickname.replace("Anggota ", "")])), [members]);
 
@@ -174,7 +177,9 @@ export function AbsenView({
                     <span className="s3-tnum block text-right text-[13px] font-semibold">{done} dari {list.length}</span>
                     {list.length ? <Meter value={done} total={list.length} label={`To-do ${nama[m.id]}`} /> : null}
                   </span>
+                  {list.length > 0 && <button type="button" aria-expanded={buka.has(m.id)} onClick={() => toggleBuka(m.id)} className="s3-focus order-last -mt-1 inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12px] font-semibold text-[var(--s3-action-text)] md:hidden">{buka.has(m.id) ? "Tutup rincian" : "Lihat rincian"}<ChevronDown className={`size-4 transition-transform ${buka.has(m.id) ? "rotate-180" : ""}`} aria-hidden /></button>}
                 </header>
+                <div className={buka.has(m.id) ? "" : "max-md:hidden"}>
                 {list.length>0&&<div aria-label={`Ringkasan aktivitas ${nama[m.id]}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 px-4 pb-3 text-[12px] sm:pl-[64px]">
                   <span className="text-[var(--s3-muted)]">Selesai:</span>
                   {summary.items.length?summary.items.map(item=><span key={item.label} className="inline-flex max-w-full items-baseline gap-1 rounded-md border border-[var(--s3-border)] bg-[var(--s3-nested)] px-2 py-1 text-[var(--s3-text)]"><strong className="s3-tnum text-[var(--s3-action-text)]">{item.count}</strong> {item.label}</span>):<span className="text-[var(--s3-muted)]">Belum ada aktivitas selesai</span>}
@@ -205,6 +210,7 @@ export function AbsenView({
                     </tbody>
                   </table>
                 ) : <p className="m-0 border-t border-[var(--s3-border)] px-4 py-3 text-[14px] text-[var(--s3-muted)]">Belum ada to-do{date === today ? " hari ini" : ""}.</p>}
+                </div>
               </section>
             )) : <p className="s3-surface m-0 px-4 py-3 text-[14px] text-[var(--s3-muted)]">Belum ada anggota.</p>}
           </div>

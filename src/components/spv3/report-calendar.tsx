@@ -15,12 +15,17 @@ import { dayLabel, hhmm, minutesLate, type MemberStat } from "./stats";
  * Klik sel = buka laporan anggota di tanggal itu. Klik judul tanggal = laporan seluruh tim.
  * Keyboard: Tab masuk ke grid, panah untuk pindah sel, Enter untuk membuka.
  */
+const PHONE_QUERY = "(max-width: 767.98px)";
+function subscribePhone(cb: () => void) { const m = window.matchMedia(PHONE_QUERY); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); }
+
 export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; onCell: (userId: string, date: string) => void; onDay: (date: string) => void }) {
   const vp = React.useRef<HTMLDivElement>(null);
   const grid = React.useRef<HTMLDivElement>(null);
   const spv = useSpvData();
-  const WORKDAYS = spv.workdays;
   const TODAY = spv.today;
+  // HP: cukup 5 hari kerja terakhir supaya tabel muat tanpa digeser ke samping.
+  const phone = React.useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE_QUERY).matches, () => false);
+  const WORKDAYS = phone ? spv.workdays.filter((d) => d <= spv.today).slice(-5) : spv.workdays;
   const REPORTS = spv.rawReports;
   const todayIdx = WORKDAYS.indexOf(TODAY);
   React.useEffect(() => {
@@ -46,14 +51,14 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
   return (
     <ScrollArea horizontal viewportRef={vp} className="w-full">
       <div ref={grid} role="grid" aria-label="Kalender disiplin laporan" onKeyDown={onKeyDown} className="min-w-max pb-3">
-        <div role="row" className="flex gap-1.5">
-          <span role="columnheader" className="sticky left-0 z-10 w-[148px] shrink-0 self-stretch bg-[var(--s3-card)] shadow-[8px_0_0_var(--s3-card)]" />
+        <div role="row" className="flex gap-1 md:gap-1.5">
+          <span role="columnheader" className="sticky left-0 z-10 w-[80px] md:w-[148px] shrink-0 self-stretch bg-[var(--s3-card)] shadow-[8px_0_0_var(--s3-card)]" />
           {WORKDAYS.map((d, c) => {
             const future = d > TODAY;
             return (
               <button key={d} role="columnheader" type="button" data-r={-1} data-c={c} disabled={future} onClick={() => onDay(d)}
                 aria-label={`Laporan semua anggota ${dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}`}
-                className={cn("s3-focus flex h-11 w-[52px] shrink-0 flex-col items-center justify-center rounded-lg text-[11px] leading-tight text-[var(--s3-muted)]",
+                className={cn("s3-focus flex h-11 w-[36px] md:w-[52px] shrink-0 flex-col items-center justify-center rounded-lg text-[11px] leading-tight text-[var(--s3-muted)]",
                   !future && "cursor-pointer hover:bg-[var(--s3-soft)] hover:text-[var(--s3-text)]", d === TODAY && "font-bold text-[var(--s3-action-text)]")}>
                 <span>{dayLabel(d, { weekday: "short" })}</span>
                 <span className="s3-tnum text-[13px]">{dayLabel(d, { day: "numeric" })}</span>
@@ -62,9 +67,9 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
           })}
         </div>
         {stats.map((s, r) => (
-          <div role="row" key={s.profile.id} className="mt-1.5 flex items-center gap-1.5">
-            <span role="rowheader" title={s.profile.full_name || s.profile.nickname} className="sticky left-0 z-10 flex min-h-9 w-[148px] shrink-0 items-center gap-2 bg-[var(--s3-card)] pr-2 text-[13px] font-semibold leading-tight shadow-[8px_0_0_var(--s3-card)]">
-              <Avatar name={s.profile.nickname} src={s.profile.avatar_url ?? (s as { avatar?: string | null }).avatar ?? null} size={26} />
+          <div role="row" key={s.profile.id} className="mt-1.5 flex items-center gap-1 md:gap-1.5">
+            <span role="rowheader" title={s.profile.full_name || s.profile.nickname} className="sticky left-0 z-10 flex min-h-9 w-[80px] md:w-[148px] shrink-0 items-center gap-2 bg-[var(--s3-card)] pr-2 text-[12px] font-semibold leading-tight md:text-[13px] shadow-[8px_0_0_var(--s3-card)]">
+              <span className="hidden md:contents"><Avatar name={s.profile.nickname} src={s.profile.avatar_url ?? (s as { avatar?: string | null }).avatar ?? null} size={26} /></span>
               <span className="min-w-0 whitespace-normal break-words">{s.profile.nickname}</span>
             </span>
             {WORKDAYS.map((d, c) => {
@@ -80,7 +85,7 @@ export function ReportCalendar({ stats, onCell, onDay }: { stats: MemberStat[]; 
                   onClick={() => onCell(s.profile.id, d)}
                   aria-label={`${s.profile.nickname}, ${dayLabel(d, { weekday: "long", day: "numeric", month: "long" })}: ${time ? `dikirim ${time} WIB, ` : ""}${statusText}`}
                   className={cn(
-                    "s3-focus s3-tnum grid h-9 w-[52px] shrink-0 place-items-center rounded-lg text-[12px] font-semibold transition-transform duration-150",
+                    "s3-focus s3-tnum grid h-9 w-[36px] md:w-[52px] shrink-0 place-items-center rounded-lg text-[11px] md:text-[12px] font-semibold transition-transform duration-150",
                     !future && "cursor-pointer hover:scale-[1.06]",
                     st === "tepat" && "bg-[var(--s3-soft)] text-[var(--s3-action-text)]",
                     st === "telat" && "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]",

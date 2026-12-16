@@ -128,8 +128,9 @@ function LiveOverview({
         />
 
         {/* 3. Lima Kartu Metrik Utama */}
-        <motion.div {...sectionAnim} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <motion.div {...sectionAnim} className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
           <MetricCard
+            dense
             label="To-do hari ini"
             value={activeSummary.todayDone}
             total={activeSummary.todayTotal}
@@ -145,6 +146,7 @@ function LiveOverview({
             }
           />
           <MetricCard
+            dense
             label="To-do periode"
             value={activeSummary.periodDone}
             total={activeSummary.periodTotal}
@@ -152,6 +154,7 @@ function LiveOverview({
             indicator={<Sparkline values={data.trend.slice(-10).map((d) => d.done)} />}
           />
           <MetricCard
+            dense
             label="Disiplin laporan"
             value={activeSummary.discipline}
             empty={!filteredStats.some((s) => s.expected > 0)}
@@ -164,6 +167,7 @@ function LiveOverview({
             }
           />
           <MetricCard
+            dense
             label="Output selesai"
             value={activeSummary.outputs}
             onOpen={() => open({ kind: "output" })}

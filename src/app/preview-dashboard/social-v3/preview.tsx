@@ -764,7 +764,7 @@ export function PerformaPreview({
           2. SUB-PAGE NAVIGATION TABS
           ========================================================================= */}
       <div className="border-b border-line">
-        <nav className="flex gap-1 overflow-x-auto pb-1" aria-label="Tabs">
+        <nav className="grid grid-cols-2 gap-1 pb-1 md:flex md:overflow-x-auto" aria-label="Tabs">
           {[
             { id: "overview", label: "Ringkasan Utama" },
             { id: "konten", label: `${ig ? "Konten & Reels" : "Konten & Video"} (${dipakai.length})` },
@@ -780,7 +780,7 @@ export function PerformaPreview({
                 type="button"
                 onClick={() => switchTab(tab.id)}
                 className={clsx(
-                  "s3-focus rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap",
+                  "s3-focus rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer max-md:text-center md:whitespace-nowrap",
                   active
                     ? "bg-[var(--s3-soft)] text-[var(--s3-action-text)]"
                     : "text-muted hover:bg-[var(--s3-nested)] hover:text-main"
@@ -799,7 +799,7 @@ export function PerformaPreview({
       {activeTab === "overview" && (
         <div className="space-y-3">
           <div className="grid min-w-0 items-stretch gap-3">
-            <div className="social-overview-metrics grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" title={previous?"Perubahan dibanding periode sebelumnya":undefined}>
+            <div className="social-overview-metrics grid min-w-0 grid-cols-3 gap-2 md:gap-3 xl:grid-cols-6" title={previous?"Perubahan dibanding periode sebelumnya":undefined}>
               {(() => {
                 const followerNow=ig?(r.totalBersih??(followerPeriode.length?netGrowth:null)):(dipakai.length?totalLikes:null);
                 const cells:{key:string;chart:"reach"|"followers"|"engagement"|"konten"|"interaksi"|null;label:string;value:string;now:number|null;prev:number|null|undefined;pp?:boolean;Icon:typeof Eye;sub?:string}[]=[
@@ -818,14 +818,14 @@ export function PerformaPreview({
                   const Arrow=diff!==null&&diff<0?TrendingDown:TrendingUp;
                   const active=c.key!=="reach"&&!!c.chart&&selectedOverviewMetric===c.chart;
                   return <button key={c.key} type="button" aria-pressed={active} onClick={()=>c.chart&&setSelectedOverviewMetric(c.chart)}
-                    className={clsx("s3-surface s3-focus flex min-w-0 cursor-pointer flex-col gap-1 px-4 py-3 text-left transition-colors hover:!bg-[var(--s3-soft)]",active&&"!border-[var(--s3-brand)] !bg-[var(--s3-soft)]")}>
+                    className={clsx("s3-surface s3-focus flex min-w-0 cursor-pointer flex-col gap-1 px-2.5 py-2 text-left md:px-4 md:py-3 transition-colors hover:!bg-[var(--s3-soft)]",active&&"!border-[var(--s3-brand)] !bg-[var(--s3-soft)]")}>
                     <span className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--s3-text)]">{c.label}</span>
-                      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><c.Icon className="size-4"/></span>
+                      <span className="min-w-0 truncate text-[11px] font-semibold text-[var(--s3-text)] md:text-[13px]">{c.label}</span>
+                      <span aria-hidden className="hidden size-7 shrink-0 md:grid place-items-center rounded-lg bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><c.Icon className="size-4"/></span>
                     </span>
-                    <strong className={clsx("s3-tnum block text-[26px] font-bold leading-none tracking-tight",active&&"text-[var(--s3-action-text)]")}>{c.value}</strong>
-                    {diff!==null?<span className={clsx("s3-tnum flex flex-wrap items-center gap-x-1 text-[12.5px] font-semibold",tone)}>{diff>0?"+":diff<0?"−":""}{c.pp?fmt(Math.abs(diff),2)+" pp":fmt(Math.abs(diff))}{diff!==0&&<Arrow className="size-3.5" aria-hidden/>}{pct!==null&&<span>({diff>0?"+":diff<0?"−":""}{fmt(Math.abs(pct),0)}%)</span>}</span>
-                      :<span className="truncate text-[12px] text-[var(--s3-muted)]">{c.sub??"vs periode lalu belum ada"}</span>}
+                    <strong className={clsx("s3-tnum block text-[18px] font-bold leading-none tracking-tight md:text-[26px]",active&&"text-[var(--s3-action-text)]")}>{c.value}</strong>
+                    {diff!==null?<span className={clsx("s3-tnum flex flex-wrap items-center gap-x-1 text-[11px] font-semibold md:text-[12.5px]",tone)}>{diff>0?"+":diff<0?"−":""}{c.pp?fmt(Math.abs(diff),2)+" pp":fmt(Math.abs(diff))}{diff!==0&&<Arrow className="size-3.5" aria-hidden/>}{pct!==null&&<span>({diff>0?"+":diff<0?"−":""}{fmt(Math.abs(pct),0)}%)</span>}</span>
+                      :<span className="truncate text-[11px] text-[var(--s3-muted)] md:text-[12px]">{c.sub??"vs periode lalu belum ada"}</span>}
                   </button>;
                 });
               })()}
@@ -1050,7 +1050,7 @@ export function PerformaPreview({
           {/* Tabel Angka Harian Akun */}
           <Kartu judul="Angka harian" keterangan="Terbaru di atas. Tanda – berarti datanya belum ada.">
             <div className="overflow-x-auto rounded-2xl border border-line">
-              <table className="w-full min-w-[520px] text-sm tabular-nums">
+              <table className="s3-stack w-full min-w-[520px] text-sm tabular-nums">
                 <thead className="bg-sunken text-xs text-muted">
                   <tr>
                     {["Tanggal", ...(ig?["Total", "Masuk", "Keluar", "Bersih", `Story (min ${TARGET_STORY})`]:["Likes video KPI"]), "Konten", "Views akun", ...(ig?["Reach akun"]:[]), "Akun berinteraksi"].map((h, i) => (

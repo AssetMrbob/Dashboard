@@ -307,7 +307,7 @@ export function CapaianPic({ konten }: { konten: Konten[] }) {
     <Kartu judul="Capaian per PIC" keterangan={tanpa ? `${tanpa} konten belum punya PIC. Isi PIC dan link konten di Kalender Konten.` : undefined}>
       {data.length ? (
         <div className="overflow-x-auto rounded-2xl border border-line">
-          <table className="w-full min-w-[460px] text-sm tabular-nums">
+          <table className="s3-stack w-full min-w-[460px] text-sm tabular-nums">
             <thead className="bg-sunken text-xs text-muted">
               <tr>
                 {["PIC", "Konten", "Views", "ER rata-rata", `ER ≥ ${TARGET_ER}%`, "Viral"].map((h, i) => (

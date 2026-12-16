@@ -117,16 +117,16 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
   }
   return {items,meta,unread,loading,error,saving,refresh,mark,remove,archive,archiveAvailable};
 }
-function NotificationList({items,meta={},role,theme,mark,remove,archive,archiveAvailable,onNavigate,saving}:{items:InboxItem[];meta?:Record<string,{sender:Sender|null;type:string|null}>;role:Role;theme:"light"|"dark";mark:(id:string)=>Promise<boolean>;remove:(id:string)=>Promise<void>;archive:(id:string,restore?:boolean)=>Promise<void>;archiveAvailable:boolean;onNavigate?:()=>void;saving:boolean}){
+function NotificationList({items,meta={},role,theme,mark,remove,archive,archiveAvailable,onNavigate,saving,phoneLimit}:{phoneLimit?:number;items:InboxItem[];meta?:Record<string,{sender:Sender|null;type:string|null}>;role:Role;theme:"light"|"dark";mark:(id:string)=>Promise<boolean>;remove:(id:string)=>Promise<void>;archive:(id:string,restore?:boolean)=>Promise<void>;archiveAvailable:boolean;onNavigate?:()=>void;saving:boolean}){
   const router=useRouter();
-  return <ul className="space-y-2 p-3">{items.map(n=>{
+  return <ul className="space-y-2 p-3">{items.map((n,index)=>{
     const href=notificationV3Href(n.link,role,theme);
     const category=notificationCategory(n),Icon=categoryIcon[category];
     const unread=!n.read_at&&!n.archived_at;
     const info=meta[n.id];const sender=info?.sender??null;
     const message=sender?senderMessage(n,info?.type??null):null;
     const extra=extraBody(n.body??"",sender);
-    return <li key={n.id} className={`rounded-xl border p-3 ${unread?"border-[var(--s3-brand-border)] bg-[var(--s3-soft)]":"border-[var(--s3-border)] bg-[var(--s3-card)]"}`}>
+    return <li key={n.id} className={`rounded-xl border p-3 ${phoneLimit!==undefined&&index>=phoneLimit?"max-md:hidden":""} ${unread?"border-[var(--s3-brand-border)] bg-[var(--s3-soft)]":"border-[var(--s3-border)] bg-[var(--s3-card)]"}`}>
       <div className="flex items-start gap-3">
         {sender?<Avatar name={sender.name} src={sender.avatar} size={40}/>:<span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--s3-nested)] text-[var(--s3-action-text)]"><Icon className="size-4" aria-hidden/></span>}
         <div className="min-w-0 flex-1">
@@ -178,6 +178,8 @@ export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark
   const [tab,setTab]=useState<InboxTab>("inbox");
   const n=useNotifications(100,tab);
   const [category,setCategory]=useState("all");
+  // HP: tampil 20 dulu supaya halaman tidak terlalu panjang.
+  const [phoneLimit,setPhoneLimit]=useState(20);
   const filtered=n.items.filter(x=>category==="all"||notificationCategory(x)===category);
   return <section className="s3-surface min-w-0 overflow-hidden">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] px-4 py-3">
@@ -191,6 +193,6 @@ export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark
     <details className="group border-b border-[var(--s3-border)]"><summary className="s3-focus flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-xs font-semibold [&::-webkit-details-marker]:hidden"><Settings2 className="size-4"/>Pengaturan suara</summary><div className="max-w-md px-4 pb-4"><NotificationSoundSettings/></div></details>
     {!n.archiveAvailable&&!n.loading&&<p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">Arsip belum aktif pada database ini.</p>}
     {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
-    {filtered.length?<NotificationList items={filtered} meta={n.meta} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving}/>:<Empty loading={n.loading} error={n.error}/>}
+    {filtered.length?<><NotificationList phoneLimit={phoneLimit} items={filtered} meta={n.meta} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving}/>{filtered.length>phoneLimit&&<div className="px-3 pb-3 md:hidden"><Button variant="secondary" className="w-full" onClick={()=>setPhoneLimit(x=>x+20)}>Tampilkan lagi · {filtered.length-phoneLimit}</Button></div>}</>:<Empty loading={n.loading} error={n.error}/>}
   </section>;
 }

@@ -61,6 +61,7 @@ import { addDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
 import { TodoCalendarArchive } from "@/components/todo-calendar-archive";
 import { Pill } from "@/components/spv3/kit";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/spv3/states";
 import { useSort } from "@/lib/use-sort";
 import { SortTh } from "@/components/sort-th";
@@ -593,9 +594,18 @@ export function TodoV3Board({
       </AnimatePresence>
 
       {/* ── Member switcher (Leader / SPV) ──────────────────────────────── */}
+      {/* HP: pilih anggota lewat menu, bukan deretan yang harus digeser. */}
+      {members.length > 1 && (
+        <div className="md:hidden">
+          <Select value={target.id} onValueChange={goUser}>
+            <SelectTrigger aria-label="Pilih anggota" className="h-10 w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>{members.map((m) => <SelectItem key={m.id} value={m.id}>{m.id === me.id ? "Saya" : m.nickname}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      )}
       {members.length > 1 && (
         <div
-          className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none"
+          className="hidden gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none md:flex"
           role="group"
           aria-label="Pilih anggota"
         >

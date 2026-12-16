@@ -81,7 +81,7 @@ function YoutubeIsi({ data, diambil }: { data: YoutubeData; diambil: string }) {
           <p className="p-6 text-sm text-muted">Belum ada video yang ditonton pada rentang ini.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="s3-stack w-full text-xs">
               <thead>
                 <tr className="border-b border-line bg-surface text-left text-muted">
                   <th className="px-4 py-2.5">Video</th>

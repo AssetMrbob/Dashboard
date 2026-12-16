@@ -26,6 +26,8 @@ export function NaskahDocList({ docs, today, onOpen, hrefOf, toolbar = true }: {
   const [platform, setPlatform] = useState("Semua");
   const [q, setQ] = useState("");
   const [az, setAz] = useState(false);
+  // HP: tampil bertahap supaya daftar tidak terlalu panjang.
+  const [phoneLimit, setPhoneLimit] = useState(20);
   const rows = useMemo(() => docs
     .filter((d) => platform === "Semua" || d.platform === platform)
     .filter((d) => !q || d.title.toLowerCase().includes(q.toLowerCase()))
@@ -46,7 +48,34 @@ export function NaskahDocList({ docs, today, onOpen, hrefOf, toolbar = true }: {
         {PLATFORMS.map((p) => <button key={p} type="button" role="tab" aria-selected={platform === p} onClick={() => setPlatform(p)} className={`s3-focus h-8 cursor-pointer rounded-lg border px-3 text-[13px] font-medium ${platform === p ? "border-transparent bg-[var(--s3-soft)] text-[var(--s3-action-text)]" : "border-[var(--s3-border)] hover:bg-[var(--s3-nested)]"}`}>{p}</button>)}
       </div></>}
 
-      <div className="min-w-0 overflow-x-auto">
+      {/* HP: satu kartu dua baris per naskah, judul utuh, tanpa geser ke samping. */}
+      <div className="flex min-w-0 flex-col md:hidden">
+        <div className="flex justify-end"><button type="button" aria-label={az ? "Urut terbaru" : "Urut A–Z"} aria-pressed={az} onClick={() => setAz((v) => !v)} className={`s3-focus grid size-10 cursor-pointer place-items-center rounded-full hover:bg-[var(--s3-nested)] ${az ? "text-[var(--s3-action-text)]" : ""}`}><ArrowDownAZ className="size-[18px]" /></button></div>
+        {(() => { let shown = 0; return groups.map(([g, list]) => {
+          const room = Math.max(0, phoneLimit - shown); const part = list.slice(0, room); shown += part.length;
+          if (!part.length) return null;
+          return <section key={g} aria-label={g}>
+            <h3 className="pb-1 pl-1 pt-3 text-[13px] font-semibold text-[var(--s3-muted)]">{g}</h3>
+            {part.map((d) => (
+              <button key={d.id} type="button" data-open-href={hrefOf?.(d.id) ?? undefined} onClick={() => onOpen?.(d.id)} className="s3-focus flex w-full cursor-pointer items-start gap-3 border-b border-[var(--s3-border)] px-1 py-3 text-left hover:bg-[var(--s3-nested)]">
+                <PlatformIcon platform={d.platform} />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-[14px] font-medium leading-snug">{d.title || "Naskah tanpa judul"}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--s3-muted)]">
+                    <span className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 font-semibold ${d.status === "acc" ? "bg-[var(--s3-soft)] text-[var(--s3-action-text)]" : d.status === "revisi" ? "bg-[var(--s3-warn-soft)] text-[var(--s3-warn)]" : "bg-[var(--s3-nested)]"}`}><span className="size-1.5 rounded-full bg-current" aria-hidden />{d.statusText ?? (d.status === "acc" ? "Naskah ACC" : d.status === "revisi" ? "Revisi" : "Draft")}</span>
+                    <span>{d.platform}</span>
+                    {d.inCalendar && <CalendarDays className="size-3.5" aria-label="Ada di kalender konten" />}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </section>;
+        }); })()}
+        {rows.length > phoneLimit && <button type="button" onClick={() => setPhoneLimit((n) => n + 20)} className="s3-focus mt-3 h-11 cursor-pointer rounded-xl border border-[var(--s3-border)] text-[13px] font-semibold hover:bg-[var(--s3-nested)]">Tampilkan lagi · {rows.length - phoneLimit}</button>}
+        {!rows.length && <p className="py-10 text-center text-[13px] text-[var(--s3-muted)]">Tidak ada naskah yang cocok.</p>}
+      </div>
+
+      <div className="hidden min-w-0 overflow-x-auto md:block">
         <table className="w-full min-w-[640px] table-fixed border-collapse text-[14px]">
           <thead>
             <tr className="text-left">

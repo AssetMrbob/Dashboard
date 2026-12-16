@@ -1134,7 +1134,7 @@ export function CreativeDashboard({
       {/* STICKY TAB NAVIGATION BAR */}
       <nav
         aria-label="Navigasi Analisis Creative"
-        className="sticky top-0 z-30 flex items-center gap-1.5 overflow-x-auto border-y border-line bg-surface/95 py-2.5 backdrop-blur-md"
+        className="z-30 flex flex-wrap items-center gap-1.5 border-y border-line bg-surface/95 py-2.5 backdrop-blur-md md:sticky md:top-0 md:flex-nowrap md:overflow-x-auto"
       >
         {TAB_NAV.map(([id, label]) => (
           <a
@@ -1350,7 +1350,7 @@ export function CreativeDashboard({
               <span className="text-xs text-muted">Pola pembuka terbaik</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="s3-stack w-full text-xs">
                 <thead>
                   <tr className="border-b border-line bg-surface text-muted text-left">
                     <th className="px-4 py-2.5">Konten Video</th>
@@ -1509,7 +1509,7 @@ export function CreativeDashboard({
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="s3-stack w-full text-xs">
               <thead>
                 <tr className="border-b border-line bg-surface text-muted text-left font-bold">
                   <th className="px-4 py-2.5">Advertiser</th>
@@ -1579,7 +1579,7 @@ export function CreativeDashboard({
             <span className="text-xs text-muted">Holiday, Reguler, dll.</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="s3-stack w-full text-xs">
               <thead>
                 <tr className="border-b border-line bg-surface text-muted text-left">
                   <th className="px-4 py-2.5">Produk</th>
@@ -1649,7 +1649,7 @@ export function CreativeDashboard({
               <span className="text-xs text-muted">Ide & Pembawaan</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="s3-stack w-full text-xs">
                 <thead>
                   <tr className="border-b border-line bg-surface text-muted text-left">
                     <th className="px-4 py-2.5">Creator</th>
@@ -1706,7 +1706,7 @@ export function CreativeDashboard({
               <span className="text-xs text-muted">Pacing, Hook & Visual</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="s3-stack w-full text-xs">
                 <thead>
                   <tr className="border-b border-line bg-surface text-muted text-left">
                     <th className="px-4 py-2.5">Editor</th>
@@ -2008,7 +2008,7 @@ export function CreativeDashboard({
 
           {/* TABEL DATA IKLAN */}
           <div className="overflow-x-auto rounded-2xl border border-line">
-            <table className="w-full text-xs">
+            <table className="s3-stack w-full text-xs">
               <thead>
                 <tr className="border-b border-line bg-surface-sunken text-muted text-left font-bold">
                   <th className="px-4 py-3 min-w-[280px]">Konten Iklan</th>
