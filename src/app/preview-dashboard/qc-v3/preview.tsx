@@ -286,6 +286,106 @@ export function QcDashboardPreview({
     });
   };
 
+  // Tampilan kartu dipakai di mode grid, dan selalu dipakai di HP.
+  const qcCards = (
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((item) => {
+            const kategoriList = Array.from(
+              new Set(item.rounds.flatMap((r) => r.kategori || []).filter(Boolean))
+            );
+            const isAcc = item.status === "acc" || Boolean(item.acc_at);
+            const jenisAkhir = item.jenis || jenisProject(item.rounds);
+            const skor = isAcc
+              ? jenisAkhir === "no_revisi"
+                ? 100
+                : jenisAkhir === "minor"
+                ? 50
+                : 0
+              : null;
+            const IconTipe =
+              item.type === "video"
+                ? Video
+                : item.type === "desain"
+                ? ImageIcon
+                : FileText;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-open-href={!fixture ? naskahHref(item) ?? undefined : undefined}
+                onClick={() => openDetail(item.id)}
+                className="s3-surface hover:border-[var(--s3-brand-border)] text-left p-4 sm:p-5 flex flex-col justify-between gap-3.5 cursor-pointer"
+              >
+                <div className="space-y-3">
+                  {/* Row 1: Format & Status Pill Terpisah */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--s3-text)]">
+                        <IconTipe className="size-3 text-[var(--s3-action-text)]" />
+                        {item.type}
+                      </span>
+                    </div>
+                    <span className={clsx("inline-flex rounded-full px-2.5 py-1 border font-semibold text-[10px]", QC_STATUS_CONFIG[item.status].badgeCls)}>
+                      {QC_STATUS_CONFIG[item.status].label}
+                    </span>
+                  </div>
+
+                  {/* Judul Karya */}
+                  <h3 className="font-semibold text-sm line-clamp-2 text-[var(--s3-text)]">{item.title} {item.qa_only&&<span className="rounded bg-[var(--s3-soft)] px-1 py-0.5 text-[10px] font-bold text-[var(--s3-action-text)]">TEST</span>}</h3>
+
+                  {/* Revisi Apa Aja (Kategori) */}
+                  {kategoriList.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {kategoriList.slice(0, 3).map((k) => (
+                        <span
+                          key={k}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25"
+                        >
+                          • {k}
+                        </span>
+                      ))}
+                      {kategoriList.length > 3 && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[9px] text-[var(--s3-muted)]">+{kategoriList.length - 3} lagi</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Kartu: Alur, Berapa Kali, & Skor Revisi */}
+                <div className="pt-3 border-t border-[var(--s3-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span>
+                    <strong>{item.creator_name}</strong>
+                    <span className="text-[var(--s3-muted)]"> → {item.target_leader_name}{item.layer === 2 ? " (SPV)" : ""}</span>
+                  </span>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 font-bold text-[var(--s3-text)]">
+                      <RotateCcw className="size-2.5 text-[var(--s3-action-text)]" />
+                      {item.total_revisi}x
+                    </span>
+
+                    {isAcc && skor !== null ? (
+                      <span className={clsx("px-2 py-0.5 rounded-full border font-bold text-[10px]", QC_JENIS_CONFIG[jenisAkhir].badgeCls)}>
+                        {skor} pts · {QC_JENIS_CONFIG[jenisAkhir].label}
+                      </span>
+                    ) : item.status === "ditolak" ? (
+                      <span className="px-2 py-0.5 rounded-full border font-bold text-[10px] bg-rose-500/10 text-rose-600 border-rose-500/30">
+                        Ditolak
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+                        Proses QC
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+  );
+
   return (
     <AppShell role={me.role} teamSlug={teamSlug} activeHref="/qc" initialTheme={theme} dataFixture={fixture}>
       {toast && (
@@ -424,12 +524,16 @@ export function QcDashboardPreview({
         {me.role!=="member"&&<Select value={creatorFilter} onValueChange={setCreatorFilter}><SelectTrigger aria-label="Filter anggota" className="h-10 min-w-[145px]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="semua">Semua anggota</SelectItem>{creators.map(([id,name])=><SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select>}
         <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger aria-label="Filter tipe" className="h-10 min-w-[125px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua tipe</SelectItem>{TIPE.map((t) => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent></Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="Filter status" className="h-10 min-w-[130px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua status</SelectItem>{Object.entries(QC_STATUS_CONFIG).map(([key, value]) => <SelectItem key={key} value={key}>{value.label}</SelectItem>)}</SelectContent></Select>
-        <div className="flex shrink-0 gap-1"><Button size="sm" variant={viewMode === "table" ? "primary" : "secondary"} aria-label="Tampilan tabel" onClick={() => setViewMode("table")}><LayoutList className="size-4"/></Button><Button size="sm" variant={viewMode === "grid" ? "primary" : "secondary"} aria-label="Tampilan grid" onClick={() => setViewMode("grid")}><LayoutGrid className="size-4"/></Button></div>
+        <div className="hidden shrink-0 gap-1 md:flex"><Button size="sm" variant={viewMode === "table" ? "primary" : "secondary"} aria-label="Tampilan tabel" onClick={() => setViewMode("table")}><LayoutList className="size-4"/></Button><Button size="sm" variant={viewMode === "grid" ? "primary" : "secondary"} aria-label="Tampilan grid" onClick={() => setViewMode("grid")}><LayoutGrid className="size-4"/></Button></div>
       </div>
 
       {filtered.length === 0 ? (
         <div className="s3-surface p-10 text-center text-sm text-[var(--s3-muted)]">Belum ada karya yang cocok dengan filter ini.</div>
       ) : viewMode === "table" ? (
+        <>
+          {/* Di HP selalu tampil kartu agar tidak perlu geser ke samping; tabel hanya di layar lebar. */}
+          <div className="md:hidden">{qcCards}</div>
+          <div className="hidden md:block">
         /* TAMPILAN BARIS KOLOM (TABEL) DENGAN PILL TERPISAH */
         <div className="s3-surface overflow-hidden rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] shadow-xs">
           <div className="overflow-x-auto">
@@ -592,104 +696,10 @@ export function QcDashboardPreview({
             </table>
           </div>
         </div>
+          </div>
+        </>
       ) : (
-        /* TAMPILAN KARTU (GRID) DENGAN PILL & METADATA LENGKAP */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((item) => {
-            const kategoriList = Array.from(
-              new Set(item.rounds.flatMap((r) => r.kategori || []).filter(Boolean))
-            );
-            const isAcc = item.status === "acc" || Boolean(item.acc_at);
-            const jenisAkhir = item.jenis || jenisProject(item.rounds);
-            const skor = isAcc
-              ? jenisAkhir === "no_revisi"
-                ? 100
-                : jenisAkhir === "minor"
-                ? 50
-                : 0
-              : null;
-            const IconTipe =
-              item.type === "video"
-                ? Video
-                : item.type === "desain"
-                ? ImageIcon
-                : FileText;
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-open-href={!fixture ? naskahHref(item) ?? undefined : undefined}
-                onClick={() => openDetail(item.id)}
-                className="s3-surface hover:border-[var(--s3-brand-border)] text-left p-5 flex flex-col justify-between gap-3.5 cursor-pointer"
-              >
-                <div className="space-y-3">
-                  {/* Row 1: Format & Status Pill Terpisah */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--s3-text)]">
-                        <IconTipe className="size-3 text-[var(--s3-action-text)]" />
-                        {item.type}
-                      </span>
-                    </div>
-                    <span className={clsx("inline-flex rounded-full px-2.5 py-1 border font-semibold text-[10px]", QC_STATUS_CONFIG[item.status].badgeCls)}>
-                      {QC_STATUS_CONFIG[item.status].label}
-                    </span>
-                  </div>
-
-                  {/* Judul Karya */}
-                  <h3 className="font-semibold text-sm line-clamp-2 text-[var(--s3-text)]">{item.title} {item.qa_only&&<span className="rounded bg-[var(--s3-soft)] px-1 py-0.5 text-[10px] font-bold text-[var(--s3-action-text)]">TEST</span>}</h3>
-
-                  {/* Revisi Apa Aja (Kategori) */}
-                  {kategoriList.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-0.5">
-                      {kategoriList.slice(0, 3).map((k) => (
-                        <span
-                          key={k}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25"
-                        >
-                          • {k}
-                        </span>
-                      ))}
-                      {kategoriList.length > 3 && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[9px] text-[var(--s3-muted)]">+{kategoriList.length - 3} lagi</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Footer Kartu: Alur, Berapa Kali, & Skor Revisi */}
-                <div className="pt-3 border-t border-[var(--s3-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span>
-                    <strong>{item.creator_name}</strong>
-                    <span className="text-[var(--s3-muted)]"> → {item.target_leader_name}{item.layer === 2 ? " (SPV)" : ""}</span>
-                  </span>
-
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 font-bold text-[var(--s3-text)]">
-                      <RotateCcw className="size-2.5 text-[var(--s3-action-text)]" />
-                      {item.total_revisi}x
-                    </span>
-
-                    {isAcc && skor !== null ? (
-                      <span className={clsx("px-2 py-0.5 rounded-full border font-bold text-[10px]", QC_JENIS_CONFIG[jenisAkhir].badgeCls)}>
-                        {skor} pts · {QC_JENIS_CONFIG[jenisAkhir].label}
-                      </span>
-                    ) : item.status === "ditolak" ? (
-                      <span className="px-2 py-0.5 rounded-full border font-bold text-[10px] bg-rose-500/10 text-rose-600 border-rose-500/30">
-                        Ditolak
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--s3-nested)] px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">
-                        Proses QC
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        qcCards
       )}
 
       <Dialog open={open} onOpenChange={v=>{if(!submitBusy.current&&!designBusy)setOpen(v)}}>

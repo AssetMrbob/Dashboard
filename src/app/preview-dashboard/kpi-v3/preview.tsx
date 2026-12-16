@@ -52,10 +52,13 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
   type Stored = KpiRealisasi & { updated_at?: string };
   const [stored, setStored] = useState<Stored[]>(realisasi);
   const reviewRow = useRef<HTMLTableRowElement>(null);
+  const reviewCard = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!reviewIndicator || !reviewRow.current) return;
-    reviewRow.current.scrollIntoView({ block: "center", inline: "nearest" });
-    reviewRow.current.focus({ preventScroll: true });
+    // Di HP yang tampil kartu, di layar lebar yang tampil baris tabel: pilih yang sedang terlihat.
+    const target = [reviewRow.current, reviewCard.current].find(el => el && el.offsetParent !== null);
+    if (!reviewIndicator || !target) return;
+    target.scrollIntoView({ block: "center", inline: "nearest" });
+    target.focus({ preventScroll: true });
   }, [reviewIndicator]);
   const [fixtureRole, setFixtureRole] = useState(me.role);
   const actingRole = fixture ? fixtureRole : me.role;
@@ -253,7 +256,35 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
       <Card className="w-full min-w-0 max-w-full overflow-hidden font-sans">
         <div className="flex items-center gap-3 p-4 sm:p-5"><Avatar name={user.nickname} src={fixture ? null : user.avatar_url} size={38} /><div className="min-w-0 flex-1"><h2 className="text-[14px] font-bold">{user.nickname}</h2><p className="text-[12px] text-[var(--s3-muted)]">{user.job_title}{team ? ` · ${team.name}` : ""}</p></div><span className="shrink-0 text-[12px] text-[var(--s3-muted)]">{rows.length} indikator</span></div>
         <div className="flex items-center justify-between border-t border-[var(--s3-border)] px-4 py-3 sm:px-5"><CardTitle>KPI Scorecard</CardTitle><span className="text-[12px] text-[var(--s3-muted)]">{fixture || !operational ? "Simulasi lokal" : writable ? "Data aktual" : "Periode terkunci"}</span></div>
-        {rows.length ? <div className="s3-kpi-scroll s3-focus" tabIndex={0} aria-label="Tabel KPI, geser horizontal jika diperlukan">
+        {rows.length ? <>
+        {/* Di HP: satu kartu per indikator, tanpa geser ke samping. Tabel tetap dipakai di layar lebar. */}
+        <div className="space-y-2 border-t border-[var(--s3-border)] p-3 md:hidden">
+          {rows.map(({ i,d,score,usesAuto,stale }) => {
+            const st = STATUS[d.stage], StatusIcon = st.icon;
+            const review = i.id === reviewIndicator;
+            return <div key={i.id} ref={review ? reviewCard : undefined} tabIndex={review ? -1 : undefined} className={"s3-nested space-y-2.5 p-3"+(review ? " outline outline-2 -outline-offset-2 outline-[var(--s3-brand)]" : "")}>
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold leading-snug">{i.name}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--s3-muted)]">Target {i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)} · bobot {fmt(i.weight)}%{i.weight===0&&/request selesai ontime/i.test(i.name)?" (dialihkan)":""}</p>
+                </div>
+                <strong className="s3-tnum shrink-0 text-[15px]" title={usesAuto ? "Skor menggunakan nilai otomatis sampai realisasi divalidasi" : "Skor menggunakan realisasi"}>{score === null ? "—" : fmt(score)+"%"}</strong>
+                <Button variant="ghost" size="sm" className="-mr-1 -mt-1 size-9 shrink-0 px-0" aria-label={`Detail ${i.name}`} onClick={() => setDetail(i.id)}><Ellipsis className="size-4" /></Button>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--s3-track)]"><div className="h-full rounded-full bg-[var(--s3-brand)] transition-[width] duration-300" style={{width:`${Math.max(0,Math.min(100,score ?? 0))}%`}} /></div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px]">
+                <span className="text-[var(--s3-muted)]">Otomatis: {usulan[i.id] ? fmt(usulan[i.id].nilai)+unit(i) : i.weight===0&&/request selesai ontime/i.test(i.name)?"N/A":linked(i.id)?"Belum ada data":"—"}</span>
+                <span className="flex items-center gap-1.5"><span className="text-[var(--s3-muted)]">Realisasi:</span>{editable(i.id) && !linked(i.id) ? <Input className="h-9 w-[90px] px-2 s3-kpi-input" aria-label={`Realisasi ${i.name}`} inputMode="decimal" type="text" value={d.value} placeholder="—" onChange={e => { const v=e.target.value; if (/^\d*(?:[.,]\d*)?$/.test(v)) change(i.id,{value:v}); }} /> : <span className="font-semibold">{d.value === "" ? "—" : d.value+unit(i)}</span>}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--s3-border)] pt-2">
+                <span className="inline-flex items-center gap-1 text-[11px]" style={{color:stale?"var(--s3-warn)":st.color}}><StatusIcon className="size-3.5 shrink-0" />{stale?"Perlu validasi ulang":st.label}</span>
+                {canValidate && d.stage === "diajukan" && <div className="flex gap-1"><Button size="sm" variant="ghost" className="size-10 px-0 text-[var(--s3-ok)]" aria-label={`Validasi ${i.name}`} onClick={() => validate(i.id,"valid")}><Check className="size-4" /></Button><Button size="sm" variant="ghost" className="size-10 px-0 text-[var(--s3-bad)]" aria-label={`Tolak ${i.name}`} onClick={() => {setReject(i.id);setReason("");}}><X className="size-4" /></Button></div>}
+              </div>
+            </div>;
+          })}
+          <div className="flex items-center justify-between px-1 pt-1 text-[13px]"><span className="font-semibold">Total KPI · bobot {fmt(indicators.reduce((s,i)=>s+Number(i.weight),0))}%</span><strong className="s3-tnum text-[var(--s3-action-text)]">{fmt(total)}</strong></div>
+        </div>
+        <div className="hidden md:block"><div className="s3-kpi-scroll s3-focus" tabIndex={0} aria-label="Tabel KPI, geser horizontal jika diperlukan">
           <table className="s3-kpi-table s3-tnum">
             <colgroup><col /><col style={{ width: 60 }} /><col style={{ width: 75 }} /><col style={{ width: 85 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 60 }} /><col style={{ width: 118 }} /><col style={{ width: 40 }} /></colgroup>
             <thead><tr><th scope="col" className="!pl-4 text-left">Indikator</th><th scope="col" className="text-center">Bobot</th><th scope="col" className="s3-kpi-target text-center">Target</th><th scope="col" className="s3-kpi-auto text-center">Otomatis</th><th scope="col" className="s3-kpi-actual text-center">Realisasi</th><th scope="col" className="text-left">Progress</th><th scope="col" className="text-center">Skor</th><th scope="col" className="text-right">Status</th><th scope="col"><span className="sr-only">Detail</span></th></tr></thead>
@@ -273,7 +304,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
             })}</tbody>
             <tfoot className="bg-[var(--s3-nested)]"><tr><td className="!pl-4 font-semibold">Total KPI</td><td className="text-center font-semibold">{fmt(indicators.reduce((s,i)=>s+Number(i.weight),0))}%</td><td className="s3-kpi-target" /><td className="s3-kpi-auto" /><td className="s3-kpi-actual" /><td /><td className="text-center font-bold text-[var(--s3-action-text)]">{fmt(total)}</td><td /><td /></tr></tfoot>
           </table>
-        </div> : <p className="p-8 text-center text-[13px] text-[var(--s3-muted)]">Belum ada target KPI.</p>}
+        </div></div>
+        </> : <p className="p-8 text-center text-[13px] text-[var(--s3-muted)]">Belum ada target KPI.</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="status" className="text-[12px] text-[var(--s3-muted)]">{message || `${submitCount} indikator siap diajukan · ${dirtyCount} perubahan lokal`}</p>{canFill && <Button size="sm" disabled={!submitCount} onClick={submit}>Ajukan validasi</Button>}</div>
       </Card>
       <Dialog open={!!selected} onOpenChange={open=>{if(!open)setDetail(null)}}><DialogContent open={!!selected} size="lg" title={selected?.i.name ?? "Detail indikator"} className="lg:w-[620px]">{selected && <div className="space-y-4">

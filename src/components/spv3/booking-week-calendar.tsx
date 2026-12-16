@@ -176,6 +176,10 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
     setItems(next); onSave?.(next); setDraft(null);
   }
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  // Tampilan HP: pilih satu hari lewat tab, booking hari itu tampil sebagai kartu (tanpa geser ke samping).
+  const [phoneDayPick, setPhoneDay] = useState<string | null>(null);
+  const phoneDay = phoneDayPick && days.includes(phoneDayPick) ? phoneDayPick : days.includes(today) ? today : days[0];
+  const phoneItems = items.filter((b) => localDate(b.starts_at) === phoneDay && b.status !== "cancelled").sort((a, c) => a.starts_at.localeCompare(c.starts_at));
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -189,7 +193,42 @@ export function BookingWeekCalendar({ today, items: initial, people, onSave, sub
         {canCreate && <Button size="sm" className="ml-auto" onClick={() => { setDraft({ id: null, date: today, start: 9 * 60, end: 10 * 60, name: "", location: "", purpose: "", units: [], people: [], status: "booked" }); setError(""); }}><Plus className="size-4" />Booking</Button>}
       </div>
 
-      <div className="overflow-x-auto rounded-[16px] border border-[var(--s3-border)] bg-[var(--s3-card)]">
+      <div className="space-y-2 md:hidden">
+        <div className="grid grid-cols-5 gap-1.5" role="tablist" aria-label="Pilih hari">
+          {days.map((d, i) => {
+            const on = d === phoneDay;
+            const count = items.filter((b) => localDate(b.starts_at) === d && b.status !== "cancelled").length;
+            return (
+              <button key={d} type="button" role="tab" aria-selected={on} onClick={() => setPhoneDay(d)}
+                className={`s3-focus flex min-h-[56px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border text-center ${on ? "border-[var(--s3-action)] bg-[var(--s3-action)] text-[var(--s3-on-action)]" : "border-[var(--s3-border)] bg-[var(--s3-card)]"}`}>
+                <span className={`text-[11px] font-semibold uppercase ${on ? "" : "text-[var(--s3-muted)]"}`}>{DAY_NAMES[i]}</span>
+                <span className={`s3-tnum text-[15px] font-bold ${!on && d === today ? "text-[var(--s3-action-text)]" : ""}`}>{Number(d.slice(8))}</span>
+                <span className={`text-[10px] ${on ? "" : "text-[var(--s3-muted)]"}`}>{count ? `${count} booking` : "kosong"}</span>
+              </button>
+            );
+          })}
+        </div>
+        {phoneItems.map((b) => (
+          <button key={b.id} type="button" onClick={() => openEdit(b)}
+            className={`s3-focus flex w-full cursor-pointer flex-col gap-1.5 rounded-[14px] border border-l-[3px] border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-left text-[13px] ${b.status === "done" ? "!border-l-[var(--s3-ok)]" : "!border-l-[var(--s3-action)]"}`}>
+            <span className="flex items-center justify-between gap-2">
+              <span className="s3-tnum font-semibold text-[var(--s3-action-text)]">{localTime(b.starts_at).replace(":", ".")}–{localTime(b.ends_at).replace(":", ".")}</span>
+              {b.status === "done" && <span className="text-[11px] font-semibold text-[var(--s3-ok)]">{statusLabel.done}</span>}
+            </span>
+            {linesOf(b).map((l, i) => (
+              <span key={i} className={`flex items-start gap-2 ${l.strong ? "font-bold" : ""}`}>
+                <l.Icon className="mt-[2px] size-4 shrink-0 text-[var(--s3-action-text)]" aria-hidden />
+                <span className="min-w-0 break-words">{l.text}</span>
+              </span>
+            ))}
+          </button>
+        ))}
+        {!phoneItems.length && <p className="rounded-[14px] border border-dashed border-[var(--s3-border)] p-4 text-center text-[13px] text-[var(--s3-muted)]">Belum ada booking di hari ini.</p>}
+        {canCreate && <button type="button" onClick={() => { setDraft({ id: null, date: phoneDay, start: 9 * 60, end: 10 * 60, name: "", location: "", purpose: "", units: [], people: [], status: "booked" }); setError(""); }}
+          className="s3-focus flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-[var(--s3-action)] text-[13px] font-semibold text-[var(--s3-action-text)] hover:bg-[var(--s3-soft)]"><Plus className="size-4" />Booking di hari ini</button>}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-[16px] border border-[var(--s3-border)] bg-[var(--s3-card)] md:block">
         <div className="grid select-none pb-3" style={{ minWidth: Math.max(920, 64 + layout.dayLanes.reduce((a, n) => a + n * 128, 0)), gridTemplateColumns: `64px ${layout.dayLanes.map((n) => `minmax(${n * 128}px, ${n}fr)`).join(" ")}` }}>
           <div className="sticky top-0 z-[2] border-b border-[var(--s3-border)] bg-[var(--s3-card)]" />
           {days.map((d, i) => (
