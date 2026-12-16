@@ -12,7 +12,7 @@ import { visibleMembers } from "@/lib/members";
 import { isLeaderOrAdmin } from "@/lib/auth";
 import { cekError } from "@/lib/query-error";
 import { loadCategoryOptions, type CategoryOption } from "@/lib/todo-categories";
-import { allowsRequestOutput } from "@/lib/request-output-types";
+import { outputsForKpi } from "@/lib/kpi-output-options";
 
 export type TodoV3Data = {
   me: Profile;
@@ -66,7 +66,7 @@ export async function loadTodoV3(
   const target = members.find((m) => m.id === resolvedUserId)!;
 
   // All queries are read-only SELECT — NO carry_over_todos, NO mutations
-  const [todosRes, outputRes, catsRes, projectsRes] = await Promise.all([
+  const [todosRes, outputRes, catsRes, projectsRes, kpiRes] = await Promise.all([
     supabase
       .from("todos")
       .select("*")
@@ -95,12 +95,22 @@ export async function loadTodoV3(
       .eq("user_id", resolvedUserId)
       .order("sort_order")
       .returns<Project[]>(),
+
+    // KPI pemilik to-do pada periode tanggal ini: menentukan pilihan Jenis Output.
+    supabase
+      .from("kpi_indicators")
+      .select("name,periods!inner(start_date,end_date)")
+      .eq("user_id", resolvedUserId)
+      .lte("periods.start_date", date)
+      .gte("periods.end_date", date)
+      .returns<{ name: string }[]>(),
   ]);
 
   cekError(todosRes.error, "to-do");
   cekError(outputRes.error, "jenis output");
   cekError(catsRes.error, "kategori");
   cekError(projectsRes.error, "project");
+  cekError(kpiRes.error, "KPI");
   const todos = todosRes.data ?? [];
   const outputTypes = outputRes.data ?? [];
   const cats = catsRes.data ?? [];
@@ -132,7 +142,7 @@ export async function loadTodoV3(
     date: resolvedUserId === profile.id ? date : date, // date stays as requested
     today,
     todos,
-    outputTypes: mergedOutputTypes.filter(o => allowsRequestOutput(o.name, target)),
+    outputTypes: outputsForKpi(mergedOutputTypes, (kpiRes.data ?? []).map(i => i.name), target),
     categories,
     categoryOptions:options,
     projects,

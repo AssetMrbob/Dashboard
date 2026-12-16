@@ -1,6 +1,6 @@
 import type { Usulan } from "@/lib/kpi-otomatis";
 export type ProductionTodo={todo_id:string;title:string;work_url:string;output_type:string;bucket:string;completed_on:string;duplicate_count:number;fingerprint:string;decision:"counted"|"verified"|"pending"|"excluded";ownerLabel?:string;matches?:{title:string;work_url:string;output_type:string;completed_on:string;owner:string}[]};
-export type RombonganRequest={request_type?:string;status:string;review_status:string;requested_deadline:string|null;completed_at:string|null};
+export type RombonganRequest={id?:string;title?:string;result_url?:string|null;request_type?:string;status:string;review_status:string;requested_deadline:string|null;completed_at:string|null};
 export const productionBucket=(name:string):string|null=>{
  const n=name.toLowerCase();
  if(!n.includes("dealdone"))return null;

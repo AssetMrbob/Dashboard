@@ -1,5 +1,11 @@
 # Keputusan permanen
 
+## KPI request dan jenis output — 16 Desember 2026
+- Keputusan owner: to-do request (output Konten/Naskah Request, atau kategori Request dengan jenis output) dihitung tepat waktu bila selesai 100% dan punya link karya valid, tanpa deadline. Request induk tetap memakai deadline; link yang sama tidak dihitung dua kali.
+- Keputusan owner: pilihan Jenis Output hanya yang dihitung KPI pemilik to-do. Naskah Request/Konten Request mengikuti pembagian anggota yang sudah ada; Grafis, Video, Story untuk SMO karena KPI Maintenance akun dan tautan Kalender.
+- Keputusan owner: setiap KPI harus punya bukti yang bisa dibuka. Indikator manual wajib link atau catatan.
+
+
 ## 15 Desember 2026 — Creative AI (keputusan owner)
 
 - Jatah harian setara untuk semua user tanpa membedakan role, dihitung per token dan bukan per chat: 10.000 token input+output untuk masa testing (revisi owner 15 Des 15.05 WIB), tampil sebagai lingkaran persen sisa, reset 00.00 WIB, tanpa akumulasi. Anggaran khusus Creative AI US$5/bulan, reset tanggal 1. Satu generation bersamaan per user. SPV mengubah semuanya lewat Creative AI Management, termasuk kuota khusus per user. Ini menggantikan kuota per role.
