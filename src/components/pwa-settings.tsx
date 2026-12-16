@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, Bell, Settings, Power, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { APP_DRIVE_FOLDER, ANDROID_APK_NAME } from "@/lib/app-links";
+import { ANDROID_APK_URL } from "@/lib/app-links";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type InstallEvent = Event & {
@@ -174,9 +174,9 @@ export function PwaSettings() {
       </div>}
       {os==="android"&&!inTwa&&<div className="space-y-2 rounded-lg bg-[var(--s3-nested)] p-3 text-xs leading-5">
         <p className="font-semibold">Aplikasi Android</p>
-        <Button asChild size="sm" className="w-full"><a href={APP_DRIVE_FOLDER} target="_blank" rel="noopener noreferrer"><Download className="size-3.5" aria-hidden/>Download aplikasi Android</a></Button>
+        <Button asChild size="sm" className="w-full"><a href={ANDROID_APK_URL} target="_blank" rel="noopener noreferrer"><Download className="size-3.5" aria-hidden/>Download aplikasi Android</a></Button>
         <ol className="list-decimal space-y-0.5 pl-4 text-[var(--s3-muted)]">
-          <li>Di folder Drive, unduh <b className="text-[var(--s3-text)]">{ANDROID_APK_NAME}</b> lalu buka.</li>
+          <li>Ketuk tombol di atas, tunggu unduhan selesai, lalu buka filenya.</li>
           <li>Bila diminta, izinkan <b className="text-[var(--s3-text)]">Instal aplikasi tidak dikenal</b> untuk Drive/Chrome.</li>
           <li>Buka aplikasi <b className="text-[var(--s3-text)]">Creative</b>, login sekali, lalu aktifkan notifikasi di menu ini.</li>
         </ol>
