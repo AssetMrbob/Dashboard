@@ -291,6 +291,7 @@ export function CustomDropdown({
       )}
       {open && asPeek && createPortal(
         <div
+          style={{ pointerEvents: "auto" }}
           className="fixed inset-0 z-[70] flex items-start justify-center bg-black/45 px-3 pt-[max(56px,calc(env(safe-area-inset-top)+24px))] text-main"
           onMouseDown={(e) => { if (e.target === e.currentTarget) { setOpen(false); setSearch(""); } }}
         >

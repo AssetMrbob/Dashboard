@@ -61,6 +61,7 @@ import { addDays, formatDate, formatLongDate, todayWib } from "@/lib/date";
 import { Avatar } from "@/components/avatar";
 import { TodoCalendarArchive } from "@/components/todo-calendar-archive";
 import { Pill } from "@/components/spv3/kit";
+import { PeekForm } from "@/components/spv3/peek-form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/spv3/states";
 import { useSort } from "@/lib/use-sort";
@@ -342,6 +343,9 @@ export function TodoV3Board({
   const [regCats,setRegCats]=useState<CategoryOption[]>(()=>initialCategoryOptions??makeCategoryOptions(categories));
   const categoryBusy=useRef(false);
   const [draftOpen, setDraftOpen] = useState(false);
+  // HP/tablet: tambah to-do lewat form pop-up di tengah (lebih lega daripada baris isian sempit).
+  const [peekOpen, setPeekOpen] = useState(false);
+  const [peekCategory, setPeekCategory] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string>>(() => new Set());
   const [q, setQ] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -350,7 +354,6 @@ export function TodoV3Board({
   const newMobileRef = useRef<HTMLInputElement>(null);
   // Keep latest todos in refs for async callbacks (without triggering re-renders)
   const todosRef = useRef<Todo[]>([]);
-  const newId = useId();
 
   // Sync refs after every render (never during render)
   useEffect(() => { todosRef.current = todos; });
@@ -454,11 +457,22 @@ export function TodoV3Board({
     } catch (err) { setNotice("Gagal menambah to-do. " + pesanError(err)); return false; }
     finally { busyRef.current = false; setAdding(false); }
   }
+  async function submitPeek() {
+    const t = draft.trim();
+    if (!t || !beginWrite(canEdit)) return;
+    setAdding(true);
+    try {
+      const { data, error } = await createClient().from("todos").insert({ user_id: target.id, title: t, date, ...(peekCategory ? { category: peekCategory } : {}) }).select().single<Todo>();
+      if (error || !data) { setNotice("Gagal menambah to-do. " + pesanError(error)); return; }
+      setTodos(xs => [...xs, data]); setDraft(""); setPeekOpen(false);
+    } catch (err) { setNotice("Gagal menambah to-do. " + pesanError(err)); }
+    finally { busyRef.current = false; setAdding(false); }
+  }
   /** Baris baru ala Notion: klik "Baru" → baris kosong, kursor di kolom Tugas. */
   function startDraft() {
     if (!canEdit) { setNotice(writable ? "Kamu tidak bisa menambah to-do anggota ini." : "Aksi tulis tidak tersedia."); return; }
     setSel(new Set());
-    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1280px)").matches) { newMobileRef.current?.focus(); return; }
+    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1280px)").matches) { setDraft(""); setPeekCategory(null); setPeekOpen(true); return; }
     setDraftOpen(true);
     requestAnimationFrame(() => newRef.current?.focus());
   }
@@ -696,33 +710,33 @@ export function TodoV3Board({
             />
           )}
           {canEdit && (
-            <form
-              className="flex gap-2 mt-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void add(draft, newMobileRef);
-              }}
+            <button
+              type="button"
+              onClick={startDraft}
+              className="mt-3 flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--s3-action)] text-sm font-semibold text-[var(--s3-action-text)] hover:bg-[var(--s3-soft)]"
             >
-              <label htmlFor={`${newId}-hp`} className="sr-only">
-                To-do baru
-              </label>
+              <Plus className="size-4" aria-hidden />
+              {sorted.length ? "Tugas baru" : "Tambah tugas pertama"}
+            </button>
+          )}
+          <PeekForm open={peekOpen} onOpenChange={setPeekOpen} title="To-do baru" submitLabel="Tambah" busy={adding} canSubmit={!!draft.trim()} onSubmit={submitPeek}>
+            <label className="block text-[12px] font-semibold text-[var(--s3-muted)]">
+              Tugas
               <input
-                id={`${newId}-hp`}
                 ref={newMobileRef}
+                autoFocus
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={sorted.length ? "Tugas baru" : "Ketik tugas pertama"}
+                placeholder="Mis. Take video reels grammar"
                 enterKeyHint="done"
-                className="flex-1 h-11 px-3 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] text-sm placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-brand)] transition-all"
+                className="mt-1 block h-11 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-sm font-normal text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-action)]"
               />
-              <button
-                className="h-11 px-4 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] text-sm font-bold disabled:opacity-50 cursor-pointer"
-                disabled={adding || !draft.trim()}
-              >
-                {adding ? "…" : "Tambah"}
-              </button>
-            </form>
-          )}
+            </label>
+            <div className="text-[12px] font-semibold text-[var(--s3-muted)]">
+              Kategori
+              <div className="mt-1 rounded-xl border border-[var(--s3-border)]"><CategoryPicker emptyLabel="Pilih kategori (boleh kosong)" value={peekCategory} onChange={setPeekCategory} /></div>
+            </div>
+          </PeekForm>
         </div>
 
         {/* Desktop: tabel ala Notion (≥ md) */}
