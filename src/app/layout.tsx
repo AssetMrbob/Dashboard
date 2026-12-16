@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
+import "@/components/ui/phone-overlays.css";
 
 export const metadata: Metadata = {
   title: { default: "Creative Dashboard", template: "%s · Creative Dashboard" },
