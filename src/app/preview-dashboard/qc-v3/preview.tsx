@@ -96,11 +96,16 @@ export function QcDashboardPreview({
   const writable=canOperateQc(operational,fixture,loadError);
   const submitBusy=useRef(false);
   const detailRef=useRef<HTMLDivElement>(null);
+  const canvasRef=useRef<HTMLDivElement>(null);
+  // Di HP/tablet panel ada di bawah karya: bawa karya ke layar saat catatan diklik.
+  const showCanvas=()=>{if(!window.matchMedia("(min-width: 1024px)").matches)canvasRef.current?.scrollIntoView({block:"start",behavior:"smooth"});};
   const detailBackRef=useRef<HTMLButtonElement>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewRound, setViewRound] = useState<string | null>(null);
   const [draftAnn, setDraftAnn] = useState<QcAnnotation[]>([]);
   const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
+  // Catatan putaran sebelumnya yang sedang dicek pada karya versi terbaru.
+  const [referenceAnn, setReferenceAnn] = useState<{ round: string; ann: QcAnnotation } | null>(null);
   const [annotationSelectionVersion,setAnnotationSelectionVersion]=useState(0);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("semua");
@@ -116,9 +121,12 @@ export function QcDashboardPreview({
     detailBackRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // Escape di kolom komentar hanya membatalkan komentar, bukan menutup QC.
+        if (event.defaultPrevented) return;
         event.preventDefault();
         setActiveId(null);
         setSelectedAnnId(null);
+        setReferenceAnn(null);
       } else if (event.key === "Tab") {
         const focusable = Array.from(detailRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? []);
         if (!focusable.length) return;
@@ -203,6 +211,8 @@ export function QcDashboardPreview({
   const active = items.find((i) => i.id === activeId) ?? null;
   const aktifRounds = active?.rounds ?? [];
   const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
+  const checkingAnn = shown && referenceAnn?.round === shown.id ? referenceAnn.ann : null;
+  const selectAnn = (ann: QcAnnotation | null) => { setSelectedAnnId(ann?.id ?? null); setReferenceAnn(null); };
   // Short link Canva (canva.link) di-resolve lewat server ke link desain lengkap supaya bisa disematkan.
   const [resolvedLinks, setResolvedLinks] = useState<Record<string, string>>({});
   const shownUrl = shown?.file_url ?? "";
@@ -411,7 +421,7 @@ export function QcDashboardPreview({
               type="button"
               onClick={() => {
                 setActiveId(null);
-                setSelectedAnnId(null);
+                selectAnn(null);
               }}
               className="px-3.5 h-9 rounded-full bg-[#16181d]/90 hover:bg-[#222631] text-white font-bold text-xs shadow-2xl backdrop-blur-md border border-white/20 flex items-center gap-1.5 transition-all cursor-pointer"
             >
@@ -421,9 +431,9 @@ export function QcDashboardPreview({
           </div>
 
           {/* Main workspace */}
-          <div className={clsx("flex-1 min-h-0 flex flex-col relative lg:flex-row lg:overflow-hidden",shown&&designBundleId(shown.file_url)?"overflow-y-auto":"overflow-hidden md:overflow-y-auto")}>
+          <div className="flex-1 min-h-0 flex flex-col relative overflow-y-auto lg:flex-row lg:overflow-hidden">
             {/* Center Canvas */}
-            <div className={clsx("flex flex-col relative overflow-hidden bg-[#0b0d11] lg:h-auto lg:min-h-0 lg:flex-1",shown&&designBundleId(shown.file_url)?"min-h-[70dvh] flex-none lg:min-h-0":"flex-1 min-h-0 md:h-[48dvh] md:min-h-[320px] md:flex-none")}>
+            <div ref={canvasRef} className={clsx("flex flex-col relative overflow-hidden bg-[#0b0d11] lg:h-auto lg:min-h-0 lg:flex-1",shown&&designBundleId(shown.file_url)?"min-h-[70dvh] flex-none lg:min-h-0":"h-[60dvh] min-h-[320px] flex-none md:h-[48dvh]")}>
               {shown && naskahFromUrl(shown.file_url) ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-white">
                   <FileText className="size-8 text-[var(--s3-brand)]" aria-hidden />
@@ -434,7 +444,7 @@ export function QcDashboardPreview({
                   </Link>
                 </div>
               ) : shown && active.type==="desain"&&designBundleId(shown.file_url)?(
-                <QcDesignReview key={shown.id} round={shown} rounds={active.rounds} annotations={shownEditable?draftAnn:shown.annotations} editable={shownEditable&&writable} authorName={me.nickname} onChange={setDraftAnn} selectedId={selectedAnnId} onSelect={ann=>setSelectedAnnId(ann?.id??null)}/>
+                <QcDesignReview key={shown.id} round={shown} rounds={active.rounds} annotations={shownEditable?draftAnn:shown.annotations} editable={shownEditable&&writable} authorName={me.nickname} onChange={setDraftAnn} selectedId={selectedAnnId} onSelect={selectAnn} reference={checkingAnn}/>
               ) : shown && (
                 <DriveAnnotator
                   key={shown.id}
@@ -447,7 +457,8 @@ export function QcDashboardPreview({
                   authorName={me.nickname}
                   activeAnnotationId={selectedAnnId}
                   selectionVersion={annotationSelectionVersion}
-                  onSelectAnnotation={(ann) => setSelectedAnnId(ann ? ann.id : null)}
+                  onSelectAnnotation={selectAnn}
+                  reference={checkingAnn}
                 />
               )}
             </div>
@@ -468,13 +479,15 @@ export function QcDashboardPreview({
                 }
                 annotations={draftAnn}
                 activeAnnotationId={selectedAnnId}
-                onSelectAnnotation={(ann) => {setSelectedAnnId(ann ? ann.id : null);setAnnotationSelectionVersion(v=>v+1);}}
+                onSelectAnnotation={(ann) => {selectAnn(ann);setAnnotationSelectionVersion(v=>v+1);showCanvas();}}
+                activeReferenceId={checkingAnn?.id}
+                onSelectReference={(ann) => {if(!shown)return;setSelectedAnnId(null);setReferenceAnn({round:shown.id,ann});setAnnotationSelectionVersion(v=>v+1);showCanvas();}}
                 onDeleteAnnotation={(id) => setDraftAnn((prev) => prev.filter((a) => a.id !== id))}
                 onSelectRound={(val) => setViewRound(val)}
                 canResubmit={active.creator_id === me.id || me.role === "super_admin"}
                 onDone={(m) => {
                   setDraftAnn([]);
-                  setSelectedAnnId(null);
+                  selectAnn(null);
                   setViewRound(null);
                   setActiveId(null);
                   info(m);if(writable)router.refresh();
@@ -541,7 +554,7 @@ export function QcDashboardPreview({
           {/* Di HP selalu tampil kartu agar tidak perlu geser ke samping; tabel hanya di layar lebar. */}
           <div className="md:hidden">{qcCards}</div>
           <div className="hidden md:block">
-        /* TAMPILAN BARIS KOLOM (TABEL) DENGAN PILL TERPISAH */
+        {/* TAMPILAN BARIS KOLOM (TABEL) DENGAN PILL TERPISAH */}
         <div className="s3-surface overflow-hidden rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[920px]">

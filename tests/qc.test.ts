@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { driveEmbedUrl, formatSeconds, parseWaktu, hitungNilaiRevisi, jenisProject, labelNilaiRevisi, tallyDariItems, validUrlHttp } from "@/lib/qc";
+import { embedAtSecond, putaranRevisiSebelumnya, type QcRound, driveEmbedUrl, formatSeconds, parseWaktu, hitungNilaiRevisi, jenisProject, labelNilaiRevisi, tallyDariItems, validUrlHttp } from "@/lib/qc";
 
 describe("nilai revisi (rumus qc-dashboard)", () => {
   it("kosong = null", () => expect(hitungNilaiRevisi({ noRevisi: 0, minor: 0, major: 0 })).toBeNull());
@@ -141,3 +141,22 @@ describe("isCanvaShortLink", () => {
 
 import { qcForCreator } from "@/lib/qc";
 it("does not mix creators when calculating individual revision scores",()=>{const rows=[{creator_id:"a",acc_at:"2026-12-09",jenis:"no_revisi" as const},{creator_id:"b",acc_at:"2026-12-09",jenis:"major" as const}];expect(qcForCreator(rows,"a")).toEqual([rows[0]]);expect(qcForCreator(rows,"b")).toEqual([rows[1]]);expect(qcForCreator(rows,"semua")).toHaveLength(2);});
+
+describe("cek hasil revisi putaran sebelumnya", () => {
+  const r = (layer: 1 | 2, round_no: number, over: Partial<QcRound> = {}): QcRound => ({ id: `${layer}-${round_no}`, item_id: "i", layer, round_no, file_url: "", note: "", submitted_at: "", decision: "revisi", jenis: "minor", kategori: ["Sound"], keterangan: "", annotations: [], reviewed_at: null, ...over });
+  it("memakai putaran tepat sebelumnya di lapis yang sama", () => {
+    const rounds = [r(1, 1), r(1, 2), r(1, 3, { decision: null }), r(2, 1, { decision: null })];
+    expect(putaranRevisiSebelumnya(rounds, rounds[2])?.id).toBe("1-2");
+    expect(putaranRevisiSebelumnya(rounds, rounds[0])).toBeNull();
+    expect(putaranRevisiSebelumnya(rounds, rounds[3])).toBeNull();
+    expect(putaranRevisiSebelumnya(rounds, null)).toBeNull();
+  });
+  it("tidak tampil bila putaran sebelumnya tanpa catatan", () => {
+    expect(putaranRevisiSebelumnya([r(1, 1, { kategori: [] })], { layer: 1, round_no: 2 })).toBeNull();
+  });
+  it("hanya sematan YouTube yang bisa mulai di detik catatan", () => {
+    expect(embedAtSecond("https://www.youtube.com/embed/abc", 14.6)).toBe("https://www.youtube.com/embed/abc?start=14&autoplay=1");
+    expect(embedAtSecond("https://drive.google.com/file/d/x/preview", 14)).toBe("https://drive.google.com/file/d/x/preview");
+    expect(embedAtSecond("https://www.youtube.com/embed/abc", undefined)).toBe("https://www.youtube.com/embed/abc");
+  });
+});

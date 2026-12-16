@@ -36,6 +36,7 @@ import {
   kategoriQc,
   QC_LAYER_LABEL,
   QC_STATUS_CONFIG,
+  putaranRevisiSebelumnya,
   type QcAnnotation,
   type QcItem,
   type QcRound,
@@ -61,6 +62,8 @@ export function QcRevisionPanelPreview({
   onSelectAnnotation,
   onDeleteAnnotation,
   onSelectRound,
+  activeReferenceId,
+  onSelectReference,
   operational=false,
   directScript,
   viewerId,
@@ -76,6 +79,8 @@ export function QcRevisionPanelPreview({
   onSelectAnnotation?: (ann: QcAnnotation | null) => void;
   onDeleteAnnotation?: (id: string) => void;
   onSelectRound?: (roundId: string) => void;
+  activeReferenceId?: string | null;
+  onSelectReference?: (ann: QcAnnotation) => void;
   operational?:boolean;
   directScript?:ScriptReviewContextValue;
   viewerId: string;
@@ -108,6 +113,7 @@ export function QcRevisionPanelPreview({
   const terbuka = rondeLapis.find((r) => r.decision === null);
   const isViewingOpenRound = !shownRound || shownRound.id === terbuka?.id;
   const listAnnotations = isViewingOpenRound ? annotations : shownRound?.annotations ?? [];
+  const revisiLalu = item.type === "naskah" ? null : putaranRevisiSebelumnya(item.rounds, shownRound);
   const jumlahRevisi = rondeLapis.filter((r) => r.decision === "revisi").length;
   const nextNo = (rondeLapis.at(-1)?.round_no ?? 0) + 1;
   const lapisLabel = QC_LAYER_LABEL[item.layer];
@@ -155,7 +161,7 @@ export function QcRevisionPanelPreview({
     );
 
   return (
-    <aside className={clsx("w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col md:h-auto md:overflow-visible lg:h-full lg:overflow-hidden text-[13px]",latestDesignId?"h-auto overflow-visible":"h-full overflow-hidden")}>
+    <aside className={clsx("w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col md:h-auto md:overflow-visible lg:h-full lg:overflow-hidden text-[13px]",item.type!=="naskah"?"h-auto overflow-visible":"h-full overflow-hidden")}>
       {/* Panel Header */}
       <div className="p-3 border-b border-[var(--s3-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--s3-card)]">
         <div>
@@ -175,6 +181,46 @@ export function QcRevisionPanelPreview({
       </div>
 
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+        {/* CEK HASIL REVISI: catatan putaran sebelumnya, dibuka pada karya versi ini. */}
+        {revisiLalu && onSelectReference && (
+          <section aria-label="Cek hasil revisi" className="space-y-2">
+            <div>
+              <h4 className="text-[12px] font-bold text-[var(--s3-text)]">Cek hasil revisi Putaran {revisiLalu.round_no}</h4>
+              {revisiLalu.annotations.length > 0 && <p className="text-[11px] text-[var(--s3-muted)]">
+                {item.type === "video" ? "Klik catatan untuk lompat ke menitnya di video ini. Menit bisa bergeser jika durasi berubah." : "Klik catatan untuk melihat bagian itu di desain ini."}
+              </p>}
+            </div>
+            {revisiLalu.kategori.length > 0 && <p className="text-[11px] text-[var(--s3-muted)]">Bagian: <span className="font-semibold text-[var(--s3-text)]">{revisiLalu.kategori.join(", ")}</span></p>}
+            {revisiLalu.keterangan && <p className="whitespace-pre-wrap break-words text-xs text-[var(--s3-text)]">{revisiLalu.keterangan}</p>}
+            {revisiLalu.annotations.length > 0 && <ol className="space-y-1.5">
+              {revisiLalu.annotations.map((ann, idx) => {
+                const menit = annotationTimestamp(ann);
+                const aset = ann.assetId ? bundle.assets.find((a) => a.assetId === ann.assetId)?.name : null;
+                const lokasi = [aset, ann.page ? `Hal. ${ann.page}` : null, ann.x < 0 || ann.y < 0 ? "Catatan umum" : ann.width ? `Kotak #${idx + 1}` : `Titik #${idx + 1}`].filter(Boolean).join(" · ");
+                return (
+                  <li key={ann.id}>
+                    <button
+                      type="button"
+                      aria-pressed={activeReferenceId === ann.id}
+                      onClick={() => onSelectReference(ann)}
+                      className={clsx(
+                        "s3-focus flex w-full items-start gap-2 rounded-xl border p-2.5 text-left transition-colors",
+                        activeReferenceId === ann.id ? "border-amber-500 bg-amber-500/10" : "border-[var(--s3-border)] hover:bg-[var(--s3-nested)]"
+                      )}
+                    >
+                      {menit && <span className="s3-tnum inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--s3-soft)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--s3-action-text)]"><Clock className="size-3" />{menit}</span>}
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-xs font-medium text-[var(--s3-text)]">{ann.text}</span>
+                        <span className="block break-words text-[11px] text-[var(--s3-muted)]">{lokasi}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>}
+          </section>
+        )}
+
         {/* LIST OF REVISION NOTES (TIMESTAMPS & PINS) — naskah memakai komentar di halaman naskah. */}
         {!(naskahUrl && listAnnotations.length === 0) && <div className="space-y-2">
           <div className="flex items-center justify-between">

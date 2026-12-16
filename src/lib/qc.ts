@@ -151,6 +151,23 @@ export function urutkanPutaran<T extends Pick<QcRound, "layer" | "round_no">>(ro
   return [...rounds].sort((a, b) => a.layer - b.layer || a.round_no - b.round_no);
 }
 
+/**
+ * Putaran yang revisinya sedang dicek: putaran tepat sebelumnya di lapis yang sama yang dikembalikan
+ * ke pembuat dan punya catatan. Null bila ini putaran pertama.
+ */
+export function putaranRevisiSebelumnya(rounds: QcRound[], shown: Pick<QcRound, "layer" | "round_no"> | null | undefined): QcRound | null {
+  if (!shown) return null;
+  const prev = rounds.filter((r) => r.layer === shown.layer && r.round_no < shown.round_no).sort((a, b) => b.round_no - a.round_no)[0];
+  if (!prev || (prev.decision !== "revisi" && prev.decision !== "ditolak")) return null;
+  return (prev.annotations?.length ?? 0) > 0 || prev.keterangan || prev.kategori?.length ? prev : null;
+}
+
+/** Alamat sematan YouTube yang langsung mulai di detik catatan; pemutar lain dikembalikan apa adanya. */
+export function embedAtSecond(embedUrl: string | null, second: number | null | undefined): string | null {
+  if (!embedUrl || typeof second !== "number" || !Number.isFinite(second) || second < 0) return embedUrl;
+  return embedUrl.startsWith("https://www.youtube.com/embed/") ? `${embedUrl}?start=${Math.floor(second)}&autoplay=1` : embedUrl;
+}
+
 /** Rapikan link supaya lolos aturan database (tanpa spasi, ada "://"). Null bila bukan http(s). */
 export function rapikanUrl(raw: string): string | null {
   try {

@@ -1,5 +1,13 @@
 # Handover operasional terkini
 
+## QC: langsung ketik dan lompat ke menit revisi — 16 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner. Branch `claude/qc-jump-revisi`, basis main `0293b45`. Tanpa perubahan database, RLS, KPI, atau server action.
+- Fokus ketik: mousedown tidak lagi mencabut fokus dari kolom komentar (video dan desain); tombol Beri Komentar memfokuskan kolom bawah di perangkat ber-mouse; teksnya ikut pindah bila karya lalu diklik. Escape di kolom komentar tidak menutup dialog QC.
+- "Cek hasil revisi Putaran N" di panel: catatan putaran sebelumnya pada lapis yang sama (`putaranRevisiSebelumnya`, `src/lib/qc.ts`). Klik = lompat ke detik pada video versi terbaru, atau penanda lokasi pada desain versi terbaru. YouTube mulai di detik itu; Mode Drive/iframe lain hanya menampilkan menitnya.
+- HP: kanvas video sebelumnya tertekan menjadi tinggi 0 oleh panel; sekarang kanvas 60dvh dan halaman digulir.
+- Uji: typecheck, vitest, dan Chrome lokal dengan data contoh (desktop 1440 dan HP 390). Belum diuji: akun asli, iPhone fisik, video R2 asli. Deployment production menunggu merge owner.
+
 ## Realtime recovery — 15 Desember 2026 (ChatGPT)
 
 - Owner merged PR #168 (`d9dde71`) before migration; authorized completing release. Applied and verified production migration `20261215085910_dashboard_realtime_invalidation` (56 triggers, topic-bound receive policy, no direct internal function grants); do not repeat. SQL dry runs used rolled-back synthetic fixtures, not business records. Checked shared dedup, private notification/meeting/admin recipients, own/other topic policy, anonymous denial; all passed. PR #168 typecheck/lint/unit/RLS/security passed; build and Vercel deployment still running at last check. Local staging not available; browser/network credentials unavailable. No production user records edited. Shared scope timing is visible to active users; no row content sent. Follow-up branch `chatgpt/realtime-migration-verification` records exact applied migration, local SQL stub/regression and rollback. Still verify real channel delivery and three-account naskah/QC scenario in authenticated browser sessions; do not claim fully verified realtime until then.
