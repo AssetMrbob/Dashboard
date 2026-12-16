@@ -1,5 +1,6 @@
 "use client";
 
+import { PhonePeek } from "@/components/spv3/peek-form";
 import * as React from "react";
 import { Check, ChevronDown, Circle, Copy, Pencil, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -407,7 +408,7 @@ function SosmedTile({ s, date, today, periodStart, rows }: { s: SosmedCard; date
         <span>{s.asOf ? `Data ${formatDate(s.asOf)}${sumber ? ` · ${sumber}` : ""}` : sumber ? `Sejak ${formatDate(periodStart)} · ${sumber}` : `Belum ada data ${satuan}`}</span>
         {!edit ? <Button size="sm" variant="ghost" onClick={() => { setEdit(true); setMsg(""); }}><Pencil className="size-3.5" />Isi manual</Button> : null}
       </div>
-      {edit ? (
+      <PhonePeek open={edit} onClose={() => setEdit(false)} title={`Isi total ${satuan}`}>
         <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void simpan(); }}>
           <label className="text-[12px] font-semibold text-[var(--s3-muted)]" htmlFor={`total-${s.platform}`}>Total {satuan} sekarang ({formatDate(date)})</label>
           <div className="flex gap-2">
@@ -416,9 +417,10 @@ function SosmedTile({ s, date, today, periodStart, rows }: { s: SosmedCard; date
             <Button size="sm" variant="secondary" className="h-11" type="button" onClick={() => setEdit(false)}>Batal</Button>
           </div>
           <p className="m-0 text-[12px] text-[var(--s3-muted)]">Pertumbuhan dihitung dari total ini dikurangi catatan terakhir sebelumnya.</p>
+          {msg ? <p role="alert" className="m-0 text-[12px] text-[var(--s3-bad)] md:hidden">{msg}</p> : null}
         </form>
-      ) : null}
-      {msg ? <p role="alert" className="m-0 text-[12px] text-[var(--s3-bad)]">{msg}</p> : null}
+      </PhonePeek>
+      {msg ? <p role="alert" className={`m-0 text-[12px] text-[var(--s3-bad)]${edit ? " max-md:hidden" : ""}`}>{msg}</p> : null}
     </div>
   );
 }

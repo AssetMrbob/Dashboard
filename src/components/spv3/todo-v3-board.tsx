@@ -111,9 +111,9 @@ function CategoryPicker({value,onChange,disabled,label="Kategori",emptyLabel}:{v
     onCreate={registry?.canManage?text=>{void(async()=>{const n=text.trim();if(!n||n.length>60){registry.notice("Nama kategori maksimal 60 karakter.");return;}const old=all.find(o=>o.label.toLowerCase()===n.toLowerCase()||o.value.toLowerCase()===n.toLowerCase());const next=old?{...old,hidden:false}:makeCategoryOptions([n])[0];const err=await registry.save([{...next,position:old?.position??(Math.max(-1,...active.map(o=>o.position))+1)}]);if(err)registry.notice(err);else onChange(next.value);})();}:undefined}/>;
 }
 
-function OutputPicker({value,onChange,disabled,outputTypes}:{value:string|null;onChange:(v:string|null)=>void;disabled?:boolean;outputTypes:OutputType[]}){
+function OutputPicker({value,onChange,disabled,outputTypes,emptyLabel}:{value:string|null;onChange:(v:string|null)=>void;disabled?:boolean;outputTypes:OutputType[];emptyLabel?:string}){
   const colors:Tone[]=["blue","green","yellow","purple","pink","orange","brown","gray","red"];
-  return <NotionSelect label="Jenis Output" value={value} onChange={onChange} disabled={disabled} options={outputTypes.map((o,i)=>({value:o.name,label:o.name,tone:colors[i%colors.length]}))}/>;
+  return <NotionSelect label="Jenis Output" emptyLabel={emptyLabel} value={value} onChange={onChange} disabled={disabled} options={outputTypes.map((o,i)=>({value:o.name,label:o.name,tone:colors[i%colors.length]}))}/>;
 }
 
 const sortTodos = (a: Todo, b: Todo) =>
@@ -346,6 +346,9 @@ export function TodoV3Board({
   // HP/tablet: tambah to-do lewat form pop-up di tengah (lebih lega daripada baris isian sempit).
   const [peekOpen, setPeekOpen] = useState(false);
   const [peekCategory, setPeekCategory] = useState<string | null>(null);
+  const emptyPeek = { jam: "", output: null as string | null, link: "", progress: "0", notes: "", idea: false };
+  const [peek, setPeek] = useState(emptyPeek);
+  const [peekError, setPeekError] = useState("");
   const [sel, setSel] = useState<Set<string>>(() => new Set());
   const [q, setQ] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -459,20 +462,44 @@ export function TodoV3Board({
   }
   async function submitPeek() {
     const t = draft.trim();
-    if (!t || !beginWrite(canEdit)) return;
+    if (!t) return;
+    setPeekError("");
+    const jam = parseJam(peek.jam);
+    if (jam === undefined) { setPeekError("Format jam belum dikenali. Contoh: 10.00 atau 1330."); return; }
+    const link = peek.link.trim();
+    if (link && !workLinkKey(link)) { setPeekError("Link pekerjaan tidak valid. Tempel alamat lengkap http:// atau https://."); return; }
+    const m = peek.progress.trim().match(/^(\d{1,3})\s*%?$/);
+    const progress = m ? Number(m[1]) : NaN;
+    if (!(progress >= 0 && progress <= 100)) { setPeekError("Progress diisi angka 0 sampai 100."); return; }
+    if (!beginWrite(canEdit)) return;
     setAdding(true);
+    let created: Todo | null = null;
     try {
-      const { data, error } = await createClient().from("todos").insert({ user_id: target.id, title: t, date, ...(peekCategory ? { category: peekCategory } : {}) }).select().single<Todo>();
-      if (error || !data) { setNotice("Gagal menambah to-do. " + pesanError(error)); return; }
-      setTodos(xs => [...xs, data]); setDraft(""); setPeekOpen(false);
-    } catch (err) { setNotice("Gagal menambah to-do. " + pesanError(err)); }
+      const { data, error } = await createClient().from("todos").insert({
+        user_id: target.id, title: t, date,
+        category: peekCategory, output_type: peek.output, start_time: jam,
+        work_url: link || null, notes: peek.notes.trim(), is_idea: peek.idea,
+      }).select().single<Todo>();
+      if (error || !data) { setPeekError("Gagal menambah to-do. " + pesanError(error)); return; }
+      created = data;
+      todosRef.current = [...todosRef.current, data];
+      setTodos(xs => [...xs, data]);
+    } catch (err) { setPeekError("Gagal menambah to-do. " + pesanError(err)); return; }
     finally { busyRef.current = false; setAdding(false); }
+    // Progress lewat jalur yang sama dengan tabel (aturan link & penyelesaian tetap berlaku).
+    if (created && progress > 0) {
+      setAdding(true);
+      const ok = await patch(created.id, { progress });
+      setAdding(false);
+      if (!ok) return;
+    }
+    setDraft(""); setPeek(emptyPeek); setPeekCategory(null); setPeekOpen(false);
   }
   /** Baris baru ala Notion: klik "Baru" → baris kosong, kursor di kolom Tugas. */
   function startDraft() {
     if (!canEdit) { setNotice(writable ? "Kamu tidak bisa menambah to-do anggota ini." : "Aksi tulis tidak tersedia."); return; }
     setSel(new Set());
-    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1280px)").matches) { setDraft(""); setPeekCategory(null); setPeekOpen(true); return; }
+    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1280px)").matches) { setDraft(""); setPeekCategory(null); setPeek(emptyPeek); setPeekError(""); setPeekOpen(true); return; }
     setDraftOpen(true);
     requestAnimationFrame(() => newRef.current?.focus());
   }
@@ -657,7 +684,7 @@ export function TodoV3Board({
           <ViewTabs date={date} tab={tab} onGo={goDate} />
         )}
         <div className="flex items-center gap-0.5 ml-auto">
-          {canEdit&&<div className="shrink-0 rounded-md border border-[var(--s3-border)]"><CategoryPicker label={`Kelola kategori ${target.nickname}`} emptyLabel="Kelola kategori" value={null} onChange={()=>{}}/></div>}
+          {canEdit&&<div className="hidden shrink-0 rounded-md border border-[var(--s3-border)] xl:block"><CategoryPicker label={`Kelola kategori ${target.nickname}`} emptyLabel="Kelola kategori" value={null} onChange={()=>{}}/></div>}
           {searchOpen && (
             <input
               autoFocus
@@ -732,10 +759,37 @@ export function TodoV3Board({
                 className="mt-1 block h-11 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-sm font-normal text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-action)]"
               />
             </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-[12px] font-semibold text-[var(--s3-muted)]">
+                Jam
+                <input value={peek.jam} onChange={(e) => setPeek((p) => ({ ...p, jam: e.target.value }))} placeholder="10.00" inputMode="decimal" className="mt-1 block h-11 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-sm font-normal text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-action)]" />
+              </label>
+              <label className="block text-[12px] font-semibold text-[var(--s3-muted)]">
+                Progress (%)
+                <input value={peek.progress} onChange={(e) => setPeek((p) => ({ ...p, progress: e.target.value }))} inputMode="numeric" className="mt-1 block h-11 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-sm font-normal text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-action)]" />
+              </label>
+            </div>
             <div className="text-[12px] font-semibold text-[var(--s3-muted)]">
               Kategori
               <div className="mt-1 rounded-xl border border-[var(--s3-border)]"><CategoryPicker emptyLabel="Pilih kategori (boleh kosong)" value={peekCategory} onChange={setPeekCategory} /></div>
             </div>
+            <div className="text-[12px] font-semibold text-[var(--s3-muted)]">
+              Jenis Output
+              <div className="mt-1 rounded-xl border border-[var(--s3-border)]"><OutputPicker emptyLabel="Pilih jenis output (boleh kosong)" value={peek.output} onChange={(v) => setPeek((p) => ({ ...p, output: v }))} outputTypes={regOutputs} /></div>
+            </div>
+            <label className="block text-[12px] font-semibold text-[var(--s3-muted)]">
+              Link pekerjaan
+              <input value={peek.link} onChange={(e) => setPeek((p) => ({ ...p, link: e.target.value }))} placeholder="https://…" inputMode="url" className="mt-1 block h-11 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-sm font-normal text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-action)]" />
+            </label>
+            <label className="block text-[12px] font-semibold text-[var(--s3-muted)]">
+              Catatan
+              <textarea rows={2} value={peek.notes} onChange={(e) => setPeek((p) => ({ ...p, notes: e.target.value }))} placeholder="Catatan untuk to-do ini" className="mt-1 block min-h-[64px] py-2 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] px-3 text-sm font-normal text-[var(--s3-text)] placeholder:text-[var(--s3-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--s3-action)] resize-none" />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={peek.idea} onChange={(e) => setPeek((p) => ({ ...p, idea: e.target.checked }))} className="size-4 accent-[var(--s3-action)]" />
+              Ide baru / Trend
+            </label>
+            {peekError && <p role="alert" className="rounded-lg bg-[color-mix(in_srgb,var(--s3-bad)_12%,transparent)] px-3 py-2 text-[13px] text-[var(--s3-bad)]">{peekError}</p>}
           </PeekForm>
         </div>
 
