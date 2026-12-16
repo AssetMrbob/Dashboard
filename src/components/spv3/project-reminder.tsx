@@ -39,7 +39,7 @@ export function ProjectReminder({theme}:{theme:"light"|"dark"}){
  const openRef=useRef(false);
  const setDialog=useCallback((value:boolean)=>{openRef.current=value;setOpen(value);},[]);
  const load=useCallback(async(manual:boolean)=>{
-  if(!manual&&(openRef.current||document.visibilityState!=="visible"||document.querySelector('[role="dialog"][data-state="open"]')))return;
+  if(!manual&&(openRef.current||document.visibilityState!=="visible"||document.querySelector('[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]')))return;
   // A manual request supersedes an automatic request; avoid parallel auto loads.
   if(requestRef.current&&!manual)return;
   requestRef.current?.abort();
@@ -54,7 +54,7 @@ export function ProjectReminder({theme}:{theme:"light"|"dark"}){
    if(!res.ok)throw Error("Project Reminder belum dapat dimuat.");
    const data=await res.json() as Payload;
    if(controller.signal.aborted||data.userId!==user.id)return;
-   if(!manual&&(hasSeen(data.userId,data.today)||document.visibilityState!=="visible"||document.querySelector('[role="dialog"][data-state="open"]')))return;
+   if(!manual&&(hasSeen(data.userId,data.today)||document.visibilityState!=="visible"||document.querySelector('[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]')))return;
    if(manual&&!openRef.current)return;
    markSeen(data.userId,data.today);
    setCards(data.cards);setError("");

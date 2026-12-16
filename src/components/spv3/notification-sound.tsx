@@ -254,9 +254,10 @@ export function NotificationPrompt() {
     void ensurePushRegistered(); // notifikasi tetap muncul walau tab ditutup
     window.setTimeout(() => { if (playFor(prefs.tone, prefs.volume || 0.8, { kind: "umum" })) setAudioOk(true); }, 150);
   };
+  // pointer-events auto: pop-up lain (dialog Radix) bisa mengunci klik di <body>; pop-up ini harus tetap bisa ditekan (kasus iPhone).
   return createPortal(
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4">
-      <div role="alertdialog" aria-modal="true" aria-labelledby="notif-prompt-title" aria-describedby="notif-prompt-desc" className="w-full max-w-[380px] rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-6 text-center text-[var(--s3-text)] shadow-2xl">
+    <div style={{ pointerEvents: "auto" }} className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4 [touch-action:manipulation]">
+      <div role="alertdialog" data-state="open" aria-modal="true" aria-labelledby="notif-prompt-title" aria-describedby="notif-prompt-desc" className="w-full max-w-[380px] rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-6 text-center text-[var(--s3-text)] shadow-2xl">
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--s3-soft)] text-[var(--s3-action-text)]"><Bell className="size-7" aria-hidden /></span>
         <h2 id="notif-prompt-title" className="mt-4 text-[18px] font-bold">{needPerm ? "Nyalakan notifikasi" : "Aktifkan suara notifikasi"}</h2>
         <p id="notif-prompt-desc" className="mt-1.5 text-[13px] leading-5 text-[var(--s3-muted)]">{needPerm ? "Supaya kamu tidak ketinggalan QC, revisi, dan pengingat laporan." : "Klik sekali supaya notifikasi bisa berbunyi."}</p>
@@ -299,7 +300,7 @@ export function KpiUrgentPrompt({ role, theme }: { role: Role; theme: "light" | 
     if (href) router.push(href);
   };
   return createPortal(
-    <div className="fixed inset-0 z-[95] grid place-items-center bg-black/60 p-4">
+    <div style={{ pointerEvents: "auto" }} className="fixed inset-0 z-[95] grid place-items-center bg-black/60 p-4 [touch-action:manipulation]">
       <div role="alertdialog" aria-modal="true" aria-labelledby="kpi-urgent-title" aria-describedby="kpi-urgent-desc" className="w-full max-w-[380px] rounded-2xl border border-[var(--s3-bad)] bg-[var(--s3-card)] p-6 text-center text-[var(--s3-text)] shadow-2xl">
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-[color-mix(in_srgb,var(--s3-bad)_14%,transparent)] text-[var(--s3-bad)]"><Bell className="size-7" aria-hidden /></span>
         <p className="mt-3 text-[12px] font-bold uppercase tracking-wide text-[var(--s3-bad)]">Urgent · hari ini</p>
