@@ -1,4 +1,5 @@
 "use client";
+import { sessionUser } from "@/lib/supabase/session-user";
 import { SelectField, MultiPick } from "@/components/spv3/select-field";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { useDashboardSync } from "@/lib/use-dashboard-sync";
@@ -37,7 +38,7 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
     const request=++seq.current;
     try{
       const db=createClient();
-      const auth=await db.auth.getUser();
+      const auth=await sessionUser(db);
       if(auth.error||!auth.data.user)throw new Error("session");
       const uid=auth.data.user.id;
       let query=db.from("notifications").select(columns+",archived_at").eq("user_id",uid);
@@ -67,7 +68,8 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
   useEffect(()=>{
     active.current=true;setLoading(true);setItems([]);void refresh();
     const tick=()=>{if(document.visibilityState==="visible")void refresh();};
-    const interval=window.setInterval(tick,30000);
+    // Notifikasi baru juga datang lewat sinyal langsung; pengecekan rutin cukup tiap 60 detik (hemat database).
+    const interval=window.setInterval(tick,60000);
     window.addEventListener("focus",tick);
     window.addEventListener(CHANGED,tick);
     document.addEventListener("visibilitychange",tick);
@@ -79,7 +81,7 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
     busy.current=true;seq.current++;setSaving(true);setError("");
     let ok=false;
     try{
-      const db=createClient();const auth=await db.auth.getUser();
+      const db=createClient();const auth=await sessionUser(db);
       if(auth.error||!auth.data.user)throw new Error("session");
       let q=db.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",auth.data.user.id).is("read_at",null);
       if(id)q=q.eq("id",id);else if(archiveAvailable)q=q.is("archived_at",null);
@@ -96,7 +98,7 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
     if(!await askConfirm(id?"Hapus notifikasi ini?":"Hapus semua notifikasi milik akun ini, termasuk yang belum dibaca?"))return;
     busy.current=true;seq.current++;setSaving(true);setError("");let ok=false;
     try{
-      const db=createClient();const auth=await db.auth.getUser();
+      const db=createClient();const auth=await sessionUser(db);
       if(auth.error||!auth.data.user)throw new Error("session");
       let q=db.from("notifications").delete().eq("user_id",auth.data.user.id);
       q=id?q.eq("id",id):q.lte("created_at",cutoff);
@@ -108,7 +110,7 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
     if(busy.current||!archiveAvailable)return;
     busy.current=true;seq.current++;setSaving(true);setError("");let ok=false;
     try{
-      const db=createClient();const auth=await db.auth.getUser();
+      const db=createClient();const auth=await sessionUser(db);
       if(auth.error||!auth.data.user)throw new Error("session");
       const result=await db.from("notifications").update({archived_at:restore?null:new Date().toISOString()}).eq("user_id",auth.data.user.id).eq("id",id);
       if(result.error)throw result.error;ok=true;

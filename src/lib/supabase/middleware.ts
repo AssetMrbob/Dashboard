@@ -36,7 +36,10 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  // Verifikasi token secara lokal (kunci publik Supabase); juga memperbarui cookie sesi bila token kedaluwarsa.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claimSub = claimsData?.claims?.sub;
+  const user = typeof claimSub === "string" ? { id: claimSub } : null;
 
   if (!user && !isLogin && !isPublicRequest) {
     const url = request.nextUrl.clone();

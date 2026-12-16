@@ -1,4 +1,5 @@
 "use client";
+import { sessionUser } from "@/lib/supabase/session-user";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -122,7 +123,7 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
       if (alive && !res.error) await handle((res.data ?? []) as Row[]);
     };
     (async () => {
-      const auth = await db.auth.getUser();
+      const auth = await sessionUser(db);
       if (!alive || auth.error || !auth.data.user) return;
       me = auth.data.user.id;
       await initPrefs(me);
@@ -131,7 +132,13 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${me}` }, () => { void poll(); })
         .subscribe((status) => { if (status === "SUBSCRIBED") void poll(); });
     })();
-    const id = window.setInterval(() => void poll(), 30000);
+    // Notifikasi baru datang lewat sinyal langsung di atas. Cadangan rutin: tiap 60 detik saat tab dilihat,
+    // tiap 3 menit saat tab tersembunyi (aplikasi desktop tetap bisa membunyikan nada), supaya database tidak terbebani.
+    let hiddenTicks = 0;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") { hiddenTicks = 0; void poll(); return; }
+      if (++hiddenTicks >= 3) { hiddenTicks = 0; void poll(); }
+    }, 60000);
     const onVisible = () => { if (document.visibilityState === "visible") void poll(); };
     document.addEventListener("visibilitychange", onVisible);
     // Preferensi diubah di tab lain → ikut berubah di tab ini.
@@ -271,7 +278,7 @@ export function KpiUrgentPrompt({ role, theme }: { role: Role; theme: "light" | 
     let alive = true;
     const db = createClient();
     const load = async () => {
-      const auth = await db.auth.getUser();
+      const auth = await sessionUser(db);
       if (!alive || !auth.data.user) return;
       const start = new Date(`${today()}T00:00:00+07:00`).toISOString();
       const res = await db.from("notifications").select("id,title,body,link").eq("user_id", auth.data.user.id)

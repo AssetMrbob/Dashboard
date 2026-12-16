@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneMore } from "@/components/spv3/phone-more";
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import clsx from "clsx";
@@ -1350,7 +1351,7 @@ export function CreativeDashboard({
               <span className="text-xs text-muted">Pola pembuka terbaik</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="s3-stack w-full text-xs">
+              <PhoneMore rows={topHookVideos.length}><table className="s3-stack w-full text-xs">
                 <thead>
                   <tr className="border-b border-line bg-surface text-muted text-left">
                     <th className="px-4 py-2.5">Konten Video</th>
@@ -1424,7 +1425,7 @@ export function CreativeDashboard({
                     );
                   })}
                 </tbody>
-              </table>
+              </table></PhoneMore>
             </div>
           </div>
         )}
@@ -1509,7 +1510,7 @@ export function CreativeDashboard({
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="s3-stack w-full text-xs">
+            <PhoneMore rows={advertisers.length}><table className="s3-stack w-full text-xs">
               <thead>
                 <tr className="border-b border-line bg-surface text-muted text-left font-bold">
                   <th className="px-4 py-2.5">Advertiser</th>
@@ -1568,7 +1569,7 @@ export function CreativeDashboard({
                   <td className="px-4 py-2.5 text-right text-emerald-400">{formatRibuan(summary.leads)}</td>
                 </tr>
               </tfoot>
-            </table>
+            </table></PhoneMore>
           </div>
         </div>
 
@@ -1579,7 +1580,7 @@ export function CreativeDashboard({
             <span className="text-xs text-muted">Holiday, Reguler, dll.</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="s3-stack w-full text-xs">
+            <PhoneMore rows={products.length}><table className="s3-stack w-full text-xs">
               <thead>
                 <tr className="border-b border-line bg-surface text-muted text-left">
                   <th className="px-4 py-2.5">Produk</th>
@@ -1630,7 +1631,7 @@ export function CreativeDashboard({
                   <td className="px-4 py-2.5 text-right text-emerald-400">{formatRibuan(summary.leads)}</td>
                 </tr>
               </tfoot>
-            </table>
+            </table></PhoneMore>
           </div>
         </div>
       </Kelompok>
@@ -1649,7 +1650,7 @@ export function CreativeDashboard({
               <span className="text-xs text-muted">Ide & Pembawaan</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="s3-stack w-full text-xs">
+              <PhoneMore rows={creators.length}><table className="s3-stack w-full text-xs">
                 <thead>
                   <tr className="border-b border-line bg-surface text-muted text-left">
                     <th className="px-4 py-2.5">Creator</th>
@@ -1695,7 +1696,7 @@ export function CreativeDashboard({
                     );
                   })}
                 </tbody>
-              </table>
+              </table></PhoneMore>
             </div>
           </div>
 
@@ -1706,7 +1707,7 @@ export function CreativeDashboard({
               <span className="text-xs text-muted">Pacing, Hook & Visual</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="s3-stack w-full text-xs">
+              <PhoneMore rows={editors.length}><table className="s3-stack w-full text-xs">
                 <thead>
                   <tr className="border-b border-line bg-surface text-muted text-left">
                     <th className="px-4 py-2.5">Editor</th>
@@ -1752,7 +1753,7 @@ export function CreativeDashboard({
                     );
                   })}
                 </tbody>
-              </table>
+              </table></PhoneMore>
             </div>
           </div>
         </div>
@@ -2008,7 +2009,7 @@ export function CreativeDashboard({
 
           {/* TABEL DATA IKLAN */}
           <div className="overflow-x-auto rounded-2xl border border-line">
-            <table className="s3-stack w-full text-xs">
+            <PhoneMore rows={pagedAds.length}><table className="s3-stack w-full text-xs">
               <thead>
                 <tr className="border-b border-line bg-surface-sunken text-muted text-left font-bold">
                   <th className="px-4 py-3 min-w-[280px]">Konten Iklan</th>
@@ -2230,7 +2231,7 @@ export function CreativeDashboard({
                   <td className="px-4 py-3 text-center">–</td>
                 </tr>
               </tfoot>
-            </table>
+            </table></PhoneMore>
           </div>
 
           {/* PAGINATION */}

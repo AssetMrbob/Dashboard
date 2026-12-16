@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionUser } from "@/lib/supabase/session-user";
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Cloud, LogOut, Moon, Search, Settings, UserRound } from "lucide-react";
@@ -48,7 +49,7 @@ export function DashboardPreviewHeader({ role, teamSlug, theme, onTheme, onNav, 
   React.useEffect(() => {
     let active = true;
     const db = createClient();
-    const load = () => void db.auth.getUser().then(async ({ data: { user } }) => {
+    const load = () => void sessionUser(db).then(async ({ data: { user } }) => {
       if (!user) return;
       const { data } = await db.from("profiles").select("nickname,avatar_url").eq("id", user.id).maybeSingle();
       if (active && data) setResolvedProfile({ name: data.nickname, avatar: data.avatar_url });

@@ -1,4 +1,5 @@
 "use client";
+import { sessionUser } from "@/lib/supabase/session-user";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, CalendarClock, Clock, X } from "lucide-react";
@@ -45,7 +46,7 @@ export function ProjectReminder({theme}:{theme:"light"|"dark"}){
   const controller=new AbortController();requestRef.current=controller;
   if(manual){setCards([]);setError("");setLoading(true);setDialog(true);}
   try{
-   const {data:{user}}=await createClient().auth.getUser();
+   const {data:{user}}=await sessionUser(createClient());
    if(controller.signal.aborted)return;
    if(!user){if(manual)setError("Silakan masuk kembali.");return;}
    if(!manual&&hasSeen(user.id,todayWib()))return;
