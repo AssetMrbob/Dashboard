@@ -492,7 +492,8 @@ export function QcDashboardPreview({
       </div>
       <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
         <Card className="flex min-w-0 overflow-hidden p-2 sm:p-3">
-          <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-y-1 sm:grid-cols-4">
+          <div className="flex w-full min-w-0 flex-1 flex-col">
+          <div className="grid w-full min-w-0 grid-cols-4 gap-y-1">
             {[
               { key:"semua", label:"Total karya", value:stats.total, color:"var(--s3-action-text)" },
               { key:"menunggu", label:"Menunggu", value:stats.menunggu, color:"var(--s3-warn)" },
@@ -500,16 +501,22 @@ export function QcDashboardPreview({
               { key:"acc", label:"ACC", value:stats.acc, color:"var(--s3-ok)" },
             ].map((metric,index) => {
               const active = statusFilter === metric.key;
-              return <div key={metric.key} className={clsx("flex min-w-0 items-stretch px-1.5 sm:px-2",index % 2 === 1 && "border-l border-[var(--s3-border)]",index === 2 && "sm:border-l sm:border-[var(--s3-border)]")}>
-                <button type="button" aria-pressed={active} aria-label={`Filter ${metric.label}, ${metric.value} karya`} onClick={() => setStatusFilter(active ? "semua" : metric.key)} className={clsx("s3-focus flex min-h-[64px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-[var(--s3-soft)]",active && "bg-[var(--s3-soft)]")}>
-                  <span className="text-[13px] font-medium leading-tight text-[var(--s3-muted)]">{metric.label}</span>
-                  <strong className="s3-tnum text-[30px] font-semibold leading-none tracking-tight sm:text-[32px]" style={{ color:metric.color }}>{metric.value.toLocaleString("id-ID")}</strong>
+              return <div key={metric.key} className={clsx("flex min-w-0 items-stretch px-1.5 sm:px-2",index > 0 && "border-l border-[var(--s3-border)]")}>
+                <button type="button" aria-pressed={active} aria-label={`Filter ${metric.label}, ${metric.value} karya`} onClick={() => setStatusFilter(active ? "semua" : metric.key)} className={clsx("s3-focus flex min-h-[52px] sm:min-h-[64px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-[var(--s3-soft)]",active && "bg-[var(--s3-soft)]")}>
+                  <span className="text-[11px] font-medium leading-tight text-[var(--s3-muted)] sm:text-[13px]">{metric.label}</span>
+                  <strong className="s3-tnum text-[24px] font-semibold leading-none tracking-tight sm:text-[32px]" style={{ color:metric.color }}>{metric.value.toLocaleString("id-ID")}</strong>
                 </button>
               </div>;
             })}
           </div>
+          {/* HP: nilai revisi digabung ke kartu yang sama agar ringkas. */}
+          <div className="mt-1.5 flex items-center justify-between gap-3 border-t border-[var(--s3-border)] px-2 pt-2 md:hidden">
+            <span className="min-w-0 text-[12px] leading-tight text-[var(--s3-muted)]">{me.role==="member"?"Nilai revisi pribadi":creatorFilter==="semua"?"Nilai revisi gabungan":"Nilai revisi anggota"}<span className="ml-1.5 font-medium" style={{color:stats.nilai === null ? "var(--s3-muted)" : stats.nilai >= 75 ? "var(--s3-ok)" : stats.nilai >= 50 ? "var(--s3-warn)" : "var(--s3-bad)"}}>{stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)}</span></span>
+            <strong className="s3-tnum shrink-0 text-[18px] font-semibold">{stats.nilai ?? "—"}<span className="text-[11px] font-normal text-[var(--s3-muted)]">/100</span></strong>
+          </div>
+          </div>
         </Card>
-        <Card className="flex min-w-0 items-center justify-center gap-3 px-3 py-2.5">
+        <Card className="hidden min-w-0 items-center justify-center gap-3 px-3 py-2.5 md:flex">
           <div className="min-w-0">
             <span className="block text-[13px] font-medium leading-tight text-[var(--s3-muted)]">{me.role==="member"?"Nilai revisi pribadi":creatorFilter==="semua"?"Nilai revisi gabungan":"Nilai revisi anggota"}</span>
             <span className="mt-1.5 block text-[12px] font-medium leading-tight" style={{color:stats.nilai === null ? "var(--s3-muted)" : stats.nilai >= 75 ? "var(--s3-ok)" : stats.nilai >= 50 ? "var(--s3-warn)" : "var(--s3-bad)"}}>{stats.nilai === null ? "Belum ada ACC" : labelNilaiRevisi(stats.nilai)}</span>

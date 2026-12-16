@@ -38,7 +38,7 @@ function Summary({rows,active,onSelect}:{rows:RequestTracking[];active:string;on
   return <>{STAGES.map(g=>{
     const count=rows.filter(r=>requestStage(r)===g.id).length;
     const pct=rows.length?count/rows.length*100:0;
-    return <Card key={g.id} className={`min-w-0 overflow-hidden transition-colors ${active===g.id?"!border-[var(--s3-brand)] ring-1 ring-[var(--s3-brand)]":""}`}><button type="button" aria-pressed={active===g.id} aria-label={`Filter ${g.label}, ${count} request`} onClick={()=>onSelect(g.id)} className={`s3-focus grid h-full w-full min-w-0 cursor-pointer grid-rows-[auto_56px] content-center gap-2 px-2 py-3 transition-colors sm:px-3 hover:bg-[var(--s3-soft)] hover:text-[var(--s3-action-text)] active:bg-[var(--s3-soft)] ${active===g.id?"bg-[var(--s3-soft)] text-[var(--s3-action-text)]":""}`}>
+    return <Card key={g.id} className={`hidden min-w-0 overflow-hidden transition-colors md:block ${active===g.id?"!border-[var(--s3-brand)] ring-1 ring-[var(--s3-brand)]":""}`}><button type="button" aria-pressed={active===g.id} aria-label={`Filter ${g.label}, ${count} request`} onClick={()=>onSelect(g.id)} className={`s3-focus grid h-full w-full min-w-0 cursor-pointer grid-rows-[auto_56px] content-center gap-2 px-2 py-3 transition-colors sm:px-3 hover:bg-[var(--s3-soft)] hover:text-[var(--s3-action-text)] active:bg-[var(--s3-soft)] ${active===g.id?"bg-[var(--s3-soft)] text-[var(--s3-action-text)]":""}`}>
       <span className="min-w-0 text-center text-[clamp(15px,1.25vw,21px)] font-extrabold uppercase leading-tight tracking-tight">{g.label}</span>
       <div className="mx-auto grid w-full max-w-[148px] min-w-0 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-1 sm:gap-2">
         <strong className="s3-tnum min-w-0 text-center text-[32px] font-medium leading-none tracking-tight">{count.toLocaleString("id-ID")}</strong>
@@ -46,7 +46,15 @@ function Summary({rows,active,onSelect}:{rows:RequestTracking[];active:string;on
         <div className="flex min-w-0 items-center justify-center"><CircularProgress value={count} total={rows.length} label={g.label} size={56} stroke={6} color={g.color} hint={false} center={<span className="s3-tnum text-[12px] font-bold leading-none">{Math.round(pct)}%</span>} /></div>
       </div>
     </button></Card>;
-  })}</>;
+  })}
+  {/* HP: lima status dalam satu kartu ringkas (angka saja), tetap bisa ditekan untuk filter. */}
+  <Card className="col-span-2 grid grid-cols-5 overflow-hidden p-1 md:hidden">{STAGES.map((g,i)=>{
+    const count=rows.filter(r=>requestStage(r)===g.id).length;
+    return <button key={g.id} type="button" aria-pressed={active===g.id} aria-label={`Filter ${g.label}, ${count} request`} onClick={()=>onSelect(g.id)} className={`s3-focus flex min-h-[60px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1.5 text-center ${i>0?"border-l border-[var(--s3-border)]":""} ${active===g.id?"bg-[var(--s3-soft)] text-[var(--s3-action-text)]":""}`}>
+      <strong className="s3-tnum text-[20px] font-semibold leading-none" style={{color:g.color}}>{count.toLocaleString("id-ID")}</strong>
+      <span className="text-[10px] font-semibold uppercase leading-tight text-[var(--s3-muted)]">{g.label}</span>
+    </button>;
+  })}</Card></>;
 }
 
 type Props={projectProgress?:Record<string,number>;me?:Profile;teamSlug?:string;isMarketing:boolean;canManage:boolean;initialRequestId:string|null;today:string;requests:MarketingRequest[];tracking:RequestTracking[];members:Profile[];initialTheme:"light"|"dark";publicView?:boolean;operational?:boolean;embedded?:boolean};
@@ -201,7 +209,7 @@ export function RequestPreview({me,teamSlug,isMarketing,canManage,initialRequest
     </>}/>
     <div className="grid min-w-0 grid-cols-2 items-stretch gap-3 md:grid-cols-3 2xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(156px,0.85fr)] xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(146px,0.85fr)]">
       <Summary rows={boardRows} active={status} onSelect={selectSummary}/>
-      <div className="flex min-w-0 flex-col self-stretch gap-2">
+      <div className="col-span-2 flex min-w-0 flex-row gap-2 self-stretch md:col-span-1 md:flex-col">
         {!publicView&&<Button asChild variant="secondary" className="h-auto min-h-10 w-full flex-1 border border-[var(--s3-border)] bg-[var(--s3-card)] px-2 text-[13px] font-semibold hover:bg-[var(--s3-soft)]"><Link href="/preview-dashboard/request-tracking-v3">Link Tracking</Link></Button>}
         <Button asChild variant="primary" className="h-auto min-h-10 w-full flex-1 whitespace-normal px-2 text-center text-[13px] font-semibold"><Link href="/form-request"><Plus className="size-4"/>Isi Form Request</Link></Button>
       </div>

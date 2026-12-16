@@ -226,7 +226,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
       <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card className="flex min-w-0 flex-col p-4 font-sans sm:p-5">
           <div className="flex items-center justify-between"><CardTitle>KPI Score sekarang</CardTitle><Gauge className="size-4 text-[var(--s3-muted)]" /></div>
-          <div className="flex flex-1 items-center justify-center"><KpiGauge score={total} hasData={rows.some(r=>r.ind.realisasi!==null&&r.ind.weight>0)} /></div>
+          <div className="mx-auto flex w-full max-w-[200px] flex-1 items-center justify-center md:max-w-none"><KpiGauge score={total} hasData={rows.some(r=>r.ind.realisasi!==null&&r.ind.weight>0)} /></div>
           <div className="flex items-center justify-between border-t border-[var(--s3-border)] pt-3 text-[12px]"><span className="text-[var(--s3-muted)]">Tervalidasi</span><strong className="s3-tnum text-[var(--s3-action-text)]">{verifiedRows.length ? fmt(verified) : "—"}</strong></div>
         </Card>
         <Card className="flex min-w-0 flex-col gap-3 p-4 font-sans sm:p-5">
