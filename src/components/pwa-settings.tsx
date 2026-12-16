@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, Bell, Settings, Power, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { APP_DRIVE_FOLDER, ANDROID_APK_NAME } from "@/lib/app-links";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type InstallEvent = Event & {
@@ -46,6 +47,8 @@ export function PwaSettings() {
   useEffect(()=>{if(!ready)return;void refreshPush();},[ready,refreshPush]);
   const [platform,setPlatform]=useState<"mac"|"windows"|"mobile"|"other">("other");
   const [browser,setBrowser]=useState<"edge"|"chrome"|"other">("other");
+  const [os,setOs]=useState<"ios"|"android"|"other">("other");
+  const [inTwa,setInTwa]=useState(false);
 
   useEffect(() => {
     const media = window.matchMedia("(display-mode: standalone)");
@@ -60,6 +63,10 @@ export function PwaSettings() {
     const ua=navigator.userAgent;
     setPlatform(/iPhone|iPad|Android/i.test(ua)?"mobile":/Macintosh/i.test(ua)?"mac":/Windows/i.test(ua)?"windows":"other");
     setBrowser(/Edg\//.test(ua)?"edge":/Chrome\//.test(ua)?"chrome":"other");
+    setOs(/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?"ios":/Android/i.test(ua)?"android":"other");
+    // Dibuka dari aplikasi Android (APK): Chrome menandai rujukan dengan android-app://.
+    setInTwa(document.referrer.startsWith("android-app://")||sessionStorage.getItem("mrbob:twa")==="1");
+    if(document.referrer.startsWith("android-app://"))try{sessionStorage.setItem("mrbob:twa","1");}catch{/* abaikan */}
     window.addEventListener("beforeinstallprompt", install);
     window.addEventListener("appinstalled", onInstalled);
     window.addEventListener("focus", refresh);
@@ -155,6 +162,25 @@ export function PwaSettings() {
         <div className="min-w-0 flex-1"><p className="text-sm font-medium">Install aplikasi</p><p className="text-xs text-[var(--s3-muted)]">{installed ? "Mode aplikasi aktif" : "Buka dashboard seperti aplikasi."}</p></div>
         {!installed && <Button type="button" size="sm" onClick={()=>void installApp()}>Install</Button>}
       </div>
+      {os==="ios"&&!installed&&<div className="space-y-1.5 rounded-lg bg-[var(--s3-nested)] p-3 text-xs leading-5">
+        <p className="font-semibold">Pasang di iPhone/iPad</p>
+        <ol className="list-decimal space-y-0.5 pl-4 text-[var(--s3-muted)]">
+          <li>Buka dashboard ini di <b className="text-[var(--s3-text)]">Safari</b>.</li>
+          <li>Ketuk tombol <b className="text-[var(--s3-text)]">Bagikan</b> (kotak dengan panah ke atas).</li>
+          <li>Pilih <b className="text-[var(--s3-text)]">Tambah ke Layar Utama</b>, lalu <b className="text-[var(--s3-text)]">Tambah</b>.</li>
+          <li>Buka dari ikon <b className="text-[var(--s3-text)]">Creative</b> di layar utama, lalu aktifkan notifikasi di menu ini.</li>
+        </ol>
+        <p className="text-[var(--s3-muted)]">Notifikasi di iPhone hanya bisa setelah dipasang ke Layar Utama (iOS 16.4 ke atas).</p>
+      </div>}
+      {os==="android"&&!inTwa&&<div className="space-y-2 rounded-lg bg-[var(--s3-nested)] p-3 text-xs leading-5">
+        <p className="font-semibold">Aplikasi Android</p>
+        <Button asChild size="sm" className="w-full"><a href={APP_DRIVE_FOLDER} target="_blank" rel="noopener noreferrer"><Download className="size-3.5" aria-hidden/>Download aplikasi Android</a></Button>
+        <ol className="list-decimal space-y-0.5 pl-4 text-[var(--s3-muted)]">
+          <li>Di folder Drive, unduh <b className="text-[var(--s3-text)]">{ANDROID_APK_NAME}</b> lalu buka.</li>
+          <li>Bila diminta, izinkan <b className="text-[var(--s3-text)]">Instal aplikasi tidak dikenal</b> untuk Drive/Chrome.</li>
+          <li>Buka aplikasi <b className="text-[var(--s3-text)]">Creative</b>, login sekali, lalu aktifkan notifikasi di menu ini.</li>
+        </ol>
+      </div>}
       <div className="border-t border-[var(--s3-border)] pt-3">
         <div className="flex items-center gap-3">
           <Bell className="size-4 shrink-0 text-[var(--s3-muted)]" aria-hidden/>

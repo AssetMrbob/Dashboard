@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   title: { default: "Creative Dashboard", template: "%s · Creative Dashboard" },
   description: "Dashboard kerja tim Creative Marketing",
   manifest: "/manifest.webmanifest",
+  // iPhone/iPad: ikon dan judul saat dipasang lewat Safari "Tambah ke Layar Utama".
+  icons: { apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }] },
+  appleWebApp: { capable: true, title: "Creative", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

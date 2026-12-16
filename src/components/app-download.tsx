@@ -5,13 +5,14 @@ import { Apple, Check, Copy, Download, Monitor } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PwaSettings } from "@/components/pwa-settings";
+import { APP_DRIVE_FOLDER } from "@/lib/app-links";
 
 /**
  * Download aplikasi desktop (Windows / Mac). Installer disimpan di folder Google Drive tim
  * (Windows .exe, Mac Apple .zip, Mac Intel .zip); semua tombol membuka folder itu.
  * HP tetap memakai PwaSettings (install ke layar utama). Di dalam aplikasi desktop tidak tampil.
  */
-const DRIVE = "https://drive.google.com/drive/folders/1sKdYRnn9aArTEEk7FDprQ1pD5PESzeND?usp=sharing";
+const DRIVE = APP_DRIVE_FOLDER;
 const MAC_COMMAND = `xattr -cr "/Applications/Creative Dashboard.app" && codesign --force --deep -s - "/Applications/Creative Dashboard.app" && open "/Applications/Creative Dashboard.app"`;
 
 type Platform = "mac" | "windows" | "mobile" | "other";

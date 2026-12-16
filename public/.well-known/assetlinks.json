@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.lkbimrbob.creative",
+      "sha256_cert_fingerprints": ["DF:EC:70:5E:02:F8:0D:D4:41:36:0E:C1:5A:6D:D8:0B:36:6A:32:91:99:62:65:4A:FE:F9:3E:D2:74:F2:69:FE"]
+    }
+  }
+]
