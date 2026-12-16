@@ -115,7 +115,6 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
     since.current = Date.now();
     let alive = true;
     const db = createClient();
-    let channel: ReturnType<typeof db.channel> | null = null;
     let me: string | null = null;
     const poll = async () => {
       if (!me) return;
@@ -128,11 +127,8 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
       me = auth.data.user.id;
       await initPrefs(me);
       await poll();
-      channel = db.channel(`notif-${me}`)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${me}` }, () => { void poll(); })
-        .subscribe((status) => { if (status === "SUBSCRIBED") void poll(); });
     })();
-    // Notifikasi baru datang lewat sinyal langsung di atas. Cadangan rutin: tiap 60 detik saat tab dilihat,
+    // Realtime dimatikan sementara (16 Des 2026). Pengecekan rutin: tiap 60 detik saat tab dilihat,
     // tiap 3 menit saat tab tersembunyi (aplikasi desktop tetap bisa membunyikan nada), supaya database tidak terbebani.
     let hiddenTicks = 0;
     const id = window.setInterval(() => {
@@ -149,7 +145,6 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("storage", onStorage);
-      if (channel) void db.removeChannel(channel);
     };
   }, [handle]);
 

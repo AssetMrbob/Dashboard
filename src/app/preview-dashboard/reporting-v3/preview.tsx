@@ -69,7 +69,15 @@ export function ReportingPreview({ me, teamSlug, today, todayTodos, report, cate
     if(!smo||fixture||!linkedIds)return;
     let active=true;
     const refresh=async()=>{try{const data=await loadPublicationStates(createClient(),linkedIds.split(","));if(active)setPublicationStates(data);}catch{/* Retain last confirmed state. */}};
-    void refresh();const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh();},30000);
+    // Cek otomatis hanya mulai 15.15 WIB, lalu tiap 5 menit. Sebelum itu mati.
+    let last=0;
+    const tick=()=>{
+      const wib=new Date(Date.now()+7*3600_000);
+      if(wib.getUTCHours()*60+wib.getUTCMinutes()<15*60+15)return;
+      if(document.visibilityState!=="visible"||Date.now()-last<300000)return;
+      last=Date.now();void refresh();
+    };
+    tick();const timer=window.setInterval(tick,30000);
     return()=>{active=false;window.clearInterval(timer);};
   },[smo,fixture,linkedIds]);
   useDashboardSync(["workflow","work"],()=>{if(!smo||fixture||!linkedIds)return;void loadPublicationStates(createClient(),linkedIds.split(",")).then(setPublicationStates,()=>{});},operational&&!fixture);

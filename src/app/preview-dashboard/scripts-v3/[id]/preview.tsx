@@ -201,9 +201,9 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   },[db,item.id,liveComments,commentTable,commentDocumentKey]);
   useEffect(()=>{
     if(!liveComments)return;
-    void refreshComments();const timer=window.setInterval(()=>{if(!commentLock.current)void refreshComments();},10000);
-    const focus=()=>{if(!commentLock.current)void refreshComments();};window.addEventListener("focus",focus);
-    return()=>{commentSeq.current++;window.clearInterval(timer);window.removeEventListener("focus",focus);};
+    // Polling komentar dimatikan sementara (16 Des 2026): dimuat saat naskah dibuka saja.
+    void refreshComments();
+    return()=>{commentSeq.current++;};
   },[liveComments,refreshComments]);
   useDashboardSync(["workflow"],()=>{if(!commentLock.current)void refreshComments();},liveComments);
   async function mutateComment(payload:Record<string,unknown>,resolve?:{id:string;value:boolean;ready?:boolean},onSaved?:(id:string)=>void){

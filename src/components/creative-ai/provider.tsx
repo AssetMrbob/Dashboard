@@ -87,11 +87,14 @@ function useCreativeAiState() {
       }
     } catch (e) { if (e instanceof ApiError && e.code === "network") return; reset(); }
   }, [openConversation, reset]);
-  const enabled = launcherVisible(pathname, params.get("mode")) || inWorkspace;
+  // Creative AI dinonaktifkan sementara (16 Des 2026): jangan panggil bootstrap.
+  const enabled = false as boolean;
   React.useEffect(() => { if (enabled && !uid.current) void boot(); }, [enabled, boot]);
   // Akun bisa berganti di tab lain: periksa ulang identitas saat tab kembali aktif.
   React.useEffect(() => {
-    const check = () => { if (document.visibilityState === "visible" && uid.current && !running.current) void boot(); };
+    // Dibatasi 10 menit: tiap bootstrap memicu beberapa query database.
+    let checked = Date.now();
+    const check = () => { if (document.visibilityState === "visible" && uid.current && !running.current && Date.now() - checked > 600_000) { checked = Date.now(); void boot(); } };
     const logout = (e: Event) => { const f = e.target as HTMLFormElement; if (f?.action?.endsWith("/auth/logout")) { if (running.current) void fetch(`${API}/stop`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: running.current }) }); reset(); } };
     document.addEventListener("visibilitychange", check); document.addEventListener("submit", logout, true);
     return () => { document.removeEventListener("visibilitychange", check); document.removeEventListener("submit", logout, true); };
