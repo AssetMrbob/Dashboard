@@ -23,10 +23,34 @@ function build(reason) {
   process.exit(1);
 }
 
-const previousSha = process.env.VERCEL_GIT_PREVIOUS_SHA;
-if (!/^[0-9a-f]{40}$/.test(previousSha ?? "")) {
-  build("previous successful deployment SHA unavailable");
+const isSha = (value) => /^[0-9a-f]{40}$/.test(value ?? "");
+
+// Base for the diff. Normally the last successful deployment of this branch.
+// A preview branch with no successful deployment yet (new branch) uses its
+// merge-base with the production branch instead, so a docs-only branch does
+// not build a preview. Every failure still builds (fail-closed).
+function baseSha() {
+  const previousSha = process.env.VERCEL_GIT_PREVIOUS_SHA;
+  if (isSha(previousSha)) return previousSha;
+
+  if (process.env.VERCEL_ENV !== "preview") {
+    build("previous successful deployment SHA unavailable");
+  }
+  const mainBranch = process.env.MEMORY_DOCS_BASE_BRANCH || "main";
+  if (process.env.VERCEL_GIT_COMMIT_REF === mainBranch) {
+    build("previous successful deployment SHA unavailable");
+  }
+  const fetched = git(["fetch", "--quiet", "--no-tags", "--depth=200", "origin", mainBranch]);
+  if (fetched.status !== 0) build("production branch could not be fetched");
+  const mergeBase = git(["merge-base", "HEAD", "FETCH_HEAD"]);
+  const sha = mergeBase.stdout.trim();
+  if (mergeBase.status !== 0 || !isSha(sha)) {
+    build("merge-base with production branch unavailable");
+  }
+  return sha;
 }
+
+const previousSha = baseSha();
 
 if (git(["cat-file", "-e", `${previousSha}^{commit}`]).status !== 0) {
   build("previous commit unavailable in Git checkout");
