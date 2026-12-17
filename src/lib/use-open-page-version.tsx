@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {Button} from "@/components/ui/button";
 import {canCheckPage,canRefresh,nextCheckDelay,shouldShowUpdate,type Version} from "@/lib/open-page-version";
@@ -26,7 +26,7 @@ export function useOpenPageVersion({kind,id,qcId,enabled,watchComments=true,init
   const pendingAdopt=useRef(false);
   const lastFailure=useRef(0);
   const checkRef=useRef<(adopt?:boolean)=>Promise<void>>(async()=>{});
-  const db=useRef(createClient());
+  const db=useMemo(()=>createClient(),[]);
   const check=useCallback(async(adopt=false)=>{
     if(!canCheckPage(enabled,id,document.visibilityState==="visible",stale,adopt))return;
     if(!adopt&&Date.now()-lastFailure.current<15000)return;
@@ -36,7 +36,7 @@ export function useOpenPageVersion({kind,id,qcId,enabled,watchComments=true,init
     const abort=new AbortController();controller.current=abort;
     const timeout=window.setTimeout(()=>abort.abort(),8000);
     try{
-      const {data,error}=await db.current.rpc("dashboard_open_page_versions",{p_kind:kind,p_id:id,p_qc_id:qcId??null}).abortSignal(abort.signal).single<Version>();
+      const {data,error}=await db.rpc("dashboard_open_page_versions",{p_kind:kind,p_id:id,p_qc_id:qcId??null}).abortSignal(abort.signal).single<Version>();
       if(error||!data||abort.signal.aborted){lastFailure.current=Date.now();return;}
       if(started!==generation.current||!data.document_version)return;
       if(adopt){baseline.current=data;return;}
@@ -47,7 +47,7 @@ export function useOpenPageVersion({kind,id,qcId,enabled,watchComments=true,init
       if(shouldShowUpdate(baseline.current,compared,false))setPrompt({key:pageKey,stale:true,copied:false,dirty:latest.current.isDirty(),fallback:""});
     }catch{lastFailure.current=Date.now();/* Kegagalan jaringan tidak memblokir halaman. */}
     finally{window.clearTimeout(timeout);if(controller.current===abort)controller.current=null;active.current=false;if(pendingAdopt.current){pendingAdopt.current=false;queueMicrotask(()=>void checkRef.current(true));}}
-  },[enabled,id,kind,qcId,initialQcVersion,stale,pageKey,watchComments]);
+  },[enabled,id,kind,qcId,initialQcVersion,stale,pageKey,watchComments,db]);
   useEffect(()=>{checkRef.current=check;},[check]);
   useEffect(()=>{generation.current++;baseline.current=null;initialDoc.current=initialVersionRef.current;},[pageKey]);
   const adoptOwnChange=useCallback(async()=>{await check(true);},[check]);
