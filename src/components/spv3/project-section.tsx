@@ -71,6 +71,8 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
   const [outputs, setOutputs] = useState<ProjectOutput[]>([]);
   const [memberPick, setMemberPick] = useState("");
   const [formError, setFormError] = useState("");
+  const dragProjectId = useRef<string | null>(null);
+  const [overColumn, setOverColumn] = useState<ProjectStatus | null>(null);
 
   const names = useMemo(() => { const m = new Map<string, Profile | { nickname: string; avatar_url: null }>(); members.forEach((x) => m.set(x.id, x)); roster.forEach((r) => { if (!m.has(r.user_id)) m.set(r.user_id, { nickname: r.nickname, avatar_url: null }); }); return m; }, [members, roster]);
   const nick = (id: string | null) => (id ? names.get(id)?.nickname ?? "—" : "—");
@@ -291,8 +293,15 @@ export function ProjectSection({ me, members, teams, initial, initialTasks, init
       {filtered && <Button variant="ghost" size="sm" onClick={() => { setMember("all"); setDeadline("semua"); setSort("deadline"); }}>Reset</Button>}
     </div>}
     {view === "table" ? <Card className="min-w-0 overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-[13px]"><thead className="bg-[var(--s3-nested)] text-[var(--s3-muted)]"><tr>{["Project", "PIC", "Anggota", "Progress", "Deadline", "Status"].map((n) => <th key={n} className="px-3 py-3 text-left font-medium">{n}</th>)}</tr></thead><tbody>{display.map((p) => <tr key={p.id} className="border-t border-[var(--s3-border)]"><td className="p-3"><Button variant="link" className="h-auto whitespace-normal px-0 text-left" data-open-href={`/preview-dashboard/weekly-target-v3/${p.id}`} onClick={() => openProject(p)}>{p.title || "Tanpa judul"}</Button></td><td>{nick(p.user_id)}</td><td>{rosterOf(p.id).length}{lintas(p.id) ? " · lintas divisi" : ""}</td><td className="min-w-[105px] pr-3"><Bar value={p.progress} /></td><td>{p.deadline ? formatDate(p.deadline) : "—"}</td><td>{STATUS_LABEL[p.status]}{p.archived && <span className={`ml-1 text-[11px] ${muted}`}>· Arsip</span>}</td></tr>)}</tbody></table>{!display.length && <p className={`p-6 text-center text-sm ${muted}`}>Belum ada project.</p>}</div></Card> :
-      <div className="grid min-w-0 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">{BOARD.map((c) => <section key={c} aria-label={STATUS_LABEL[c]} className="s3-nested min-w-0 space-y-3 p-3"><header className="flex items-center gap-2 px-1"><h3 className="text-[13px] font-semibold">{STATUS_LABEL[c]}</h3><span className={`ml-auto text-[12px] ${muted}`}>{display.filter((p) => p.status === c).length}</span></header>
-        {display.filter((p) => p.status === c).map((p) => { const ts = tasks.filter((t) => t.project_id === p.id && !t.parent_id); return <Card key={p.id} className="space-y-3 rounded-[14px] p-3.5">
+      <div className="grid min-w-0 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">{BOARD.map((c) => <section key={c} aria-label={STATUS_LABEL[c]}
+        onDragOver={e=>{if(dragProjectId.current){e.preventDefault();e.dataTransfer.dropEffect="move";setOverColumn(c);}}}
+        onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setOverColumn(null);}}
+        onDrop={e=>{e.preventDefault();const id=dragProjectId.current;dragProjectId.current=null;setOverColumn(null);const project=projects.find(p=>p.id===id);if(project&&project.status!==c&&canArchive(project)&&writable&&!saving)void patchProject(project,{status:c},"Status project tersimpan.");}}
+        className={`s3-nested min-w-0 space-y-3 p-3 ${overColumn===c?"ring-2 ring-[var(--s3-action)]":""}`}><header className="flex items-center gap-2 px-1"><h3 className="text-[13px] font-semibold">{STATUS_LABEL[c]}</h3><span className={`ml-auto text-[12px] ${muted}`}>{display.filter((p) => p.status === c).length}</span></header>
+        {display.filter((p) => p.status === c).map((p) => { const ts = tasks.filter((t) => t.project_id === p.id && !t.parent_id); const draggable=writable&&canArchive(p)&&!saving; return <Card key={p.id} draggable={draggable}
+          onDragStart={e=>{if(!draggable){e.preventDefault();return;}dragProjectId.current=p.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",p.id);}}
+          onDragEnd={()=>{dragProjectId.current=null;setOverColumn(null);}}
+          className={`space-y-3 rounded-[14px] p-3.5 ${draggable?"cursor-grab active:cursor-grabbing":""}`}>
           <button type="button" className="s3-focus block w-full cursor-pointer text-left text-[14px] font-semibold" data-open-href={`/preview-dashboard/weekly-target-v3/${p.id}`} onClick={() => openProject(p)}>{p.title || "Tanpa judul"}</button>
           <Bar value={p.progress} />
           <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${muted}`}>{ts.length > 0 && <span>Tugas {ts.filter((t) => t.status === "selesai").length}/{ts.length}</span>}{lintas(p.id) && <span className="rounded-full bg-[var(--s3-soft)] px-2 py-0.5 text-[var(--s3-action-text)]">Lintas divisi</span>}<span className="flex items-center gap-1"><Users className="size-3" />{rosterOf(p.id).length}</span></div>

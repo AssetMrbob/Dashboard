@@ -36,6 +36,16 @@ export function validOutputs(outputs: ProjectOutput[]): boolean {
     (o.preset === "print" ? ["mm", "cm", "m"].includes(o.unit) : o.unit === "px") &&
     o.qc.length === 4 && o.qc.every(v => typeof v === "boolean"));
 }
+/** Satu spesifikasi identik cukup ditampilkan sekali; output berbeda tetap dipertahankan. */
+export function uniqueOutputs(outputs: ProjectOutput[]): ProjectOutput[] {
+  const seen = new Set<string>();
+  return outputs.filter(o => {
+    const key = JSON.stringify([o.preset, o.label, o.width, o.height, o.unit, o.color, o.format, o.qc]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 export function allOutputQcDone(outputs: ProjectOutput[]): boolean {
   return validOutputs(outputs) && outputs.every(o => o.qc.every(Boolean));
 }

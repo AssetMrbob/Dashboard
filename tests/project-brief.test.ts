@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { newOutput, validOutputs, aspectRatio, allOutputQcDone } from "../src/lib/project-brief";
+import { newOutput, validOutputs, aspectRatio, allOutputQcDone, uniqueOutputs } from "../src/lib/project-brief";
 
 describe("smart project brief", () => {
   it("uses print defaults but requires positive dimensions", () => {
@@ -20,5 +20,9 @@ describe("smart project brief", () => {
     const done = {...newOutput("story"),qc:[true,true,true,true]};
     expect(allOutputQcDone([done])).toBe(true);
     expect(allOutputQcDone([done,newOutput("feed")])).toBe(false);
+  });
+  it("shows an identical specification once without collapsing distinct QC states", () => {
+    const output = {...newOutput("print"), width:10, height:15};
+    expect(uniqueOutputs([output, {...output}, {...output, qc:[true,false,false,false]}])).toHaveLength(2);
   });
 });

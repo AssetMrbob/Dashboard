@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Avatar } from "@/components/ui/avatar";
 import { blocksToText } from "@/lib/block-text";
-import { revisionBlocks, revisionText, revisionStage } from "@/lib/script-revision";
+import { revisionBlocks, revisionText, revisionStage, activeRevisionForViewer } from "@/lib/script-revision";
 import { ScriptReviewContext } from "@/components/spv3/script-review-context";
 import { ScriptPeekContext } from "@/components/spv3/script-peek-context";
 import { isHttpUrl, PLATFORM_LABEL, PRODUCTION_LABEL, THUMB_LABEL, CONTENT_LABEL, type ContentItem, type Person, type ScriptStatus, type ProductionStatus, type ThumbnailStatus, type ContentStatus } from "@/lib/content";
@@ -125,7 +125,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const toggleCorrection=(id:string)=>setExpandedCorrections(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next;});
   const [commentFilter,setCommentFilter]=useState<"active"|"all"|"open"|"review"|"done">("active");
   const [showChanges,setShowChanges]=useState(false);
-  const visibleComments=useMemo(()=>comments.filter(c=>commentFilter==="all"||(commentFilter==="active"?!c.resolved:revisionStage(c)===commentFilter)),[comments,commentFilter]);
+  const visibleComments=useMemo(()=>comments.filter(c=>commentFilter==="all"||(commentFilter==="active"?activeRevisionForViewer(c,me.id,me.role==="super_admin"):revisionStage(c)===commentFilter)),[comments,commentFilter,me.id,me.role]);
   const allCorrectionsOpen=visibleComments.length>0&&visibleComments.every(c=>expandedCorrections.has(c.id));
   const toggleAllCorrections=()=>setExpandedCorrections(previous=>{const next=new Set(previous);for(const c of visibleComments){if(allCorrectionsOpen)next.delete(c.id);else next.add(c.id);}return next;});
   const [authorAvatars,setAuthorAvatars]=useState<Record<string,string|null>>({});
@@ -663,7 +663,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           <section className="script-revision-section">
             <div className="script-revision-label">Status revisi</div>
             <p className="script-revision-status" data-stage={comment.resolved?"done":comment.revisionReady?"review":"open"}>{comment.resolved?"Selesai":comment.revisionReady?"Menunggu review":"Belum direvisi"}</p>
-          {liveComments&&<div className="script-revision-actions">{!comment.resolved&&!comment.revisionReady&&writable&&<Button size="sm" variant="secondary" disabled={commentBusy} onClick={()=>void changeRevision(comment,"ready")}>Sudah direvisi</Button>}{!comment.resolved&&canCloseRevision(comment)&&<Button size="sm" disabled={commentBusy} onClick={()=>void changeRevision(comment,"resolve")}>ACC revisi</Button>}{!comment.resolved&&comment.revisionReady&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"rework")}>Minta perbaikan lagi</Button>}{comment.resolved&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"reopen")}>Buka kembali</Button>}</div>}
+          {liveComments&&<div className="script-revision-actions">{!comment.resolved&&!comment.revisionReady&&writable&&<Button size="sm" variant="secondary" disabled={commentBusy} onClick={()=>void changeRevision(comment,"ready")}>ACC revisi</Button>}{!comment.resolved&&canCloseRevision(comment)&&<Button size="sm" disabled={commentBusy} onClick={()=>void changeRevision(comment,"resolve")}>Setujui revisi</Button>}{!comment.resolved&&comment.revisionReady&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"rework")}>Minta perbaikan lagi</Button>}{comment.resolved&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"reopen")}>Buka kembali</Button>}</div>}
           </section>
           </div>
         </div>;})}
