@@ -3,6 +3,7 @@
 import { useContext, useState } from "react";
 import { ScriptReviewContext } from "@/components/spv3/script-review-context";
 import { useRouter } from "next/navigation";
+import {notifyOpenPageOwnChange} from "@/lib/use-open-page-version";
 import { X } from "lucide-react";
 import { QcRevisionPanelPreview } from "@/app/preview-dashboard/qc-v3/revision-panel";
 import { canReviewQcItem } from "@/lib/request-qc-operational";
@@ -39,6 +40,7 @@ export function NaskahQcPanel({ me, item, targetLeaderRole, operational }: { me:
         annotations={[]}
         directScript={scriptReview??undefined}
         onDone={(m) => {
+          if(scriptReview)notifyOpenPageOwnChange(scriptReview.kind==="ad"?"ad":"content",scriptReview.id);
           setToast(m);
           setTimeout(() => setToast(""), 6000);
           if (operational) router.refresh();

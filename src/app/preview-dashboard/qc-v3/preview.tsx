@@ -55,6 +55,7 @@ import {designBundleId,type DesignAsset} from "@/lib/qc-design-assets";
 import {QcDesignUpload} from "@/components/qc/design-upload";
 import {QcDesignReview} from "@/components/qc/design-review";
 import { NaskahSearch } from "./naskah-search";
+import {notifyOpenPageOwnChange,useOpenPageVersion} from "@/lib/use-open-page-version";
 import { naskahFromUrl, naskahPath, type NaskahOption } from "@/lib/naskah-qc";
 const submitQc = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — pengajuan tidak dikirim." });
 
@@ -209,6 +210,10 @@ export function QcDashboardPreview({
   // Reviewer bawaan: leader tim pengaju (mis. Staff Marketing → Leader Marketing), bukan leader pertama di daftar.
   const defaultLeaderId = (pilihanLeader.find((l) => l.role === "leader" && !!teamSlug && l.team_name?.toLowerCase() === teamSlug) ?? pilihanLeader[0])?.id;
   const active = items.find((i) => i.id === activeId) ?? null;
+  const pageVersion=useOpenPageVersion({kind:"qc",id:activeId,enabled:!fixture&&!!active,initialVersion:active?.updated_at,
+    isDirty:()=>draftAnn.length>0||Array.from(detailRef.current?.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>("input,textarea")??[]).some(field=>!field.readOnly&&field.value.trim().length>0),
+    getDraftText:()=>{const fields=Array.from(detailRef.current?.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>("input,textarea")??[]).filter(field=>field.value.trim()).map(field=>`${field.getAttribute("aria-label")??field.name??"Catatan"}: ${field.value}`);return [...fields,JSON.stringify(draftAnn)].join("\n\n");}
+  });
   const aktifRounds = active?.rounds ?? [];
   const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
   const checkingAnn = shown && referenceAnn?.round === shown.id ? referenceAnn.ann : null;
@@ -398,6 +403,7 @@ export function QcDashboardPreview({
 
   return (
     <AppShell role={me.role} teamSlug={teamSlug} activeHref="/qc" initialTheme={theme} dataFixture={fixture}>
+      {pageVersion.overlay}
       {toast && (
         <div role="status" className="fixed top-3 inset-x-3 sm:inset-x-auto sm:right-6 sm:w-96 z-[60] p-3.5 rounded-2xl bg-[var(--surface)] border border-emerald-500/40 shadow-lg text-emerald-700 dark:text-emerald-400 font-bold text-xs flex items-center justify-between gap-3">
           <span>{toast}</span>
@@ -486,6 +492,7 @@ export function QcDashboardPreview({
                 onSelectRound={(val) => setViewRound(val)}
                 canResubmit={active.creator_id === me.id || me.role === "super_admin"}
                 onDone={(m) => {
+                  notifyOpenPageOwnChange("qc",active.id);
                   setDraftAnn([]);
                   selectAnn(null);
                   setViewRound(null);
