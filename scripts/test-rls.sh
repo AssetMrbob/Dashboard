@@ -67,6 +67,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Creative AI depends on the QA-only flag and the shared AI ledger loaded below.
   [ "$(basename "$f")" = "20261215082523_creative_ai.sql" ] && continue
   [ "$(basename "$f")" = "20261215085910_dashboard_realtime_invalidation.sql" ] && continue
+  # Requires ad_scripts and ad_script_comments from v3_final_collaboration.
+  [ "$(basename "$f")" = "20261217011957_manual_page_refresh.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -240,3 +242,6 @@ echo "PASS: Creative AI isolation, quota, budget and concurrency."
 psql_local -1 -f "$ROOT/supabase/migrations/20261215085910_dashboard_realtime_invalidation.sql"
 psql_local -f "$ROOT/supabase/tests/dashboard_realtime_test.sql"
 echo "PASS: dashboard realtime trigger, revision workflow, and private topic RLS."
+
+# The manual refresh marker depends on V3 collaboration tables.
+psql_local -1 -f "$ROOT/supabase/migrations/20261217011957_manual_page_refresh.sql"
