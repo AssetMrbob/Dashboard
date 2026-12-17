@@ -71,6 +71,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
   [[ "$(basename "$f")" =~ ^(20261210160[012]00_qa_|20261211070633_todo_future_output_guard|20261211072150_todo_skip_new_manual_approval) ]] && continue
+  # Bobot request memerlukan skema KPI fase 2 dari draft di bawah.
+  [ "$(basename "$f")" = "20261216064500_kpi_request_todo_weight.sql" ] && continue
   # Migrasi recovery dan migrasi yang merujuk ad_scripts bergantung pada v3_final; dipasang setelahnya (lihat bawah).
   [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing|script_mentions|script_inline_mentions|project_mentions)\.sql$ ]] && continue
   echo "migrasi: $(basename "$f")"
@@ -198,6 +200,8 @@ psql_local -f "$ROOT/supabase/tests/kpi_stale_validation_test.sql"
 psql_local -f "$ROOT/supabase/drafts/kpi_todo_production.sql"
 psql_local -f "$ROOT/supabase/migrations/20261211070633_todo_future_output_guard.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_todo_production_test.sql"
+psql_local -f "$ROOT/supabase/migrations/20261216064500_kpi_request_todo_weight.sql"
+psql_local -f "$ROOT/supabase/tests/kpi_request_todo_weight_test.sql"
 
 # QA wrapper needs QC activity functions loaded by the draft above.
 for f in "$ROOT"/supabase/migrations/20261210160[012]00_qa_*.sql; do

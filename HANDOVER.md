@@ -1,5 +1,15 @@
 # Handover operasional terkini
 
+## KPI: output sesuai KPI, request to-do, dan bukti — 16 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner. Branch `claude/kpi-output-bukti`, basis main `e41c68e`.
+- Pilihan Jenis Output To-do mengikuti indikator KPI pemilik pada periode tanggal itu (`src/lib/kpi-output-options.ts`). Data lama tidak diubah.
+- "Request selesai ontime" menghitung to-do request 100% dengan link valid, ditambah Request induk ber-PIC (tetap memakai deadline).
+- Detail KPI menampilkan daftar bukti (`Usulan.bukti`, `src/lib/kpi-bukti.ts`, `kpi-v3/bukti-list.tsx`). Indikator manual wajib link atau catatan saat diajukan (validasi di UI).
+- Migration `20261216064500_kpi_request_todo_weight.sql` BELUM diterapkan; terapkan bersamaan dengan merge. Uji RLS lokal lulus (`kpi_request_todo_weight_test.sql`); definisi baru juga dibaca sebagai SELECT di production: Zakki dan Alin Request 0→10, output pertama kembali ke bobot dasar, total tetap.
+- Tes: typecheck, vitest 808 lulus, smoke visual data contoh 1366 dan 390 px. Belum diuji dengan akun login. Belum rilis.
+
+
 ## QC: langsung ketik dan lompat ke menit revisi — 16 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner. Branch `claude/qc-jump-revisi`, basis main `0293b45`. Tanpa perubahan database, RLS, KPI, atau server action.

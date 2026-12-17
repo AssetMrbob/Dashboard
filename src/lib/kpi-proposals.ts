@@ -20,7 +20,7 @@ import { loadProductionTodos } from "@/lib/kpi-todo-production-server";
 import { persistStaleChecks } from "@/lib/kpi-stale-server";
 
 type CalendarRow=CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number];
-const calendarFields="id,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea";
+const calendarFields="id,title,platform,format,pic_id,publish_at,post_url,created_by,script_status,script_acc_at,content_status,thumbnail_status,published_at,is_idea";
 /** All calendar identities, including planned dates outside the measurement window. */
 async function allCalendarPublications(supabase:SupabaseClient){
   const data:CalendarRow[]=[];
@@ -39,19 +39,19 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
   if (period && (wajibLinkKalender(period.start_date)?indicators.length>0:(indicators ?? []).some((i) => i.source === "otomatis" || i.source === "semi_otomatis" || /penambahan likes tiktok/i.test(i.name)))) {
     const rk = rentangKonten(period.start_date, period.end_date); // konten digeser 7 hari
     const [t, pr, lp, ot, ci, cm, fm, qc, sp, inbox] = await Promise.all([
-      supabase.from("todos").select("done,done_at,deadline,date,output_type,category,is_idea,approval,work_url")
+      supabase.from("todos").select("title,done,done_at,deadline,date,output_type,category,is_idea,approval,work_url")
         .eq("user_id", user.id)
         .or(`and(date.gte.${period.start_date},date.lte.${period.end_date}),and(done_at.gte.${period.start_date}T00:00:00+07:00,done_at.lte.${period.end_date}T23:59:59+07:00)`)
         .limit(5000),
-      supabase.from("projects").select("status,deadline,completed_at,archived").eq("user_id", user.id).limit(2000),
-      supabase.from("daily_reports").select("date").eq("user_id", user.id).gte("date", period.start_date).lte("date", period.end_date),
+      supabase.from("projects").select("id,title,status,deadline,completed_at,archived").eq("user_id", user.id).limit(2000),
+      supabase.from("daily_reports").select("date,submitted_at,todo_summary").eq("user_id", user.id).gte("date", period.start_date).lte("date", period.end_date),
       user.team_id ? supabase.from("output_types").select("name").eq("team_id", user.team_id) : Promise.resolve({ data: [], error: null }),
       wajibLinkKalender(period.start_date) ? allCalendarPublications(supabase) : supabase.from("content_items").select(calendarFields)
         .gte("publish_at", `${rk.start}T00:00:00+07:00`)
         .lte("publish_at", `${rk.end}T23:59:59+07:00`).returns<CalendarRow[]>(),
       supabase.from("content_metrics").select("*"),
       supabase.from("follower_metrics").select("*").gte("recorded_date", period.start_date).lte("recorded_date", period.end_date),
-      supabase.from("qc_items").select("jenis,acc_at").eq("creator_id", user.id)
+      supabase.from("qc_items").select("id,title,jenis,acc_at").eq("creator_id", user.id)
         .gte("acc_at", `${period.start_date}T00:00:00+07:00`)
         .lte("acc_at", `${period.end_date}T23:59:59+07:00`).limit(2000),
       // Postingan Metricool di rentang konten (untuk yang belum ada di kalender & tanda dikecualikan).
@@ -117,10 +117,10 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
     }
 
     if(wajibLinkKalender(period.start_date)){
-      const linked=resolveLinkedPosts((ci.data??[]) as CalendarPublication[],(sp.data??[]) as SocialPost[]);
+      const linked=resolveLinkedPosts((ci.data??[]) as CalendarRow[],(sp.data??[]) as SocialPost[]);
       contentMetrics=[...linked.values()].map(({item,post})=>{
         const v=videoRetention(item.format==="reels_video",post.platform==="instagram",{watchSeconds:post.avg_watch_seconds,skipRate:post.skip_rate});
-        return {platform:post.platform,format:item.format,pic_id:item.pic_id,publish_at:post.published_at,observedAt:post.fetched_at,views:Number(post.views),viewsAvailable:post.views!=null&&Number.isFinite(Number(post.views))&&Number(post.views)>=0,reach:Number(post.reach),likes:Number(post.likes),comments:Number(post.comments),shares:Number(post.shares),saves:Number(post.saves),watch_time_seconds:v.watchSeconds??0,retention_rate_3s:v.hookRate,engagement_rate:erPostingan(post),engagementAvailable:post.reach>0 ? post.engagement_rate_reach!=null&&Number.isFinite(Number(post.engagement_rate_reach)) : post.engagement_rate!=null&&Number.isFinite(Number(post.engagement_rate)),is_viral:Boolean(post.is_viral),kecualikan_kpi:Boolean(post.kecualikan_kpi)};
+        return {judul:item.title??post.caption,url:post.post_url,platform:post.platform,format:item.format,pic_id:item.pic_id,publish_at:post.published_at,observedAt:post.fetched_at,views:Number(post.views),viewsAvailable:post.views!=null&&Number.isFinite(Number(post.views))&&Number(post.views)>=0,reach:Number(post.reach),likes:Number(post.likes),comments:Number(post.comments),shares:Number(post.shares),saves:Number(post.saves),watch_time_seconds:v.watchSeconds??0,retention_rate_3s:v.hookRate,engagement_rate:erPostingan(post),engagementAvailable:post.reach>0 ? post.engagement_rate_reach!=null&&Number.isFinite(Number(post.engagement_rate_reach)) : post.engagement_rate!=null&&Number.isFinite(Number(post.engagement_rate)),is_viral:Boolean(post.is_viral),kecualikan_kpi:Boolean(post.kecualikan_kpi)};
       });
     }
     // YouTube is not present in the social_posts ingestion. Fetch only the credited
@@ -133,11 +133,11 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
         const yt=await muatYoutubeKpiVideos([...links.keys()].sort());
         if(yt.ok&&yt.data.length===links.size){
           contentMetrics=contentMetrics.filter(c=>c.platform!=="youtube");
-          for(const v of yt.data)contentMetrics.push({platform:"youtube",format:links.get(v.id)?.format??null,pic_id:user.id,publish_at:v.publishedAt,observedAt:yt.diambil,views:v.views,viewsAvailable:true,reach:0,likes:0,comments:0,shares:0,saves:0,watch_time_seconds:0,retention_rate_3s:null,engagement_rate:0,engagementAvailable:false,is_viral:false});
+          for(const v of yt.data)contentMetrics.push({judul:links.get(v.id)?.title??null,url:links.get(v.id)?.post_url??null,platform:"youtube",format:links.get(v.id)?.format??null,pic_id:user.id,publish_at:v.publishedAt,observedAt:yt.diambil,views:v.views,viewsAvailable:true,reach:0,likes:0,comments:0,shares:0,saves:0,watch_time_seconds:0,retention_rate_3s:null,engagement_rate:0,engagementAvailable:false,is_viral:false});
         }
       }
     }
-    const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime|video rombongan dealdone/i.test(i.name))?await supabase.from("marketing_requests").select("request_type,status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
+    const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime|video rombongan dealdone/i.test(i.name))?await supabase.from("marketing_requests").select("id,title,result_url,request_type,status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
     const productionTodos=wajibLinkKalender(period.start_date)&&period.status!=="arsip"&&indicators.some(i=>/dealdone/i.test(i.name))?await loadProductionTodos(supabase,period.id,user.id):undefined;
     const data = {
       productionTodos,
@@ -147,10 +147,11 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
       calendar:wajibLinkKalender(period.start_date)?ci.data??[]:undefined,
       start: period.start_date, end: period.end_date,
       todos: t.data ?? [], projects: pr.data ?? [],
+      laporan: (lp.data ?? []).map((x: { date: string; submitted_at: string | null; todo_summary: unknown }) => ({ date: x.date, submitted_at: x.submitted_at, jumlah: Array.isArray(x.todo_summary) ? x.todo_summary.length : 0 })),
       laporanTanggal: (lp.data ?? []).map((x: { date: string }) => x.date),
       outputTypes: (ot.data ?? []).map((x: { name: string }) => x.name),
       contentMetrics,
-      qcItems: (qc.data ?? []) as { jenis: "no_revisi" | "minor" | "major" | null; acc_at: string | null }[],
+      qcItems: (qc.data ?? []) as { id: string; title: string; jenis: "no_revisi" | "minor" | "major" | null; acc_at: string | null }[],
       followers: ((fm.data ?? []) as FollowerMetric[]).filter(f=>!wajibLinkKalender(period.start_date)||f.sumber==="api").map((f) => ({
         platform: f.platform,
         net_growth: f.net_growth==null?null:Number(f.net_growth),
