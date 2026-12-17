@@ -107,7 +107,7 @@ export function ProjectDocument({ supabase, project, meId, canEdit, onSaved, var
     return (
       <section aria-label="Dokumen project">
         <p role="status" aria-live="polite" className="mt-3 inline-flex items-center gap-1 text-[11px] text-[var(--s3-muted)]">
-          {state === "saving" ? <><Loader2 className="size-3 animate-spin" aria-hidden />Menyimpan…</> : state === "saved" ? <><Check className="size-3" aria-hidden />Tersimpan</> : initial === null ? "Memuat dokumen…" : canEdit ? "Project dimuat · ketik \"/\" untuk judul, daftar, gambar, video, atau tautan" : "Akses baca saja"}
+          {state === "saving" ? <><Loader2 className="size-3 animate-spin" aria-hidden />Menyimpan…</> : state === "saved" ? <><Check className="size-3" aria-hidden />Tersimpan</> : initial === null ? "Memuat dokumen…" : canEdit ? "Tulis brief dan spesifikasi output di sini · ketik \"/\" untuk menambah blok" : "Akses baca saja"}
         </p>
         {canEdit&&<p className="text-[11px] text-[var(--s3-muted)]">{mentions.error?"Daftar mention belum dapat dimuat. Buka ulang project.":"Ketik @ untuk tag anggota project yang punya akses."}</p>}
         {error && <p role="alert" className="text-[12px] text-[var(--s3-bad)]">{error}</p>}
