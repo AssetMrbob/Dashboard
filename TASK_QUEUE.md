@@ -1,6 +1,6 @@
 # Antrean kerja aktif
 
-- [ ] QC pending withdrawal — ChatGPT / `chatgpt/qc-delete-pending`: UI/RPC draft + isolated checks; pending CI, SQL/security/concurrency and owner visual QC; migration not applied.
+- [ ] QC pending withdrawal — ChatGPT / `chatgpt/qc-delete-pending`: hold-to-delete and durable R2 cleanup candidate; first CI identified unrelated migration ordering blocker; revised CI pending. Production migration not applied.
 
 ## Global realtime — 15 Desember 2026
 

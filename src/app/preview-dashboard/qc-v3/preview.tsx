@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
+import { HoldDeleteButton } from "@/components/qc/hold-delete-button";
 import { useRouter } from "next/navigation";
 import { mutateQcPreview } from "./actions";
 import { cleanQaQcData } from "./qa-actions";
@@ -19,7 +20,6 @@ import {
   Plus,
   RotateCcw,
   Send,
-  Trash2,
   Video,
   X,
 } from "lucide-react";
@@ -269,7 +269,6 @@ export function QcDashboardPreview({
     deleting.current=true;
     setDeletingId(item.id);
     try {
-      if (!await askConfirm({title:"Hapus pengajuan QC?",message:"Pengajuan yang belum dinilai ini akan dihapus dari daftar QC. Nilai, KPI, dan karya asli tidak dihapus.",confirmLabel:"Hapus pengajuan",danger:true})) return;
       const result=await mutateQcPreview({action:"delete",input:{item:item.id},version:item.updated_at});
       info(result.message);
       if(result.ok && activeId===item.id)setActiveId(null);
@@ -282,9 +281,7 @@ export function QcDashboardPreview({
     }
   };
   const deleteButton = (item: QcItem) => writable && canDeletePendingQc(item,me.id) && (
-    <Button size="sm" variant="danger" disabled={deletingId!==null} aria-label={`Hapus pengajuan QC ${item.title}`} onClick={(event)=>{event.stopPropagation();void deletePending(item);}}>
-      <Trash2 className="size-3.5" aria-hidden /> Hapus
-    </Button>
+    <HoldDeleteButton title={item.title} disabled={deletingId!==null} onDelete={()=>{void deletePending(item);}}/>
   );
 
   const openDetail = (id: string) => {
