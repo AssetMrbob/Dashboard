@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## QC withdrawal — 18 Desember 2026 (ChatGPT)
+
+- Owner requested a delete button for unnecessary QC forms only before any review. Production/main verified READY at `d9fdcae`. Candidate branch `chatgpt/qc-delete-pending`; no production deployment or database change performed.
+- Owner-only, regular first-layer pending submission; reject any decision/review/annotation, resubmit, revision, forwarded/SPV/ACC markers, QA data, foreign owner or stale version. Row locks serialize against existing review; no direct table grants. UI table/grid buttons and confirmation; existing source documents retained.
+- Live read-only schema audit: deletion of undecided rounds does not run reviewer activity refresh; only qc_rounds cascade and design bundle restrict references; bundle associations removed only for target item, orphan design versions left to existing cleanup. No external files deleted, including uploaded video (temporary video cleanup still needs a separate safe review). Exact QC submission notifications only; source-document links intentionally left intact. Official KPI formulas unchanged; revision score source independent of display cap above 300 to avoid a pending deletion shifting a scored row into the display window. Current production <300 rows.
+- SQL candidate is `supabase/drafts/qc_delete_pending.sql`, NOT a production migration. No production records changed. Isolated Node 24 TypeScript strip-types checks: 17 eligibility/score assertions passed. Git clone failed TLS verification, local PostgreSQL and Supabase CLI unavailable. Full typecheck/Vitest/RLS/build/authenticated browser not run locally; added Vitest and disposable DB regression tests. CI must pass, then review SQL security, confirm shared design assets and simultaneous review/delete race, compare pre/post KPI + QC score, verify mobile/desktop, and generate/review migration before release. Do not merge/deploy until RPC is verified in target environment. premium-ui-ux unavailable; reused production button/dialog tokens. Other worktree status not independently available.
+
 ## QC: langsung ketik dan lompat ke menit revisi — 16 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner. Branch `claude/qc-jump-revisi`, basis main `0293b45`. Tanpa perubahan database, RLS, KPI, atau server action.

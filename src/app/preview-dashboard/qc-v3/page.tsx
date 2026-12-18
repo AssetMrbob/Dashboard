@@ -33,6 +33,20 @@ export default async function QcPreviewPage({searchParams}: {searchParams: Promi
   }
   const items = ((itemsRes.data ?? []) as QcItem[]).map((item) => ({...item, rounds:urutkanPutaran((item.rounds ?? []) as QcRound[])}));
   if(linked?.data&&!items.some(i=>i.id===linked.data.id)){const row=linked.data as QcItem;items.unshift({...row,rounds:urutkanPutaran(row.rounds??[])});}
+  // Once the list reaches its display cap, derive the score from all ACC rows, not the
+  // pending-dependent list window. Keep the existing formula and role visibility.
+  let scoreRows:Pick<QcItem,"creator_id"|"acc_at"|"jenis">[]|undefined;
+  let scoreLoadError=false;
+  if((itemsRes.data?.length??0)>=300){
+    scoreRows=[];
+    for(let offset=0;;offset+=200){
+      const part=await supabase.from("qc_items").select("creator_id,acc_at,jenis").eq("qa_only",qaData).not("acc_at","is",null).order("id").range(offset,offset+199);
+      if(part.error){scoreLoadError=true;scoreRows=[];break;}
+      const rows=(part.data??[]) as typeof scoreRows;
+      scoreRows.push(...rows);
+      if(rows.length<200)break;
+    }
+  }
   const designUploadsEnabled=Boolean(process.env.QC_DESIGN_ASSETS_ENABLED!=="false"&&r2Configured()&&designServerToken()&&!(await supabase.from("qc_design_versions").select("id").limit(1)).error);
-  return <QcDashboardPreview designUploadsEnabled={designUploadsEnabled} key={`actual-${sp.mode}-${qaData}-${linked?.data?.id??""}-${naskahOptions.some(n=>n.id===sp.naskah)?sp.naskah:""}`} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} items={items} leaders={((leadersRes.data ?? []) as LeaderOption[]).filter(l=>!profile.qa_only || (l.role==="super_admin"&&l.nickname==="Bayu"))} loadError={Boolean(itemsRes.error || leadersRes.error)} theme={theme} naskahOptions={naskahOptions} initialNaskah={profile.qa_only?undefined:sp.naskah} initialItem={sp.item} testingMode={testingMode} />;
+  return <QcDashboardPreview scoreRows={scoreRows} designUploadsEnabled={designUploadsEnabled} key={`actual-${sp.mode}-${qaData}-${linked?.data?.id??""}-${naskahOptions.some(n=>n.id===sp.naskah)?sp.naskah:""}`} operational={todoOperationalEnabled(process.env.NODE_ENV,sp.mode)} me={profile} teamSlug={team?.slug} items={items} leaders={((leadersRes.data ?? []) as LeaderOption[]).filter(l=>!profile.qa_only || (l.role==="super_admin"&&l.nickname==="Bayu"))} loadError={Boolean(itemsRes.error || leadersRes.error || scoreLoadError)} theme={theme} naskahOptions={naskahOptions} initialNaskah={profile.qa_only?undefined:sp.naskah} initialItem={sp.item} testingMode={testingMode} />;
 }

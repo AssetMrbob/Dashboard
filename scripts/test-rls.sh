@@ -245,3 +245,7 @@ echo "PASS: dashboard realtime trigger, revision workflow, and private topic RLS
 
 # The manual refresh marker depends on V3 collaboration tables.
 psql_local -1 -f "$ROOT/supabase/migrations/20261217011957_manual_page_refresh.sql"
+
+# Pending QC withdrawal: disposable-only candidate; verify owner/status/score protection.
+psql_local -f "$ROOT/supabase/drafts/qc_delete_pending.sql"
+psql_local -f "$ROOT/supabase/tests/qc_delete_pending_test.sql"
