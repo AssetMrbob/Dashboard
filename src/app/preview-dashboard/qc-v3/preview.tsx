@@ -265,7 +265,7 @@ export function QcDashboardPreview({
   };
 
   const deletePending = async (item: QcItem) => {
-    if (!writable || deleting.current || !canDeletePendingQc(item, me.id)) return;
+    if (!writable || deleting.current || !canDeletePendingQc(item, me)) return;
     deleting.current=true;
     setDeletingId(item.id);
     try {
@@ -280,7 +280,7 @@ export function QcDashboardPreview({
       setDeletingId(null);
     }
   };
-  const deleteButton = (item: QcItem) => writable && canDeletePendingQc(item,me.id) && (
+  const deleteButton = (item: QcItem) => writable && canDeletePendingQc(item,me) && (
     <HoldDeleteButton title={item.title} disabled={deletingId!==null} onDelete={()=>{void deletePending(item);}}/>
   );
 
@@ -421,7 +421,7 @@ export function QcDashboardPreview({
                   </div>
                 </div>
               </button>
-              {writable && canDeletePendingQc(item,me.id) && <div className="px-4 pb-3 flex justify-end">{deleteButton(item)}</div>}
+              {writable && canDeletePendingQc(item,me) && <div className="px-4 pb-3 flex justify-end">{deleteButton(item)}</div>}
               </div>
             );
           })}

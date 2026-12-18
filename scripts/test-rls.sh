@@ -70,6 +70,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Requires ad_scripts and ad_script_comments from v3_final_collaboration.
   [ "$(basename "$f")" = "20261217011957_manual_page_refresh.sql" ] && continue
   [ "$(basename "$f")" = "20261217020114_move_project_specifications_to_document.sql" ] && continue
+  [ "$(basename "$f")" = "20261218063144_qc_delete_pending_with_r2.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -253,5 +254,9 @@ psql_local -c "alter table public.projects add column if not exists technical_ou
 psql_local -f "$ROOT/supabase/migrations/20261217020114_move_project_specifications_to_document.sql"
 
 # Pending QC withdrawal: disposable-only candidate; verify owner/status/score protection.
-psql_local -f "$ROOT/supabase/drafts/qc_delete_pending.sql"
+psql_local -f "$ROOT/supabase/migrations/20261218063144_qc_delete_pending_with_r2.sql"
 psql_local -f "$ROOT/supabase/tests/qc_delete_pending_test.sql"
+
+# Role extension is applied only after verifying the original owner-only contract.
+psql_local -f "$ROOT/supabase/drafts/qc_delete_pending_role_scope.sql"
+psql_local -f "$ROOT/supabase/tests/qc_delete_pending_role_scope_test.sql"

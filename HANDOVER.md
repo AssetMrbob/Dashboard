@@ -2,10 +2,9 @@
 
 ## QC withdrawal — 18 Desember 2026 (ChatGPT)
 
-- Owner explicitly approved production release, requested hold-to-delete and R2 cleanup. Candidate branch `chatgpt/qc-delete-pending`, PR #176. Base production/main verified READY at `d9fdcae`. No production migration applied or data altered yet.
-- 1.5-second hold in table/cards; cancel on release/leave/blur/pointer cancellation; keyboard hold supported. Owner-only initial pending QC with no review history; RPC locks same item/round as review.
-- Atomic private cleanup queue for owner video and exclusive design staging/final assets; shared references untouched. Live storage tokens already configured. Immediate cleanup via server token; existing cron retries failures and repeats video/staging after signed-upload lifetime. Source documents, reviewed records, KPI formulas and scores preserved. No direct grants or unrelated R2 deletion. 
-- First CI: typecheck/lint/unit/security passed, RLS failed before QC due to existing project-document migration referencing a missing historical technical_outputs column on disposable DB. Runner now provisions that legacy column and reorders that migration on disposable cluster only; production unaffected. New CI with added R2 SQL tests pending. Need verify full CI, migration history, token/permission read-only checks, production deployment and actual hold behavior; no real QC records should be deleted during testing.
+- PR #176 released and Vercel READY at `8f6310f`. Migration `20261218063144_qc_delete_pending_with_r2` already applied and verified; exact SQL now aligned in migrations, do not reapply. CI #660 passed 804 unit tests, RLS, security, build. Production release did not delete real QC records or R2 objects.
+- Owner then approved role scope: member own, Leader own/same-team, SPV all production teams. Keep untouched first waiting submission only, exclude QA/test data, and preserve existing locks/score safeguards. R2 queue must use creator's storage namespace even when reviewer deletes. Hold 1.5 seconds unchanged.
+- Candidate `chatgpt/qc-delete-role-scope`, migration draft `qc_delete_pending_role_scope.sql`. Role-specific unit and disposable DB regression tests include peer/cross-team denial, same-team and SPV success, reviewed protection, creator-key R2 queue, and score/To-do snapshots. CI pending; no role migration applied yet. Source migration alignment includes disposable runner ordering only.
 
 ## QC: langsung ketik dan lompat ke menit revisi — 16 Desember 2026 (Claude, Pak Jatmiko)
 

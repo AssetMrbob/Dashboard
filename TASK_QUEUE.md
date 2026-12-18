@@ -1,6 +1,6 @@
 # Antrean kerja aktif
 
-- [ ] QC pending withdrawal — ChatGPT / `chatgpt/qc-delete-pending`: hold-to-delete and durable R2 cleanup candidate; first CI identified unrelated migration ordering blocker; revised CI pending. Production migration not applied.
+- [ ] QC pending withdrawal role scope — ChatGPT / `chatgpt/qc-delete-role-scope`: prior #176 live; owner authorized Leader same-team/SPV all teams; role CI and migration pending.
 
 ## Global realtime — 15 Desember 2026
 
