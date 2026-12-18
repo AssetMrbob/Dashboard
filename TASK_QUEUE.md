@@ -1,5 +1,7 @@
 # Antrean kerja aktif
 
+- [ ] QC pending withdrawal — ChatGPT / `chatgpt/qc-delete-pending`: hold-to-delete and durable R2 cleanup candidate; first CI identified unrelated migration ordering blocker; revised CI pending. Production migration not applied.
+
 ## Global realtime — 15 Desember 2026
 
 ChatGPT / `chatgpt/realtime-migration-verification`: PR #168 merged; production DB migration `20261215085910` applied and verified. CI/build and authenticated multi-user/multi-tab acceptance remain open; follow-up aligns migration history and adds SQL regression. Do not reapply migration.

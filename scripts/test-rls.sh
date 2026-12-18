@@ -69,6 +69,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261215085910_dashboard_realtime_invalidation.sql" ] && continue
   # Requires ad_scripts and ad_script_comments from v3_final_collaboration.
   [ "$(basename "$f")" = "20261217011957_manual_page_refresh.sql" ] && continue
+  [ "$(basename "$f")" = "20261217020114_move_project_specifications_to_document.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
@@ -245,3 +246,12 @@ echo "PASS: dashboard realtime trigger, revision workflow, and private topic RLS
 
 # The manual refresh marker depends on V3 collaboration tables.
 psql_local -1 -f "$ROOT/supabase/migrations/20261217011957_manual_page_refresh.sql"
+
+# Production legacy technical_outputs column predates the source-controlled document migration.
+# Reconstruct only the missing column on the disposable cluster, after collaboration schema.
+psql_local -c "alter table public.projects add column if not exists technical_outputs jsonb default '[]'::jsonb"
+psql_local -f "$ROOT/supabase/migrations/20261217020114_move_project_specifications_to_document.sql"
+
+# Pending QC withdrawal: disposable-only candidate; verify owner/status/score protection.
+psql_local -f "$ROOT/supabase/drafts/qc_delete_pending.sql"
+psql_local -f "$ROOT/supabase/tests/qc_delete_pending_test.sql"
