@@ -1,3 +1,7 @@
+## 2026-12-21 — Pilihan kategori notifikasi
+
+- Sakelar on/off per kategori notifikasi di panel lonceng dan halaman Notifikasi; kategori mati tidak tampil, tidak dihitung, dan tidak berbunyi.
+
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
 

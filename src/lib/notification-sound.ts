@@ -1,12 +1,33 @@
-import { notificationCategory } from "@/lib/notifications-v3";
+import { notificationCategory, type NotificationCategory } from "@/lib/notifications-v3";
 
 /** Preferensi suara notifikasi per pengguna. */
 /** Nada sintetis bawaan (satu nada untuk semua jenis notifikasi). */
 export type SynthToneId = "lembut" | "tetes" | "denting";
 /** "tim" = rekaman suara tim, berbeda per jenis notifikasi (lihat SOUND_FILES). */
 export type ToneId = SynthToneId | "tim";
-export type SoundPrefs = { enabled: boolean; volume: number; tone: ToneId; importantOnly: boolean };
-export const DEFAULT_PREFS: SoundPrefs = { enabled: true, volume: 0.8, tone: "tim", importantOnly: false };
+/** hidden = kategori notifikasi yang dimatikan (tidak tampil, tidak berbunyi, tidak dikirim ke HP). */
+export type SoundPrefs = { enabled: boolean; volume: number; tone: ToneId; importantOnly: boolean; hidden: NotificationCategory[] };
+export const DEFAULT_PREFS: SoundPrefs = { enabled: true, volume: 0.8, tone: "tim", importantOnly: false, hidden: [] };
+/** Urutan & nama kategori di pengaturan "Tampilkan notifikasi". */
+export const NOTIF_CATEGORY_OPTIONS: { id: NotificationCategory; label: string }[] = [
+  { id: "QC", label: "QC" },
+  { id: "To-do", label: "To-do & ACC" },
+  { id: "Laporan", label: "Laporan harian" },
+  { id: "Request", label: "Request" },
+  { id: "Konten", label: "Konten & naskah" },
+  { id: "Booking", label: "Jadwal take" },
+  { id: "KPI", label: "KPI" },
+  { id: "Lainnya", label: "Lainnya" },
+];
+const CATEGORY_IDS = new Set<string>(NOTIF_CATEGORY_OPTIONS.map((c) => c.id));
+export function normalizeHidden(raw: unknown): NotificationCategory[] {
+  if (!Array.isArray(raw)) return [];
+  return NOTIF_CATEGORY_OPTIONS.map((c) => c.id).filter((id) => raw.includes(id) && CATEGORY_IDS.has(id));
+}
+/** Notifikasi ditampilkan bila kategorinya tidak dimatikan. */
+export function shouldShow(prefs: Pick<SoundPrefs, "hidden">, n: { kind: string; link: string | null }): boolean {
+  return !prefs.hidden.length || !prefs.hidden.includes(notificationCategory(n));
+}
 export const TONES: { id: ToneId; label: string }[] = [
   { id: "tim", label: "Suara tim" },
   { id: "lembut", label: "Lembut" },
@@ -46,6 +67,7 @@ export function normalizePrefs(raw: unknown): SoundPrefs {
     volume: clampVolume(r.volume),
     tone,
     importantOnly: typeof r.importantOnly === "boolean" ? r.importantOnly : DEFAULT_PREFS.importantOnly,
+    hidden: normalizeHidden(r.hidden),
   };
 }
 
@@ -57,7 +79,7 @@ export function isImportant(n: { kind: string; link: string | null }): boolean {
 }
 
 export function shouldPlay(prefs: SoundPrefs, n: { kind: string; link: string | null }): boolean {
-  if (!prefs.enabled || prefs.volume <= 0) return false;
+  if (!prefs.enabled || prefs.volume <= 0 || !shouldShow(prefs, n)) return false;
   return prefs.importantOnly ? isImportant(n) : true;
 }
 
