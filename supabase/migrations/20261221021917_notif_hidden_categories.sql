@@ -1,3 +1,4 @@
+-- Sudah diterapkan ke production sebagai versi 20261221021917 (notif_hidden_categories) pada 21 Des 2026 09.19 WIB atas ACC owner. Jangan dijalankan ulang.
 -- Pilihan kategori notifikasi yang ditampilkan, per akun (21 Des 2026).
 -- Kategori yang dimatikan: tidak muncul di lonceng/halaman notifikasi, tidak berbunyi,
 -- tidak muncul di samping layar, dan tidak dikirim lewat Web Push ke HP.
