@@ -1,5 +1,13 @@
 # Handover operasional terkini
 
+## Notifikasi: pilih kategori yang ditampilkan — 21 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner: sakelar on/off per kategori notifikasi. Branch `claude/notif-kategori-tampil`, basis main `686fa5c`.
+- Panel lonceng (ikon gerigi) dan halaman Notifikasi: "Tampilkan notifikasi" berisi 8 sakelar (QC, To-do & ACC, Laporan harian, Request, Konten & naskah, Jadwal take, KPI, Lainnya). Kategori mati: tidak tampil di daftar, tidak dihitung di badge, tanpa toast, suara, atau pemberitahuan samping layar. Data notifikasi tidak dihapus. "Hanya notifikasi penting" diganti nama "Hanya bunyikan yang penting" (tetap hanya mengatur suara). Pop-up KPI urgent tetap muncul.
+- Migration `20261221021917_notif_hidden_categories.sql` (kolom `notification_preferences.hidden_categories` + `creative_push_private.enqueue` melewati kategori mati untuk Web Push HP) SUDAH diterapkan ke production 21 Des 09.19 WIB atas ACC owner (versi `20261221021917`, kolom dan fungsi diverifikasi). Jangan diulang. Kode tetap tahan bila kolom tidak ada.
+- Aplikasi desktop (Electron) dan PWA HP memuat website, jadi ikut otomatis setelah PR #180 rilis; tanpa build aplikasi baru.
+- Uji: typecheck, vitest `tests/notification-sound.test.ts` (15 lulus), eslint tanpa error baru. Belum diuji di browser/production.
+
 ## QC withdrawal — 18 Desember 2026 (ChatGPT)
 
 - PR #176 released and Vercel READY at `8f6310f`. Migration `20261218063144_qc_delete_pending_with_r2` already applied and verified; exact SQL now aligned in migrations, do not reapply. CI #660 passed 804 unit tests, RLS, security, build. Production release did not delete real QC records or R2 objects.

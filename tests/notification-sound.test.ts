@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, SOUND_FILES, TONES, claimOnce, findNew, isImportant, loadLocalPrefs, normalizePrefs, saveLocalPrefs, shouldPlay, soundKeyFor, toneDuration, type ClaimStore } from "@/lib/notification-sound";
+import { DEFAULT_PREFS, SOUND_FILES, TONES, claimOnce, findNew, isImportant, loadLocalPrefs, normalizeHidden, normalizePrefs, saveLocalPrefs, shouldPlay, shouldShow, soundKeyFor, toneDuration, type ClaimStore } from "@/lib/notification-sound";
 
 const mem = (): ClaimStore => { const m = new Map<string, string>(); return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v) }; };
 const now = Date.parse("2026-12-07T12:00:00Z");
@@ -45,10 +45,17 @@ describe("suara notifikasi", () => {
     expect(shouldPlay({ ...DEFAULT_PREFS, enabled: false }, { kind: "qc_acc", link: "/qc" })).toBe(false);
     expect(shouldPlay({ ...DEFAULT_PREFS, volume: 0 }, { kind: "qc_acc", link: "/qc" })).toBe(false);
   });
+  it("kategori yang dimatikan tidak tampil dan tidak berbunyi", () => {
+    const p = { ...DEFAULT_PREFS, hidden: ["Booking" as const] };
+    expect(shouldShow(p, { kind: "booking", link: "/booking" })).toBe(false);
+    expect(shouldShow(p, { kind: "qc_acc", link: "/qc" })).toBe(true);
+    expect(shouldPlay(p, { kind: "booking", link: "/booking" })).toBe(false);
+    expect(normalizeHidden(["Booking", "Palsu", "QC"])).toEqual(["QC", "Booking"]);
+  });
   it("preferensi tersimpan per pengguna dan data rusak kembali ke default", () => {
     const s = mem();
-    saveLocalPrefs(s, "u1", { enabled: false, volume: 0.3, tone: "denting", importantOnly: true });
-    expect(loadLocalPrefs(s, "u1")).toEqual({ enabled: false, volume: 0.3, tone: "tim", importantOnly: true });
+    saveLocalPrefs(s, "u1", { enabled: false, volume: 0.3, tone: "denting", importantOnly: true, hidden: ["Booking"] });
+    expect(loadLocalPrefs(s, "u1")).toEqual({ enabled: false, volume: 0.3, tone: "tim", importantOnly: true, hidden: ["Booking"] });
     expect(loadLocalPrefs(s, "u2")).toBeNull();
     expect(normalizePrefs({ volume: 9, tone: "keras", enabled: "ya" })).toEqual({ ...DEFAULT_PREFS, volume: 1 });
   });

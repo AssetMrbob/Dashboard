@@ -14,8 +14,9 @@ import type { Notification,Role } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
-import { NotificationWatcher, NotificationPrompt, KpiUrgentPrompt, NotificationSoundSettings, useSoundPrefs } from "./notification-sound";
-import { Settings2, Volume2, VolumeX } from "lucide-react";
+import { NotificationWatcher, NotificationPrompt, KpiUrgentPrompt, NotificationSoundSettings, NotificationCategorySettings, useSoundPrefs } from "./notification-sound";
+import { shouldShow } from "@/lib/notification-sound";
+import { Settings2 } from "lucide-react";
 import { Popover,PopoverTrigger,PopoverContent } from "@/components/ui/popover";
 const CATEGORIES:NotificationCategory[]=["QC","To-do","Laporan","Request","Konten","Booking","KPI","Lainnya"];
 const columns="id,kind,title,body,link,read_at,created_at";
@@ -33,7 +34,11 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
   const [error,setError]=useState("");
   const [saving,setSaving]=useState(false);
   const busy=useRef(false), active=useRef(false), seq=useRef(0);
+  // Kategori yang dimatikan di pengaturan tidak ditampilkan dan tidak dihitung di badge.
+  const [prefs]=useSoundPrefs();const hiddenKey=prefs.hidden.join(",");
   const refresh=useCallback(async()=>{
+    const hidden=hiddenKey?hiddenKey.split(","):[];const visible=(x:{kind:string;link:string|null})=>shouldShow({hidden:hidden as NotificationCategory[]},x);
+    const fetchLimit=hidden.length?Math.min(Math.max(limit*4,100),300):limit;
     if(busy.current||!active.current)return;
     const request=++seq.current;
     try{
@@ -45,10 +50,12 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
       query=tab==="archived"?query.not("archived_at","is",null):query.is("archived_at",null);
       if(tab==="unread")query=query.is("read_at",null);
       const [list,count]=await Promise.all([
-        query.order("created_at",{ascending:false}).limit(limit).returns<InboxItem[]>(),
-        db.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",uid).is("read_at",null).is("archived_at",null)
+        query.order("created_at",{ascending:false}).limit(fetchLimit).returns<InboxItem[]>(),
+        hidden.length
+          ?db.from("notifications").select("id,kind,link",{count:"exact"}).eq("user_id",uid).is("read_at",null).is("archived_at",null).limit(1000)
+          :db.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",uid).is("read_at",null).is("archived_at",null)
       ]);
-      let rows=list.data??[],total=count.count??0,archive=true;
+      let rows=list.data??[],total=hidden.length?((count.data??[]) as unknown as {kind:string;link:string|null}[]).filter(visible).length:count.count??0,archive=true;
       if(list.error?.code==="42703"||count.error?.code==="42703"){
         archive=false;
         let fallback=db.from("notifications").select(columns).eq("user_id",uid);
@@ -60,11 +67,12 @@ function useNotifications(limit:number,tab:InboxTab="inbox"){
         if(legacy.error||legacyCount.error)throw new Error("query");
         rows=tab==="archived"?[]:legacy.data??[];total=legacyCount.count??0;
       }else if(list.error||count.error)throw new Error("query");
+      if(hidden.length)rows=rows.filter(visible).slice(0,limit);
       const senders=await loadSenders(db,rows);
       if(active.current&&request===seq.current){setMeta(senders);setItems(rows);setUnread(total);setArchiveAvailable(archive);setError("");}
     }catch{if(active.current&&request===seq.current){setError("Notifikasi belum dapat dimuat. Coba muat ulang.");setUnread(null);setItems([]);}}
     finally{if(active.current&&request===seq.current)setLoading(false);}
-  },[limit,tab]);
+  },[limit,tab,hiddenKey]);
   useEffect(()=>{
     active.current=true;setLoading(true);setItems([]);void refresh();
     const tick=()=>{if(document.visibilityState==="visible")void refresh();};
@@ -157,19 +165,18 @@ function Empty({loading,error}:{loading:boolean;error:string}){
 }
 export function V3NotificationBell({role,theme}:{role:Role;theme:"light"|"dark"}){
   const n=useNotifications(20);const [open,setOpen]=useState(false);const [showSettings,setShowSettings]=useState(false);
-  const [sound]=useSoundPrefs();
   return <><NotificationWatcher role={role} theme={theme}/><NotificationPrompt/><KpiUrgentPrompt role={role} theme={theme}/><Popover open={open} onOpenChange={v=>{setOpen(v);if(v)void n.refresh();}}>
     <PopoverTrigger asChild><button className="s3-focus relative grid size-10 place-items-center rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] hover:bg-[var(--s3-nested)]" aria-label={n.unread===null?"Notifikasi":`Notifikasi, ${n.unread} belum dibaca`}><Bell className="size-5"/>{!!n.unread&&<span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--s3-bad)] px-1 text-center text-[10px] font-bold text-white">{n.unread>99?"99+":n.unread}</span>}</button></PopoverTrigger>
     <PopoverContent align="end" className="w-[min(390px,92vw)] rounded-2xl border-[var(--s3-border)] bg-[var(--s3-card)] p-0 text-[var(--s3-text)] shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--s3-border)] p-3">
         <div className="shrink-0"><h2 className="text-sm font-bold">Notifikasi</h2><p className="text-xs text-[var(--s3-muted)]">{n.unread===null?"—":n.unread} belum dibaca</p></div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Button size="sm" variant="ghost" className="px-2" aria-label="Pengaturan suara notifikasi" aria-expanded={showSettings} onClick={()=>setShowSettings(v=>!v)}>{sound.enabled?<Volume2 className="size-4"/>:<VolumeX className="size-4"/>}</Button>
+          <Button size="sm" variant="ghost" className="px-2" aria-label="Pengaturan notifikasi" title="Pengaturan notifikasi" aria-expanded={showSettings} onClick={()=>setShowSettings(v=>!v)}><Settings2 className="size-4"/></Button>
           <Button size="sm" variant="ghost" className="gap-1 px-2 text-xs" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-3.5"/>Tandai semua</Button>
           <Button size="sm" variant="ghost" className="gap-1 px-2 text-xs text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-3.5"/>Hapus semua</Button>
         </div>
       </div>
-      {showSettings&&<div className="border-b border-[var(--s3-border)] bg-[var(--s3-nested)] p-3"><NotificationSoundSettings/></div>}
+      {showSettings&&<div className="max-h-[60dvh] space-y-3 overflow-y-auto border-b border-[var(--s3-border)] bg-[var(--s3-nested)] p-3"><NotificationCategorySettings/><div className="border-t border-[var(--s3-border)] pt-3"><NotificationSoundSettings/></div></div>}
       {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
       <div className="max-h-[55dvh] overflow-y-auto">{n.items.length?<NotificationList items={n.items} meta={n.meta} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving} onNavigate={()=>setOpen(false)}/>:<Empty loading={n.loading} error={n.error}/>}</div>
       <Link href={"/preview-dashboard/notifications-v3"+(theme==="dark"?"?tema=gelap":"")} onClick={()=>setOpen(false)} className="block border-t border-[var(--s3-border)] p-3 text-center text-xs font-semibold text-[var(--s3-action-text)]">Lihat semua notifikasi</Link>
@@ -182,17 +189,21 @@ export function V3NotificationCenter({role,theme}:{role:Role;theme:"light"|"dark
   const [category,setCategory]=useState("all");
   // HP: tampil 20 dulu supaya halaman tidak terlalu panjang.
   const [phoneLimit,setPhoneLimit]=useState(20);
-  const filtered=n.items.filter(x=>category==="all"||notificationCategory(x)===category);
+  const [prefs]=useSoundPrefs();
+  const shown=CATEGORIES.filter(c=>!prefs.hidden.includes(c));
+  // Kategori yang baru dimatikan otomatis kembali ke "Semua".
+  const activeCategory=category!=="all"&&prefs.hidden.includes(category as NotificationCategory)?"all":category;
+  const filtered=n.items.filter(x=>activeCategory==="all"||notificationCategory(x)===activeCategory);
   return <section className="s3-surface min-w-0 overflow-hidden">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--s3-border)] px-4 py-3">
       <div className="flex flex-wrap items-center gap-1" aria-label="Tampilan notifikasi">{(["inbox","unread","archived"] as const).map(v=><button type="button" key={v} disabled={v==="archived"&&!n.archiveAvailable} aria-pressed={tab===v} onClick={()=>setTab(v)} className={`s3-focus rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40 ${tab===v?"bg-[var(--s3-soft)] text-[var(--s3-action-text)]":"text-[var(--s3-muted)] hover:bg-[var(--s3-nested)]"}`}>{v==="inbox"?"Masuk":v==="unread"?"Belum dibaca":"Arsip"}</button>)}</div>
       <span className="text-xs text-[var(--s3-muted)]">{n.unread??"—"} belum dibaca</span>
     </div>
     <div className="flex flex-wrap items-center gap-3 border-b border-[var(--s3-border)] p-4">
-      <label className="text-xs font-medium">Kategori <span className="ml-2 inline-block w-40 align-middle"><SelectField value={category} onChange={setCategory} options={[{value:"all",label:"Semua"},...CATEGORIES.map(x=>({value:x,label:x}))]}/></span></label>
+      <label className="text-xs font-medium">Kategori <span className="ml-2 inline-block w-40 align-middle"><SelectField value={activeCategory} onChange={setCategory} options={[{value:"all",label:"Semua"},...shown.map(x=>({value:x,label:x}))]}/></span></label>
       <div className="ml-auto flex flex-wrap items-center gap-2"><Button variant="secondary" size="sm" disabled={n.saving} onClick={()=>void n.refresh()}><RefreshCw className="size-4"/>Muat ulang</Button><Button variant="secondary" size="sm" disabled={n.saving||!n.unread} onClick={()=>void n.mark()}><CheckCheck className="size-4"/>Tandai semua</Button><Button size="sm" variant="ghost" className="text-[var(--s3-muted)] hover:text-[var(--s3-bad)]" disabled={n.saving||!n.items.length} onClick={()=>void n.remove()}><Trash2 className="size-4"/>Hapus semua</Button></div>
     </div>
-    <details className="group border-b border-[var(--s3-border)]"><summary className="s3-focus flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-xs font-semibold [&::-webkit-details-marker]:hidden"><Settings2 className="size-4"/>Pengaturan suara</summary><div className="max-w-md px-4 pb-4"><NotificationSoundSettings/></div></details>
+    <details className="group border-b border-[var(--s3-border)]"><summary className="s3-focus flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-xs font-semibold [&::-webkit-details-marker]:hidden"><Settings2 className="size-4"/>Pengaturan notifikasi</summary><div className="max-w-md space-y-3 px-4 pb-4"><NotificationCategorySettings/><div className="border-t border-[var(--s3-border)] pt-3"><NotificationSoundSettings/></div></div></details>
     {!n.archiveAvailable&&!n.loading&&<p className="px-4 pt-3 text-xs text-[var(--s3-muted)]">Arsip belum aktif pada database ini.</p>}
     {n.error&&<p role="alert" className="p-3 text-xs text-[var(--s3-bad)]">{n.error}</p>}
     {filtered.length?<><NotificationList phoneLimit={phoneLimit} items={filtered} meta={n.meta} role={role} theme={theme} mark={n.mark} remove={n.remove} archive={n.archive} archiveAvailable={n.archiveAvailable} saving={n.saving}/>{filtered.length>phoneLimit&&<div className="px-3 pb-3 md:hidden"><Button variant="secondary" className="w-full" onClick={()=>setPhoneLimit(x=>x+20)}>Tampilkan lagi · {filtered.length-phoneLimit}</Button></div>}</>:<Empty loading={n.loading} error={n.error}/>}
