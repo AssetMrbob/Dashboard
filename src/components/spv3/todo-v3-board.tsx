@@ -64,6 +64,7 @@ import { Pill } from "@/components/spv3/kit";
 import { PeekForm } from "@/components/spv3/peek-form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/spv3/states";
+import { TODO_CHANGED_EVENT } from "@/components/spv3/todo-history";
 import { useSort } from "@/lib/use-sort";
 import { SortTh } from "@/components/sort-th";
 
@@ -360,6 +361,10 @@ export function TodoV3Board({
 
   // Sync refs after every render (never during render)
   useEffect(() => { todosRef.current = todos; });
+
+  // Beri tahu Riwayat di bawah tabel supaya angkanya menyusul perubahan.
+  const firstTodos = useRef(todos);
+  useEffect(() => { if (todos !== firstTodos.current) window.dispatchEvent(new Event(TODO_CHANGED_EVENT)); }, [todos]);
 
   // Sync state when server re-fetches (key change on the parent).
   // Pattern yang sama digunakan di todo-board.tsx original (line 89-93).

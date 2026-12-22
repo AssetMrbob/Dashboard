@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## Riwayat to-do tim di halaman To-do — 22 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner: seluruh riwayat to-do tim di bawah tabel To-do, urut dari hari pertama periode, bisa difilter, untuk tracking manual. Branch `claude/riwayat-todo-tim`, basis main `ef74343`. Tanpa migration, RLS, atau perubahan KPI.
+- Keputusan owner: SPV semua tim, Leader timnya, Staff hanya miliknya (ditegakkan RLS `can_access` yang ada). Tugas pindahan tampil sekali di tanggal selesai dengan tanda "dari …". Filter: periode, anggota, status, jenis output, kategori, judul (dan tim untuk SPV).
+- File: `src/components/spv3/todo-history.tsx`, `src/lib/todo-history.ts`, `tests/todo-history.test.ts`; board mengirim event `todo:berubah` agar riwayat menyusul. To-do bertanggal besok dan seterusnya tidak dihitung.
+- Uji: typecheck, vitest 809 lulus, eslint tanpa error, build, Chrome lokal data contoh (1440 terang, 390 gelap), cakupan baris per peran lewat SQL read-only. Belum diuji: login akun asli di browser. Belum dirilis.
+
 ## Notifikasi: pilih kategori yang ditampilkan — 21 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner: sakelar on/off per kategori notifikasi. Branch `claude/notif-kategori-tampil`, basis main `686fa5c`.
