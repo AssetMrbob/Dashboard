@@ -82,7 +82,7 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 function Detail({ r }: { r: MyRequest }) {
-  const links = [{ label: "Referensi", url: r.reference_url }, { label: "File bahan", url: r.reference_file_url }, { label: "Hasil", url: r.result_url }].filter((x) => /^https?:\/\//i.test(x.url));
+  const links = [{ label: "Referensi", url: r.reference_url }, { label: "Link brief", url: r.reference_file_url }, { label: "Hasil", url: r.result_url }].filter((x) => /^https?:\/\//i.test(x.url));
   const info = [r.request_type, r.deliverable, r.quantity && `Jumlah ${r.quantity}`, r.priority !== "normal" && `Prioritas ${r.priority}`].filter(Boolean).join(" · ");
   return (
     <div className="space-y-4">

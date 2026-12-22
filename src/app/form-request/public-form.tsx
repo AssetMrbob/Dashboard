@@ -41,7 +41,7 @@ export function PublicRequestForm({ email = "" }: { email?: string }) {
       return;
     }
     if ([data.reference_url, data.reference_file_url].some((link) => link && !/^https?:\/\//i.test(link))) {
-      setError("Link referensi dan bahan harus diawali https:// atau http://.");
+      setError("Link brief dan referensi harus diawali https:// atau http://.");
       return;
     }
     setBusy(true); setError("");
@@ -66,11 +66,11 @@ export function PublicRequestForm({ email = "" }: { email?: string }) {
       <div className="grid sm:grid-cols-2 gap-4"><Field label="Jenis request" required><CustomDropdown ariaLabel="Jenis request" value={data.request_type} onChange={(v) => set("request_type", v ?? "")} options={types.map((t) => ({ value: t, label: t }))} placeholder="Pilih jenis" clearable={false} triggerClassName="!h-10 !rounded-xl !px-3.5" /></Field><Field label="Output yang diharapkan" required><input className={field} required maxLength={300} placeholder="Contoh: 1 flyer Instagram 1080 × 1350" value={data.deliverable} onChange={(e) => set("deliverable", e.target.value)} /></Field></div>
       <Field label="Tujuan / penggunaan" required><input className={field} required maxLength={500} placeholder="Contoh: promosi kelas di Instagram dan WhatsApp" value={data.purpose} onChange={(e) => set("purpose", e.target.value)} /></Field>
       <Field label="Brief lengkap" required><textarea className={field} required rows={7} minLength={15} maxLength={10000} placeholder="Tuliskan isi/copy, ukuran, warna, audiens, materi wajib, dan detail lain yang penting." value={data.brief} onChange={(e) => set("brief", e.target.value)} /></Field>
-      <Field label="Jumlah produk / variasi"><input className={field} maxLength={100} placeholder="Contoh: 2 versi desain" value={data.quantity} onChange={(e) => set("quantity", e.target.value)} /></Field>
+      <Field label="Link brief (opsional)"><input type="url" className={field} placeholder="https://... (Google Drive / PDF brief)" value={data.reference_file_url} onChange={(e) => set("reference_file_url", e.target.value)} /></Field>
     </section>
     <section className="space-y-4 border-t border-line pt-6"><div><h2 className="font-black text-lg">3. Waktu dan referensi</h2><p className="text-xs text-muted">Deadline yang diminta akan diperiksa leader sebelum masuk jadwal tim.</p></div>
       <div className="grid sm:grid-cols-2 gap-4"><Field label="Deadline yang diminta"><BrandDatePicker ariaLabel="Deadline yang diminta" value={data.requested_deadline} onChange={(v) => set("requested_deadline", v)} /></Field><Field label="Prioritas"><CustomDropdown ariaLabel="Prioritas" value={data.priority} onChange={(v) => set("priority", v ?? "normal")} options={[{ value: "normal", label: "Normal" }, { value: "tinggi", label: "Tinggi" }, { value: "mendesak", label: "Mendesak" }]} clearable={false} triggerClassName="!h-10 !rounded-xl !px-3.5" /></Field></div>
-      <div className="grid sm:grid-cols-2 gap-4"><Field label="Link contoh / referensi"><input type="url" className={field} placeholder="https://..." value={data.reference_url} onChange={(e) => set("reference_url", e.target.value)} /></Field><Field label="Link file bahan"><input type="url" className={field} placeholder="Google Drive atau folder bahan" value={data.reference_file_url} onChange={(e) => set("reference_file_url", e.target.value)} /></Field></div>
+      <Field label="Link contoh / referensi"><input type="url" className={field} placeholder="https://..." value={data.reference_url} onChange={(e) => set("reference_url", e.target.value)} /></Field>
     </section>
     <label className="absolute -left-[9999px]" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={data.website} onChange={(e) => set("website", e.target.value)} /></label>
     {error && <div role="alert" className="rounded-lg bg-merah-soft p-3 text-sm text-merah">{error}</div>}
