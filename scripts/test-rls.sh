@@ -67,12 +67,16 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Creative AI depends on the QA-only flag and the shared AI ledger loaded below.
   [ "$(basename "$f")" = "20261215082523_creative_ai.sql" ] && continue
   [ "$(basename "$f")" = "20261215085910_dashboard_realtime_invalidation.sql" ] && continue
+  # Requires ad_scripts and ad_script_comments from v3_final_collaboration.
+  [ "$(basename "$f")" = "20261217011957_manual_page_refresh.sql" ] && continue
+  [ "$(basename "$f")" = "20261217020114_move_project_specifications_to_document.sql" ] && continue
+  [ "$(basename "$f")" = "20261218063144_qc_delete_pending_with_r2.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
   [[ "$(basename "$f")" =~ ^(20261210160[012]00_qa_|20261211070633_todo_future_output_guard|20261211072150_todo_skip_new_manual_approval) ]] && continue
   # Bobot request memerlukan skema KPI fase 2 dari draft di bawah.
-  [ "$(basename "$f")" = "20261216064500_kpi_request_todo_weight.sql" ] && continue
+  [ "$(basename "$f")" = "20261222031200_kpi_request_todo_weight.sql" ] && continue
   # Migrasi recovery dan migrasi yang merujuk ad_scripts bergantung pada v3_final; dipasang setelahnya (lihat bawah).
   [[ "$(basename "$f")" =~ _(project_assign_notify|request_tracking_email|public_booking_delete_restore|script_shares|script_share_public_access|konten_read_referenced|ad_scripts_pic|request_docs|youtube_marketing|script_mentions|script_inline_mentions|project_mentions)\.sql$ ]] && continue
   echo "migrasi: $(basename "$f")"
@@ -200,7 +204,7 @@ psql_local -f "$ROOT/supabase/tests/kpi_stale_validation_test.sql"
 psql_local -f "$ROOT/supabase/drafts/kpi_todo_production.sql"
 psql_local -f "$ROOT/supabase/migrations/20261211070633_todo_future_output_guard.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_todo_production_test.sql"
-psql_local -f "$ROOT/supabase/migrations/20261216064500_kpi_request_todo_weight.sql"
+psql_local -f "$ROOT/supabase/migrations/20261222031200_kpi_request_todo_weight.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_request_todo_weight_test.sql"
 
 # QA wrapper needs QC activity functions loaded by the draft above.
@@ -244,3 +248,19 @@ echo "PASS: Creative AI isolation, quota, budget and concurrency."
 psql_local -1 -f "$ROOT/supabase/migrations/20261215085910_dashboard_realtime_invalidation.sql"
 psql_local -f "$ROOT/supabase/tests/dashboard_realtime_test.sql"
 echo "PASS: dashboard realtime trigger, revision workflow, and private topic RLS."
+
+# The manual refresh marker depends on V3 collaboration tables.
+psql_local -1 -f "$ROOT/supabase/migrations/20261217011957_manual_page_refresh.sql"
+
+# Production legacy technical_outputs column predates the source-controlled document migration.
+# Reconstruct only the missing column on the disposable cluster, after collaboration schema.
+psql_local -c "alter table public.projects add column if not exists technical_outputs jsonb default '[]'::jsonb"
+psql_local -f "$ROOT/supabase/migrations/20261217020114_move_project_specifications_to_document.sql"
+
+# Pending QC withdrawal: disposable-only candidate; verify owner/status/score protection.
+psql_local -f "$ROOT/supabase/migrations/20261218063144_qc_delete_pending_with_r2.sql"
+psql_local -f "$ROOT/supabase/tests/qc_delete_pending_test.sql"
+
+# Role extension is applied only after verifying the original owner-only contract.
+psql_local -f "$ROOT/supabase/drafts/qc_delete_pending_role_scope.sql"
+psql_local -f "$ROOT/supabase/tests/qc_delete_pending_role_scope_test.sql"

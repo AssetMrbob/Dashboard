@@ -12,5 +12,7 @@ export default async function CreativeAiPage({ searchParams }: { searchParams: P
   const { profile, team } = await getMe();
   if (profile.qa_only) redirect("/preview-dashboard/qc-v3?mode=operasional");
   const { tema } = await searchParams;
+  // Creative AI dinonaktifkan sementara (16 Des 2026) untuk mengurangi beban database.
+  if (true as boolean) return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/creative-ai" initialTheme={tema === "gelap" ? "dark" : "light"}><p className="p-8 text-center text-sm">Creative AI dinonaktifkan sementara selama perbaikan performa dashboard.</p></AppShell>;
   return <AppShell role={profile.role} teamSlug={team?.slug} activeHref="/creative-ai" initialTheme={tema === "gelap" ? "dark" : "light"}><CreativeAiWorkspace home={previewRoleHome(profile.role)} /></AppShell>;
 }

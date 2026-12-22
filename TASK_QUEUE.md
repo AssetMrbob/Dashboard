@@ -1,8 +1,10 @@
 # Antrean kerja aktif
 
+- [ ] QC pending withdrawal role scope — ChatGPT / `chatgpt/qc-delete-role-scope`: prior #176 live; owner authorized Leader same-team/SPV all teams; role CI and migration pending.
+
 ## KPI output, request, dan bukti — 16 Desember 2026
 
-Claude / `claude/kpi-output-bukti`: kode dan tes selesai. Sisa: merge owner, terapkan migration `20261216064500`, smoke akun Zakki dan satu leader.
+Claude / `claude/kpi-output-bukti`: kode dan tes selesai. Sisa: merge owner, migration `20261222031200` sudah diterapkan 22 Des; sisa smoke akun Zakki dan satu leader.
 
 
 ## Global realtime — 15 Desember 2026

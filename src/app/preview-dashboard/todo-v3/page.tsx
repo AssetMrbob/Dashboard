@@ -4,6 +4,7 @@ import { todayWib } from "@/lib/date";
 import { formatLongDate } from "@/lib/date";
 import { loadTodoV3 } from "@/lib/todo-v3-loader";
 import { TodoV3Board } from "@/components/spv3/todo-v3-board";
+import { TodoHistory } from "@/components/spv3/todo-history";
 import { AppShell } from "@/components/spv3/app-shell";
 import { PageHeader, PreviewIndicator } from "@/components/spv3/page-header";
 import "@/components/spv3/theme.css";
@@ -23,7 +24,7 @@ export default async function TodoV3PreviewPage({
     mode?: string;
   }>;
 }) {
-  const { supabase, profile, team } = await getMe();
+  const { supabase, profile, team, teams } = await getMe();
 
   const sp = await searchParams;
   const isDark = sp.tema === "gelap";
@@ -75,6 +76,7 @@ export default async function TodoV3PreviewPage({
             isLive={!operational}
             operational={operational}
           />
+          <TodoHistory me={data.me} teams={teams} today={data.today} linkMode={operational} />
         </div>
     </AppShell>
   );

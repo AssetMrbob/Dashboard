@@ -11,7 +11,7 @@ import { ensurePushRegistered } from "@/lib/push-auto";
 import { loadSenders, senderMessage, extraBody, type Sender } from "@/lib/notification-sender";
 import {
   DEFAULT_PREFS, audioReady, claimOnce, findNew, hasPushSubscription, installAudioUnlock, loadLocalPrefs, normalizePrefs,
-  onAudioReady, osPermission, playFor, playIfClaimed, playSound, SOUND_FILES, saveLocalPrefs, shouldPlay, showOsNotification, unlockAudioNow,
+  NOTIF_CATEGORY_OPTIONS, normalizeHidden, onAudioReady, osPermission, playFor, playIfClaimed, playSound, SOUND_FILES, saveLocalPrefs, shouldPlay, shouldShow, showOsNotification, unlockAudioNow,
   type ClaimStore, type OsPermission, type SoundKey, type SoundPrefs,
 } from "@/lib/notification-sound";
 import type { Role } from "@/lib/types";
@@ -35,19 +35,27 @@ function setPrefs(next: SoundPrefs, persist = true) {
   if (!persist || !uid) return;
   saveLocalPrefs(local, uid, next);
   // Simpan per akun di database (tabel notification_preferences, RLS: baris milik sendiri).
-  void createClient().from("notification_preferences").upsert({
-    user_id: uid, sound_enabled: next.enabled, volume: next.volume, tone: next.tone, important_only: next.importantOnly,
-  }).then(() => undefined, () => undefined);
+  // Bila kolom hidden_categories belum ada di database, simpan tanpa kolom itu (pilihan tetap tersimpan di perangkat).
+  const base = { user_id: uid, sound_enabled: next.enabled, volume: next.volume, tone: next.tone, important_only: next.importantOnly };
+  const db = createClient();
+  void db.from("notification_preferences").upsert({ ...base, hidden_categories: next.hidden }).then(
+    (r) => (r.error ? db.from("notification_preferences").upsert(base).then(() => undefined) : undefined),
+    () => undefined,
+  );
 }
 async function initPrefs(id: string) {
   if (uid === id) return;
   uid = id;
   const fromLocal = loadLocalPrefs(local, id);
   if (fromLocal) setPrefs(fromLocal, false);
-  const res = await createClient().from("notification_preferences").select("sound_enabled,volume,tone,important_only").eq("user_id", id).maybeSingle();
+  const db = createClient();
+  let res = await db.from("notification_preferences").select("sound_enabled,volume,tone,important_only,hidden_categories").eq("user_id", id).maybeSingle();
+  let hasHidden = true;
+  if (res.error) { hasHidden = false; res = await db.from("notification_preferences").select("sound_enabled,volume,tone,important_only").eq("user_id", id).maybeSingle(); }
   if (!res.error && res.data) {
-    const d = res.data as { sound_enabled: boolean; volume: number; tone: string; important_only: boolean };
-    const fromDb = normalizePrefs({ enabled: d.sound_enabled, volume: Number(d.volume), tone: d.tone, importantOnly: d.important_only });
+    const d = res.data as { sound_enabled: boolean; volume: number; tone: string; important_only: boolean; hidden_categories?: string[] };
+    const hidden = hasHidden ? normalizeHidden(d.hidden_categories) : (fromLocal?.hidden ?? []);
+    const fromDb = normalizePrefs({ enabled: d.sound_enabled, volume: Number(d.volume), tone: d.tone, importantOnly: d.important_only, hidden });
     saveLocalPrefs(local, id, fromDb);
     setPrefs(fromDb, false);
   }
@@ -81,10 +89,13 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
 
   const handle = useCallback(async (rows: Row[]) => {
     if (!seeded.current) { rows.forEach((r) => known.current.add(r.id)); seeded.current = true; return; }
-    const fresh = findNew(rows, known.current, since.current) as Row[];
+    const found = findNew(rows, known.current, since.current) as Row[];
     rows.forEach((r) => known.current.add(r.id));
-    if (!fresh.length) return;
+    if (!found.length) return;
     window.dispatchEvent(new Event(CHANGED)); // badge & daftar memuat ulang
+    // Kategori yang dimatikan: tanpa toast, suara, dan pemberitahuan samping layar.
+    const fresh = found.filter((r) => shouldShow(prefs, r));
+    if (!fresh.length) return;
     const db = createClient();
     const meta = await loadSenders(db, fresh);
     const items = fresh.map((r) => {
@@ -115,7 +126,6 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
     since.current = Date.now();
     let alive = true;
     const db = createClient();
-    let channel: ReturnType<typeof db.channel> | null = null;
     let me: string | null = null;
     const poll = async () => {
       if (!me) return;
@@ -128,11 +138,8 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
       me = auth.data.user.id;
       await initPrefs(me);
       await poll();
-      channel = db.channel(`notif-${me}`)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${me}` }, () => { void poll(); })
-        .subscribe((status) => { if (status === "SUBSCRIBED") void poll(); });
     })();
-    // Notifikasi baru datang lewat sinyal langsung di atas. Cadangan rutin: tiap 60 detik saat tab dilihat,
+    // Realtime dimatikan sementara (16 Des 2026). Pengecekan rutin: tiap 60 detik saat tab dilihat,
     // tiap 3 menit saat tab tersembunyi (aplikasi desktop tetap bisa membunyikan nada), supaya database tidak terbebani.
     let hiddenTicks = 0;
     const id = window.setInterval(() => {
@@ -149,7 +156,6 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("storage", onStorage);
-      if (channel) void db.removeChannel(channel);
     };
   }, [handle]);
 
@@ -178,6 +184,37 @@ export function NotificationWatcher({ role, theme }: { role: Role; theme: "light
 }
 
 /** Pengaturan suara di panel notifikasi. */
+/** Sakelar geser on/off (pola sama dengan sakelar Memori Creative AI). */
+function Toggle({ checked, disabled, onChange, label }: { checked: boolean; disabled?: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <span className="relative inline-flex shrink-0">
+      <input type="checkbox" role="switch" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+      <span aria-hidden className="relative h-6 w-11 rounded-full bg-[var(--s3-line)] transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-[var(--s3-brand)] peer-checked:after:translate-x-5 peer-disabled:opacity-50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--s3-brand)]" />
+    </span>
+  );
+}
+
+/** Pilih kategori notifikasi yang ditampilkan. Yang dimatikan tidak muncul, tidak berbunyi, dan tidak dikirim ke HP. */
+export function NotificationCategorySettings() {
+  const [p, update] = useSoundPrefs();
+  const toggle = (id: (typeof NOTIF_CATEGORY_OPTIONS)[number]["id"], on: boolean) =>
+    update({ hidden: on ? p.hidden.filter((x) => x !== id) : [...p.hidden, id] });
+  return (
+    <div className="text-[13px]">
+      <p className="font-semibold">Tampilkan notifikasi</p>
+      <p className="mb-1.5 text-[11px] text-[var(--s3-muted)]">Yang dimatikan tidak muncul dan tidak berbunyi.</p>
+      <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+        {NOTIF_CATEGORY_OPTIONS.map((c) => (
+          <label key={c.id} className="flex min-h-10 cursor-pointer items-center justify-between gap-3">
+            <span>{c.label}</span>
+            <Toggle label={`Tampilkan notifikasi ${c.label}`} checked={!p.hidden.includes(c.id)} onChange={(v) => toggle(c.id, v)} />
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function NotificationSoundSettings() {
   const [p, update] = useSoundPrefs();
   const [hint, setHint] = useState("");
@@ -194,7 +231,7 @@ export function NotificationSoundSettings() {
     <div className="space-y-3 text-[13px]">
       <label className="flex min-h-10 items-center justify-between gap-3">
         <span className="flex items-center gap-2 font-semibold">{p.enabled ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}Suara notifikasi</span>
-        <input type="checkbox" role="switch" checked={p.enabled} onChange={(e) => update({ enabled: e.target.checked })} className="s3-focus size-5 accent-[var(--s3-brand)]" />
+        <Toggle label="Suara notifikasi" checked={p.enabled} onChange={(v) => update({ enabled: v })} />
       </label>
       <div className={p.enabled ? "space-y-3" : "pointer-events-none space-y-3 opacity-50"} aria-disabled={!p.enabled}>
         <label className="block">
@@ -210,8 +247,8 @@ export function NotificationSoundSettings() {
           </div>
         </div>
         <label className="flex min-h-10 items-center justify-between gap-3">
-          <span>Hanya notifikasi penting<span className="block text-[11px] text-[var(--s3-muted)]">QC, ACC to-do, laporan, request</span></span>
-          <input type="checkbox" role="switch" checked={p.importantOnly} disabled={!p.enabled} onChange={(e) => update({ importantOnly: e.target.checked })} className="s3-focus size-5 accent-[var(--s3-brand)]" />
+          <span>Hanya bunyikan yang penting<span className="block text-[11px] text-[var(--s3-muted)]">QC, ACC to-do, laporan, request. Yang lain tetap tampil tanpa suara.</span></span>
+          <Toggle label="Hanya bunyikan yang penting" checked={p.importantOnly} disabled={!p.enabled} onChange={(v) => update({ importantOnly: v })} />
         </label>
         <button type="button" onClick={() => preview()} disabled={!p.enabled} className="s3-focus inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--s3-border)] px-3 font-semibold hover:bg-[var(--s3-nested)]"><Play className="size-3.5" aria-hidden />Coba suara</button>
         {hint ? <p role="status" className="text-[12px] text-[var(--s3-warn)]">{hint}</p> : !audioReady() ? <p className="text-[12px] text-[var(--s3-muted)]">Suara aktif setelah kamu klik di halaman.</p> : null}

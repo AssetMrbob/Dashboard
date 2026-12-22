@@ -308,3 +308,16 @@ export function parseWaktu(s: string): number | null {
 
 /** Revision quality measures the creator's own approved works, not the reviewer activity log. */
 export function qcForCreator<T extends Pick<QcItem,"creator_id">>(items:T[],creator:string):T[]{return creator==="semua"?items:items.filter(i=>i.creator_id===creator);}
+
+/** Match database authority: owner, leader of the item's team, or SPV. */
+export function canDeletePendingQc(item: QcItem, actor: Pick<import("./types").Profile,"id"|"role"|"team_id"|"active"|"qa_only">): boolean {
+  const r=item.rounds[0];
+  const permitted=actor.active && !actor.qa_only && (item.creator_id===actor.id || actor.role==="super_admin" ||
+    (actor.role==="leader" && !!actor.team_id && actor.team_id===item.team_id));
+  return permitted && !item.qa_only && item.status==="menunggu" &&
+    item.layer===1 && !item.acc_at && !item.spv_acc_at && !item.forwarded_at &&
+    !item.jenis && !item.spv_jenis && item.total_revisi===0 && item.spv_total_revisi===0 &&
+    item.rounds.length===1 && r?.layer===1 && r.round_no===1 && r.decision===null &&
+    !r.reviewed_at && !r.reviewed_by && !r.jenis && !r.keterangan &&
+    r.kategori.length===0 && r.annotations.length===0;
+}

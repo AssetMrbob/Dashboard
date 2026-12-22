@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
+import { HoldDeleteButton } from "@/components/qc/hold-delete-button";
 import { useRouter } from "next/navigation";
 import { mutateQcPreview } from "./actions";
 import { cleanQaQcData } from "./qa-actions";
@@ -34,6 +35,7 @@ import {
   isCanvaShortLink,
   tallyDariItems,
   qcForCreator,
+  canDeletePendingQc,
   type QcAnnotation,
   type QcItem,
   type QcType,
@@ -55,6 +57,7 @@ import {designBundleId,type DesignAsset} from "@/lib/qc-design-assets";
 import {QcDesignUpload} from "@/components/qc/design-upload";
 import {QcDesignReview} from "@/components/qc/design-review";
 import { NaskahSearch } from "./naskah-search";
+import {notifyOpenPageOwnChange,useOpenPageVersion} from "@/lib/use-open-page-version";
 import { naskahFromUrl, naskahPath, type NaskahOption } from "@/lib/naskah-qc";
 const submitQc = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — pengajuan tidak dikirim." });
 
@@ -76,7 +79,7 @@ export function QcDashboardPreview({
   me,
   items,
   leaders,
-  loadError, teamSlug, theme, fixture = false, operational = false, naskahOptions = [], initialNaskah, initialItem, designUploadsEnabled=false, testingMode=false,
+  loadError, teamSlug, theme, fixture = false, operational = false, naskahOptions = [], initialNaskah, initialItem, designUploadsEnabled=false, testingMode=false, scoreRows,
 }: {
   me: Profile;
   items: QcItem[];
@@ -91,6 +94,7 @@ export function QcDashboardPreview({
   initialItem?: string;
   designUploadsEnabled?:boolean;
   testingMode?:boolean;
+  scoreRows?: Pick<QcItem,"creator_id"|"acc_at"|"jenis">[];
 }) {
   const router=useRouter();
   const writable=canOperateQc(operational,fixture,loadError);
@@ -151,6 +155,8 @@ export function QcDashboardPreview({
   const [toast, setToast] = useState("");
   const [pending, start] = useTransition();
   const [formError, setFormError] = useState("");
+  const [deletingId, setDeletingId] = useState<string|null>(null);
+  const deleting = useRef(false);
 
   const [title, setTitle] = useState("");
   const [type, setType] = useState<QcType>("desain");
@@ -209,6 +215,10 @@ export function QcDashboardPreview({
   // Reviewer bawaan: leader tim pengaju (mis. Staff Marketing → Leader Marketing), bukan leader pertama di daftar.
   const defaultLeaderId = (pilihanLeader.find((l) => l.role === "leader" && !!teamSlug && l.team_name?.toLowerCase() === teamSlug) ?? pilihanLeader[0])?.id;
   const active = items.find((i) => i.id === activeId) ?? null;
+  const pageVersion=useOpenPageVersion({kind:"qc",id:activeId,enabled:!fixture&&!!active,initialVersion:active?.updated_at,
+    isDirty:()=>draftAnn.length>0||Array.from(detailRef.current?.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>("input,textarea")??[]).some(field=>!field.readOnly&&field.value.trim().length>0),
+    getDraftText:()=>{const fields=Array.from(detailRef.current?.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>("input,textarea")??[]).filter(field=>field.value.trim()).map(field=>`${field.getAttribute("aria-label")??field.name??"Catatan"}: ${field.value}`);return [...fields,JSON.stringify(draftAnn)].join("\n\n");}
+  });
   const aktifRounds = active?.rounds ?? [];
   const shown = aktifRounds.find((r) => r.id === viewRound) ?? aktifRounds.at(-1) ?? null;
   const checkingAnn = shown && referenceAnn?.round === shown.id ? referenceAnn.ann : null;
@@ -237,7 +247,7 @@ export function QcDashboardPreview({
   );
 
   const stats = useMemo(() => {
-    const tally = tallyDariItems(scoped);
+    const tally = tallyDariItems(scoreRows ? qcForCreator(scoreRows,me.role==='member'?me.id:creatorFilter) : scoped);
     const nilai = hitungNilaiRevisi(tally);
     return {
       total: scoped.length,
@@ -247,12 +257,32 @@ export function QcDashboardPreview({
       ditolak: scoped.filter((i) => i.status === "ditolak").length,
       nilai,
     };
-  }, [scoped]);
+  }, [scoped,scoreRows,me.role,me.id,creatorFilter]);
 
   const info = (m: string) => {
     setToast(m);
     setTimeout(() => setToast(""), 6000);
   };
+
+  const deletePending = async (item: QcItem) => {
+    if (!writable || deleting.current || !canDeletePendingQc(item, me)) return;
+    deleting.current=true;
+    setDeletingId(item.id);
+    try {
+      const result=await mutateQcPreview({action:"delete",input:{item:item.id},version:item.updated_at});
+      info(result.message);
+      if(result.ok && activeId===item.id)setActiveId(null);
+      router.refresh();
+    } catch {
+      info("Penghapusan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");
+    } finally {
+      deleting.current=false;
+      setDeletingId(null);
+    }
+  };
+  const deleteButton = (item: QcItem) => writable && canDeletePendingQc(item,me) && (
+    <HoldDeleteButton title={item.title} disabled={deletingId!==null} onDelete={()=>{void deletePending(item);}}/>
+  );
 
   const openDetail = (id: string) => {
     const target = items.find((i) => i.id === id);
@@ -320,12 +350,12 @@ export function QcDashboardPreview({
                 : FileText;
 
             return (
+              <div key={item.id} className="s3-surface flex flex-col">
               <button
-                key={item.id}
                 type="button"
                 data-open-href={!fixture ? naskahHref(item) ?? undefined : undefined}
                 onClick={() => openDetail(item.id)}
-                className="s3-surface hover:border-[var(--s3-brand-border)] text-left p-4 sm:p-5 flex flex-col justify-between gap-3.5 cursor-pointer"
+                className="hover:bg-[var(--s3-soft)] rounded-xl text-left p-4 sm:p-5 flex flex-1 flex-col justify-between gap-3.5 cursor-pointer"
               >
                 <div className="space-y-3">
                   {/* Row 1: Format & Status Pill Terpisah */}
@@ -391,6 +421,8 @@ export function QcDashboardPreview({
                   </div>
                 </div>
               </button>
+              {writable && canDeletePendingQc(item,me) && <div className="px-4 pb-3 flex justify-end">{deleteButton(item)}</div>}
+              </div>
             );
           })}
         </div>
@@ -398,6 +430,7 @@ export function QcDashboardPreview({
 
   return (
     <AppShell role={me.role} teamSlug={teamSlug} activeHref="/qc" initialTheme={theme} dataFixture={fixture}>
+      {pageVersion.overlay}
       {toast && (
         <div role="status" className="fixed top-3 inset-x-3 sm:inset-x-auto sm:right-6 sm:w-96 z-[60] p-3.5 rounded-2xl bg-[var(--surface)] border border-emerald-500/40 shadow-lg text-emerald-700 dark:text-emerald-400 font-bold text-xs flex items-center justify-between gap-3">
           <span>{toast}</span>
@@ -486,6 +519,7 @@ export function QcDashboardPreview({
                 onSelectRound={(val) => setViewRound(val)}
                 canResubmit={active.creator_id === me.id || me.role === "super_admin"}
                 onDone={(m) => {
+                  notifyOpenPageOwnChange("qc",active.id);
                   setDraftAnn([]);
                   selectAnn(null);
                   setViewRound(null);
@@ -705,9 +739,12 @@ export function QcDashboardPreview({
 
                       {/* 7. Aksi */}
                       <td className="py-3.5 px-4 text-right">
+                        <div className="flex justify-end items-center gap-2">
+                        {deleteButton(item)}
                         <button type="button" onClick={(event) => { event.stopPropagation(); openDetail(item.id); }} aria-label={`Review ${item.title}`} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--s3-border)] px-2.5 text-[12px] font-semibold text-[var(--s3-action-text)] group-hover:bg-[var(--s3-soft)] cursor-pointer">
                           Review <ChevronRight className="size-3.5" />
                         </button>
+                        </div>
                       </td>
                     </tr>
                   );

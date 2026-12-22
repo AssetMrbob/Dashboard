@@ -5,7 +5,7 @@ import { Plus, Ruler, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { PROJECT_PRESETS, newOutput, validOutputs, qcLabels, aspectRatio, type ProjectOutput, type ProjectPreset, type OutputUnit } from "@/lib/project-brief";
+import { PROJECT_PRESETS, newOutput, validOutputs, uniqueOutputs, qcLabels, aspectRatio, type ProjectOutput, type ProjectPreset, type OutputUnit } from "@/lib/project-brief";
 
 export function ProjectBriefFields({ value, onChange, disabled = false, allowOther = true }: { value: ProjectOutput[]; onChange: (outputs: ProjectOutput[]) => void; disabled?: boolean; allowOther?: boolean }) {
   function patch(i: number, data: Partial<ProjectOutput>) {
@@ -23,7 +23,7 @@ export function ProjectBriefFields({ value, onChange, disabled = false, allowOth
         <OutputSummary output={o}/>
       </div>;
     })}
-    {value.length>0 && value.length<20 && <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={()=>onChange([...value,newOutput("story")])}><Plus className="size-4"/> Tambah output</Button>}
+    {value.length>0 && value.length<20 && <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={()=>{const preset=(["story",...Object.keys(PROJECT_PRESETS)] as ProjectPreset[]).find(p=>!value.some(o=>o.preset===p))??"story";onChange([...value,newOutput(preset)]);}}><Plus className="size-4"/> Tambah output</Button>}
   </div>;
 }
 function OutputSummary({output:o}:{output:ProjectOutput}) {
@@ -32,11 +32,11 @@ function OutputSummary({output:o}:{output:ProjectOutput}) {
 export function ProjectBriefDetail({ outputs, editable, saving, onSave }: { outputs: ProjectOutput[]; editable: boolean; saving: boolean; onSave: (outputs: ProjectOutput[])=>void }) {
   const [draft,setDraft]=useState<ProjectOutput[]|null>(null);
   const [error,setError]=useState("");
-  const current=draft??outputs;
+  const current=draft??uniqueOutputs(outputs);
   if (!outputs.length && !editable) return null;
   return <section className="mt-4 space-y-3 border-t border-[var(--s3-border)] pt-4" aria-label="Spesifikasi teknis">
-    <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Ruler className="size-4"/> Spesifikasi teknis</h3>{editable && draft===null && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={()=>{setDraft(outputs.length?outputs:[newOutput("print")]);setError("");}}>{outputs.length?"Edit":"Tambah spesifikasi"}</Button>}</div>
-    {draft!==null ? <><ProjectBriefFields value={draft} onChange={setDraft} disabled={saving} allowOther={false}/><div className="flex gap-2"><Button type="button" size="sm" disabled={saving} onClick={()=>{if(!validOutputs(draft)){setError("Lengkapi ukuran setiap output.");return;}setError("");onSave(draft);setDraft(null);}}>Simpan</Button><Button type="button" size="sm" variant="ghost" onClick={()=>setDraft(null)}>Batal</Button></div>{error&&<p role="alert" className="text-xs text-[var(--s3-bad)]">{error}</p>}</> :
-      current.map((o,i)=><div key={i} className="space-y-2 rounded-xl border border-[var(--s3-border)] p-3"><p className="text-sm font-semibold">{o.label}</p><OutputSummary output={o}/><p className="text-xs font-medium text-[var(--s3-muted)]">Technical QC · {o.qc.filter(Boolean).length}/4</p>{qcLabels(o).map((label,j)=><label key={j} className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--s3-action)]" checked={o.qc[j]} disabled={!editable||saving} onChange={e=>onSave(outputs.map((x,k)=>k===i?{...x,qc:x.qc.map((v,l)=>l===j?e.target.checked:v)}:x))}/><span>{label}</span></label>)}</div>)}
+    <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Ruler className="size-4"/> Spesifikasi teknis</h3>{editable && draft===null && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={()=>{setDraft(outputs.length?uniqueOutputs(outputs):[newOutput("print")]);setError("");}}>{outputs.length?"Edit":"Tambah spesifikasi"}</Button>}</div>
+    {draft!==null ? <><ProjectBriefFields value={draft} onChange={setDraft} disabled={saving} allowOther={false}/><div className="flex gap-2"><Button type="button" size="sm" disabled={saving} onClick={()=>{if(!validOutputs(draft)){setError("Lengkapi ukuran setiap output.");return;}setError("");onSave(uniqueOutputs(draft));setDraft(null);}}>Simpan</Button><Button type="button" size="sm" variant="ghost" onClick={()=>setDraft(null)}>Batal</Button></div>{error&&<p role="alert" className="text-xs text-[var(--s3-bad)]">{error}</p>}</> :
+      current.map((o,i)=><div key={i} className="space-y-2 rounded-xl border border-[var(--s3-border)] p-3"><p className="text-sm font-semibold">{o.label}</p><OutputSummary output={o}/><p className="text-xs font-medium text-[var(--s3-muted)]">Technical QC · {o.qc.filter(Boolean).length}/4</p>{qcLabels(o).map((label,j)=><label key={j} className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--s3-action)]" checked={o.qc[j]} disabled={!editable||saving} onChange={e=>onSave(current.map((x,k)=>k===i?{...x,qc:x.qc.map((v,l)=>l===j?e.target.checked:v)}:x))}/><span>{label}</span></label>)}</div>)}
   </section>;
 }

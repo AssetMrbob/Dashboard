@@ -1,6 +1,14 @@
+## 2026-12-22 — Riwayat to-do tim
+
+- Bagian riwayat di bawah to-do harian: semua tugas periode urut dari hari pertama, jumlah selesai per anggota dan per hari, dengan filter.
+
+## 2026-12-21 — Pilihan kategori notifikasi
+
+- Sakelar on/off per kategori notifikasi di panel lonceng dan halaman Notifikasi; kategori mati tidak tampil, tidak dihitung, dan tidak berbunyi.
+
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
-- 2026-12-16: KPI — jenis output To-do mengikuti KPI anggota, to-do request masuk "Request selesai ontime", detail KPI menampilkan bukti. Migration `20261216064500_kpi_request_todo_weight` (menunggu rilis).
+- 2026-12-16: KPI — jenis output To-do mengikuti KPI anggota, to-do request masuk "Request selesai ontime", detail KPI menampilkan bukti. Migration `20261222031200_kpi_request_todo_weight` (menunggu rilis).
 
 
 ## 2026-12-15 — Creative AI

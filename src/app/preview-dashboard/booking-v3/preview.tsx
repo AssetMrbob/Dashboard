@@ -19,7 +19,7 @@ export function BookingView(props:Props){
  useEffect(()=>{if(!demo)return;const load=()=>{try{setDemoRows(decodeDemoBookings(window.localStorage.getItem(DEMO_KEY)));setDemoError("");setDemoReady(true);}catch{setDemoReady(false);setDemoError("Data demo tidak dapat dibaca. Reset demo untuk mulai ulang.");}};load();const sync=(event:StorageEvent)=>{if(event.key===DEMO_KEY||event.key===null)load();};window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);},[demo]);
  const items=demo?demoRows:props.items,available=demo?demoReady:props.available,operational=demo?demoReady:props.operational;
  const router=useRouter();
- useEffect(()=>{if(demo)return;const refresh=()=>{if(document.visibilityState==="visible")router.refresh();};const timer=window.setInterval(refresh,30000);window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);return()=>{window.clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};},[demo,router]);
+ // Auto-refresh Booking dimatikan sementara (16 Des 2026) untuk mengurangi beban database.
  const base=month+"-01";
  const monday=bookingWeekStart;
  const [week,setWeek]=useState(()=>monday(props.initialWeek??(props.items.find(b=>b.id===props.initialBookingId)?localDate(props.items.find(b=>b.id===props.initialBookingId)!.starts_at):month===today.slice(0,7)?today:base)));

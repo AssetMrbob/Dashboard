@@ -22,12 +22,13 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Avatar } from "@/components/ui/avatar";
 import { blocksToText } from "@/lib/block-text";
-import { revisionBlocks, revisionText, revisionStage } from "@/lib/script-revision";
+import { revisionBlocks, revisionText, revisionStage, activeRevisionForViewer } from "@/lib/script-revision";
 import { ScriptReviewContext } from "@/components/spv3/script-review-context";
 import { ScriptPeekContext } from "@/components/spv3/script-peek-context";
 import { isHttpUrl, PLATFORM_LABEL, PRODUCTION_LABEL, THUMB_LABEL, CONTENT_LABEL, type ContentItem, type Person, type ScriptStatus, type ProductionStatus, type ThumbnailStatus, type ContentStatus } from "@/lib/content";
 import { createClient } from "@/lib/supabase/client";
 import { useVersionedSave, useLeaveGuard } from "@/lib/use-autosave";
+import {notifyOpenPageOwnChange,useOpenPageVersion} from "@/lib/use-open-page-version";
 import { isNewerVersion } from "@/lib/dashboard-sync";
 import { useDashboardSync } from "@/lib/use-dashboard-sync";
 import { canOperateContent, canEditOperationalScript, validateContentLinks } from "@/lib/content-operational";
@@ -85,7 +86,7 @@ function ChipSelect({ label, value, options, tone, onChange, disabled, property 
   return <NotionSelect property={property} label={label} value={value} disabled={disabled} onChange={onChange} options={Object.entries(options).map(([k, l]) => ({ value: k, label: l, tone: tone(k) }))} />;
 }
 
-export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcBase, qcPanel, requestDoc, peekBackHref }: { peekBackHref?: string; requestDoc?: { requestId: string; info?: ReactNode; embedded?: boolean }; qc?: NaskahQcInfo; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform;picId?:string|null} }) {
+export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, fixture = false, operational=false, eligiblePeople=[], ad, pillars=[], canDelete=false, qc, qcVersion, qcBase, qcPanel, requestDoc, peekBackHref }: { peekBackHref?: string; requestDoc?: { requestId: string; info?: ReactNode; embedded?: boolean }; qc?: NaskahQcInfo; qcVersion?:string|null; qcBase?: string; qcPanel?: ReactNode; me: Profile; teamSlug?: string; item: ContentItem; people?: Person[]; theme: "light" | "dark"; fixture?: boolean; operational?:boolean; eligiblePeople?:Person[]; pillars?:string[]; canDelete?:boolean; ad?:{platform:AdPlatform;picId?:string|null} }) {
   const router=useRouter();
   const isAd=!!ad;
   const embedded=!!requestDoc?.embedded;
@@ -104,6 +105,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const versioned=useVersionedSave<EditorSaveRow>({supabase:db,table:isAd?"ad_scripts":"content_items",id:item.id,version:item.updated_at,select:"*",onSaved:row=>{
     if(isAd)setActual(prev=>({...prev,title:row.title,content:row.content,updated_at:row.updated_at}));
     else setActual({...row,platform:row.platform as ContentItem["platform"]});
+    notifyOpenPageOwnChange(isAd?"ad":"content",item.id,row.updated_at);
   }});
   const {save, conflict, busy, error,adoptVersion}=versioned;
   const canEdit = (operational||isAd) ? writable&&!conflict&&!metaBusy : fixture || me.role === "super_admin" || me.role === "leader" || item.created_by === me.id || item.pic_id === me.id;
@@ -125,7 +127,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const toggleCorrection=(id:string)=>setExpandedCorrections(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next;});
   const [commentFilter,setCommentFilter]=useState<"active"|"all"|"open"|"review"|"done">("active");
   const [showChanges,setShowChanges]=useState(false);
-  const visibleComments=useMemo(()=>comments.filter(c=>commentFilter==="all"||(commentFilter==="active"?!c.resolved:revisionStage(c)===commentFilter)),[comments,commentFilter]);
+  const visibleComments=useMemo(()=>comments.filter(c=>commentFilter==="all"||(commentFilter==="active"?activeRevisionForViewer(c,me.id,me.role==="super_admin"):revisionStage(c)===commentFilter)),[comments,commentFilter,me.id,me.role]);
   const allCorrectionsOpen=visibleComments.length>0&&visibleComments.every(c=>expandedCorrections.has(c.id));
   const toggleAllCorrections=()=>setExpandedCorrections(previous=>{const next=new Set(previous);for(const c of visibleComments){if(allCorrectionsOpen)next.delete(c.id);else next.add(c.id);}return next;});
   const [authorAvatars,setAuthorAvatars]=useState<Record<string,string|null>>({});
@@ -165,6 +167,10 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   const commentTable=isAd?"ad_script_comments":"script_comments";
   const commentDocumentKey=isAd?"script_id":"content_id";
   const mentionOptions=mentionPeople??eligiblePeople.filter(p=>p.id!==me.id);
+  const pageVersion=useOpenPageVersion({kind:isAd?"ad":"content",id:item.id,qcId:qc?.itemId,initialVersion:item.updated_at,initialQcVersion:qcVersion,enabled:!fixture&&!embedded&&!peek,watchComments:liveComments,
+    isDirty:()=>Boolean(pendingDraft.current||flushInFlight.current||busy()||metaDirty.current||metaLock.current||commentLock.current||commentText.trim()||discussionText.trim()||editingBody.trim()||Object.values(reply).some(Boolean)||Object.values(replyMentions).some(a=>a.length)||(qcPanel&&Array.from(document.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>("aside input,aside textarea")).some(x=>!x.readOnly&&x.value.trim()))),
+    getDraftText:()=>{const fields=Array.from(document.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>("textarea,input")).filter(x=>x.value.trim()&&!x.readOnly).map(x=>`${x.getAttribute("aria-label")??x.name??"Isian"}: ${x.value}`);return [title,blocksToText(blocks),...fields,JSON.stringify({properties,publishAt,production,thumbnail,contentStatus})].join("\n\n");}
+  });
   useEffect(()=>{
     if(!liveComments||!canComment)return;
     let cancelled=false;
@@ -201,9 +207,9 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   },[db,item.id,liveComments,commentTable,commentDocumentKey]);
   useEffect(()=>{
     if(!liveComments)return;
-    void refreshComments();const timer=window.setInterval(()=>{if(!commentLock.current)void refreshComments();},10000);
-    const focus=()=>{if(!commentLock.current)void refreshComments();};window.addEventListener("focus",focus);
-    return()=>{commentSeq.current++;window.clearInterval(timer);window.removeEventListener("focus",focus);};
+    // Polling komentar dimatikan sementara (16 Des 2026): dimuat saat naskah dibuka saja.
+    void refreshComments();
+    return()=>{commentSeq.current++;};
   },[liveComments,refreshComments]);
   useDashboardSync(["workflow"],()=>{if(!commentLock.current)void refreshComments();},liveComments);
   async function mutateComment(payload:Record<string,unknown>,resolve?:{id:string;value:boolean;ready?:boolean},onSaved?:(id:string)=>void){
@@ -212,7 +218,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     try{
       const result=resolve?await db.from(commentTable).update(resolve.ready===undefined?{resolved:resolve.value}:{revision_ready:resolve.ready}).eq("id",resolve.id).eq(commentDocumentKey,item.id).select("id").single():await db.from(commentTable).insert({[commentDocumentKey]:item.id,...payload}).select("id").single();
       if(result.error||!result.data)throw Error(result.error?.message??"Komentar belum tersimpan.");
-      await refreshComments();if(onSaved)onSaved(result.data.id);return true;
+      await refreshComments();notifyOpenPageOwnChange(isAd?"ad":"content",item.id);if(onSaved)onSaved(result.data.id);return true;
     }catch(e){setCommentError(e instanceof Error?e.message:"Komentar belum tersimpan.");return false;}
     finally{commentLock.current=false;setCommentBusy(false);}
   }
@@ -222,7 +228,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     try{
       const {error}=await db.rpc("change_script_comment",{p_kind:isAd?"ad":"content",p_id:id,p_body:body});
       if(error)throw Error(error.message);
-      setEditingComment(null);setEditingBody("");await refreshComments();
+      setEditingComment(null);setEditingBody("");await refreshComments();notifyOpenPageOwnChange(isAd?"ad":"content",item.id);
     }catch(e){setCommentError(e instanceof Error?e.message:"Komentar belum diperbarui.");}
     finally{commentLock.current=false;setCommentBusy(false);}
   }
@@ -663,7 +669,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           <section className="script-revision-section">
             <div className="script-revision-label">Status revisi</div>
             <p className="script-revision-status" data-stage={comment.resolved?"done":comment.revisionReady?"review":"open"}>{comment.resolved?"Selesai":comment.revisionReady?"Menunggu review":"Belum direvisi"}</p>
-          {liveComments&&<div className="script-revision-actions">{!comment.resolved&&!comment.revisionReady&&writable&&<Button size="sm" variant="secondary" disabled={commentBusy} onClick={()=>void changeRevision(comment,"ready")}>Sudah direvisi</Button>}{!comment.resolved&&canCloseRevision(comment)&&<Button size="sm" disabled={commentBusy} onClick={()=>void changeRevision(comment,"resolve")}>ACC revisi</Button>}{!comment.resolved&&comment.revisionReady&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"rework")}>Minta perbaikan lagi</Button>}{comment.resolved&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"reopen")}>Buka kembali</Button>}</div>}
+          {liveComments&&<div className="script-revision-actions">{!comment.resolved&&!comment.revisionReady&&writable&&<Button size="sm" variant="secondary" disabled={commentBusy} onClick={()=>void changeRevision(comment,"ready")}>ACC revisi</Button>}{!comment.resolved&&canCloseRevision(comment)&&<Button size="sm" disabled={commentBusy} onClick={()=>void changeRevision(comment,"resolve")}>Setujui revisi</Button>}{!comment.resolved&&comment.revisionReady&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"rework")}>Minta perbaikan lagi</Button>}{comment.resolved&&canCloseRevision(comment)&&<Button size="sm" variant="ghost" disabled={commentBusy} onClick={()=>void changeRevision(comment,"reopen")}>Buka kembali</Button>}</div>}
           </section>
           </div>
         </div>;})}
@@ -672,5 +678,5 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     {qcPanel && <div className={embedded||peek?"min-w-0":"min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0"}><ScriptReviewContext.Provider value={{id:item.id,kind:isAd?"ad":"content",version:actual.updated_at,ready:!pendingDraft.current&&!busy()&&!metaDirty.current&&!conflict&&!isNewerVersion(item.updated_at,actual.updated_at)&&blocksToText(actual.content)===blocksToText(blocks)}}>{qcPanel}</ScriptReviewContext.Provider></div>}
     </div>
   </>;
-  return embedded||peek?body:<AppShell role={me.role} teamSlug={teamSlug} activeHref={requestDoc?"/request":"/naskah"} initialTheme={theme} dataFixture={fixture}>{body}</AppShell>;
+  return embedded||peek?body:<AppShell role={me.role} teamSlug={teamSlug} activeHref={requestDoc?"/request":"/naskah"} initialTheme={theme} dataFixture={fixture}>{body}{pageVersion.overlay}</AppShell>;
 }

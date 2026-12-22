@@ -25,3 +25,6 @@ export function revisionText(blocks:unknown[]|null|undefined):string|null{
 export function revisionStage(c:{resolved:boolean;revisionReady?:boolean}):"open"|"review"|"done"{
  return c.resolved?"done":c.revisionReady?"review":"open";
 }
+export function activeRevisionForViewer(c:{resolved:boolean;revisionReady?:boolean;authorId:string},viewerId:string,isAdmin:boolean):boolean{
+ return !c.resolved&&(!c.revisionReady||c.authorId===viewerId||isAdmin);
+}

@@ -5,6 +5,8 @@ export const dynamic = "force-dynamic";
 
 /** Identitas tampilan, kuota, dan saklar memory. Tidak memanggil OpenAI. */
 export async function GET(request: NextRequest) {
+  // Dinonaktifkan sementara (16 Des 2026), termasuk untuk tab lama. Kembali sebelum menyentuh database.
+  if (true as boolean) return fail("not_configured", 503);
   const s = await guard(request);
   if (s instanceof NextResponse) return s;
   const [quota, settings] = await Promise.all([loadQuota(s.db), s.db.from("ai_user_settings").select("memory_enabled").maybeSingle<{ memory_enabled: boolean }>()]);

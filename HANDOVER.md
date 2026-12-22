@@ -1,13 +1,34 @@
 # Handover operasional terkini
 
+## Riwayat to-do tim di halaman To-do — 22 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner: seluruh riwayat to-do tim di bawah tabel To-do, urut dari hari pertama periode, bisa difilter, untuk tracking manual. Branch `claude/riwayat-todo-tim`, basis main `ef74343`. Tanpa migration, RLS, atau perubahan KPI.
+- Keputusan owner: SPV semua tim, Leader timnya, Staff hanya miliknya (ditegakkan RLS `can_access` yang ada). Tugas pindahan tampil sekali di tanggal selesai dengan tanda "dari …". Filter: periode, anggota, status, jenis output, kategori, judul (dan tim untuk SPV).
+- File: `src/components/spv3/todo-history.tsx`, `src/lib/todo-history.ts`, `tests/todo-history.test.ts`; board mengirim event `todo:berubah` agar riwayat menyusul. To-do bertanggal besok dan seterusnya tidak dihitung.
+- Uji: typecheck, vitest 809 lulus, eslint tanpa error, build, Chrome lokal data contoh (1440 terang, 390 gelap), cakupan baris per peran lewat SQL read-only. Belum diuji: login akun asli di browser. Belum dirilis.
+
+## Notifikasi: pilih kategori yang ditampilkan — 21 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner: sakelar on/off per kategori notifikasi. Branch `claude/notif-kategori-tampil`, basis main `686fa5c`.
+- Panel lonceng (ikon gerigi) dan halaman Notifikasi: "Tampilkan notifikasi" berisi 8 sakelar (QC, To-do & ACC, Laporan harian, Request, Konten & naskah, Jadwal take, KPI, Lainnya). Kategori mati: tidak tampil di daftar, tidak dihitung di badge, tanpa toast, suara, atau pemberitahuan samping layar. Data notifikasi tidak dihapus. "Hanya notifikasi penting" diganti nama "Hanya bunyikan yang penting" (tetap hanya mengatur suara). Pop-up KPI urgent tetap muncul.
+- Migration `20261221021917_notif_hidden_categories.sql` (kolom `notification_preferences.hidden_categories` + `creative_push_private.enqueue` melewati kategori mati untuk Web Push HP) SUDAH diterapkan ke production 21 Des 09.19 WIB atas ACC owner (versi `20261221021917`, kolom dan fungsi diverifikasi). Jangan diulang. Kode tetap tahan bila kolom tidak ada.
+- Aplikasi desktop (Electron) dan PWA HP memuat website, jadi ikut otomatis setelah PR #180 rilis; tanpa build aplikasi baru.
+- Uji: typecheck, vitest `tests/notification-sound.test.ts` (15 lulus), eslint tanpa error baru. Belum diuji di browser/production.
+
+## QC withdrawal — 18 Desember 2026 (ChatGPT)
+
+- PR #176 released and Vercel READY at `8f6310f`. Migration `20261218063144_qc_delete_pending_with_r2` already applied and verified; exact SQL now aligned in migrations, do not reapply. CI #660 passed 804 unit tests, RLS, security, build. Production release did not delete real QC records or R2 objects.
+- Owner then approved role scope: member own, Leader own/same-team, SPV all production teams. Keep untouched first waiting submission only, exclude QA/test data, and preserve existing locks/score safeguards. R2 queue must use creator's storage namespace even when reviewer deletes. Hold 1.5 seconds unchanged.
+- Candidate `chatgpt/qc-delete-role-scope`, migration draft `qc_delete_pending_role_scope.sql`. Role-specific unit and disposable DB regression tests include peer/cross-team denial, same-team and SPV success, reviewed protection, creator-key R2 queue, and score/To-do snapshots. CI pending; no role migration applied yet. Source migration alignment includes disposable runner ordering only.
+
 ## KPI: output sesuai KPI, request to-do, dan bukti — 16 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner. Branch `claude/kpi-output-bukti`, basis main `e41c68e`.
 - Pilihan Jenis Output To-do mengikuti indikator KPI pemilik pada periode tanggal itu (`src/lib/kpi-output-options.ts`). Data lama tidak diubah.
 - "Request selesai ontime" menghitung to-do request 100% dengan link valid, ditambah Request induk ber-PIC (tetap memakai deadline).
 - Detail KPI menampilkan daftar bukti (`Usulan.bukti`, `src/lib/kpi-bukti.ts`, `kpi-v3/bukti-list.tsx`). Indikator manual wajib link atau catatan saat diajukan (validasi di UI).
-- Migration `20261216064500_kpi_request_todo_weight.sql` BELUM diterapkan; terapkan bersamaan dengan merge. Uji RLS lokal lulus (`kpi_request_todo_weight_test.sql`); definisi baru juga dibaca sebagai SELECT di production: Zakki dan Alin Request 0→10, output pertama kembali ke bobot dasar, total tetap.
-- Tes: typecheck, vitest 808 lulus, smoke visual data contoh 1366 dan 390 px. Belum diuji dengan akun login. Belum rilis.
+- Migration `20261222031200_kpi_request_todo_weight.sql` SUDAH diterapkan ke production 22 Des atas ACC owner; jangan diulang. Uji RLS lokal lulus (`kpi_request_todo_weight_test.sql`); definisi baru juga dibaca sebagai SELECT di production: Zakki dan Alin Request 0→10, output pertama kembali ke bobot dasar, total tetap.
+- Tes: typecheck, vitest 808 lulus, smoke visual data contoh 1366 dan 390 px. Belum diuji dengan akun login.
 
 
 ## QC: langsung ketik dan lompat ke menit revisi — 16 Desember 2026 (Claude, Pak Jatmiko)
