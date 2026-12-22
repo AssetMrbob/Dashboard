@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from "react";
 import {ChevronLeft,ChevronRight,Maximize,ZoomIn,ZoomOut,FileText,MousePointer,MessageSquarePlus,Square,Undo2,X,ArrowUp,Trash2} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {type QcAnnotation,type QcRound} from "@/lib/qc";
@@ -50,7 +50,8 @@ function rectangle(a:Point,b:Point):DraftShape{
 }
 function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,onSelect,reference=null}:{asset:DesignAsset;annotations:QcAnnotation[];editable:boolean;authorName:string;onChange:(a:QcAnnotation[])=>void;selectedId:string|null;onSelect:(a:QcAnnotation|null)=>void;reference?:QcAnnotation|null}){
  const read=useDesignRead(asset.available?asset.versionId:null);
- const frame=useRef<HTMLDivElement>(null),viewport=useRef<HTMLDivElement>(null);
+ const frame=useRef<HTMLDivElement>(null),viewport=useRef<HTMLDivElement>(null),stage=useRef<HTMLDivElement>(null);
+ const anchor=useRef<{fx:number;fy:number;cx:number;cy:number}|null>(null),pinch=useRef<{dist:number;zoom:number}|null>(null),pan=useRef<{x:number;y:number;left:number;top:number;pointerId:number}|null>(null);
  const draftInput=useRef<HTMLInputElement>(null),bottomRef=useRef<HTMLInputElement>(null);
  const drag=useRef<{start:Point;pointerId:number}|null>(null);
  const [zoom,setZoom]=useState(1),[natural,setNatural]=useState({w:0,h:0}),[bounds,setBounds]=useState({w:0,h:0});
@@ -64,7 +65,35 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
  const canAnnotate=editable&&asset.available&&!!read.url&&!failure&&!read.error;
  useEffect(()=>{const el=viewport.current;if(!el)return;const update=()=>setBounds({w:Math.max(0,el.clientWidth-12),h:Math.max(0,el.clientHeight-12)});update();const ro=new ResizeObserver(update);ro.observe(el);return()=>ro.disconnect();},[]);
  // Fit to the available canvas in BOTH dimensions, including small originals. Never crop.
- const scale=natural.w&&natural.h&&bounds.w>0&&bounds.h>0?Math.min(bounds.w/natural.w,bounds.h/natural.h)*zoom:0;
+ const fit=natural.w&&natural.h&&bounds.w>0&&bounds.h>0?Math.min(bounds.w/natural.w,bounds.h/natural.h):0;
+ // Batas perbesar: minimal 4x ukuran Fit, dan untuk desain besar sampai 8x piksel aslinya (detail terkecil tetap bisa dicek).
+ const maxZoom=fit?Math.min(64,Math.max(4,8/fit)):4,z=Math.min(zoom,maxZoom);
+ const scale=fit*z;
+ // Zoom ke titik tertentu (kursor, tengah dua jari, atau tengah layar) supaya bagian yang dilihat tidak lari.
+ function zoomAt(next:(z:number)=>number,cx?:number,cy?:number){
+  const el=viewport.current,st=stage.current;
+  if(el&&st){const r=st.getBoundingClientRect(),v=el.getBoundingClientRect(),x=cx??v.left+v.width/2,y=cy??v.top+v.height/2;anchor.current={fx:r.width?(x-r.left)/r.width:.5,fy:r.height?(y-r.top)/r.height:.5,cx:x,cy:y};}
+  setZoom(old=>{const n=Math.min(maxZoom,Math.max(1,next(Math.min(old,maxZoom))));return n<1.01?1:n;});
+ }
+ useLayoutEffect(()=>{const a=anchor.current,el=viewport.current,st=stage.current;if(!a||!el||!st)return;anchor.current=null;const r=st.getBoundingClientRect();el.scrollLeft+=r.left+a.fx*r.width-a.cx;el.scrollTop+=r.top+a.fy*r.height-a.cy;},[zoom]);
+ // Ctrl/Cmd + scroll dan cubit trackpad (laptop), cubit dua jari (HP).
+ useEffect(()=>{
+  const el=viewport.current;if(!el||pdf)return;
+  const onWheel=(e:WheelEvent)=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomAt(v=>v*Math.exp(-e.deltaY*.01),e.clientX,e.clientY);};
+  const gap=(t:TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  const onTouchStart=(e:TouchEvent)=>{if(e.touches.length===2)pinch.current={dist:gap(e.touches)||1,zoom:z};};
+  const onTouchMove=(e:TouchEvent)=>{const p=pinch.current;if(e.touches.length!==2||!p)return;e.preventDefault();const t=e.touches;zoomAt(()=>p.zoom*gap(t)/p.dist,(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2);};
+  const onTouchEnd=(e:TouchEvent)=>{if(e.touches.length<2)pinch.current=null;};
+  el.addEventListener("wheel",onWheel,{passive:false});el.addEventListener("touchstart",onTouchStart,{passive:true});el.addEventListener("touchmove",onTouchMove,{passive:false});el.addEventListener("touchend",onTouchEnd);el.addEventListener("touchcancel",onTouchEnd);
+  return()=>{el.removeEventListener("wheel",onWheel);el.removeEventListener("touchstart",onTouchStart);el.removeEventListener("touchmove",onTouchMove);el.removeEventListener("touchend",onTouchEnd);el.removeEventListener("touchcancel",onTouchEnd);};
+ });
+ // Saat diperbesar, desain bisa digeser dengan klik-tahan mouse (mode pointer).
+ function panDown(e:ReactPointerEvent<HTMLDivElement>){
+  const el=viewport.current;if(!el||pdf||e.pointerType!=="mouse"||e.button!==0||tool!=="pointer"||z<=1||(e.target as HTMLElement).closest("button,input,a,select"))return;
+  pan.current={x:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop,pointerId:e.pointerId};el.setPointerCapture(e.pointerId);e.preventDefault();
+ }
+ function panMove(e:ReactPointerEvent<HTMLDivElement>){const g=pan.current,el=viewport.current;if(!g||!el||g.pointerId!==e.pointerId)return;el.scrollLeft=g.left-(e.clientX-g.x);el.scrollTop=g.top-(e.clientY-g.y);}
+ function panUp(e:ReactPointerEvent<HTMLDivElement>){if(pan.current?.pointerId!==e.pointerId)return;pan.current=null;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}
  const notes=annotations.filter(n=>n.assetId===asset.assetId&&n.versionId===asset.versionId&&(!pdf||n.page===page));
  function switchTool(next:Tool){setTool(next);setShape(null);setText("");setDrawing(false);drag.current=null;}
  // Langsung siap ketik. Di layar sentuh tidak, karena keyboard akan menutup desain.
@@ -87,7 +116,7 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
   remember();onChange(annotations.filter(a=>a.assetId!==asset.assetId||a.versionId!==asset.versionId||(pdf&&a.page!==page)));onSelect(null);
  }
  function pointerDown(e:ReactPointerEvent<HTMLButtonElement>){
-  if(!canAnnotate||tool==="pointer"||e.button!==0||shape&&!drawing)return;
+  if(!canAnnotate||tool==="pointer"||e.button!==0||!e.isPrimary||shape&&!drawing)return;
   e.preventDefault();const p=point(e);setText("");onSelect(null);
   if(tool==="comment"){setShape(p);setText(bottomInput);setBottomInput("");return;}
   drag.current={start:p,pointerId:e.pointerId};setDrawing(true);setShape(rectangle(p,p));
@@ -105,14 +134,15 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
  return <section ref={frame} className="flex min-h-[340px] min-w-0 flex-1 flex-col gap-2 rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 lg:min-h-0">
  <div className="flex shrink-0 flex-wrap items-center gap-1">
   <span className="flex-1"/>
-  <Button type="button" variant="secondary" size="sm" onClick={()=>setZoom(z=>Math.max(1,z-.25))} disabled={zoom===1||pdf} aria-label="Perkecil"><ZoomOut className="size-4"/></Button>
-  <Button type="button" variant="secondary" size="sm" onClick={()=>setZoom(z=>Math.min(3,z+.25))} disabled={zoom===3||pdf} aria-label="Perbesar"><ZoomIn className="size-4"/></Button>
-  <Button type="button" variant="secondary" size="sm" disabled={pdf} onClick={()=>setZoom(1)}>Fit</Button>
+  <Button type="button" variant="secondary" size="sm" onClick={()=>zoomAt(v=>v/1.5)} disabled={z<=1||pdf} aria-label="Perkecil"><ZoomOut className="size-4"/></Button>
+  {!pdf&&<span className="s3-tnum min-w-11 text-center text-xs tabular-nums text-[var(--s3-muted)]" aria-live="polite">{fit?Math.round(scale*100):100}%</span>}
+  <Button type="button" variant="secondary" size="sm" onClick={()=>zoomAt(v=>v*1.5)} disabled={z>=maxZoom-.001||pdf} aria-label="Perbesar"><ZoomIn className="size-4"/></Button>
+  <Button type="button" variant="secondary" size="sm" disabled={pdf||z<=1} onClick={()=>zoomAt(()=>1)}>Fit</Button>
   <Button type="button" variant="secondary" size="sm" aria-label="Layar penuh" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen?.();else void frame.current?.requestFullscreen?.().catch(()=>{});}}><Maximize className="size-4"/></Button>
   {read.url&&<a href={read.url} target="_blank" rel="noreferrer" className="self-center px-1 text-xs text-[var(--s3-action-text)]">Buka file</a>}
  </div>
- <div ref={viewport} className="relative flex min-h-[240px] min-w-0 flex-1 items-start justify-start overflow-auto rounded-lg bg-[var(--s3-nested)] p-1.5 lg:min-h-0">
- {!asset.available||read.error||failure?<div className="m-auto text-center text-xs"><FileText className="mx-auto size-6"/><p>File tidak tersedia.</p>{asset.available&&<Button type="button" size="sm" onClick={()=>{setFailure(false);read.retry();}}>Muat ulang</Button>}</div>:!read.url?<p className="m-auto text-xs">Memuat file…</p>:pdf?<iframe title={asset.name} src={read.url+"#page="+page} referrerPolicy="no-referrer" className="min-h-[240px] w-full flex-1 self-stretch lg:min-h-0"/>:<div className="relative m-auto shrink-0" onMouseDown={e=>{if(tool!=="pointer"&&!(e.target as HTMLElement).closest("input"))e.preventDefault();}} onClick={e=>{if(shape&&!drawing&&!(e.target as HTMLElement).closest("input"))draftInput.current?.focus();}} style={scale?{width:natural.w*scale,height:natural.h*scale}:{maxWidth:"100%"}}>
+ <div ref={viewport} onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panUp} onPointerCancel={panUp} style={pdf?undefined:{touchAction:"pan-x pan-y"}} className={clsx("relative flex min-h-[240px] min-w-0 flex-1 items-start justify-start overflow-auto rounded-lg bg-[var(--s3-nested)] p-1.5 lg:min-h-0",!pdf&&tool==="pointer"&&z>1&&"cursor-grab active:cursor-grabbing")}>
+ {!asset.available||read.error||failure?<div className="m-auto text-center text-xs"><FileText className="mx-auto size-6"/><p>File tidak tersedia.</p>{asset.available&&<Button type="button" size="sm" onClick={()=>{setFailure(false);read.retry();}}>Muat ulang</Button>}</div>:!read.url?<p className="m-auto text-xs">Memuat file…</p>:pdf?<iframe title={asset.name} src={read.url+"#page="+page} referrerPolicy="no-referrer" className="min-h-[240px] w-full flex-1 self-stretch lg:min-h-0"/>:<div ref={stage} title={tool==="pointer"?"Klik dua kali untuk perbesar":undefined} onDoubleClick={e=>{if(tool!=="pointer"||(e.target as HTMLElement).closest("button,input"))return;zoomAt(v=>v>=maxZoom-.001?1:v*2.5,e.clientX,e.clientY);}} className="relative m-auto shrink-0" onMouseDown={e=>{if(tool!=="pointer"&&!(e.target as HTMLElement).closest("input"))e.preventDefault();}} onClick={e=>{if(shape&&!drawing&&!(e.target as HTMLElement).closest("input"))draftInput.current?.focus();}} style={scale?{width:natural.w*scale,height:natural.h*scale}:{maxWidth:"100%"}}>
  {/* eslint-disable-next-line @next/next/no-img-element */}
  <img src={read.url} alt={asset.name} referrerPolicy="no-referrer" onLoad={e=>setNatural({w:e.currentTarget.naturalWidth,h:e.currentTarget.naturalHeight})} onError={()=>setFailure(true)} className="block h-auto max-w-full select-none" draggable={false} style={scale?{width:"100%",height:"100%"}:{}}/>
  {canAnnotate&&tool!=="pointer"&&<button type="button" aria-label={tool==="rect"?"Tarik kotak pada desain":"Tambahkan titik revisi pada desain"} className="absolute inset-0 touch-none cursor-crosshair" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={()=>{drag.current=null;setDrawing(false);setShape(null);}} onClick={e=>{if(e.detail===0&&tool==="comment"){setShape({x:50,y:50});onSelect(null);}}}/>}
