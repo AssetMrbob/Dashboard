@@ -20,6 +20,8 @@ import { activeSourceRules,isSystemKpi,isCurrentValidation } from "@/lib/kpi-sou
 import { validateSystemKpi } from "./validate-system-action";
 import { isFollowerTarget, type FollowerBaseline } from "@/lib/follower-target-yoy";
 import { formatDate } from "@/lib/date";
+import { punyaBuktiManual } from "@/lib/kpi-bukti";
+import { BuktiList } from "./bukti-list";
 import { createClient } from "@/lib/supabase/client";
 import { pesanError } from "@/lib/errors";
 import { canEditTodoScope } from "@/lib/todo-operational";
@@ -42,6 +44,10 @@ const periodLabel = (p: Period) => `${formatDate(p.start_date)} – ${formatDate
 const numeric = (v: string) => v.trim() !== "" && Number.isFinite(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) >= 0 ? Number(v.replace(",", ".")) : null;
 const editClass = "h-9 w-full max-w-[90px] px-1.5 s3-kpi-input";
 const textareaClass = "s3-focus min-h-20 w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-3 text-[13px]";
+function BuktiCount({ usulan, proof, notes }: { usulan?: Usulan; proof: string; notes: string }) {
+  const n = (usulan?.bukti?.filter(b => b.dihitung).length ?? 0) + (punyaBuktiManual(proof, notes) ? 1 : 0);
+  return <span className="block text-[11px] font-normal text-[var(--s3-muted)]">{n ? `${n} bukti` : "Belum ada bukti"}</span>;
+}
 type Props = { me: Profile; user: Profile; members: Profile[]; teams: Team[]; periods: Period[]; period: Period | null; indicators: KpiIndicator[]; realisasi: KpiRealisasi[]; usulan: Record<string, Usulan>; timeline: TimelinePoint[]; bisaValidasi: boolean; initialTheme: "light" | "dark"; fixture?: boolean; operational?: boolean; reviewIndicator?: string; fromValidation?: boolean; followerBaseline?: FollowerBaseline | null; campaignPanel?:ReactNode };
 
 export function KpiPreview({ me, user, members, teams, periods, period, indicators, realisasi, usulan, timeline, bisaValidasi, initialTheme, fixture = false, operational = false, reviewIndicator, fromValidation = false, followerBaseline, campaignPanel }: Props) {
@@ -130,6 +136,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
     if (!canFill || busy.current) return;
     if (rows.some(r => canSubmitRow(r.d,r.i.id) && numeric(r.d.value) === null)) return setMessage("Isi angka realisasi 0 atau lebih pada setiap perubahan.");
     if (rows.some(r => canSubmitRow(r.d,r.i.id) && r.d.proof.trim() && !/^https?:\/\/\S+$/i.test(r.d.proof.trim()))) return setMessage("Link bukti harus diawali http:// atau https://.");
+    const tanpaBukti = rows.filter(r => canSubmitRow(r.d,r.i.id) && !linked(r.i.id) && !usulan[r.i.id]?.bukti?.length && !punyaBuktiManual(r.d.proof,r.d.notes));
+    if (tanpaBukti.length) { setDetail(tanpaBukti[0].i.id); return setMessage(`Isi link bukti atau catatan dulu: ${tanpaBukti.map(r => r.i.name).join(", ")}.`); }
     if (writable) {
       if (!period) return;
       const pending = rows.filter(r=>canSubmitRow(r.d,r.i.id));
@@ -265,7 +273,8 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
             return <div key={i.id} ref={review ? reviewCard : undefined} tabIndex={review ? -1 : undefined} className={"s3-nested space-y-2.5 p-3"+(review ? " outline outline-2 -outline-offset-2 outline-[var(--s3-brand)]" : "")}>
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold leading-snug">{i.name}</p>
+                  <button type="button" className="s3-focus rounded text-left text-[13px] font-semibold leading-snug underline-offset-2 hover:underline" onClick={() => setDetail(i.id)}>{i.name}</button>
+                  <BuktiCount usulan={usulan[i.id]} proof={d.proof} notes={d.notes} />
                   <p className="mt-0.5 text-[11px] text-[var(--s3-muted)]">Target {i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)} · bobot {fmt(i.weight)}%{i.weight===0&&/request selesai ontime/i.test(i.name)?" (dialihkan)":""}</p>
                 </div>
                 <strong className="s3-tnum shrink-0 text-[15px]" title={usesAuto ? "Skor menggunakan nilai otomatis sampai realisasi divalidasi" : "Skor menggunakan realisasi"}>{score === null ? "—" : fmt(score)+"%"}</strong>
@@ -291,7 +300,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
             <tbody>{rows.map(({ i,d,score,usesAuto,stale }) => {
               const st = STATUS[d.stage], StatusIcon = st.icon;
               return <tr key={i.id} ref={i.id === reviewIndicator ? reviewRow : undefined} tabIndex={i.id === reviewIndicator ? -1 : undefined} className={i.id === reviewIndicator ? "outline outline-2 -outline-offset-2 outline-[var(--s3-brand)]" : undefined}>
-                <td className="!pl-4"><span className="block truncate font-semibold" title={i.name}>{i.name}</span></td>
+                <td className="!pl-4"><button type="button" className="s3-focus block max-w-full truncate rounded text-left font-semibold underline-offset-2 hover:underline" title={`Buka bukti: ${i.name}`} onClick={() => setDetail(i.id)}>{i.name}</button><BuktiCount usulan={usulan[i.id]} proof={d.proof} notes={d.notes} /></td>
                 <td className="text-center text-[var(--s3-muted)]">{fmt(i.weight)}%{i.weight===0&&/request selesai ontime/i.test(i.name)&&<span className="block text-[10px]">Dialihkan</span>}</td>
                 <td className="s3-kpi-target text-center font-semibold" title={isFollowerTarget(i) ? followerBaseline ? `Otomatis +10% YoY · ${followerBaseline.start} – ${followerBaseline.end} · net ${fmt(followerBaseline.net)}` : "Target manual tersimpan" : undefined}>{i.direction === "min" ? "≤ " : ""}{fmt(i.target)}{unit(i)}</td>
                 <td className="s3-kpi-auto text-center text-[var(--s3-muted)]">{usulan[i.id] ? fmt(usulan[i.id].nilai)+unit(i) : i.weight===0&&/request selesai ontime/i.test(i.name)?"N/A":linked(i.id)?"Belum ada data":"—"}</td>
@@ -314,6 +323,7 @@ export function KpiPreview({ me, user, members, teams, periods, period, indicato
         <p className="text-sm text-[var(--s3-muted)]">Kontribusi KPI: {fmt(selected.points)} poin · {selected.usesAuto ? "Nilai otomatis" : "Realisasi"} · {selected.i.rule || "Tidak ada aturan tambahan."}</p>
         {linked(selected.i.id) && <p className="text-[12px] text-[var(--s3-muted)]">Linked KPI · ambil nilai dari sumber tervalidasi; tidak dapat diisi manual.</p>}
         {usulan[selected.i.id] && <div className="s3-nested space-y-2 p-3 text-[13px]"><p>{usulan[selected.i.id].info}</p>{editable(selected.i.id) && <Button size="sm" variant="secondary" onClick={()=>change(selected.i.id,{value:String(usulan[selected.i.id].nilai)})}>Gunakan nilai otomatis</Button>}</div>}
+        <BuktiList key={selected.i.id} rows={usulan[selected.i.id]?.bukti ?? []} proof={selected.d.proof} notes={selected.d.notes} automatic={linked(selected.i.id) || !!usulan[selected.i.id]} />
         {selected.d.reason && <p className="text-[13px] text-[var(--s3-bad)]">{selected.d.reason}</p>}
         <label className="block space-y-1 text-[13px]">Link bukti<Input disabled={!editable(selected.i.id)} value={selected.d.proof} placeholder="https://..." onChange={e=>change(selected.i.id,{proof:e.target.value})} /></label>
         <label className="block space-y-1 text-[13px]">Catatan<textarea className={textareaClass} disabled={!editable(selected.i.id)} value={selected.d.notes} onChange={e=>change(selected.i.id,{notes:e.target.value})} /></label>

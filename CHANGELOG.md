@@ -8,6 +8,8 @@
 
 ## 14 Des 2026 — Shortcut izin mikrofon Meeting AI
 
+- 2026-12-16: KPI — jenis output To-do mengikuti KPI anggota, to-do request masuk "Request selesai ontime", detail KPI menampilkan bukti. Migration `20261222031200_kpi_request_todo_weight` (menunggu rilis).
+
 
 ## 2026-12-15 — Creative AI
 

@@ -11,6 +11,7 @@ export function freshAdProposal(i:Pick<KpiIndicator,"name">,user:Pick<Profile,"i
   if(!usesLinkedKpi(period.start_date)||period.status==="arsip"||!isFreshAdKpi(i))return null;
   let relevant=rows.filter(r=>r.period_id===period.id);
   if(!relevant.length)return null;
+  const scope=user.role==="member"?relevant.filter(r=>r.creator_id===user.id||r.editor_id===user.id):relevant;
   if(user.role==="member"){
     relevant=relevant.filter(r=>r.creator_id===user.id||r.editor_id===user.id);
     const marked=relevant.filter(r=>r.leader_confirmed_fresh&&r.leader_marked_winning);
@@ -18,5 +19,12 @@ export function freshAdProposal(i:Pick<KpiIndicator,"name">,user:Pick<Profile,"i
     relevant=relevant.filter(r=>(ctrByKey.get(r.content_key)??0)>1);
   }
   const n=freshWinningAds(relevant.map(r=>({contentId:r.content_key,originalPublishedDate:r.original_published_date,leaderConfirmedFresh:r.leader_confirmed_fresh,leaderMarkedWinning:r.leader_marked_winning,creatorId:r.creator_id,editorId:r.editor_id})),previousStart,period.end_date,user.role==="member"?user.id:undefined);
-  return {nilai:n,info:user.role==="member"?"Creative fresh ditandai Leader dan CTR terukur >1% sesuai PIC; satu creative dihitung sekali.":"Winning creative fresh ditandai Leader · publikasi periode ini atau sebelumnya · satu creative dihitung sekali."};
+  const seen=new Set<string>();
+  const bukti=scope.map(r=>{
+    const ctr=ctrByKey.get(r.content_key);
+    const lolos=r.leader_confirmed_fresh&&r.leader_marked_winning&&r.original_published_date>=previousStart&&r.original_published_date<=period.end_date&&!!(r.creator_id||r.editor_id)&&(user.role!=="member"||(ctr??0)>1);
+    const dihitung=lolos&&!seen.has(r.content_key);if(dihitung)seen.add(r.content_key);
+    return {judul:r.content_url,url:r.content_url,tanggal:r.original_published_date,ket:`${r.leader_marked_winning?"Winning":"Belum ditandai winning"} · ${r.leader_confirmed_fresh?"fresh":"belum dikonfirmasi fresh"}${ctr===undefined?"":` · CTR ${ctr.toFixed(2)}%`}`,dihitung};
+  });
+  return {nilai:n,bukti,info:user.role==="member"?"Creative fresh ditandai Leader dan CTR terukur >1% sesuai PIC; satu creative dihitung sekali.":"Winning creative fresh ditandai Leader · publikasi periode ini atau sebelumnya · satu creative dihitung sekali."};
 }
