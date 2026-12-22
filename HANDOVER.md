@@ -2,6 +2,7 @@
 
 ## Riwayat to-do tim di halaman To-do — 22 Desember 2026 (Claude, Pak Jatmiko)
 
+- Revisi owner 22 Des 10.08, branch `claude/riwayat-todo-ikut-atas`: deretan filter orang dan dropdown tim di riwayat dihapus; riwayat mengikuti anggota yang dipilih di atas. Leader/SPV punya satu tombol "Lihat semua tim".
 - Permintaan owner: seluruh riwayat to-do tim di bawah tabel To-do, urut dari hari pertama periode, bisa difilter, untuk tracking manual. Branch `claude/riwayat-todo-tim`, basis main `ef74343`. Tanpa migration, RLS, atau perubahan KPI.
 - Keputusan owner: SPV semua tim, Leader timnya, Staff hanya miliknya (ditegakkan RLS `can_access` yang ada). Tugas pindahan tampil sekali di tanggal selesai dengan tanda "dari …". Filter: periode, anggota, status, jenis output, kategori, judul (dan tim untuk SPV).
 - File: `src/components/spv3/todo-history.tsx`, `src/lib/todo-history.ts`, `tests/todo-history.test.ts`; board mengirim event `todo:berubah` agar riwayat menyusul. To-do bertanggal besok dan seterusnya tidak dihitung.

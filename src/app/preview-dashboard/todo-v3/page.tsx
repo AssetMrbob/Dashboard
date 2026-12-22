@@ -24,7 +24,7 @@ export default async function TodoV3PreviewPage({
     mode?: string;
   }>;
 }) {
-  const { supabase, profile, team, teams } = await getMe();
+  const { supabase, profile, team } = await getMe();
 
   const sp = await searchParams;
   const isDark = sp.tema === "gelap";
@@ -76,7 +76,7 @@ export default async function TodoV3PreviewPage({
             isLive={!operational}
             operational={operational}
           />
-          <TodoHistory me={data.me} teams={teams} today={data.today} linkMode={operational} />
+          <TodoHistory me={data.me} target={data.target} today={data.today} linkMode={operational} />
         </div>
     </AppShell>
   );
