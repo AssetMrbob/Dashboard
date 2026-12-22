@@ -75,7 +75,8 @@
 - Sumber pemborosan yang ditemukan: SHA production yang sama dibangun 2–3 kali; branch non-`main` dideploy ke target production (`codex/qa-tester*`); push beruntun ke satu branch; branch baru berisi dokumen saja tetap membangun preview karena `VERCEL_GIT_PREVIOUS_SHA` belum ada; Dependabot membangun preview untuk setiap bump.
 - Aturan kerja ada di `AGENTS.md` bagian 8. Ignored Build Step existing tetap dipakai tanpa dilonggarkan.
 - Retention Policy usulan (menunggu ACC owner; diatur di Vercel Project Settings): canceled 1 minggu, errored 1 minggu, preview 2 minggu, production 30 hari. Deployment production aktif dan yang beralias tetap dilindungi.
-- Status pembersihan dan daftar kandidat: lihat `HANDOVER.md` dan laporan owner; penghapusan hanya setelah ACC.
+- Pembersihan 14 Des 2026 selesai (ACC owner): sekitar 680 deployment lama dihapus lewat `vercel remove`. Tersisa production aktif + 4 versi sebelumnya (creative-dashboard), 3 production (bobfest), dan preview branch aktif. Retention team diterapkan: canceled 1 minggu, errored 1 minggu, pre-production 2 minggu, production 30 hari.
+- Branch `dependabot/**` tidak membuat preview Vercel; CI GitHub Actions tetap menguji setiap PR Dependabot.
 
 ## 2026-12-13 — Akses Deep Insight OpenAI dan layanan AI terpusat (keputusan owner)
 
@@ -114,7 +115,7 @@ Dokumen ini hanya berisi keputusan lintas sesi yang masih berlaku. Otoritas desa
 
 - Project: `creative-dashboard` (repository `AssetMrbob/Dashboard`). Auto-deploy tetap aktif. Exit `0` pada Ignored Build Step melewati build; exit selain itu menjalankan build.
 - Allowlist **path persis**: `AGENTS.md`, `CLAUDE.md`, `.agents/rules/project-memory.md`, `PROJECT_STATE.md`, `TASK_QUEUE.md`, `HANDOVER.md`, `DECISIONS.md`, `CHANGELOG.md`. Tidak ada pola direktori atau ekstensi umum.
-- Bandingkan HEAD dengan `VERCEL_GIT_PREVIOUS_SHA` (deployment sukses terakhir pada branch yang sama). Validasi SHA, ketersediaan commit, dan hubungan ancestor. Pakai `git diff --name-only -z --no-renames --no-ext-diff` agar rename dari path lain tidak luput. Diff kosong atau tidak dapat diverifikasi menghasilkan build. Perubahan source, migration, dependency, dan konfigurasi selalu menghasilkan build.
+- Bandingkan HEAD dengan `VERCEL_GIT_PREVIOUS_SHA` (deployment sukses terakhir pada branch yang sama). 14 Des 2026 (ACC owner): bila SHA itu kosong pada branch preview selain `main` (branch baru), pembanding adalah merge-base HEAD dengan `origin/main` (fetch `--depth=200`); fetch atau merge-base gagal tetap build. Production tanpa SHA tetap build. Uji: `node --test scripts/vercel-ignore-memory-docs.test.mjs`. Validasi SHA, ketersediaan commit, dan hubungan ancestor. Pakai `git diff --name-only -z --no-renames --no-ext-diff` agar rename dari path lain tidak luput. Diff kosong atau tidak dapat diverifikasi menghasilkan build. Perubahan source, migration, dependency, dan konfigurasi selalu menghasilkan build.
 - Nilai setting **Ignored Build Step**:
 
 ```sh
