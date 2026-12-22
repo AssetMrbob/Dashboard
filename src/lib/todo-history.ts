@@ -11,8 +11,8 @@ export const ALL = "semua";
 /** Nilai pilihan "Tanpa kategori/jenis output"; memakai karakter yang tidak mungkin diketik user. */
 export const NONE = "\u0000kosong";
 export type HistoryStatus = "semua" | "selesai" | "belum";
-export type HistoryFilter = { team: string; member: string; status: HistoryStatus; output: string; category: string; q: string };
-export const EMPTY_FILTER: HistoryFilter = { team: ALL, member: ALL, status: "semua", output: ALL, category: ALL, q: "" };
+export type HistoryFilter = { status: HistoryStatus; output: string; category: string; q: string };
+export const EMPTY_FILTER: HistoryFilter = { status: "semua", output: ALL, category: ALL, q: "" };
 
 const clean = (s: string | null) => s?.trim() || null;
 const matchValue = (want: string, value: string | null) =>
@@ -23,8 +23,6 @@ export function filterHistory(rows: HistoryTodo[], f: HistoryFilter, skip: (keyo
   const words = f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const on = (k: keyof HistoryFilter) => !skip.includes(k);
   return rows.filter((t) =>
-    (!on("team") || f.team === ALL || t.team_id === f.team) &&
-    (!on("member") || f.member === ALL || t.user_id === f.member) &&
     (!on("status") || f.status === "semua" || t.done === (f.status === "selesai")) &&
     (!on("output") || matchValue(f.output, t.output_type)) &&
     (!on("category") || matchValue(f.category, t.category)) &&

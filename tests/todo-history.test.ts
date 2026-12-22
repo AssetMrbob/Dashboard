@@ -18,15 +18,15 @@ describe("riwayat to-do", () => {
     expect(g.map((x) => [x.date, x.rows.map((r) => r.id), x.done])).toEqual([["2026-12-08", ["2", "3"], 1], ["2026-12-10", ["1"], 1]]);
   });
   it("menggabungkan filter", () => {
-    const ids = (f: object, skip?: ("status" | "member")[]) => filterHistory(rows, { ...EMPTY_FILTER, ...f }, skip).map((r) => r.id);
+    const ids = (f: object, skip?: "status"[]) => filterHistory(rows, { ...EMPTY_FILTER, ...f }, skip).map((r) => r.id);
     expect(ids({})).toEqual(["1", "2", "3"]);
     expect(ids({ status: "selesai" })).toEqual(["1", "3"]);
     expect(ids({ status: "belum" })).toEqual(["2"]);
     expect(ids({ output: "Desain" })).toEqual(["2", "3"]);
     expect(ids({ output: NONE })).toEqual(["1"]);
     expect(ids({ category: NONE })).toEqual(["2", "3"]);
-    expect(ids({ team: "s", member: "a", q: "reels edit" })).toEqual(["1", "3"]);
-    expect(ids({ status: "selesai", member: "b" }, ["status"])).toEqual(["2"]);
+    expect(ids({ q: "reels edit" })).toEqual(["1", "3"]);
+    expect(ids({ status: "selesai", q: "poster" }, ["status"])).toEqual(["2"]);
     expect(countDone(rows)).toBe(2);
   });
   it("pilihan nilai tidak dobel karena huruf/spasi", () => {

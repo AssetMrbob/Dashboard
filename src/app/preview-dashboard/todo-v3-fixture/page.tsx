@@ -43,7 +43,7 @@ export default async function TodoV3FixturePage({
         />
         <TodoHistory
           me={{ ...data.profile, role: "super_admin" }}
-          teams={[]}
+          target={data.profile}
           today={TODAY}
           fixture={{
             rows: TODOS.map((t, i) => ({ ...t, category: i % 3 ? "Konten" : null, output_type: i % 4 ? "Desain Grafis" : null, carried_from: i % 9 ? null : "2026-11-10" })),

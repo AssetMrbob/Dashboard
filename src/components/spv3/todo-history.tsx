@@ -1,23 +1,22 @@
 "use client";
-/** Riwayat to-do periode di bawah tabel harian. Hanya baca; hak akses ditegakkan RLS (Staff: miliknya, Leader: timnya, SPV: semua). */
+/** Riwayat to-do periode di bawah tabel harian, mengikuti anggota yang dipilih di atas. Hanya baca; hak akses ditegakkan RLS (Staff: miliknya, Leader: timnya, SPV: semua). */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, ExternalLink, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { addDays, formatDate } from "@/lib/date";
-import type { Period, Profile, Team } from "@/lib/types";
+import type { Period, Profile } from "@/lib/types";
 import {
   ALL, EMPTY_FILTER, HISTORY_FIELDS, NONE, countDone, filterHistory, groupByDate, historyPeriods, sortHistory, valueOptions,
   type HistoryFilter, type HistoryStatus, type HistoryTodo,
 } from "@/lib/todo-history";
-import { Avatar } from "@/components/avatar";
 import { Pill } from "@/components/spv3/kit";
 import { EmptyState, ErrorState, LoadingState } from "@/components/spv3/states";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const TODO_CHANGED_EVENT = "todo:berubah";
-type Person = Pick<Profile, "id" | "nickname" | "avatar_url" | "team_id">;
+type Person = Pick<Profile, "id" | "nickname">;
 type Loaded = { rows: HistoryTodo[]; people: Person[]; periods: Period[]; periodId: string };
 const PAGE = 1000; // batas baris per permintaan Supabase
 const STEP = 200;
@@ -29,7 +28,7 @@ async function loadHistory(me: Profile, today: string, want: string | null): Pro
   if (own) first = first.eq("user_id", me.id);
   const [per, ppl, awal] = await Promise.all([
     db.from("periods").select("*").returns<Period[]>(),
-    db.from("profiles").select("id,nickname,avatar_url,team_id").returns<Person[]>(),
+    db.from("profiles").select("id,nickname").returns<Person[]>(),
     first.maybeSingle<{ date: string }>(),
   ]);
   const err = per.error ?? ppl.error ?? awal.error;
@@ -62,8 +61,12 @@ function FilterSelect({ label, value, onChange, children, className }: { label: 
   );
 }
 
-export function TodoHistory({ me, teams, today, linkMode, fixture }: { me: Profile; teams: Team[]; today: string; linkMode?: boolean; fixture?: Loaded }) {
-  const team = me.role !== "member";
+export function TodoHistory({ me, target, today, linkMode, fixture }: { me: Profile; target: Pick<Profile, "id" | "nickname">; today: string; linkMode?: boolean; fixture?: Loaded }) {
+  const canAll = me.role !== "member";
+  const [all, setAll] = useState(false);
+  // Memilih orang lain di atas selalu mengembalikan riwayat ke orang itu.
+  const [lastTarget, setLastTarget] = useState(target.id);
+  if (lastTarget !== target.id) { setLastTarget(target.id); setAll(false); }
   const [data, setData] = useState<Loaded | null>(fixture ?? null);
   const [want, setWant] = useState<string | null>(fixture?.periodId ?? null);
   const [failed, setFailed] = useState(false);
@@ -101,24 +104,16 @@ export function TodoHistory({ me, teams, today, linkMode, fixture }: { me: Profi
     if (!data) return null;
     const people = new Map(data.people.map((p) => [p.id, p]));
     const nameOf = (id: string) => people.get(id)?.nickname ?? "Tanpa nama";
-    const beforeStatus = filterHistory(data.rows, f, ["status"]);
+    const scope = all ? data.rows : data.rows.filter((t) => t.user_id === target.id);
+    const beforeStatus = filterHistory(scope, f, ["status"]);
     const rows = sortHistory(filterHistory(beforeStatus, f), nameOf);
-    const perMember = new Map<string, { total: number; done: number }>();
-    for (const t of filterHistory(data.rows, f, ["member", "status"])) {
-      const m = perMember.get(t.user_id) ?? { total: 0, done: 0 };
-      m.total++; if (t.done) m.done++;
-      perMember.set(t.user_id, m);
-    }
-    // Anggota terpilih tetap tampil walau hasil filternya nol, supaya bisa dilepas.
-    if (f.member !== ALL && !perMember.has(f.member)) perMember.set(f.member, { total: 0, done: 0 });
     return {
-      people, nameOf, rows, total: beforeStatus.length, done: countDone(beforeStatus),
-      members: [...perMember].map(([id, c]) => ({ id, name: nameOf(id), ...c })).sort((a, b) => a.name.localeCompare(b.name, "id")),
-      output: valueOptions(filterHistory(data.rows, f, ["output"]), "output_type"),
-      category: valueOptions(filterHistory(data.rows, f, ["category"]), "category"),
+      nameOf, rows, total: beforeStatus.length, done: countDone(beforeStatus),
+      output: valueOptions(filterHistory(scope, f, ["output"]), "output_type"),
+      category: valueOptions(filterHistory(scope, f, ["category"]), "category"),
       groups: groupByDate(rows),
     };
-  }, [data, f]);
+  }, [data, f, all, target.id]);
 
   const dirty = JSON.stringify(f) !== JSON.stringify(EMPTY_FILTER);
   const pct = view?.total ? Math.round((view.done / view.total) * 100) : 0;
@@ -141,13 +136,18 @@ export function TodoHistory({ me, teams, today, linkMode, fixture }: { me: Profi
     <section aria-labelledby="riwayat-todo" className="mt-10 border-t border-[var(--s3-border)] pt-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0">
-          <h2 id="riwayat-todo" className="text-[17px] font-bold text-[var(--s3-text)]">{team ? "Riwayat to-do tim" : "Riwayat to-do saya"}</h2>
+          <h2 id="riwayat-todo" className="text-[17px] font-bold text-[var(--s3-text)]">{all ? "Riwayat to-do semua tim" : `Riwayat to-do ${target.id === me.id ? "saya" : target.nickname}`}</h2>
           {view && <p className="mt-0.5 text-[13px] text-[var(--s3-muted)] s3-tnum" aria-live="polite">
             <strong className="text-[var(--s3-text)]">{view.done} dari {view.total}</strong> tugas selesai ({pct}%){period && period.end_date >= today ? " · sampai hari ini" : ""}
           </p>}
         </div>
+        {data && canAll && (
+          <button type="button" onClick={() => { setAll(!all); setLimit(STEP); setClosed(new Set()); }} className="s3-focus h-10 cursor-pointer rounded-lg px-2 text-[13px] font-semibold text-[var(--s3-action-text)] hover:bg-[var(--s3-nested)] sm:ml-auto">
+            {all ? `Kembali ke ${target.id === me.id ? "to-do saya" : target.nickname}` : "Lihat semua tim"}
+          </button>
+        )}
         {data && (
-          <FilterSelect label="Periode" value={data.periodId} onChange={pickPeriod} className="w-full border-[var(--s3-border)] sm:ml-auto sm:w-auto">
+          <FilterSelect label="Periode" value={data.periodId} onChange={pickPeriod} className={cn("w-full border-[var(--s3-border)] sm:w-auto", !canAll && "sm:ml-auto")}>
             {data.periods.map((p) => <SelectItem key={p.id} value={p.id}>{periodLabel(p)}</SelectItem>)}
             <SelectItem value={ALL}>Semua periode</SelectItem>
           </FilterSelect>
@@ -159,23 +159,6 @@ export function TodoHistory({ me, teams, today, linkMode, fixture }: { me: Profi
 
       {data && view && (
         <div className={cn("mt-4 space-y-3 transition-opacity", busy && "opacity-60")} aria-busy={busy}>
-          {team && view.members.length > 0 && (
-            <div role="group" aria-label="Filter anggota" className="flex flex-wrap gap-2">
-              {view.members.map((m) => {
-                const on = f.member === m.id;
-                return (
-                  <button key={m.id} type="button" aria-pressed={on} onClick={() => set({ member: on ? ALL : m.id })}
-                    className={cn("s3-focus flex h-10 cursor-pointer items-center gap-2 rounded-full border pl-1.5 pr-3 text-[13px] font-semibold transition-colors",
-                      on ? "border-[var(--s3-action)] bg-[var(--s3-soft)] text-[var(--s3-action-text)]" : "border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] hover:bg-[var(--s3-nested)]")}>
-                    <Avatar name={m.name} url={view.people.get(m.id)?.avatar_url ?? null} size={26} />
-                    {m.name}
-                    <span className="s3-tnum font-medium text-[var(--s3-muted)]" aria-label={`${m.done} selesai dari ${m.total}`}>{m.done}/{m.total}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
           <div className="flex flex-wrap items-center gap-2">
             <div role="group" aria-label="Filter status" className="flex w-full gap-1 rounded-xl bg-[var(--s3-nested)] p-1 sm:w-auto">
               {statusTabs.map(([k, label, n]) => (
@@ -186,12 +169,6 @@ export function TodoHistory({ me, teams, today, linkMode, fixture }: { me: Profi
                 </button>
               ))}
             </div>
-            {me.role === "super_admin" && teams.length > 1 && (
-              <FilterSelect label="Tim" value={f.team} onChange={(v) => set({ team: v, member: ALL })} className="flex-1 sm:flex-none">
-                <SelectItem value={ALL}>Semua tim</SelectItem>
-                {teams.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}
-              </FilterSelect>
-            )}
             {(["output", "category"] as const).map((k) => {
               const o = view[k];
               const nama = k === "output" ? "jenis output" : "kategori";
@@ -239,7 +216,8 @@ export function TodoHistory({ me, teams, today, linkMode, fixture }: { me: Profi
                     {open && (
                       <ol>
                         {g.rows.slice(0, limit - start).map((t, i) => (
-                          <li key={t.id} className="grid grid-cols-[28px_20px_minmax(0,1fr)] items-start gap-x-2 border-t border-[var(--s3-border)] px-3 py-2.5 text-[13px] lg:grid-cols-[32px_20px_minmax(0,1fr)_120px_170px_170px_64px] lg:items-center lg:gap-x-3">
+                          <li key={t.id} className={cn("grid grid-cols-[28px_20px_minmax(0,1fr)] items-start gap-x-2 border-t border-[var(--s3-border)] px-3 py-2.5 text-[13px] lg:items-center lg:gap-x-3",
+                            all ? "lg:grid-cols-[32px_20px_minmax(0,1fr)_120px_170px_170px_64px]" : "lg:grid-cols-[32px_20px_minmax(0,1fr)_170px_170px_64px]")}>
                             <span className="pt-0.5 text-right text-[12px] text-[var(--s3-muted)] s3-tnum lg:pt-0">{start + i + 1}</span>
                             <span role="img" aria-label={t.done ? "Selesai" : "Belum selesai"} className={cn("grid size-5 place-items-center rounded-md border", t.done ? "border-transparent bg-[var(--s3-action)] text-[var(--s3-on-action)]" : "border-[var(--s3-muted)]")}>
                               {t.done && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
@@ -254,7 +232,7 @@ export function TodoHistory({ me, teams, today, linkMode, fixture }: { me: Profi
                               )}
                             </span>
                             <span className="col-start-3 mt-1 flex flex-wrap gap-x-2 text-[12px] text-[var(--s3-muted)] lg:col-start-auto lg:mt-0 lg:contents lg:text-[13px]">
-                              <span className="font-semibold text-[var(--s3-text)] lg:truncate lg:font-medium">{view.nameOf(t.user_id)}</span>
+                              {all && <span className="font-semibold text-[var(--s3-text)] lg:truncate lg:font-medium">{view.nameOf(t.user_id)}</span>}
                               <span className="lg:truncate" title={t.category ?? undefined}>{t.category?.trim() || <span className="hidden lg:inline">–</span>}</span>
                               <span className="lg:truncate" title={t.output_type ?? undefined}>{t.output_type?.trim() || <span className="hidden lg:inline">–</span>}</span>
                               <span className={cn("s3-tnum lg:text-right", !t.done && "font-semibold text-[var(--s3-warn)]")}>{t.done ? <span className="hidden lg:inline">100%</span> : `${t.progress}%`}</span>
