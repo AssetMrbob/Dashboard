@@ -1,3 +1,7 @@
+## 2026-12-22 — Riwayat to-do tim
+
+- Bagian riwayat di bawah to-do harian: semua tugas periode urut dari hari pertama, jumlah selesai per anggota dan per hari, dengan filter.
+
 ## 2026-12-21 — Pilihan kategori notifikasi
 
 - Sakelar on/off per kategori notifikasi di panel lonceng dan halaman Notifikasi; kategori mati tidak tampil, tidak dihitung, dan tidak berbunyi.
