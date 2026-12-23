@@ -1,3 +1,8 @@
+## 2026-12-23 — Komentar naskah lintas paragraf + kategori koreksi tambahan
+
+- Komentar naskah: teks yang diblok melewati beberapa paragraf ikut tersimpan dan tersorot semua (dulu hanya paragraf pertama). Data lama tetap terbaca.
+- Panel QC: Leader/Super Admin bisa menambah kategori koreksi lewat tombol "+". Tabel baru `qc_custom_categories` (migration `20261223050000`, menunggu rilis).
+
 ## 2026-12-22 — Riwayat to-do tim
 
 - Bagian riwayat di bawah to-do harian: semua tugas periode urut dari hari pertama, jumlah selesai per anggota dan per hari, dengan filter.
