@@ -15,6 +15,14 @@ import {deleteFinalDesignObjects} from "@/lib/qc-design-server";
 
 type Result = { ok: boolean; message: string };
 
+type Db = Awaited<ReturnType<typeof getMe>>["supabase"];
+/** Kategori bawaan + kategori tambahan buatan Leader (tabel qc_custom_categories). Bila tabel belum ada, bawaan saja. */
+async function kategoriDikenal(supabase: Db): Promise<Set<string>> {
+  const res = await supabase.from("qc_custom_categories").select("name");
+  const custom = res.error ? [] : (res.data ?? []).map((r: { name: string }) => r.name);
+  return new Set([...Object.values(QC_KATEGORI).flat(), ...custom]);
+}
+
 const urlSchema = z
   .string()
   .trim()
@@ -137,7 +145,7 @@ export async function reviewQc(input: unknown): Promise<Result> {
     }
   }
   // Kategori hanya dari daftar yang dikenal, supaya notifikasi dan laporan tidak diisi teks bebas.
-  const dikenal = new Set(Object.values(QC_KATEGORI).flat());
+  const dikenal = await kategoriDikenal(supabase);
   const kategori = [...new Set([...v.kategori,...v.annotations.filter(a=>a.assetId&&a.versionId&&a.category&&QC_KATEGORI.desain.includes(a.category)).map(a=>a.category!)])].filter((k) => dikenal.has(k));
   const { error } = await supabase.rpc("qc_review", {
     p_item: v.item,
@@ -258,7 +266,7 @@ export async function directReviewScript(input:unknown):Promise<Result>{
  if(v.decision==="ditolak")return {ok:false,message:"Gunakan putaran QC biasa untuk penolakan."};
  if(v.decision==="revisi"&&(!v.jenis||(!v.keterangan&&!v.kategori.length)))return {ok:false,message:"Pilih jenis dan isi catatan/kategori revisi."};
  const {supabase}=await getMe();
- const known=new Set(Object.values(QC_KATEGORI).flat());
+ const known=await kategoriDikenal(supabase);
  const {error}=await supabase.rpc("qc_review_script_revision",{p_item:v.item,p_expected_qc:v.version,p_doc:v.document.id,p_kind:v.document.kind,p_expected_doc:v.document.version,p_decision:v.decision,p_jenis:v.jenis??null,p_kategori:v.kategori.filter(k=>known.has(k)),p_note:v.keterangan});
  if(error)return {ok:false,message:pesanError(error,"qc.review")};
  revalidatePath(naskahPath(v.document.kind==="ad"?"iklan":"konten",v.document.id));

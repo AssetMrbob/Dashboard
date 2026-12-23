@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Avatar } from "@/components/ui/avatar";
 import { blocksToText } from "@/lib/block-text";
+import { rangeForQuote } from "@/lib/comment-range";
 import { revisionBlocks, revisionText, revisionStage, activeRevisionForViewer } from "@/lib/script-revision";
 import { ScriptReviewContext } from "@/components/spv3/script-review-context";
 import { ScriptPeekContext } from "@/components/spv3/script-peek-context";
@@ -51,29 +52,6 @@ type StatusColor = keyof typeof statusColors;
 const defaultStatusOptions: StatusOption[] = [{ id: "draft", label: "Draft", color: "gray" }, { id: "revisi", label: "Revisi", color: "orange" }, { id: "naskah_acc", label: "Naskah ACC", color: "green" }];
 type LocalProperties = { status: string; statusOptions: StatusOption[]; labels: Record<string, string>; picId: string | null; reference: string; assets: string; finalVideo: string; target: string; angle: string; script: string; custom: { id: string; label: string; value: string }[] };
 const initialProperties = (item: ContentItem): LocalProperties => ({ status: item.script_status, statusOptions: defaultStatusOptions, labels: {}, picId: item.pic_id, reference: item.reference ?? "", assets: item.assets ?? "", finalVideo: "", target: "", angle: "", script: "", custom: [] });
-
-function rangeForQuote(block: HTMLElement, quote: string, start?: number): Range | null {
-  const content = block.querySelector(".bn-inline-content") ?? block;
-  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  const nodes: Text[] = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-  const full = nodes.map((node) => node.data).join("");
-  const from = start !== undefined && full.slice(start, start + quote.length) === quote ? start : full.indexOf(quote);
-  if (from < 0) return null;
-  const locate = (offset: number) => {
-    let cursor = 0;
-    for (const node of nodes) {
-      if (offset <= cursor + node.data.length) return { node, offset: offset - cursor };
-      cursor += node.data.length;
-    }
-    return null;
-  };
-  const a = locate(from), b = locate(from + quote.length);
-  if (!a || !b) return null;
-  const range = document.createRange();
-  range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset);
-  return range;
-}
 
 /** Baris properti ala Notion: ikon + nama di kiri, nilai di kanan. */
 function PropRow({ icon: Icon, label, children }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }>; label: string; children: React.ReactNode }) {
@@ -624,9 +602,11 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           const block=event.target.closest<HTMLElement>("[data-id]");
           if(!block||!documentRef.current?.contains(block))return;
           const matches=visibleComments.filter(c=>{
-            if(c.blockId!==block.dataset.id)return false;
-            const range=rangeForQuote(block,c.quote,c.start);
-            return range?Array.from(range.getClientRects()).some(r=>event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom):block.hasAttribute("data-script-commented");
+            // Kutipan bisa melintasi beberapa paragraf: cek sorotan dari blok awal komentar, bukan hanya blok yang diklik.
+            const own=c.blockId===block.dataset.id?block:documentRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(c.blockId)}"]`);
+            if(!own)return false;
+            const range=rangeForQuote(own,c.quote,c.start);
+            return range?Array.from(range.getClientRects()).some(r=>event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom):own===block&&block.hasAttribute("data-script-commented");
           });
           if(matches.length)setExpandedCorrections(previous=>new Set([...previous,...matches.map(c=>c.id)]));
         }}>{writable&&liveComments&&<p className="mb-2 text-[11px] text-[var(--s3-muted)]">Ketik @ di isi naskah untuk menandai anggota. Notifikasi dikirim setelah tersimpan.</p>}{ready && <BlockEditor key={editorKey} initial={blocks} userId={me.id} taskScope={requestDoc?"project":undefined} editable={canEdit} allowUpload={writable && !fixture} mentionPeople={writable&&liveComments?mentionOptions:undefined} useSpvTheme

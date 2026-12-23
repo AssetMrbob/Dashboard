@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { naskahFromUrl } from "@/lib/naskah-qc";
 import { annotationTimestamp } from "@/lib/qc-annotation-visibility";
 import { blocksToText } from "@/lib/block-text";
@@ -26,6 +27,7 @@ import {
   ChevronDown,
   ChevronUp,
   Pencil,
+  Plus,
 } from "lucide-react";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -34,6 +36,8 @@ const previewOnly = async (_input: unknown) => ({ ok: false, message: "Pratinjau
 import {
   QC_JENIS_CONFIG,
   kategoriQc,
+  kategoriScope,
+  QC_KATEGORI_CUSTOM_MAX,
   QC_LAYER_LABEL,
   QC_STATUS_CONFIG,
   putaranRevisiSebelumnya,
@@ -91,6 +95,42 @@ export function QcRevisionPanelPreview({
   const [error, setError] = useState("");
   const [jenis, setJenis] = useState<"minor" | "major" | "">("");
   const [kategori, setKategori] = useState<string[]>([]);
+  // Kategori tambahan buatan Leader, dipakai bersama (tabel qc_custom_categories).
+  const scope = kategoriScope(item.type, item.team?.slug);
+  const [customKategori, setCustomKategori] = useState<string[]>([]);
+  const [addingKategori, setAddingKategori] = useState(false);
+  const [newKategori, setNewKategori] = useState("");
+  const [savingKategori, setSavingKategori] = useState(false);
+  useEffect(() => {
+    if (!operational) return;
+    let alive = true;
+    void createClient().from("qc_custom_categories").select("name").eq("scope", scope).order("created_at")
+      .then(({ data, error }) => { if (alive && !error) setCustomKategori((data ?? []).map((r: { name: string }) => r.name)); });
+    return () => { alive = false; };
+  }, [operational, scope]);
+  const daftarKategori = [...kategoriQc(item.type, item.team?.slug), ...customKategori]
+    .filter((k, i, all) => all.findIndex((x) => x.toLowerCase() === k.toLowerCase()) === i);
+  const tambahKategori = async () => {
+    const name = newKategori.trim().replace(/\s+/g, " ").slice(0, QC_KATEGORI_CUSTOM_MAX);
+    if (!name) { setAddingKategori(false); return; }
+    const existing = daftarKategori.find((k) => k.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      setKategori((p) => (p.includes(existing) ? p : [...p, existing]));
+      setNewKategori(""); setAddingKategori(false); return;
+    }
+    if (operational) {
+      setSavingKategori(true);
+      const { error: insertError } = await createClient().from("qc_custom_categories").insert({ scope, name });
+      setSavingKategori(false);
+      if (insertError && insertError.code !== "23505") {
+        setError(insertError.code === "42501" ? "Hanya Leader yang bisa menambah kategori." : "Kategori gagal disimpan. Coba lagi.");
+        return;
+      }
+    }
+    setCustomKategori((p) => [...p, name]);
+    setKategori((p) => [...p, name]);
+    setNewKategori(""); setAddingKategori(false); setError("");
+  };
   const [keterangan, setKeterangan] = useState("");
   // Naskah: link tetap halaman naskah yang sama, jadi tidak perlu ditempel ulang.
   const [finished, setFinished] = useState(false);
@@ -358,7 +398,7 @@ export function QcRevisionPanelPreview({
             <div className="space-y-1.5">
               <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-semibold">Kategori Koreksi</span>
               <div className="flex flex-wrap gap-1">
-                {kategoriQc(item.type, item.team?.slug).map((k) => {
+                {daftarKategori.map((k) => {
                   const on = kategori.includes(k);
                   return (
                     <button
@@ -379,6 +419,33 @@ export function QcRevisionPanelPreview({
                     </button>
                   );
                 })}
+                {canReview && (addingKategori ? (
+                  <input
+                    autoFocus
+                    aria-label="Nama kategori baru"
+                    placeholder="Kategori baru"
+                    value={newKategori}
+                    maxLength={QC_KATEGORI_CUSTOM_MAX}
+                    disabled={savingKategori}
+                    onChange={(e) => setNewKategori(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") { e.preventDefault(); void tambahKategori(); }
+                      if (e.key === "Escape") { e.preventDefault(); setNewKategori(""); setAddingKategori(false); }
+                    }}
+                    onBlur={() => { if (!savingKategori) void tambahKategori(); }}
+                    className="s3-focus w-32 rounded-lg border border-[var(--s3-brand-border)] bg-transparent px-2.5 py-1.5 text-[12px] text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)]"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    title="Tambah kategori koreksi"
+                    aria-label="Tambah kategori koreksi"
+                    onClick={() => setAddingKategori(true)}
+                    className="s3-focus inline-flex items-center justify-center rounded-lg border border-[var(--s3-border)] px-2.5 py-1.5 text-[12px] text-[var(--s3-muted)] transition-all cursor-pointer hover:text-[var(--s3-text)]"
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                  </button>
+                ))}
               </div>
             </div>
 

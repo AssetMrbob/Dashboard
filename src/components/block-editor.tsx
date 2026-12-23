@@ -12,6 +12,7 @@ import { id } from "@/lib/blocknote-id";
 import { uploadKonten } from "@/lib/upload";
 import { resolveStorageUrl } from "@/lib/storage-url";
 import { pesanError } from "@/lib/errors";
+import { anchorFromSelection } from "@/lib/comment-range";
 import { EditorTaskList, ProjectTaskContext } from "@/components/spv3/editor-task-list";
 
 const URL_RE = /(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
@@ -195,31 +196,8 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   };
 
   const captureSelection = () => {
-    const selection = window.getSelection();
-    let quote = selection?.toString().trim() ?? "";
-    const range = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
-    const start = range?.startContainer;
-    const end = range?.endContainer;
-    const startElement = start instanceof Element ? start : start?.parentElement;
-    const endElement = end instanceof Element ? end : end?.parentElement;
-    const block = startElement?.closest<HTMLElement>("[data-id]");
-    if (!quote || !range || !block) {
-      onSelection?.(null);
-      return null;
-    }
-    const content = block.querySelector(".bn-inline-content") ?? block;
-    let offset: number | undefined;
-    try {
-      const before = document.createRange();
-      before.selectNodeContents(content);
-      before.setEnd(range.startContainer, range.startOffset);
-      offset = before.toString().length;
-    } catch { /* fallback: locate the quote within the block */ }
-    if (endElement?.closest("[data-id]") !== block && offset !== undefined) {
-      quote = (content.textContent ?? "").slice(offset).trim();
-    }
-    if (!quote) return null;
-    const anchor = { blockId: block.dataset.id!, quote, start: offset };
+    // Bisa melintasi beberapa paragraf: semua paragraf yang diblok ikut masuk kutipan komentar.
+    const anchor = anchorFromSelection(window.getSelection());
     onSelection?.(anchor);
     return anchor;
   };

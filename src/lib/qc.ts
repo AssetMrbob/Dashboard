@@ -321,3 +321,11 @@ export function canDeletePendingQc(item: QcItem, actor: Pick<import("./types").P
     !r.reviewed_at && !r.reviewed_by && !r.jenis && !r.keterangan &&
     r.kategori.length===0 && r.annotations.length===0;
 }
+
+/** Kunci daftar kategori: sama dengan pembagian di kategoriQc (naskah dibedakan per tim). */
+export type QcKategoriScope = "desain" | "video" | "naskah:sosmed" | "naskah:marketing";
+export function kategoriScope(type: QcType, teamSlug?: string | null): QcKategoriScope {
+  if (type === "desain" || type === "video") return type;
+  return teamSlug === "marketing" ? "naskah:marketing" : "naskah:sosmed";
+}
+export const QC_KATEGORI_CUSTOM_MAX = 40;
