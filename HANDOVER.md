@@ -1,5 +1,14 @@
 # Handover operasional terkini
 
+## To-do otomatis saat jadwal isi KPI — 24 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner: to-do otomatis di hari isi KPI untuk semua tim; KPI tutor 2 mingguan untuk Cindy & Dewi (tutor sosmed) dan Ilham & Reni (tutor marketing). Branch `claude/todo-otomatis-kpi-cloud`, basis main `846e6cc`. Tanpa perubahan kode aplikasi.
+- `send_kpi_reminders()` (cron Senin 08.00 WIB, jadwal tetap): selain notifikasi, membuat to-do deadline hari itu, kategori `Pengingat KPI`; KPI umum memakai link `/target-kpi` (URL penuh, constraint `todos_work_url_http`). Notifikasi tutor kini hanya ke 4 orang itu dengan judul per tim. `send_leader_digest('todo')` mengabaikan kategori `Pengingat KPI`. Anti-dobel per orang per hari; belum selesai ikut carry-over.
+- Migration `20261224015337_todo_otomatis_kpi.sql` SUDAH diterapkan ke production 24 Des (link URL penuh dipasang lewat SQL sesudahnya; isi fungsi produksi = file repo). Jangan diulang. Jadwal berikutnya Senin 4 Jan 2027 (KPI umum + tutor).
+- Uji: dry-run insert untuk 4 Jan di production lalu dibatalkan (14 to-do: 10 KPI umum + 4 tutor, tim terisi, approval `tidak_perlu`). Belum terlihat di browser. Keputusan owner 24 Des: to-do otomatis dihitung di Absen seperti to-do wajib lainnya.
+- Lanjutan owner 24 Des: link karya sama boleh asal judul beda. `kpi_phase2_private.guard_completed_output` (trigger `z_todo_completed_output`) kini menolak link dobel hanya bila judul juga sama; cek judul+jenis output per orang tetap. Teks error di `src/lib/errors.ts` disesuaikan. Migration `20261224020500_todo_link_sama_judul_beda.sql` SUDAH diterapkan ke production 24 Des atas ACC owner (versi `20261224020500`-nama `todo_link_sama_judul_beda`); jangan diulang. Uji: vitest errors 16 lulus, typecheck, dry-run produksi (judul beda lolos, judul sama ditolak, dibatalkan), `scripts/test-rls.sh` lokal lulus termasuk tes baru `supabase/tests/todo_link_sama_judul_beda_test.sql`.
+- Folder/branch lokal sisa `Dashboard-todo-kpi` di Mac owner sudah dihapus.
+
 ## CI merah: kolom reposts tidak ada di database uji — 24 Desember 2026 (Claude, Pak Jatmiko)
 
 - Penyebab: migration `20261224015459` memakai `social_posts.reposts`, padahal kolom itu dibuat di production 11 Des lewat `supabase/drafts/meta_reposts.sql` (versi prod `20261211075631_native_instagram_reposts_engagement`) yang tidak pernah masuk folder migrations. Database uji CI tidak punya kolomnya, `meta_promote_test.sql` gagal sejak `8e64aef`.

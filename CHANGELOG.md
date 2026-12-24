@@ -1,3 +1,8 @@
+## 2026-12-24 — To-do otomatis saat jadwal isi KPI
+
+- Senin isi KPI (tiap 4 minggu): semua anggota tim (member + leader) dapat to-do "Isi KPI periode ini". Senin KPI tutor (tiap 2 minggu): Cindy & Dewi "Isi KPI tutor sosmed", Ilham & Reni "Isi KPI tutor marketing". Kategori `Pengingat KPI`, tidak dihitung di ringkasan leader "belum isi to-do". Migration `20261224015337` (sudah diterapkan).
+- Link karya (mis. Drive) boleh dipakai di beberapa to-do output asal judul/nama kontennya berbeda; ditolak hanya bila link dan judul sama. Migration `20261224020500` (sudah diterapkan).
+
 ## 2026-12-24 — CI: migration reposts Instagram masuk repo
 
 - Migration production `20261211075631_native_instagram_reposts_engagement` (sebelumnya hanya di `supabase/drafts`) masuk folder migrations agar database uji CI punya kolom `reposts`. Tidak diterapkan ulang ke production.

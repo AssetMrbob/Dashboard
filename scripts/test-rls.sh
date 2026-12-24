@@ -74,7 +74,7 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
   # Apply these only after the existing draft dependencies, below.
-  [[ "$(basename "$f")" =~ ^(20261210160[012]00_qa_|20261211070633_todo_future_output_guard|20261211072150_todo_skip_new_manual_approval) ]] && continue
+  [[ "$(basename "$f")" =~ ^(20261210160[012]00_qa_|20261211070633_todo_future_output_guard|20261211072150_todo_skip_new_manual_approval|20261224020500_todo_link_sama_judul_beda) ]] && continue
   # Bobot request memerlukan skema KPI fase 2 dari draft di bawah.
   [ "$(basename "$f")" = "20261222031200_kpi_request_todo_weight.sql" ] && continue
   # Migrasi recovery dan migrasi yang merujuk ad_scripts bergantung pada v3_final; dipasang setelahnya (lihat bawah).
@@ -204,6 +204,8 @@ psql_local -f "$ROOT/supabase/tests/kpi_stale_validation_test.sql"
 psql_local -f "$ROOT/supabase/drafts/kpi_todo_production.sql"
 psql_local -f "$ROOT/supabase/migrations/20261211070633_todo_future_output_guard.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_todo_production_test.sql"
+psql_local -f "$ROOT/supabase/migrations/20261224020500_todo_link_sama_judul_beda.sql"
+psql_local -f "$ROOT/supabase/tests/todo_link_sama_judul_beda_test.sql"
 psql_local -f "$ROOT/supabase/migrations/20261222031200_kpi_request_todo_weight.sql"
 psql_local -f "$ROOT/supabase/tests/kpi_request_todo_weight_test.sql"
 
