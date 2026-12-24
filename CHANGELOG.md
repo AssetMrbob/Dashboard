@@ -1,6 +1,8 @@
 ## 2026-12-24 — To-do otomatis saat jadwal isi KPI
 
 - Senin isi KPI (tiap 4 minggu): semua anggota tim (member + leader) dapat to-do "Isi KPI periode ini". Senin KPI tutor (tiap 2 minggu): Cindy & Dewi "Isi KPI tutor sosmed", Ilham & Reni "Isi KPI tutor marketing". Kategori `Pengingat KPI`, tidak dihitung di ringkasan leader "belum isi to-do". Migration `20261224015337` (sudah diterapkan).
+- Link karya (mis. Drive) boleh dipakai di beberapa to-do output asal judul/nama kontennya berbeda; ditolak hanya bila link dan judul sama. Migration `20261224020500` (sudah diterapkan).
+
 ## 2026-12-24 — Hubungkan konten Performa Sosmed ke Kalender
 
 - All Content di Performa Instagram/TikTok: konten yang belum terhubung ke Kalender Konten punya tombol "Hubungkan ke Kalender", banner jumlah yang belum terhubung, dan filter status "Belum terhubung Kalender". Memilih konten kalender mengisi link postingannya; trigger database yang menyambungkan data. Tanpa migration.
