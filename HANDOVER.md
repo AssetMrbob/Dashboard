@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## To-do otomatis saat jadwal isi KPI — 24 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner: to-do otomatis di hari isi KPI untuk semua tim; KPI tutor 2 mingguan untuk Cindy & Dewi (tutor sosmed) dan Ilham & Reni (tutor marketing). Branch `claude/todo-otomatis-kpi-cloud`, basis main `846e6cc`. Tanpa perubahan kode aplikasi.
+- `send_kpi_reminders()` (cron Senin 08.00 WIB, jadwal tetap): selain notifikasi, membuat to-do deadline hari itu, kategori `Pengingat KPI`; KPI umum memakai link `/target-kpi` (URL penuh, constraint `todos_work_url_http`). Notifikasi tutor kini hanya ke 4 orang itu dengan judul per tim. `send_leader_digest('todo')` mengabaikan kategori `Pengingat KPI`. Anti-dobel per orang per hari; belum selesai ikut carry-over.
+- Migration `20261224015337_todo_otomatis_kpi.sql` SUDAH diterapkan ke production 24 Des (link URL penuh dipasang lewat SQL sesudahnya; isi fungsi produksi = file repo). Jangan diulang. Jadwal berikutnya Senin 4 Jan 2027 (KPI umum + tutor).
+- Uji: dry-run insert untuk 4 Jan di production lalu dibatalkan (14 to-do: 10 KPI umum + 4 tutor, tim terisi, approval `tidak_perlu`). Belum terlihat di browser. Halaman Absen tetap menghitung to-do otomatis sebagai to-do hari itu.
+
 ## KPI likes TikTok memakai total akun — 24 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner: total likes akun TikTok (semua video, termasuk lama) ikut tarikan harian; KPI "Penambahan likes TikTok" (Mario) memakai penambahannya. Likes per video tetap disimpan dan tampil sebagai rincian. Branch `claude/likes-tiktok-akun`, basis main `68c4da3`.

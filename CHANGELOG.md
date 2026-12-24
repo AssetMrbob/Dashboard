@@ -1,3 +1,7 @@
+## 2026-12-24 — To-do otomatis saat jadwal isi KPI
+
+- Senin isi KPI (tiap 4 minggu): semua anggota tim (member + leader) dapat to-do "Isi KPI periode ini". Senin KPI tutor (tiap 2 minggu): Cindy & Dewi "Isi KPI tutor sosmed", Ilham & Reni "Isi KPI tutor marketing". Kategori `Pengingat KPI`, tidak dihitung di ringkasan leader "belum isi to-do". Migration `20261224015337` (sudah diterapkan).
+
 ## 2026-12-24 — KPI likes TikTok memakai total akun
 
 - "Penambahan likes TikTok" dan halaman Performa TikTok memakai penambahan total likes akun, termasuk video lama; likes per video tetap tampil. Migration `20261224012831` (sudah diterapkan).
