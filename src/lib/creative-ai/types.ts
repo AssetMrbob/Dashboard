@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Kontrak bersama server & browser untuk Creative AI. Blok visual HANYA dibuat server dari data dashboard. */
-export const SUMBER = ["ringkasan", "kpi", "kpi_tim", "tim", "todo", "laporan", "sosmed", "konten", "iklan", "project", "jadwal", "youtube"] as const;
+export const SUMBER = ["ringkasan", "kpi", "kpi_tim", "tim", "todo", "laporan", "sosmed", "konten", "iklan", "project", "jadwal", "youtube", "item"] as const;
 export type Sumber = (typeof SUMBER)[number];
 
 export const PERIODE = ["hari_ini", "kemarin", "minggu_ini", "minggu_lalu", "bulan_ini", "bulan_lalu", "7_hari", "28_hari", "periode_kpi", "periode_kpi_lalu"] as const;

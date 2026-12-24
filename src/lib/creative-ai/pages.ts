@@ -70,11 +70,18 @@ export function pageFor(pathname: string, viewer: Viewer): PageDef {
 export function pagePrompts(page: PageDef, role: Role): string[] {
   return [...(page.prompts[role] ?? []), ...(page.prompts.all ?? [])].slice(0, 4);
 }
+/** Saran pertanyaan saat satu item (naskah, QC video/desain) sedang dibuka: selalu tentang item itu. */
+export type ItemKind = "konten" | "iklan" | "qc_naskah" | "qc_video" | "qc_desain";
+export function itemPrompts(kind: ItemKind): string[] {
+  if (kind === "qc_video") return ["Ringkas catatan revisi video ini.", "Revisi apa yang belum selesai?", "Buatkan checklist perbaikan dari catatan QC ini."];
+  if (kind === "qc_desain") return ["Ringkas catatan revisi desain ini.", "Revisi apa yang belum selesai?", "Buatkan checklist perbaikan dari catatan QC ini."];
+  return ["Evaluasi naskah ini.", "Perbaiki hook naskah ini.", "Koreksi mana yang belum direvisi?", "Apakah naskah ini cocok dengan platformnya?"];
+}
 export const pageData = (page: PageDef, role: Role): Sumber[] => page.data[role] ?? page.data.all ?? [];
 
 /** Sumber data yang boleh diminta role/tim ini; mengikuti gerbang halaman existing. */
 export function allowedSources(v: Viewer): Sumber[] {
-  const out: Sumber[] = ["todo", "laporan", "project", "kpi", "ringkasan"];
+  const out: Sumber[] = ["todo", "laporan", "project", "kpi", "ringkasan", "item"];
   if (manager(v)) out.push("kpi_tim", "tim");
   if (sosmed(v)) out.push("sosmed", "konten", "jadwal");
   if (marketing(v)) out.push("iklan", "youtube");

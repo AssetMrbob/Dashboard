@@ -68,6 +68,7 @@ export async function prepareChat(s: Session, input: ChatInput): Promise<Prepare
   const calls = planData({
     question, role: profile.role, allowed: viewer.sources, pageSources: input.useContext ? pageData(ctx.page, profile.role) : [], pagePlatform: ctx.platform,
     pageMember: ctx.member?.nickname ?? null, members: viewer.members.filter((m) => m.id !== profile.id).map((m) => m.nickname), lastCalls, hasHistory: history.length > 0,
+    pageItem: input.useContext && !!ctx.item,
   });
   const model = isSimple(question, calls, lastCalls.length > 0 || (input.temporary && history.length > 0)) ? cfg.light_model : cfg.main_model;
   const { data: reservedRaw, error: reserveError } = await svc.rpc("creative_ai_reserve", {

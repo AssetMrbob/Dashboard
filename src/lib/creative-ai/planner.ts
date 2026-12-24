@@ -9,6 +9,8 @@ import type { DataCall, Sumber } from "./types";
 export type PlanInput = {
   question: string; role: Role; allowed: Sumber[]; pageSources: Sumber[]; pagePlatform: DataCall["platform"]; pageMember: string | null;
   members: string[]; lastCalls: DataCall[]; hasHistory: boolean;
+  /** Ada naskah/kartu QC yang sedang dibuka: pertanyaan dianggap tentang item itu kecuali jelas menyebut data lain. */
+  pageItem?: boolean;
 };
 const R = {
   tim: /\b(tim|team|anggota|siapa|member|divisi|bawahan)\b/i,
@@ -37,6 +39,10 @@ export function planData(i: PlanInput): DataCall[] {
   const team = manager && !named && (R.tim.test(q) || (i.role === "super_admin" && !self));
   const person = named ?? (self ? "saya" : i.pageMember);
   const want: DataCall[] = [];
+  // Di halaman satu item, "menurutmu gimana", "evaluasi", "hook-nya", dst. berarti item itu, bukan kalender/konten umum.
+  const item = !!i.pageItem;
+  if (item) want.push(call("item", { periode: null }));
+  const performa = /\b(views?|reach|engagement|er|performa|tayangan|ditonton|retention|retensi|follower\w*|like\w*)\b/i;
 
   // "retention video ini" di halaman YouTube/Iklan berarti video pada halaman itu, bukan konten sosmed.
   const bare = R.konten.test(q) && !R.sosmed.test(q) && !R.iklan.test(q) && !R.youtube.test(q) && !R.kreatif.test(q);
@@ -45,18 +51,20 @@ export function planData(i: PlanInput): DataCall[] {
   if (yt) want.push(call("youtube"));
   if (ads) want.push(call("iklan", { platform: platform === "google" || platform === "tiktok" || platform === "meta" ? platform : curve ? "tiktok" : null }));
   const social = platform === "tiktok" ? "tiktok" as const : platform === "instagram" ? "instagram" as const : null;
-  if (R.konten.test(q) && !ads && !yt && !R.kreatif.test(q)) want.push(call("konten", { platform: social, anggota: named ?? (/(konten|video|reels) (saya|ku)\b|kontenku/i.test(q) ? "saya" : null) }));
+  if (R.konten.test(q) && !ads && !yt && !R.kreatif.test(q) && (!item || performa.test(q))) want.push(call("konten", { platform: social, anggota: named ?? (/(konten|video|reels) (saya|ku)\b|kontenku/i.test(q) ? "saya" : null) }));
   if (R.kpi.test(q)) want.push(team ? call("kpi_tim") : call("kpi", { anggota: person }));
   // Nama platform saja pada pertanyaan konten tidak perlu data akun.
-  if (R.sosmed.test(q) && !R.iklan.test(q) && !R.youtube.test(q) && (!want.some((w) => w.sumber === "konten") || /\b(follower\w*|akun|reach)\b/i.test(q))) want.push(call("sosmed", { platform: social }));
+  if (R.sosmed.test(q) && !R.iklan.test(q) && !R.youtube.test(q) && (!item || performa.test(q)) && (!want.some((w) => w.sumber === "konten") || /\b(follower\w*|akun|reach)\b/i.test(q))) want.push(call("sosmed", { platform: social }));
   if (R.todo.test(q)) want.push(call("todo", { anggota: person }));
   if (R.laporan.test(q)) want.push(team ? call("tim") : call("laporan", { anggota: person }));
   if (R.project.test(q)) want.push(call("project", { anggota: person }));
-  if (R.jadwal.test(q) && !R.kreatif.test(q)) want.push(call("jadwal"));
-  if (R.umum.test(q) && !want.some((w) => w.sumber === "konten" || w.sumber === "iklan" || w.sumber === "youtube" || w.sumber === "sosmed")) want.push(team ? call("tim") : call("ringkasan", { anggota: person }));
+  if ((item ? /\b(jadwal|kalender)\b/i.test(q) : R.jadwal.test(q)) && !R.kreatif.test(q)) want.push(call("jadwal"));
+  if (R.umum.test(q) && !item && !want.some((w) => w.sumber === "konten" || w.sumber === "iklan" || w.sumber === "youtube" || w.sumber === "sosmed")) want.push(team ? call("tim") : call("ringkasan", { anggota: person }));
   if (team && /\b(siapa|bandingkan|kedua tim|masing-masing tim)\b/i.test(q) && !want.some((w) => w.sumber === "tim" || w.sumber === "kpi_tim")) want.push(call("tim"));
 
   let picked = want;
+  // Lanjutan di halaman item ("bandingkan dengan bulan lalu") tetap boleh memakai sumber jawaban sebelumnya.
+  if (item && want.length === 1 && i.hasHistory && periode) picked = [...want, ...i.lastCalls.filter((c) => c.sumber !== "item").map((c) => ({ ...c, periode }))];
   if (!picked.length && !R.kreatif.test(q)) {
     // Pertanyaan lanjutan ("terus kenapa?", "bandingkan dengan bulan lalu") memakai sumber jawaban sebelumnya.
     if (i.hasHistory && i.lastCalls.length && (periode || R.halaman.test(q) || q.length < 80)) picked = i.lastCalls.map((c) => ({ ...c, periode: periode ?? c.periode }));
