@@ -1,5 +1,13 @@
 # Handover operasional terkini
 
+## CI merah: kolom reposts tidak ada di database uji — 24 Desember 2026 (Claude, Pak Jatmiko)
+
+- Penyebab: migration `20261224015459` memakai `social_posts.reposts`, padahal kolom itu dibuat di production 11 Des lewat `supabase/drafts/meta_reposts.sql` (versi prod `20261211075631_native_instagram_reposts_engagement`) yang tidak pernah masuk folder migrations. Database uji CI tidak punya kolomnya, `meta_promote_test.sql` gagal sejak `8e64aef`.
+- Perbaikan: draft disalin menjadi `supabase/migrations/20261211075631_native_instagram_reposts_engagement.sql` (versi sama dengan production, jadi tidak dijalankan ulang di sana). Langkah `SET EXPRESSION` dibungkus cek versi karena CI memakai PostgreSQL 16; production (17) sudah punya ekspresinya.
+- Production TIDAK disentuh. Dicek read-only 24 Des: kolom reposts dan fungsi `content_metrics_guard`, `ingest_meta_instagram_core`, `meta_promote_instagram_core` di production sudah memuat reposts.
+- Uji: `scripts/test-rls.sh` (PostgreSQL 16) lulus, 348 uji RLS 0 gagal.
+- Catatan: banyak migration lain tercatat di production dengan timestamp berbeda dari file repo (nama sama). Belum dirapikan; tidak mengganggu CI.
+
 ## Tombol "Hubungkan ke Kalender" di Performa Sosmed — 24 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner: di All Content Performa Sosmed, konten yang belum terhubung ke Kalender diberi tombol hubungkan supaya tim tahu mana yang belum connect (sejak periode 8 Des konten tanpa link Kalender tidak dihitung KPI). Branch `claude/hubungkan-kalender`, basis main `846e6cc`. Owner minta langsung merge ke main.
