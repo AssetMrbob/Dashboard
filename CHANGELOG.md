@@ -1,6 +1,6 @@
 ## 2026-12-24 — KPI likes TikTok memakai total akun
 
-- "Penambahan likes TikTok" dan halaman Performa TikTok memakai penambahan total likes akun, termasuk video lama; likes per video tetap tampil. Migration `20261224010000` (menunggu rilis).
+- "Penambahan likes TikTok" dan halaman Performa TikTok memakai penambahan total likes akun, termasuk video lama; likes per video tetap tampil. Migration `20261224012831` (sudah diterapkan).
 
 ## 2026-12-23 — Komentar naskah lintas paragraf + kategori koreksi tambahan
 

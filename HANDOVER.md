@@ -4,10 +4,9 @@
 
 - Permintaan owner: total likes akun TikTok (semua video, termasuk lama) ikut tarikan harian; KPI "Penambahan likes TikTok" (Mario) memakai penambahannya. Likes per video tetap disimpan dan tampil sebagai rincian. Branch `claude/likes-tiktok-akun`, basis main `68c4da3`.
 - Rumus: total terakhir di periode dikurangi catatan otomatis terakhir sebelum periode (`src/lib/likes-tiktok.ts`). Berlaku periode mulai 8 Des 2026; periode arsip tidak berubah. Dipakai di KPI, kurva KPI, dan halaman Performa TikTok. Absen Leader sudah membaca `likes_count`.
-- Migration `20261224010000_tiktok_likes_akun_otomatis.sql` (hanya `ingest_metricool`, kunci opsional `accounts[].likes`) BELUM diterapkan di production; menunggu ACC owner. Setelah diterapkan, samakan nama file dengan versi production, lalu kirim ulang akun 35 hari.
-- Urutan rilis: migration, isi data, lalu merge. Bila kode dirilis dulu, KPI ini kosong sampai datanya masuk.
+- Migration `20261224012831_tiktok_likes_akun_otomatis.sql` (hanya `ingest_metricool`, kunci opsional `accounts[].likes`) SUDAH diterapkan ke production 24 Des atas ACC owner (versi `20261224012831`, isi fungsi dicocokkan dengan md5). Jangan diulang. Total likes 24 Nov–20 Des (10 catatan) sudah diisi.
 - Prompt tugas harian Metricool sudah diperbarui 24 Des (TKEV13, rentang akun 35 hari).
-- Uji: typecheck, vitest 830 lulus, eslint tanpa error, `scripts/test-rls.sh` lulus. Belum diuji di browser atau akun login. Belum dirilis.
+- Uji: typecheck, vitest 830 lulus, eslint tanpa error, `scripts/test-rls.sh` lulus. Belum diuji di browser atau akun login. Owner memberi ACC merge ke main 24 Des.
 
 ## Riwayat to-do tim di halaman To-do — 22 Desember 2026 (Claude, Pak Jatmiko)
 
