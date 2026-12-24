@@ -53,6 +53,10 @@ Batas aplikasi bukan batas tagihan OpenAI. Bila server mati di tengah jawaban, r
 
 Halaman: satu entri di `pages.ts`. Sumber: tambah nama di `types.ts`, izin di `allowedSources`, handler di `data.ts`, kata kunci di `planner.ts`.
 
+## Item yang sedang dibuka (24 Des 2026)
+
+Bila user membuka satu item, `context.ts` mengisi `ctx.item` (dicek lewat RLS): naskah konten `/scripts-v3/<id>`, naskah iklan `/scripts-v3/ads/<id>`, peek kalender `?peek=<id>`, dan kartu QC `/qc-v3?item=<id>` (video/desain/naskah). Sumber `item` (`item.ts`) mengirim isi naskah (maks ~4.200 karakter), koreksi di naskah (belum direvisi dulu), dan riwayat QC (keputusan, kategori, keterangan, anotasi + detik video). Di halaman item, `planner.ts` selalu mengambil `item` dulu; kalender hanya bila user menyebut "jadwal/kalender", data performa hanya bila menyebut views/reach/engagement dsb. AI tidak menonton video atau melihat desain: penilaian dari catatan QC saja.
+
 ## Pengujian
 
 - `npm test` (unit), `npm run test:rls` (RLS, kuota, reset WIB, transaksi serentak).

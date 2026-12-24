@@ -19,6 +19,7 @@ import { pisahMarketing, ringkasIklan, ytRingkas, type AdLabel } from "@/lib/int
 import { stage, type ContentItem } from "@/lib/content";
 import { addDays, formatDate } from "@/lib/date";
 import { bersih, type AiViewer, type ResolvedContext } from "./context";
+import { itemData, ItemTolak } from "./item";
 import { rangeLabel, resolveRange, type Range } from "./period";
 import type { Block, DataCall, SourceRef } from "./types";
 
@@ -288,7 +289,8 @@ async function youtube(ctx: Ctx, call: DataCall): Promise<Omit<DataResult, "call
     blocks: [...(video ? kurva("retensi", `Kurva retention · ${bersih(video.title, 70)}`, rp) : []), ...(pts.length > 1 ? [{ id: "youtube", type: "line" as const, title: "Views YouTube harian", series: "Views", points: pts.slice(-62) }] : [])], source: src("YouTube", rg.label, `${V3}youtube-v3`) };
 }
 
-const HANDLER = { ringkasan, kpi, kpi_tim: kpiTim, tim, todo, laporan, project, sosmed, konten, jadwal, iklan, youtube } as const;
+const item = (ctx: Ctx) => itemData(ctx);
+const HANDLER = { ringkasan, kpi, kpi_tim: kpiTim, tim, todo, laporan, project, sosmed, konten, jadwal, iklan, youtube, item } as const;
 
 /** Satu pintu pengambilan data: izin role/tim dicek di sini, lalu RLS di database. */
 export async function fetchData(v: AiViewer, c: ResolvedContext, call: DataCall, maxChars = 5200): Promise<DataResult> {
@@ -298,6 +300,6 @@ export async function fetchData(v: AiViewer, c: ResolvedContext, call: DataCall,
     const r = await HANDLER[call.sumber]({ v, c }, call);
     return { call, ok: true, ...r, text: r.text.length > maxChars ? r.text.slice(0, maxChars) + "\n(dipotong)" : r.text };
   } catch (e) {
-    return fail(e instanceof Tolak ? `TIDAK TERSEDIA: ${e.message}` : `TIDAK TERSEDIA: data "${call.sumber}" gagal dimuat saat ini.`);
+    return fail(e instanceof Tolak || e instanceof ItemTolak ? `TIDAK TERSEDIA: ${e.message}` : `TIDAK TERSEDIA: data "${call.sumber}" gagal dimuat saat ini.`);
   }
 }

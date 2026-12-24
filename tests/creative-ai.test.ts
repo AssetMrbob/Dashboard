@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMarkerParser, fallbackTitle, parseSuggestions } from "@/lib/creative-ai/markers";
 import { acceptMemory, explicitMemory, isSecret, relevantMemories } from "@/lib/creative-ai/memory";
 import { historyGroup, parseInline, parseMarkdown, safeHref } from "@/lib/creative-ai/markdown";
-import { allowedSources, launcherVisible, pageFor, pagePrompts } from "@/lib/creative-ai/pages";
+import { allowedSources, itemPrompts, launcherVisible, pageFor, pagePrompts } from "@/lib/creative-ai/pages";
 import { detectPeriode, resolveRange } from "@/lib/creative-ai/period";
 import { isSimple, planData, type PlanInput } from "@/lib/creative-ai/planner";
 import { dropTerbesar } from "@/lib/creative-ai/data";
@@ -119,6 +119,17 @@ describe("rencana data tanpa biaya API", () => {
   it("pertanyaan lanjutan memakai sumber sebelumnya dengan periode baru", () => {
     const last = plan({ question: "Bagaimana performa konten instagram?" });
     expect(plan({ question: "Bandingkan dengan bulan lalu.", hasHistory: true, lastCalls: last })).toMatchObject([{ sumber: "konten", periode: "bulan_lalu", platform: "instagram" }]);
+  });
+  it("halaman item: pertanyaan diarahkan ke item yang dibuka, bukan kalender/konten umum", () => {
+    const at = (question: string, o: Partial<PlanInput> = {}) => plan({ question, pageItem: true, pageSources: [], ...o }).map((c) => c.sumber);
+    expect(at("menurut kamu naskah ini gimana?")).toEqual(["item"]);
+    expect(at("Evaluasi naskah ini, hook-nya kuat?")).toEqual(["item"]);
+    expect(at("Perbaiki hook video ini")).toEqual(["item"]);
+    expect(at("Bagaimana jadwal kalender minggu ini?")).toEqual(["item", "jadwal"]);
+    expect(at("KPI saya bagaimana?")).toEqual(["item", "kpi"]);
+    expect(plan({ question: "Naskah apa yang tayang minggu ini?", pageSources: ["jadwal"] }).map((c) => c.sumber)).toEqual(["jadwal"]);
+    expect(allowedSources({ role: "member" })).toContain("item");
+    expect(itemPrompts("qc_video").join()).toMatch(/video/); expect(itemPrompts("konten").join()).toMatch(/naskah ini/);
   });
   it("model ringan hanya untuk percakapan sederhana", () => { expect(isSimple("Halo", [], false)).toBe(true); expect(isSimple("Terus kenapa?", [], true)).toBe(false); expect(isSimple("Analisis strategi", [], false)).toBe(false); });
   it("periode WIB dan pembandingnya", () => {
