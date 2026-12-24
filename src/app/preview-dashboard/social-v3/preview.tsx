@@ -40,6 +40,7 @@ import { CircularProgress } from "@/components/spv3/circular-progress";
 import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import type { ContentMetrics, FollowerMetric, Period, Profile, Team } from "@/lib/types";
+import { totalPertumbuhan } from "@/lib/pertumbuhan-follower";
 import { type ContentItem, FORMAT_LABEL, CONTENT_LABEL, calculateER } from "@/lib/content";
 import { formatDate, formatTime } from "@/lib/date";
 import { pesanError } from "@/lib/errors";
@@ -403,9 +404,10 @@ export function PerformaPreview({
     [followers, platform, selectedPeriod]
   );
 
+  // Satu rumus dengan Absen & KPI: masuk - keluar; hari yang belum dirilis Meta memakai selisih total.
   const netGrowth = useMemo(
-    () => followerPeriode.reduce((s, f) => s + f.net_growth, 0),
-    [followerPeriode]
+    () => (selectedPeriod ? totalPertumbuhan(followers, platform, selectedPeriod.start_date, selectedPeriod.end_date) : 0),
+    [followers, platform, selectedPeriod]
   );
 
   const latestFollower = useMemo(

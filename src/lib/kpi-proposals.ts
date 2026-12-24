@@ -162,6 +162,7 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
         net_growth: f.net_growth==null?null:Number(f.net_growth),
         followers_count: Number(f.followers_count ?? 0),
         recorded_date: f.recorded_date,
+        catatan: f.catatan ?? null,
       })),
       likesAkun: [...(likesDasar?.data ?? []), ...((fm.data ?? []) as FollowerMetric[]).filter((f) => f.platform === "tiktok" && f.sumber === "api")]
         .map((f) => ({ platform: f.platform as string, recorded_date: f.recorded_date as string, likes_count: f.likes_count == null ? null : Number(f.likes_count) })),
