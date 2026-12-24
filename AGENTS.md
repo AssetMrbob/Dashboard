@@ -140,3 +140,14 @@ Berlaku untuk Codex, Claude Code, Antigravity, ChatGPT, dan pengembang lain. Tuj
 ### Ukuran build
 11. Branch `dependabot/**` tidak membuat preview Vercel (`vercel.json` `git.deploymentEnabled`); pembaruan paket diuji oleh CI GitHub Actions, dan versi baru dibangun saat masuk `main`.
 12. Aset statis baru di `public/` dikompres (WebP/AVIF untuk foto, target < 300 KB per gambar). Dependency server berat dicek dampaknya pada ukuran function sebelum ditambahkan.
+
+## 9. Bersih-bersih setelah selesai (permanen, 24 Des 2026)
+
+Berlaku untuk semua agent (Claude, Codex, ChatGPT, Antigravity) dan pengembang. Tujuan: GitHub, Vercel, Supabase, dan folder lokal Owner tidak penuh oleh sisa kerja.
+
+1. **Branch**: setelah PR di-merge (atau ditutup), hapus branch remote-nya saat itu juga. Branch tanpa commit baru selama 7 hari dan isinya sudah ada di `main` boleh dihapus agent mana pun.
+2. **Preview Vercel**: setelah branch di-merge/dihapus, hapus preview deploy branch itu (`vercel remove <id> --safe`). Yang selalu dilindungi tetap mengikuti bagian 8 nomor 8 (production aktif, 3 SHA production terakhir, preview terbaru branch aktif, deploy beralias).
+3. **Worktree & folder lokal**: worktree, clone sementara, salinan, skrip `.command`/`.sh` sekali pakai, `.patch`, log, dan file daftar buatan agent dihapus begitu tugasnya selesai (`git worktree remove`, lalu `git worktree prune`). Jangan tinggalkan folder baru di `WEBSITE BARU` tanpa dicatat di laporan.
+4. **Data uji di database produksi**: hindari membuat data uji di produksi. Bila terpaksa, beri penanda jelas (`[TES]`, `(UJI)`), catat id-nya, dan hapus di akhir tugas yang sama beserta turunannya (notifikasi, booking, komentar, file storage). Jangan hapus data asli.
+5. **Laporan**: setiap Catatan Serah Terima menyebut apa yang dibuat untuk uji dan apa yang sudah dihapus. Yang belum bisa dihapus (misalnya karena izin) ditulis dengan daftar lengkapnya supaya Owner atau agent berikutnya bisa menuntaskan.
+6. **Tidak pernah dihapus tanpa ACC Owner**: project Vercel/Supabase, database, environment variables, `Kunci Aplikasi Android`, folder project lain (mis. `BOBFESS`), dan apa pun yang belum pasti sisa kerja.
