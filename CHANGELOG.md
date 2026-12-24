@@ -1,3 +1,8 @@
+## 2026-12-24 — Followers IG satu rumus: masuk − keluar
+
+- Absen, Performa (kartu Followers, Target performance, grafik kumulatif), dan KPI "Pertumbuhan follower" memakai satu rumus (`src/lib/pertumbuhan-follower.ts`): followers masuk − keluar; hari yang belum dirilis Meta (1–2 hari terakhir) memakai selisih total sementara.
+- Penarik data Meta kini mengisi `net_growth` saat masuk/keluar tiba; catatan 9–22 Des yang tertinggal 0 diisi ulang. Migration `20261224015459` (sudah diterapkan di produksi).
+
 ## 2026-12-24 — KPI likes TikTok memakai total akun
 
 - "Penambahan likes TikTok" dan halaman Performa TikTok memakai penambahan total likes akun, termasuk video lama; likes per video tetap tampil. Migration `20261224012831` (sudah diterapkan).

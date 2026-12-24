@@ -4,6 +4,7 @@
  */
 import { addDays, diffDays, formatDate } from "@/lib/date";
 import type { FollowerMetric } from "@/lib/types";
+import { pertumbuhanPerCatatan } from "@/lib/pertumbuhan-follower";
 
 export type Jaringan = "instagram" | "tiktok";
 
@@ -561,7 +562,7 @@ export function kumulatifVsTarget({
   end: string;
   target: number;
 }) {
-  const map = new Map(followers.filter((f) => f.platform === platform).map((f) => [f.recorded_date, netKpi(f)]));
+  const map = new Map(pertumbuhanPerCatatan(followers, platform).map((x) => [x.row.recorded_date, x.net]));
   const tanggal = deretTanggal(start, end);
   let jumlah = 0;
   const tercapai = tanggal.map((d) => {

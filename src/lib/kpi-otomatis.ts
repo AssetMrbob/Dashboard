@@ -2,6 +2,7 @@ import { ketepatanWaktu } from "@/lib/skor";
 import { hitungNilaiRevisi, labelNilaiRevisi, tallyDariItems, type QcItem } from "@/lib/qc";
 import { rentangKonten } from "@/lib/periode-konten";
 import { formatDate } from "@/lib/date";
+import { pertumbuhanPerCatatan } from "@/lib/pertumbuhan-follower";
 import { workLinkKey } from "@/lib/work-link";
 import { socialWinning, engagementPassRate } from "@/lib/linked-kpi-rules";
 import type { Bukti } from "@/lib/kpi-bukti";
@@ -52,6 +53,7 @@ export type FollowerMini = {
   net_growth: number | null;
   followers_count: number;
   recorded_date: string;
+  catatan?: string | null;
 };
 
 export type Data = {
@@ -314,10 +316,11 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
   // 11. Pertumbuhan follower: KPI hanya memakai Instagram.
   if (/pertumbuhan follower/.test(nama)) {
     if (/tiktok/.test(nama)) return null;
-    const fms = (d.followers ?? []).filter((f) => f.platform === "instagram" && dalam(f.recorded_date, d.start, d.end));
-    if(unified&&(!fms.length||fms.some(f=>f.net_growth===null||!Number.isFinite(f.net_growth))))return null;
-    const net = fms.reduce((sum, f) => sum + (f.net_growth??0), 0);
-    return { nilai: net, info: `Pertumbuhan bersih +${net} follower di periode ini`, bukti: fms.map((f) => ({ judul: `Follower Instagram ${formatDate(f.recorded_date)}`, url: "/performa-clean?platform=instagram", tanggal: f.recorded_date, ket: `${(f.net_growth ?? 0) >= 0 ? "+" : ""}${angka(f.net_growth ?? 0)} · total ${angka(f.followers_count)}`, dihitung: true })) };
+    // Masuk - keluar; hari yang belum dirilis Meta memakai selisih total sementara (lihat pertumbuhan-follower.ts).
+    const fms = pertumbuhanPerCatatan(d.followers ?? [], "instagram").filter((x) => dalam(x.row.recorded_date, d.start, d.end));
+    if(unified&&(!fms.length||fms.some(x=>x.net===null)))return null;
+    const net = fms.reduce((sum, x) => sum + (x.net??0), 0);
+    return { nilai: net, info: `Pertumbuhan bersih +${net} follower di periode ini`, bukti: fms.map(({ row: f, net: n, perkiraan }) => ({ judul: `Follower Instagram ${formatDate(f.recorded_date)}`, url: "/performa-clean?platform=instagram", tanggal: f.recorded_date, ket: `${(n ?? 0) >= 0 ? "+" : ""}${angka(n ?? 0)}${perkiraan ? " (sementara, dari selisih total)" : ""} · total ${angka(f.followers_count)}`, dihitung: true })) };
   }
 
   // 12. Avg views: BLUEPRINT dan seed menetapkan target 100% = benchmark 17k.

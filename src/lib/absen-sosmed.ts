@@ -4,6 +4,8 @@
  * Bila tidak ada data otomatis, tim mengisi total sekarang; pertumbuhan hari itu
  * = total hari itu - catatan terakhir sebelumnya.
  */
+import { pertumbuhanPerCatatan, totalPertumbuhan } from "@/lib/pertumbuhan-follower";
+
 export type CatatanAkun = {
   platform: string;
   recorded_date: string;
@@ -27,23 +29,15 @@ export type RingkasAkun = {
 
 const urutTurun = (a: CatatanAkun, b: CatatanAkun) => (a.recorded_date < b.recorded_date ? 1 : a.recorded_date > b.recorded_date ? -1 : 0);
 
-/** Pertumbuhan bersih satu catatan followers. Catatan Metricool bernilai 0 dihitung dari selisih total. */
-function netFollower(r: CatatanAkun, prev: CatatanAkun | undefined): number | null {
-  const kosongMetricool = r.net_growth === 0 && (r.catatan === "Metricool" || r.catatan === "Meta");
-  if (r.net_growth != null && !kosongMetricool) return r.net_growth;
-  return prev ? r.followers_count - prev.followers_count : null;
-}
-
 export function ringkasFollowers(rows: CatatanAkun[], platform: string, tanggal: string, mulai: string): RingkasAkun {
   const list = rows.filter((r) => r.platform === platform && r.recorded_date <= tanggal).sort(urutTurun);
   if (!list.length) return { total: null, hariIni: null, periode: 0, asOf: null, sumber: null };
-  const net = list.map((r, i) => netFollower(r, list[i + 1]));
-  let periode = 0;
-  list.forEach((r, i) => { if (r.recorded_date >= mulai) periode += net[i] ?? 0; });
+  const net = pertumbuhanPerCatatan(list, platform);
+  const terakhir = net[net.length - 1];
   return {
     total: list[0].followers_count,
-    hariIni: list[0].recorded_date === tanggal ? net[0] : null,
-    periode,
+    hariIni: list[0].recorded_date === tanggal ? terakhir.net : null,
+    periode: totalPertumbuhan(list, platform, mulai, tanggal),
     asOf: list[0].recorded_date,
     sumber: list[0].sumber === "api" ? "api" : "manual",
   };
