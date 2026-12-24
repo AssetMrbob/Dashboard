@@ -52,24 +52,17 @@ export function TargetFollower({ followers, platform, periode, target }: {
   );
 }
 
-export function TargetLikes({ konten, rentang, today, target }: {
-  konten: Konten[];
+export function TargetLikes({ rentang, target, tercapai, keterangan }: {
   rentang: { start: string; end: string };
-  today: string;
   target: number;
+  /** Likes terkumpul per tanggal di rentang; null = belum ada data. */
+  tercapai: (number | null)[];
+  keterangan: string;
 }) {
   const tanggal = deretTanggal(rentang.start, rentang.end);
-  const likesPerHari = new Map<string, number>();
-  for (const k of konten) {
-    const hari = tanggalWib(k.publishAt);
-    likesPerHari.set(hari, (likesPerHari.get(hari) ?? 0) + k.likes);
-  }
-  const tercapai = tanggal.map((hari, i) => hari <= today
-    ? tanggal.slice(0, i + 1).reduce((jumlah, d) => jumlah + (likesPerHari.get(d) ?? 0), 0)
-    : null);
   return (
-    <Kartu judul="Likes TikTok terkumpul dibanding target" keterangan={`Jumlah likes pada video yang tayang ${formatDate(rentang.start)} sampai ${formatDate(rentang.end)}. Garis target naik rata sampai ${angka(target)}. Angka video dapat berubah saat Metricool memperbarui data.`}>
-      {konten.length ? (
+    <Kartu judul="Likes TikTok terkumpul dibanding target" keterangan={`${keterangan} Garis target naik rata sampai ${angka(target)}.`}>
+      {tercapai.some((v) => v !== null) ? (
         <GrafikWaktu
           label="Grafik likes TikTok terkumpul dibanding target periode"
           x={tanggal.map((d) => formatDate(d))}
@@ -79,7 +72,7 @@ export function TargetLikes({ konten, rentang, today, target }: {
           ]}
         />
       ) : (
-        <div className={KOSONG}>Belum ada likes video TikTok untuk rentang konten ini.</div>
+        <div className={KOSONG}>Belum ada data likes TikTok untuk periode ini.</div>
       )}
     </Kartu>
   );

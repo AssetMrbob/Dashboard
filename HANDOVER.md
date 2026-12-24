@@ -1,5 +1,14 @@
 # Handover operasional terkini
 
+## KPI likes TikTok memakai total akun — 24 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner: total likes akun TikTok (semua video, termasuk lama) ikut tarikan harian; KPI "Penambahan likes TikTok" (Mario) memakai penambahannya. Likes per video tetap disimpan dan tampil sebagai rincian. Branch `claude/likes-tiktok-akun`, basis main `68c4da3`.
+- Rumus: total terakhir di periode dikurangi catatan otomatis terakhir sebelum periode (`src/lib/likes-tiktok.ts`). Berlaku periode mulai 8 Des 2026; periode arsip tidak berubah. Dipakai di KPI, kurva KPI, dan halaman Performa TikTok. Absen Leader sudah membaca `likes_count`.
+- Migration `20261224010000_tiktok_likes_akun_otomatis.sql` (hanya `ingest_metricool`, kunci opsional `accounts[].likes`) BELUM diterapkan di production; menunggu ACC owner. Setelah diterapkan, samakan nama file dengan versi production, lalu kirim ulang akun 35 hari.
+- Urutan rilis: migration, isi data, lalu merge. Bila kode dirilis dulu, KPI ini kosong sampai datanya masuk.
+- Prompt tugas harian Metricool sudah diperbarui 24 Des (TKEV13, rentang akun 35 hari).
+- Uji: typecheck, vitest 830 lulus, eslint tanpa error, `scripts/test-rls.sh` lulus. Belum diuji di browser atau akun login. Belum dirilis.
+
 ## Riwayat to-do tim di halaman To-do — 22 Desember 2026 (Claude, Pak Jatmiko)
 
 - Revisi owner 22 Des 10.08, branch `claude/riwayat-todo-ikut-atas`: deretan filter orang dan dropdown tim di riwayat dihapus; riwayat mengikuti anggota yang dipilih di atas. Leader/SPV punya satu tombol "Lihat semua tim".

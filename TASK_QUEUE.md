@@ -1,5 +1,7 @@
 # Antrean kerja aktif
 
+- [ ] KPI likes TikTok total akun — Claude / `claude/likes-tiktok-akun`: kode dan tes selesai; sisa ACC migration `20261224010000`, isi data 35 hari, merge, smoke akun Mario.
+
 - [ ] QC pending withdrawal role scope — ChatGPT / `chatgpt/qc-delete-role-scope`: prior #176 live; owner authorized Leader same-team/SPV all teams; role CI and migration pending.
 
 ## KPI output, request, dan bukti — 16 Desember 2026
