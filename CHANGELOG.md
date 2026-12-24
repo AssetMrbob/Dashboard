@@ -1,3 +1,7 @@
+## 2026-12-24 — CI: migration reposts Instagram masuk repo
+
+- Migration production `20261211075631_native_instagram_reposts_engagement` (sebelumnya hanya di `supabase/drafts`) masuk folder migrations agar database uji CI punya kolom `reposts`. Tidak diterapkan ulang ke production.
+
 ## 2026-12-24 — Hubungkan konten Performa Sosmed ke Kalender
 
 - All Content di Performa Instagram/TikTok: konten yang belum terhubung ke Kalender Konten punya tombol "Hubungkan ke Kalender", banner jumlah yang belum terhubung, dan filter status "Belum terhubung Kalender". Memilih konten kalender mengisi link postingannya; trigger database yang menyambungkan data. Tanpa migration.
