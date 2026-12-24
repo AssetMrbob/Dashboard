@@ -1,5 +1,8 @@
 # Keputusan permanen
 
+## KPI likes TikTok — 24 Desember 2026
+- Keputusan owner: "Penambahan likes TikTok" dihitung dari penambahan total likes akun (Metricool TKEV13, semua video termasuk lama), bukan jumlah likes per video. Likes per video tetap disimpan dan ditampilkan sebagai rincian. Berlaku mulai periode 8 Des 2026.
+
 ## KPI request dan jenis output — 16 Desember 2026
 - Keputusan owner: to-do request (output Konten/Naskah Request, atau kategori Request dengan jenis output) dihitung tepat waktu bila selesai 100% dan punya link karya valid, tanpa deadline. Request induk tetap memakai deadline; link yang sama tidak dihitung dua kali.
 - Keputusan owner: pilihan Jenis Output hanya yang dihitung KPI pemilik to-do. Naskah Request/Konten Request mengikuti pembagian anggota yang sudah ada; Grafis, Video, Story untuk SMO karena KPI Maintenance akun dan tautan Kalender.

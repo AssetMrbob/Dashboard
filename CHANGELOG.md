@@ -1,3 +1,7 @@
+## 2026-12-24 — KPI likes TikTok memakai total akun
+
+- "Penambahan likes TikTok" dan halaman Performa TikTok memakai penambahan total likes akun, termasuk video lama; likes per video tetap tampil. Migration `20261224012831` (sudah diterapkan).
+
 ## 2026-12-23 — Komentar naskah lintas paragraf + kategori koreksi tambahan
 
 - Komentar naskah: teks yang diblok melewati beberapa paragraf ikut tersimpan dan tersorot semua (dulu hanya paragraf pertama). Data lama tetap terbaca.

@@ -67,6 +67,7 @@ import {
   type SocialDaily,
 } from "@/lib/performa";
 import { rentangKonten } from "@/lib/periode-konten";
+import { likesTerkumpul, pakaiLikesAkun, penambahanLikes } from "@/lib/likes-tiktok";
 import { wajibLinkKalender } from "@/lib/kpi-kalender";
 import type { PostInfo } from "@/lib/social-posts";
 import { analyticsFormat, videoRetention } from "@/lib/video-retention";
@@ -441,8 +442,23 @@ export function PerformaPreview({
     return Number.isFinite(diff) && diff > 0 ? diff : 28;
   }, [selectedPeriod]);
 
+  // Likes KPI TikTok: penambahan total likes akun (termasuk video lama). Periode sebelum 8 Des 2026 memakai likes video.
+  const likesAkunAktif = !ig && pakaiLikesAkun(selectedPeriod?.start_date);
+  const likesAkun = useMemo(
+    () => (likesAkunAktif && selectedPeriod ? penambahanLikes(followers.filter((f) => f.sumber === "api"), selectedPeriod.start_date, selectedPeriod.end_date) : null),
+    [likesAkunAktif, followers, selectedPeriod]
+  );
+  const likesKpi = likesAkunAktif ? likesAkun?.nilai ?? null : dipakai.length ? totalLikes : null;
+  const rentangLikes = likesAkunAktif && selectedPeriod ? { start: selectedPeriod.start_date, end: selectedPeriod.end_date } : { start: rk?.start ?? "", end: rk?.end ?? "" };
+  const likesTercapai = likesAkunAktif
+    ? likesTerkumpul(likesAkun, rentangLikes.start, rentangLikes.end)
+    : deretTanggal(rentangLikes.start, rentangLikes.end).map((d) => (d <= today && dipakai.length ? dipakai.filter((k) => tanggalWib(k.publishAt) <= d).reduce((n, k) => n + k.likes, 0) : null));
+  const keteranganLikes = likesAkunAktif
+    ? `Penambahan total likes akun dari semua video, termasuk yang lama.${likesAkun ? ` Dihitung dari ${likesAkun.dasar.total.toLocaleString("id-ID")} (${formatDate(likesAkun.dasar.tanggal)}) sampai ${likesAkun.terakhir.total.toLocaleString("id-ID")} (${formatDate(likesAkun.terakhir.tanggal)}).` : ""}`
+    : "Jumlah likes pada video yang tayang di rentang konten periode ini.";
+
   const targetKpi = ig ? targetFollower : targetLikes;
-  const capaianKpi = ig ? netGrowth : totalLikes;
+  const capaianKpi = ig ? netGrowth : likesKpi ?? 0;
   const targetPct = targetKpi > 0 ? Math.min(100, Math.round((capaianKpi / targetKpi) * 100)) : 0;
 
   // Chart data setup
@@ -659,7 +675,7 @@ export function PerformaPreview({
   const likesAt=(date:string)=>{const ks=dipakai.filter(k=>tanggalWib(k.publishAt)===date);return ks.length?ks.reduce((n,k)=>n+k.likes,0):null;};
   const likesSeries=likeDates.map(likesAt);
   const topLikes=[...dipakai].sort((a,b)=>b.likes-a.likes)[0];
-  const likePct=targetLikes>0?totalLikes/targetLikes*100:null;
+  const likePct=targetLikes>0&&likesKpi!==null?likesKpi/targetLikes*100:null;
   const rankedFormats=[...formatBreakdown].sort((a,b)=>b.rataViews-a.rataViews);
   const formatWin=rankedFormats[0], formatRunner=rankedFormats[1];
   const formatDelta=formatWin&&formatRunner&&formatRunner.rataViews>0?(formatWin.rataViews/formatRunner.rataViews-1)*100:null;
@@ -668,12 +684,13 @@ export function PerformaPreview({
   const topER=[...dipakai].filter(k=>Number.isFinite(k.er)).sort((a,b)=>b.er-a.er)[0];
   const topShare=bagikanPer1000(kontenList).find(k=>k.skor>0);
   const shortTitle=(v:string)=>v.length>75?v.slice(0,72)+"…":v;
-  const likeNarrative=dipakai.length?`Sebanyak ${fmt(totalLikes)} likes terkumpul dari ${dipakai.length} video KPI, rata-rata ${fmt(avgLikes??0)} likes per video${likePct!==null?` (${fmt(likePct,1)}% dari target ${fmt(targetLikes)})`:""}. ${topLikes?`“${shortTitle(topLikes.title)}” menyumbang ${fmt(totalLikes?topLikes.likes/totalLikes*100:0,1)}% likes KPI. Uji dua variasi topik tersebut dan bandingkan likes per video serta ER pada umur publikasi yang setara.`:"Belum ada video rujukan."}`:"Belum ada video KPI dengan metrik likes.";
+  const likeAkunText=likesAkunAktif?(likesAkun?`Total likes akun bertambah ${fmt(likesAkun.nilai)}, dari ${fmt(likesAkun.dasar.total)} (${formatDate(likesAkun.dasar.tanggal)}) menjadi ${fmt(likesAkun.terakhir.total)} (${formatDate(likesAkun.terakhir.tanggal)})${likePct!==null?`, ${fmt(likePct,1)}% dari target ${fmt(targetLikes)}`:""}. Angka ini mencakup semua video, termasuk yang lama. `:"Total likes akun belum tersedia untuk periode ini. "):"";
+  const likeNarrative=likeAkunText+(dipakai.length?`${likesAkunAktif?"Rincian per video:":"Sebanyak"} ${fmt(totalLikes)} likes dari ${dipakai.length} video KPI, rata-rata ${fmt(avgLikes??0)} likes per video${!likesAkunAktif&&likePct!==null?` (${fmt(likePct,1)}% dari target ${fmt(targetLikes)})`:""}. ${topLikes?`“${shortTitle(topLikes.title)}” menyumbang ${fmt(totalLikes?topLikes.likes/totalLikes*100:0,1)}% likes video KPI. Uji dua variasi topik tersebut dan bandingkan likes per video serta ER pada umur publikasi yang setara.`:"Belum ada video rujukan."}`:"Belum ada video KPI dengan metrik likes.");
   const passedER=dipakai.filter(k=>k.er>=TARGET_ER).length;
   const peakLoss=[...hari].filter(h=>h.lost!==null).sort((a,b)=>(b.lost??0)-(a.lost??0))[0];
   const peakGain=[...hari].filter(h=>h.gained!==null).sort((a,b)=>(b.gained??0)-(a.gained??0))[0];
   const lossRatio=r.totalMasuk!==null&&r.totalMasuk>0&&r.totalKeluar!==null?r.totalKeluar/r.totalMasuk*100:null;
-  const rawTargetPct=targetKpi>0?capaianKpi/targetKpi*100:null;
+  const rawTargetPct=targetKpi>0&&(ig||likesKpi!==null)?capaianKpi/targetKpi*100:null;
   const formatFinding=formatComparable&&formatWin&&formatRunner
     ? `${formatWin.nama} rata-rata ${fmt(formatWin.rataViews)} views/konten, ${fmt(formatDelta!,1)}% lebih tinggi dari ${formatRunner.nama} (${fmt(formatRunner.rataViews)}). Sampel ${formatWin.jumlah} vs ${formatRunner.jumlah}.`
     : formatWin?`${formatWin.nama}: ${fmt(formatWin.rataViews)} views/konten dari ${formatWin.jumlah} konten; pembanding format belum cukup.`:"Belum ada metrik konten yang bisa dibandingkan.";
@@ -714,7 +731,7 @@ export function PerformaPreview({
   const skipAverage=reelsMeasured.length?reelsMeasured.reduce((n,k)=>n+(k.skipRate??0),0)/reelsMeasured.length:null;
   const worstRetention=[...reelsMeasured].sort((a,b)=>(b.skipRate??0)-(a.skipRate??0))[0];
   const retentionInsight:InsightEntry|undefined=worstRetention&&skipAverage!==null&&reelsMeasured.length>=2?{title:"Retensi awal perlu diperbaiki",summary:fmt(worstRetention.skipRate??0,1)+"% skip < 3 detik · rata-rata "+fmt(skipAverage,1)+"%",context:"Retensi Reels",finding:`“${shortTitle(worstRetention.title)}” memiliki skip awal tertinggi dalam ${reelsMeasured.length} Reels dengan data retensi. Selisih terhadap rata-rata ${fmt((worstRetention.skipRate??0)-skipAverage,1)} poin persentase.`,action:"Uji ulang pembuka, bukan seluruh video.",actions:["Buat versi pembuka langsung ke manfaat atau pertanyaan utama pada 3 detik pertama.","Bandingkan dengan versi pembuka yang menampilkan respons/aksi talent sejak awal.","Pertahankan isi dan durasi yang sebanding agar pengujian lebih terarah."],metrics:[metric("Skip < 3 detik",fmt(worstRetention.skipRate??0,1)+"%"),metric("Rata-rata skip",fmt(skipAverage,1)+"%"),metric("Waktu tonton",worstRetention.watchSeconds===null?"—":fmt(worstRetention.watchSeconds,1)+" dtk"),metric("ER",fmt(worstRetention.er,2)+"%")],comparison:[{label:"Konten ini",value:worstRetention.skipRate??0,display:fmt(worstRetention.skipRate??0,1)+"%"},{label:"Rata-rata Reels",value:skipAverage,display:fmt(skipAverage,1)+"%"}],post:postEvidence(worstRetention),success:"Skip awal turun dibanding konten asal dengan ER dan waktu tonton tidak memburuk.",limits:"Analisis ini berdasarkan metrik retensi, belum menonton video. Penyebab spesifik pada visual dan hook belum dapat dipastikan.",tone:"warn"}:undefined;
-  const likesInsights:InsightEntry[]=[{title:dipakai.length?(totalLikes>=targetLikes?"Target likes tercapai":"Likes masih di bawah target"):"Data likes belum tersedia",summary:dipakai.length?`${fmt(totalLikes)} / ${fmt(targetLikes)} likes`:"Belum ada video KPI terukur",context:"Likes & Akun",finding:likeNarrative,action:topLikes?"Buat dua variasi video dari topik rujukan dengan hook berbeda.":"Sinkronkan metrik likes video.",metrics:[metric("Likes KPI",dipakai.length?fmt(totalLikes):"—"),metric("Target likes",fmt(targetLikes)),metric("Likes/video",avgLikes===null?"—":fmt(avgLikes)),metric("Capaian",likePct===null||!dipakai.length?"—":fmt(likePct,1)+"%")],comparison:dipakai.length?[{label:"Likes KPI",value:totalLikes,display:fmt(totalLikes)},{label:"Target",value:targetLikes,display:fmt(targetLikes)}]:undefined,post:topLikes?postEvidence(topLikes):undefined,success:"Likes per video meningkat tanpa menurunkan ER pada umur tayang sebanding.",tone:!dipakai.length?"warn":totalLikes>=targetLikes?"ok":"warn"}];
+  const likesInsights:InsightEntry[]=[{title:likesKpi!==null?(likesKpi>=targetLikes?"Target likes tercapai":"Likes masih di bawah target"):"Data likes belum tersedia",summary:likesKpi!==null?`${fmt(likesKpi)} / ${fmt(targetLikes)} likes`:"Belum ada data likes terukur",context:"Likes & Akun",finding:likeNarrative,action:topLikes?"Buat dua variasi video dari topik rujukan dengan hook berbeda.":"Sinkronkan metrik likes video.",metrics:[metric("Likes KPI",likesKpi!==null?fmt(likesKpi):"—"),metric("Target likes",fmt(targetLikes)),metric("Likes/video",avgLikes===null?"—":fmt(avgLikes)),metric("Capaian",likePct===null?"—":fmt(likePct,1)+"%")],comparison:likesKpi!==null?[{label:"Likes KPI",value:likesKpi,display:fmt(likesKpi)},{label:"Target",value:targetLikes,display:fmt(targetLikes)}]:undefined,post:topLikes?postEvidence(topLikes):undefined,success:"Likes per video meningkat tanpa menurunkan ER pada umur tayang sebanding.",tone:likesKpi!==null&&likesKpi>=targetLikes?"ok":"warn"}];
   const overviewInsights=selectedOverviewMetric==="followers"?(ig?followerInsights:likesInsights):selectedOverviewMetric==="engagement"?[...engagementInsights,...(retentionInsight?[retentionInsight]:[])]:[formatInsight,...(topContentInsight?[topContentInsight]:[]),...(selectedOverviewMetric==="konten"&&retentionInsight?[retentionInsight]:[])];
   const bestAge=[...umurData].sort((a,b)=>b.nilai-a.nilai)[0];
   const noPic=dipakai.filter(k=>!k.pic).length;
@@ -801,7 +818,7 @@ export function PerformaPreview({
           <div className="grid min-w-0 items-stretch gap-3">
             <div className="social-overview-metrics grid min-w-0 grid-cols-3 gap-2 md:gap-3 xl:grid-cols-6" title={previous?"Perubahan dibanding periode sebelumnya":undefined}>
               {(() => {
-                const followerNow=ig?(r.totalBersih??(followerPeriode.length?netGrowth:null)):(dipakai.length?totalLikes:null);
+                const followerNow=ig?(r.totalBersih??(followerPeriode.length?netGrowth:null)):likesKpi;
                 const cells:{key:string;chart:"reach"|"followers"|"engagement"|"konten"|"interaksi"|null;label:string;value:string;now:number|null;prev:number|null|undefined;pp?:boolean;Icon:typeof Eye;sub?:string}[]=[
                   {key:"views",chart:"reach",label:"Views KPI",value:fmt(totalViews),now:totalViews,prev:previous?.views,Icon:Eye,sub:ig?`Grafis ${avgViews(grafisKpi)} · Reels ${avgViews(reelsKpi)}`:`Rata-rata ${avgViews(dipakai)} / video`},
                   ig?{key:"reach",chart:"reach",label:"Reach",value:reportVal(reportReach),now:measuredRows.length?reportReach:null,prev:previous?.reach,Icon:Globe}
@@ -1012,7 +1029,7 @@ export function PerformaPreview({
 
           {/* Compact comparison: keep both growth charts in a single row on desktop. */}
           <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-2">
-            {ig && targetFollower>0 ? <TargetFollower followers={followers} platform={platform} periode={{ start: selectedPeriod?.start_date ?? "", end: selectedPeriod?.end_date ?? "" }} target={targetFollower} /> : !ig && targetLikes>0 ? <TargetLikes konten={dipakai} rentang={{ start: rk?.start ?? "", end: rk?.end ?? "" }} today={today} target={targetLikes} /> : null}
+            {ig && targetFollower>0 ? <TargetFollower followers={followers} platform={platform} periode={{ start: selectedPeriod?.start_date ?? "", end: selectedPeriod?.end_date ?? "" }} target={targetFollower} /> : null}
             <Kartu judul="Total followers (Growth)" keterangan="Perkembangan total followers harian.">
               <GrafikWaktu label="Grafik total followers per hari" x={x} judulTitik={xLengkap} dariNol={false}
                 seri={[{ nama: "Total followers", warna: "var(--s3-brand)", jenis: "garis", nilai: kol(hari, "followers") }]}/>
@@ -1022,13 +1039,13 @@ export function PerformaPreview({
           </>}
           {!ig&&<>
             <div className="social-stat-strip grid grid-cols-2 gap-1 lg:grid-cols-4">
-              <StatCardTarget label="Likes KPI" value={dipakai.length?fmt(totalLikes):"—"} pctTarget={dipakai.length&&likePct!==null?Math.round(likePct*10)/10:null} targetLabel="Target periode"/>
+              <StatCardTarget label="Likes KPI" value={likesKpi!==null?fmt(likesKpi):"—"} pctTarget={likePct!==null?Math.round(likePct*10)/10:null} targetLabel="Target periode"/>
               <StatCardTarget label="Likes per video" value={avgLikes===null?"—":fmt(avgLikes,1)}/>
               <StatCardTarget label="Rata-rata views per video" value={avgViews(dipakai)}/>
               <StatCardTarget label="Video KPI" value={fmt(dipakai.length)}/>
             </div>
             <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
-              <TargetLikes konten={dipakai} rentang={{start:rk?.start??"",end:rk?.end??""}} today={today} target={targetLikes}/>
+              <TargetLikes rentang={rentangLikes} target={targetLikes} tercapai={likesTercapai} keterangan={keteranganLikes}/>
               <Kartu judul="Likes per tanggal publikasi" keterangan="Metrik tersimpan pada video KPI, bukan likes akun harian."><GrafikWaktu label="Likes video KPI per tanggal publikasi" x={likeDates.map(tgl)} judulTitik={likeDates.map(hariTgl)} tinggi={240} seri={[{nama:"Likes",warna:"var(--s3-brand)",jenis:"garis",nilai:likesSeries}]}/></Kartu>
             </div>
           </>}

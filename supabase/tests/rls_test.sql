@@ -1225,6 +1225,23 @@ select test.check('0018: follower_metrics tetap terisi seperti sebelumnya',
 select test.check('0018: penonton & hashtag tersimpan',
   (select count(*) = 2 from public.social_audience));
 
+-- Total likes akun TikTok (24 Des 2026).
+select test.check('likes akun: tersimpan, dihitung, dan hanya untuk TikTok',
+  (select (public.ingest_metricool('{"accounts":[
+    {"platform":"tiktok","date":"2026-11-22","followers":1000,"likes":4046288},
+    {"platform":"instagram","date":"2026-11-21","followers":1000,"likes":999}]}'::jsonb)->>'likes_akun')::int = 1)
+  );
+select test.check('likes akun: Instagram tidak menulis likes',
+  (select likes_count is null from public.follower_metrics where platform='instagram' and recorded_date='2026-11-21'));
+select public.ingest_metricool('{"accounts":[{"platform":"tiktok","date":"2026-11-22","followers":1001}]}'::jsonb);
+select public.ingest_metricool('{"accounts":[{"platform":"tiktok","date":"2026-11-22","followers":1002,"likes":0}]}'::jsonb);
+select test.check('likes akun: kiriman tanpa likes atau 0 tidak menimpa',
+  (select likes_count = 4046288 and followers_count = 1002 from public.follower_metrics where platform='tiktok' and recorded_date='2026-11-22'));
+select public.ingest_metricool('{"accounts":[{"platform":"tiktok","date":"2026-11-22","likes":4046300},{"platform":"tiktok","date":"2026-11-20","likes":5}]}'::jsonb);
+select test.check('likes akun: tanpa followers hanya memperbarui baris yang ada',
+  (select likes_count = 4046300 and followers_count = 1002 from public.follower_metrics where platform='tiktok' and recorded_date='2026-11-22')
+  and not exists (select 1 from public.follower_metrics where platform='tiktok' and recorded_date='2026-11-20'));
+
 select test.login('Mario');
 set role authenticated;
 select test.check('0018: akun aktif bisa membaca data harian & penonton',

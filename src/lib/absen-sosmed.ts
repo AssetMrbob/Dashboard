@@ -66,7 +66,7 @@ export function ringkasLikes(rows: CatatanAkun[], platform: string, tanggal: str
     hariIni: list[0].recorded_date === tanggal && list[1] ? total - (list[1].likes_count as number) : null,
     periode: dasar ? Math.max(total - (dasar.likes_count as number), 0) : 0,
     asOf: list[0].recorded_date,
-    sumber: "manual",
+    sumber: list[0].sumber === "api" ? "api" : "manual",
   };
 }
 

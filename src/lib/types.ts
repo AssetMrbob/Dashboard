@@ -167,6 +167,8 @@ export interface FollowerMetric {
   followers_count: number;
   net_growth: number;
   stories_count?: number | null;
+  /** Total likes akun (TikTok), semua video. */
+  likes_count?: number | null;
   sumber: "api" | "manual";
   catatan: string;
   created_at: string;

@@ -1,6 +1,7 @@
 import { addDays, todayWib } from "@/lib/date";
 import { rentangKonten } from "@/lib/periode-konten";
 import { usulanOtomatis, type Data, type ContentItemMetric, type Usulan } from "@/lib/kpi-otomatis";
+import { pakaiLikesAkun } from "@/lib/likes-tiktok";
 import { skorKpi, skorIndikator } from "@/lib/skor";
 import type { KpiIndicator } from "@/lib/types";
 
@@ -38,6 +39,7 @@ export function buildKpiTimeline(indicators: KpiIndicator[], data: Data, snapsho
       ...data, end: day,
       contentMetrics: fullSocial ? posts : [],
       followers: data.followers?.filter(f => f.recorded_date <= day),
+      likesAkun: data.likesAkun?.filter(f => f.recorded_date <= day),
       qcItems: data.qcItems?.filter(q => { const d = dated(q.acc_at); return d !== null && d <= day; }),
       laporanTanggal: data.laporanTanggal.filter(d => d <= day),
     };
@@ -48,10 +50,11 @@ export function buildKpiTimeline(indicators: KpiIndicator[], data: Data, snapsho
       const follower = /pertumbuhan follower/i.test(i.name) && !/tiktok/i.test(i.name);
       const qc = /akurasi revisi|penurunan major revision/i.test(i.name);
       const report = /daily report|report harian|laporan harian/i.test(i.name);
-      const isSocial = social.test(i.name);
+      const likesAkun = /penambahan likes tiktok/i.test(i.name) && pakaiLikesAkun(data.start);
+      const isSocial = !likesAkun && social.test(i.name);
       if (follower && !slice.followers?.some(f => f.platform === "instagram" && f.recorded_date >= data.start && f.recorded_date <= day)) return [];
       if (isSocial && !fullSocial) return [];
-      if (!follower && !qc && !report && !isSocial) return [];
+      if (!follower && !qc && !report && !isSocial && !likesAkun) return [];
       const u = usulanOtomatis(i, slice);
       if (!finite(u)) return [];
       const row = {weight:Number(i.weight),target:Number(i.target),direction:i.direction,realisasi:u.nilai};

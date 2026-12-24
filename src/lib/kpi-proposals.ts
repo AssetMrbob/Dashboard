@@ -17,6 +17,7 @@ import { isCampaignKpi } from "@/lib/kpi-campaign";
 import { muatYoutubeKpiVideos } from "@/lib/integrasi/sumber";
 import { youtubeVideoId } from "@/lib/youtube-kpi";
 import { loadProductionTodos } from "@/lib/kpi-todo-production-server";
+import { pakaiLikesAkun } from "@/lib/likes-tiktok";
 import { persistStaleChecks } from "@/lib/kpi-stale-server";
 
 type CalendarRow=CalendarPublication & NonNullable<import("@/lib/kpi-otomatis").Data["calendar"]>[number];
@@ -138,6 +139,10 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
       }
     }
     const req=wajibLinkKalender(period.start_date)&&indicators.some(i=>/request selesai ontime|video rombongan dealdone/i.test(i.name))?await supabase.from("marketing_requests").select("id,title,result_url,request_type,status,review_status,requested_deadline,completed_at").eq("pic_id",user.id).gte("requested_deadline",period.start_date).lte("requested_deadline",period.end_date):null;
+    // Titik dasar likes akun TikTok: catatan otomatis terakhir sebelum periode mulai.
+    const likesDasar=pakaiLikesAkun(period.start_date)&&indicators.some(i=>/penambahan likes tiktok/i.test(i.name))
+      ?await supabase.from("follower_metrics").select("platform,recorded_date,likes_count,sumber").eq("platform","tiktok").eq("sumber","api").not("likes_count","is",null).lt("recorded_date",period.start_date).order("recorded_date",{ascending:false}).limit(1):null;
+    if(likesDasar)cekError(likesDasar.error,"likes akun TikTok");
     const productionTodos=wajibLinkKalender(period.start_date)&&period.status!=="arsip"&&indicators.some(i=>/dealdone/i.test(i.name))?await loadProductionTodos(supabase,period.id,user.id):undefined;
     const data = {
       productionTodos,
@@ -158,6 +163,8 @@ export async function loadKpiProposals(supabase:SupabaseClient,user:Profile,peri
         followers_count: Number(f.followers_count ?? 0),
         recorded_date: f.recorded_date,
       })),
+      likesAkun: [...(likesDasar?.data ?? []), ...((fm.data ?? []) as FollowerMetric[]).filter((f) => f.platform === "tiktok" && f.sumber === "api")]
+        .map((f) => ({ platform: f.platform as string, recorded_date: f.recorded_date as string, likes_count: f.likes_count == null ? null : Number(f.likes_count) })),
       storyDays: ((fm.data ?? []) as FollowerMetric[]).filter((f) => f.platform === "instagram")
         .map((f) => ({ recorded_date: f.recorded_date, stories_count: f.stories_count ?? null })),
       inboxItems: inbox.error ? [] : (inbox.data ?? []) as { kind: "comment" | "dm"; received_at: string; reply_status: "pending" | "replied"; replied_at: string | null }[],

@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/date";
 import { workLinkKey } from "@/lib/work-link";
 import { socialWinning, engagementPassRate } from "@/lib/linked-kpi-rules";
 import type { Bukti } from "@/lib/kpi-bukti";
+import { pakaiLikesAkun, penambahanLikes, type CatatanLikes } from "@/lib/likes-tiktok";
 import { productionBucket,todoProductionProposal,type ProductionTodo,type RombonganRequest } from "@/lib/kpi-todo-production";
 
 /**
@@ -69,6 +70,8 @@ export type Data = {
   /** Scope individual production analytics without changing the team baseline. */
   socialScope?: "graphics" | "video";
   followers?: FollowerMini[];
+  /** Total likes akun TikTok, termasuk satu catatan terakhir sebelum periode (titik dasar). */
+  likesAkun?: CatatanLikes[];
   /** Karya QC milik anggota yang di-ACC leader (lapis 1). Difilter per periode di sini. */
   qcItems?: (Pick<QcItem, "jenis" | "acc_at"> & { id?: string; title?: string; url?: string | null })[];
   storyDays?: { recorded_date: string; stories_count: number | null }[];
@@ -282,8 +285,25 @@ export function usulanOtomatis(ind: Indikator, d: Data): Usulan | null {
     return { nilai: passed.length, info: `${passed.length} video dengan hook 3s ≥ 30%${unified?` · ${measured.length}/${cms.length} video terukur`:""}${ket}`, bukti: buktiKonten(measured, (c) => `Hook 3 detik ${angka(c.retention_rate_3s!)}%`, (c) => c.retention_rate_3s! >= 30) };
   }
 
-  // 10. Likes TikTok (Mario): jumlah likes pada video yang masuk rentang KPI.
+  // 10. Likes TikTok (Mario): penambahan total likes akun, termasuk dari video lama
+  // (keputusan owner 24 Des 2026). Likes per video tetap tampil sebagai rincian, tidak dijumlahkan.
   // Tetap memberi usulan meski indikator lama bertanda manual; pemilik yang memvalidasi.
+  if (likesTikTok && pakaiLikesAkun(d.start)) {
+    const p = penambahanLikes(d.likesAkun ?? [], d.start, d.end);
+    if (!p) return null;
+    const video = kontenDinilai().filter((c) => c.platform === "tiktok");
+    return {
+      nilai: p.nilai,
+      info: `+${angka(p.nilai)} likes akun TikTok, semua video (${angka(p.dasar.total)} pada ${formatDate(p.dasar.tanggal)} menjadi ${angka(p.terakhir.total)} pada ${formatDate(p.terakhir.tanggal)})`,
+      bukti: [
+        ...p.titik.map((t, i) => {
+          const selisih = t.total - (p.titik[i - 1] ?? p.dasar).total;
+          return { judul: `Total likes akun ${formatDate(t.tanggal)}`, url: "/performa-clean?platform=tiktok", tanggal: t.tanggal, ket: `${selisih >= 0 ? "+" : ""}${angka(selisih)} · total ${angka(t.total)}`, dihitung: true };
+        }),
+        ...buktiKonten(video, (c) => `${angka(c.likes)} likes video, sudah termasuk total akun`, () => false),
+      ],
+    };
+  }
   if (likesTikTok) {
     const cms = kontenDinilai().filter((c) => c.platform === "tiktok");
     if (!cms.length) return null;
