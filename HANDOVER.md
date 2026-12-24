@@ -1,5 +1,12 @@
 # Handover operasional terkini
 
+## Tombol "Hubungkan ke Kalender" di Performa Sosmed — 24 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner: di All Content Performa Sosmed, konten yang belum terhubung ke Kalender diberi tombol hubungkan supaya tim tahu mana yang belum connect (sejak periode 8 Des konten tanpa link Kalender tidak dihitung KPI). Branch `claude/hubungkan-kalender`, basis main `846e6cc`. Owner minta langsung merge ke main.
+- Cara kerja: dialog memilih konten Kalender dengan platform sama dan tanpa link postingan valid, urut tanggal publish terdekat (`kandidatKalender` di `src/lib/social-posts.ts`). Pilih = update `content_items.post_url` (RLS `content_update`), trigger `content_items_link_social` menyambungkan `social_posts`. Setelah simpan, dicek `social_posts.content_item_id`; kalau postingan masih menempel ke konten lain, muncul pesan untuk perbaiki di Kalender. Status konten kalender tidak diubah.
+- Tombol hanya untuk anggota Sosmed/Super Admin (`canEditMetrics`) dan baris Metricool yang belum terhubung. Banner jumlah + filter "Belum terhubung Kalender" di `content-list.tsx`.
+- Tanpa migration, tanpa perubahan rumus KPI. Uji: typecheck, vitest 831 lulus (tambah `tests/link-calendar.test.ts`), eslint tanpa error. Belum diuji di browser dengan akun login.
+
 ## KPI likes TikTok memakai total akun — 24 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner: total likes akun TikTok (semua video, termasuk lama) ikut tarikan harian; KPI "Penambahan likes TikTok" (Mario) memakai penambahannya. Likes per video tetap disimpan dan tampil sebagai rincian. Branch `claude/likes-tiktok-akun`, basis main `68c4da3`.

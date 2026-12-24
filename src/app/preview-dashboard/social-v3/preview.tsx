@@ -86,6 +86,8 @@ import { DetailGrafik, type MetrikGrafik } from "./detail-grafik";
 import { MetricsManager } from "./metrics-manager";
 import { AmbilDataButton } from "./ambil-data-button";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
+import { HubungkanKalenderDialog, type PostTanpaKalender } from "./link-calendar";
+import { isVirtualItem } from "@/lib/social-posts";
 import { createClient } from "@/lib/supabase/client";
 import { InsightList as SharedInsightList, type InsightEntry } from "@/components/spv3/insight-list";
 import { runDeepInsight } from "./deep-insight-action";
@@ -540,6 +542,8 @@ export function PerformaPreview({
 
   const canEditMetrics = me.role === "super_admin" || (!!me.team_id && teams.find((t) => t.id === me.team_id)?.name === "Sosmed");
   const [manageOpen, setManageOpen] = useState(false);
+  const [linkPost, setLinkPost] = useState<PostTanpaKalender | null>(null);
+  const memberName = useCallback((id: string | null) => (id ? memberMap.get(id)?.nickname ?? null : null), [memberMap]);
   const [kpiBusy, setKpiBusy] = useState<string | null>(null);
   const [kpiMsg, setKpiMsg] = useState("");
   async function toggleKecualikan(itemId: string) {
@@ -937,6 +941,9 @@ export function PerformaPreview({
                 return (
                   <div className="flex flex-wrap items-center justify-end gap-1">
                     <Button size="sm" variant="ghost" onClick={()=>setFocusedContent(b.id)}>Detail</Button>
+                    {canEditMetrics && !b.dikecualikan && b.kpiEligible===false && isVirtualItem(b.id) && postInfo[b.id] && (
+                      <Button size="sm" variant="primary" onClick={() => setLinkPost({ rowId: b.id, postId: postInfo[b.id].postId, title: b.title, url: b.url, publishAt: b.publishAt })}>Hubungkan ke Kalender</Button>
+                    )}
                     {canKecualikan && postInfo[b.id] && (
                       <Button size="sm" variant="secondary" disabled={kpiBusy === b.id} onClick={() => void toggleKecualikan(b.id)}>{postInfo[b.id].kecualikan ? "Sertakan KPI" : "Kecualikan KPI"}</Button>
                     )}
@@ -946,6 +953,7 @@ export function PerformaPreview({
               kosong="Belum ada konten pada periode ini."
             />
           </div>
+          {canEditMetrics && <HubungkanKalenderDialog post={linkPost} items={items} platform={ig ? "instagram" : "tiktok"} memberName={memberName} onClose={() => setLinkPost(null)} onLinked={() => { setLinkPost(null); startTransition(() => router.refresh()); }} />}
           <Dialog open={Boolean(selectedContent)} onOpenChange={open=>{if(!open)setFocusedContent(null);}}>
             <DialogContent open={Boolean(selectedContent)} title="Content Performance" description={periodLabel} size="xl" className="performa-v3">
               {selectedContent&&<ContentDetail row={selectedContent} item={platformItems.find(it=>it.id===selectedContent.id)} metric={metricsMap.get(selectedContent.id)} info={postInfo[selectedContent.id]} peers={dipakai} ig={ig} period={periodLabel}/>}

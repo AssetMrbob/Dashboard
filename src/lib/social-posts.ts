@@ -187,3 +187,15 @@ export function mergeCanonicalSocialPosts(items:ContentItem[],posts:SocialPost[]
   const safePosts=posts.map(p=>ids.has(p.id)?p:{...p,content_item_id:null});
   return mergeSocialPosts(items.map(i=>{const p=linked.get(i.id)?.post;return p?{...i,publish_at:p.published_at}:i;}),[...linked.values()].map(({item,post})=>metricFromPost(post,item.id,item.team_id)),safePosts);
 }
+
+/**
+ * Konten kalender yang boleh dihubungkan: platform sama, bukan baris Metricool,
+ * dan belum punya link postingan yang valid (link valid berarti sudah milik postingan lain).
+ */
+export function kandidatKalender(items: ContentItem[], platform: "instagram" | "tiktok", publishAt: string | null) {
+  const t = publishAt ? Date.parse(publishAt) : NaN;
+  const jarak = (i: ContentItem) => (Number.isFinite(t) && i.publish_at ? Math.abs(Date.parse(i.publish_at) - t) : Number.MAX_SAFE_INTEGER);
+  return items
+    .filter((i) => !isVirtualItem(i.id) && i.platform === platform && !publicationKey(i.post_url))
+    .sort((a, b) => jarak(a) - jarak(b));
+}

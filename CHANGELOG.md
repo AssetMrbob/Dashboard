@@ -1,3 +1,7 @@
+## 2026-12-24 — Hubungkan konten Performa Sosmed ke Kalender
+
+- All Content di Performa Instagram/TikTok: konten yang belum terhubung ke Kalender Konten punya tombol "Hubungkan ke Kalender", banner jumlah yang belum terhubung, dan filter status "Belum terhubung Kalender". Memilih konten kalender mengisi link postingannya; trigger database yang menyambungkan data. Tanpa migration.
+
 ## 2026-12-24 — Followers IG satu rumus: masuk − keluar
 
 - Absen, Performa (kartu Followers, Target performance, grafik kumulatif), dan KPI "Pertumbuhan follower" memakai satu rumus (`src/lib/pertumbuhan-follower.ts`): followers masuk − keluar; hari yang belum dirilis Meta (1–2 hari terakhir) memakai selisih total sementara.

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Image from "next/image";
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, ChevronsUpDown, ExternalLink, Flame, Images, Search, Video } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, ExternalLink, Flame, Images, Link2Off, Search, Video } from "lucide-react";
 import { formatDate } from "@/lib/date";
 import { TARGET_ER } from "@/lib/performa";
 import { useSort, type SortGetters, type SortState } from "@/lib/use-sort";
@@ -150,7 +150,8 @@ function ContentThumbImage({src,fallbackSrc,reels,title,large}:{src:string|null;
   </div>;
 }
 
-type Saring = "semua" | "er" | "viral" | "dikecualikan";
+type Saring = "semua" | "er" | "viral" | "dikecualikan" | "belum_terhubung";
+const belumTerhubung = (b: BarisKonten) => !b.dikecualikan && b.kpiEligible === false;
 
 export function DaftarKonten({
   judul,
@@ -174,6 +175,7 @@ export function DaftarKonten({
   const [saring, setSaring] = useState<Saring>("semua");
   const [cari, setCari] = useState("");
 
+  const jumlahBelumTerhubung = useMemo(() => baris.filter(belumTerhubung).length, [baris]);
   const formats = useMemo(() => [...new Map(baris.map((b) => [b.format, b.formatLabel])).entries()], [baris]);
   const tersaring = useMemo(() => {
     const q = cari.trim().toLowerCase();
@@ -183,7 +185,8 @@ export function DaftarKonten({
         (saring === "semua" ||
           (saring === "er" && (b.m?.er ?? 0) >= TARGET_ER) ||
           (saring === "viral" && Boolean(b.m?.viral)) ||
-          (saring === "dikecualikan" && b.dikecualikan)) &&
+          (saring === "dikecualikan" && b.dikecualikan) ||
+          (saring === "belum_terhubung" && belumTerhubung(b))) &&
         (!q || b.title.toLowerCase().includes(q) || (b.pic ?? "").toLowerCase().includes(q))
     );
   }, [baris, format, saring, cari]);
@@ -222,7 +225,7 @@ export function DaftarKonten({
         </Select>
         <Select value={saring} onValueChange={v=>setSaring(v as Saring)}>
           <SelectTrigger aria-label="Filter status" className="w-full"><SelectValue/></SelectTrigger>
-          <SelectContent><SelectItem value="semua">Semua status</SelectItem><SelectItem value="er">{`ER ≥ ${TARGET_ER}%`}</SelectItem><SelectItem value="viral">Viral</SelectItem><SelectItem value="dikecualikan">Dikecualikan</SelectItem></SelectContent>
+          <SelectContent><SelectItem value="semua">Semua status</SelectItem><SelectItem value="er">{`ER ≥ ${TARGET_ER}%`}</SelectItem><SelectItem value="viral">Viral</SelectItem><SelectItem value="dikecualikan">Dikecualikan</SelectItem>{(jumlahBelumTerhubung>0||saring==="belum_terhubung")&&<SelectItem value="belum_terhubung">Belum terhubung Kalender</SelectItem>}</SelectContent>
         </Select>
         <Select value={tabel.sort?.key??""} onValueChange={k=>tabel.toggle(k)}>
           <SelectTrigger aria-label="Urutkan konten" className="w-full"><SelectValue placeholder="Urutkan"/></SelectTrigger>
@@ -230,6 +233,12 @@ export function DaftarKonten({
         </Select>
         <Button variant="secondary" size="md" disabled={!tabel.sort} onClick={()=>tabel.sort&&tabel.toggle(tabel.sort.key)} aria-label="Ubah arah urutan">{tabel.sort?.dir==="asc"?<ArrowUp className="size-4"/>:tabel.sort?.dir==="desc"?<ArrowDown className="size-4"/>:<ChevronsUpDown className="size-4"/>}</Button>
       </div>
+
+      {jumlahBelumTerhubung>0&&<div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-[var(--s3-warn)]/30 bg-[var(--s3-warn-soft)] px-3 py-2 text-[12px]">
+        <Link2Off className="size-4 shrink-0 text-[var(--s3-warn)]" aria-hidden/>
+        <span className="min-w-0 flex-1 text-[var(--s3-text)]"><strong className="font-semibold">{jumlahBelumTerhubung} konten belum terhubung ke Kalender</strong> · belum dihitung KPI sampai dihubungkan.</span>
+        <Button size="sm" variant="secondary" onClick={()=>setSaring(saring==="belum_terhubung"?"semua":"belum_terhubung")}>{saring==="belum_terhubung"?"Tampilkan semua":"Tampilkan yang belum"}</Button>
+      </div>}
 
       <div className="s3-surface min-w-0 overflow-hidden">
         <div className="overflow-x-auto">
