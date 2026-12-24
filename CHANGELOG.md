@@ -1,3 +1,7 @@
+## 2026-12-24 — Hubungkan konten Performa Sosmed ke Kalender
+
+- All Content di Performa Instagram/TikTok: konten yang belum terhubung ke Kalender Konten punya tombol "Hubungkan ke Kalender", banner jumlah yang belum terhubung, dan filter status "Belum terhubung Kalender". Memilih konten kalender mengisi link postingannya; trigger database yang menyambungkan data. Tanpa migration.
+
 ## 2026-12-24 — KPI likes TikTok memakai total akun
 
 - "Penambahan likes TikTok" dan halaman Performa TikTok memakai penambahan total likes akun, termasuk video lama; likes per video tetap tampil. Migration `20261224012831` (sudah diterapkan).
