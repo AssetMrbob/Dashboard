@@ -87,8 +87,7 @@ function useCreativeAiState() {
       }
     } catch (e) { if (e instanceof ApiError && e.code === "network") return; reset(); }
   }, [openConversation, reset]);
-  // Creative AI dinonaktifkan sementara (16 Des 2026): jangan panggil bootstrap.
-  const enabled = false as boolean;
+  const enabled = launcherVisible(pathname, params.get("mode")) || inWorkspace;
   React.useEffect(() => { if (enabled && !uid.current) void boot(); }, [enabled, boot]);
   // Akun bisa berganti di tab lain: periksa ulang identitas saat tab kembali aktif.
   React.useEffect(() => {
