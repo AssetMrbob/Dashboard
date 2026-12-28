@@ -1,5 +1,14 @@
 # Handover operasional terkini
 
+## Komentar naskah ala YouTube/IG + foto — 28 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner (mockup di-ACC 28 Des): komentar koreksi naskah dibuat simpel, tombol "Minta revisi" dihapus (cukup ACC), dan bisa kirim foto. Branch `claude/komentar-simpel-foto`, basis main `e892b8a`; owner minta langsung ke main.
+- Tampilan: `src/components/spv3/comment-thread.tsx` (foto profil, nama, waktu singkat, isi, Balas, Lihat perubahan, balasan). Tidak ada lagi lipatan "1 koreksi" dan tombol "Buka semua koreksi". Pemberi komentar/SPV: **ACC** dan "Batalkan ACC". Penulis: **Sudah saya revisi** (dulu "ACC revisi").
+- Pengganti "Minta perbaikan lagi": bila pemberi komentar membalas koreksi berstatus "Perlu dicek", status otomatis kembali "Belum direvisi" supaya penulis bisa mengajukan ulang.
+- Foto: maks 4 per komentar/balasan/diskusi, pilih file atau tempel; dikompres dan disimpan di bucket privat `konten`. Link http(s) di komentar bisa diklik. File selain gambar belum didukung (batas bucket).
+- Migration `20261228074500_komentar_naskah_foto.sql`: kolom `images`, teks boleh kosong bila ada foto, trigger menolak file bukan milik penulis komentar, foto terbaca oleh yang boleh membaca komentarnya. **BELUM diterapkan ke production** (diblokir pengaman mode otomatis, menunggu owner). Kode aman tanpa kolom ini: komentar tetap jalan dan tombol foto baru muncul setelah migration dipasang. Rollback di `supabase/rollback/`.
+- Uji: `scripts/test-rls.sh` lulus (termasuk uji foto), typecheck, vitest, eslint 0 error, alur browser dengan server tiruan (terang, gelap, 390px). Belum diuji dengan akun login asli. Hitungan revisi KPI tidak berubah.
+
 ## To-do otomatis saat jadwal isi KPI — 24 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner: to-do otomatis di hari isi KPI untuk semua tim; KPI tutor 2 mingguan untuk Cindy & Dewi (tutor sosmed) dan Ilham & Reni (tutor marketing). Branch `claude/todo-otomatis-kpi-cloud`, basis main `846e6cc`. Tanpa perubahan kode aplikasi.

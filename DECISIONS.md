@@ -1,5 +1,8 @@
 # Keputusan permanen
 
+## Komentar koreksi naskah — 28 Desember 2026
+- Keputusan owner: tidak ada tombol "Minta revisi" di komentar, karena komentar memang berarti revisi; cukup ACC. Balasan pemberi komentar pada revisi yang sudah diajukan mengembalikan status ke "Belum direvisi". Hitungan revisi KPI tetap hanya dari "Minta Revisi" di panel QC.
+
 ## KPI likes TikTok — 24 Desember 2026
 - Keputusan owner: "Penambahan likes TikTok" dihitung dari penambahan total likes akun (Metricool TKEV13, semua video termasuk lama), bukan jumlah likes per video. Likes per video tetap disimpan dan ditampilkan sebagai rincian. Berlaku mulai periode 8 Des 2026.
 

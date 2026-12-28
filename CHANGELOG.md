@@ -1,3 +1,7 @@
+## 2026-12-28 — Komentar naskah simpel dan bisa kirim foto
+
+- Komentar koreksi naskah bergaya YouTube/IG, satu tombol ACC untuk pemberi komentar dan "Sudah saya revisi" untuk penulis. Komentar, balasan, dan diskusi bisa berisi sampai 4 foto; tautan bisa diklik. Foto aktif setelah migration `20261228074500` diterapkan (belum saat rilis).
+
 ## 2026-12-24 — To-do otomatis saat jadwal isi KPI
 
 - Senin isi KPI (tiap 4 minggu): semua anggota tim (member + leader) dapat to-do "Isi KPI periode ini". Senin KPI tutor (tiap 2 minggu): Cindy & Dewi "Isi KPI tutor sosmed", Ilham & Reni "Isi KPI tutor marketing". Kategori `Pengingat KPI`, tidak dihitung di ringkasan leader "belum isi to-do". Migration `20261224015337` (sudah diterapkan).
