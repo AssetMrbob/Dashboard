@@ -70,6 +70,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   # Requires ad_scripts and ad_script_comments from v3_final_collaboration.
   [ "$(basename "$f")" = "20261217011957_manual_page_refresh.sql" ] && continue
   [ "$(basename "$f")" = "20261217020114_move_project_specifications_to_document.sql" ] && continue
+  # Foto komentar memerlukan ad_script_comments dari v3_final_collaboration.
+  [ "$(basename "$f")" = "20261228074500_komentar_naskah_foto.sql" ] && continue
   [ "$(basename "$f")" = "20261218063144_qc_delete_pending_with_r2.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
@@ -175,6 +177,11 @@ psql_local -f "$ROOT/supabase/tests/todo_category_scope_test.sql"
 # Script revision tracking and direct reviewer approval, tested in disposable database only.
 psql_local -f "$ROOT/supabase/drafts/script_revision_tracking.sql"
 psql_local -f "$ROOT/supabase/tests/script_revision_tracking_test.sql"
+
+# Foto di komentar naskah: kepemilikan file dan akses baca.
+psql_local -f "$ROOT/supabase/migrations/20261228074500_komentar_naskah_foto.sql"
+psql_local -f "$ROOT/supabase/tests/komentar_naskah_foto_test.sql"
+echo "PASS: foto komentar naskah."
 
 # QC activity, contextual notification links and immutable submission snapshots.
 psql_local -f "$ROOT/supabase/drafts/qc_activity_context_history.sql"

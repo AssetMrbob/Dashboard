@@ -1,0 +1,65 @@
+"use client";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { ImagePlus, X } from "lucide-react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { StorageImage } from "@/components/storage-image";
+import { ALLOWED_IMAGE_TYPES } from "@/lib/upload";
+import { pecahTautan } from "@/lib/comment-format";
+
+export const MAX_FOTO = 4;
+/** Gabungkan foto baru, hanya tipe gambar yang diterima dan maksimal 4. */
+export const tambahFoto = (lama: File[], baru: File[]) =>
+  [...lama, ...baru.filter((f) => (ALLOWED_IMAGE_TYPES as readonly string[]).includes(f.type))].slice(0, MAX_FOTO);
+/** Foto hasil tempel (Ctrl/Cmd+V), mis. tangkapan layar. */
+export function fotoDariTempel(e: ClipboardEvent, onAdd: (files: File[]) => void) {
+  const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+  if (files.length) { e.preventDefault(); onAdd(files); }
+}
+
+export function PhotoButton({ onAdd, disabled, label = "Tambah foto" }: { onAdd: (files: File[]) => void; disabled?: boolean; label?: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  return <>
+    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={() => input.current?.click()}
+      className="s3-focus grid size-9 shrink-0 place-items-center rounded-lg text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)] disabled:opacity-50"><ImagePlus className="size-[18px]" aria-hidden /></button>
+    <input ref={input} type="file" hidden multiple tabIndex={-1} accept={ALLOWED_IMAGE_TYPES.join(",")}
+      onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) onAdd(files); }} />
+  </>;
+}
+
+/** Pratinjau foto yang belum dikirim. */
+export function PhotoDrafts({ files, onRemove, disabled }: { files: File[]; onRemove: (index: number) => void; disabled?: boolean }) {
+  const urls = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  if (!files.length) return null;
+  return <div className="mt-2 flex flex-wrap gap-2">{urls.map((url, i) => <div key={url} className="relative">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={url} alt={`Foto ${i + 1} belum dikirim`} className="size-16 rounded-lg object-cover" />
+    <button type="button" aria-label={`Hapus foto ${i + 1}`} disabled={disabled} onClick={() => onRemove(i)}
+      className="s3-focus absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)]"><X className="size-3.5" aria-hidden /></button>
+  </div>)}</div>;
+}
+
+/** Foto yang sudah terkirim; klik untuk memperbesar. */
+export function CommentPhotos({ images, author }: { images?: string[]; author: string }) {
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(0);
+  if (!images?.length) return null;
+  return <>
+    <div className="mt-2 flex flex-wrap gap-2">{images.map((src, i) => <button key={src} type="button" aria-label={`Perbesar foto ${i + 1} dari ${author}`}
+      onClick={() => { setShown(i); setOpen(true); }} className="s3-focus overflow-hidden rounded-lg">
+      <StorageImage src={src} alt={`Foto ${i + 1} dari ${author}`} className={images.length === 1 ? "block h-36 max-w-full object-cover" : "block size-20 object-cover"}
+        fallback={<span className="grid h-20 w-24 place-items-center bg-[var(--s3-nested)] p-2 text-[11px] text-[var(--s3-muted)]">Foto tidak bisa dimuat</span>} />
+    </button>)}</div>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent open={open} size="lg" title={`Foto dari ${author}`} solidOverlay>
+      <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-3"><StorageImage src={images[shown]} alt={`Foto dari ${author}`} className="max-h-[75dvh] max-w-full object-contain" /></div>
+    </DialogContent></Dialog>
+  </>;
+}
+
+/** Teks komentar dengan tautan yang bisa diklik (Drive, video, dll.). */
+export function CommentText({ text, className }: { text: string; className?: string }) {
+  if (!text) return null;
+  return <p className={className}>{pecahTautan(text).map((p, i) => p.href
+    ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="[overflow-wrap:anywhere] text-[var(--s3-action-text)] underline underline-offset-2">{p.text}</a>
+    : p.text)}</p>;
+}
