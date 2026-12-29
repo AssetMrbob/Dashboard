@@ -72,6 +72,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261217020114_move_project_specifications_to_document.sql" ] && continue
   # Foto komentar memerlukan ad_script_comments dari v3_final_collaboration.
   [ "$(basename "$f")" = "20261228074500_komentar_naskah_foto.sql" ] && continue
+  # Notifikasi revisi sekali memerlukan script_revision_private dari draft pelacakan revisi.
+  [ "$(basename "$f")" = "20261229030500_notif_revisi_naskah_sekali.sql" ] && continue
   # Komentar QC memerlukan guard foto dan qc_activity_private.
   [ "$(basename "$f")" = "20261229021500_qc_komentar.sql" ] && continue
   [ "$(basename "$f")" = "20261218063144_qc_delete_pending_with_r2.sql" ] && continue
@@ -179,6 +181,10 @@ psql_local -f "$ROOT/supabase/tests/todo_category_scope_test.sql"
 # Script revision tracking and direct reviewer approval, tested in disposable database only.
 psql_local -f "$ROOT/supabase/drafts/script_revision_tracking.sql"
 psql_local -f "$ROOT/supabase/tests/script_revision_tracking_test.sql"
+psql_local -f "$ROOT/supabase/migrations/20261229030500_notif_revisi_naskah_sekali.sql"
+psql_local -f "$ROOT/supabase/tests/script_revision_tracking_test.sql"
+psql_local -f "$ROOT/supabase/tests/notif_revisi_naskah_test.sql"
+echo "PASS: notifikasi revisi naskah sekali."
 
 # Foto di komentar naskah: kepemilikan file dan akses baca.
 psql_local -f "$ROOT/supabase/migrations/20261228074500_komentar_naskah_foto.sql"

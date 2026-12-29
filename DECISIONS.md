@@ -1,5 +1,8 @@
 # Keputusan permanen
 
+## Panel komentar dan notifikasi revisi — 29 Desember 2026
+- Keputusan owner: panel komentar memakai pembagian IG/TikTok (caption, komentar, tombol) tanpa kotak per elemen. Notifikasi revisi naskah dikirim saat diajukan ulang, bukan per komentar.
+
 ## Komentar QC video & desain — 29 Desember 2026
 - Keputusan owner: tampilan komentar QC mengikuti naskah; "Tolak Karya" tidak dipakai lagi; logika anotasi tidak boleh ikut berubah. ACC per komentar hanya penanda, tidak memengaruhi keputusan karya atau skor. Catatan bukan poin revisi.
 

@@ -742,24 +742,9 @@ textarea.s3-todo-inline-editor:focus-visible {
 
 /* Revision markers are scoped to the original block when the quoted text has changed. */
 .script-document [data-script-commented="true"] .bn-inline-content { background: color-mix(in srgb,var(--s3-action) 12%,transparent); }
+/* Bagian yang dituju dari komentar, saat kutipan aslinya sudah diganti. */
+.script-document [data-script-commented="active"] .bn-inline-content { background: rgb(251 146 60 / 0.4); }
 
-/* Komentar koreksi ala YouTube/IG: rata tanpa kotak bertumpuk, satu garis pemisah. */
-.script-document .script-revision-card { padding: 10px 6px; background: transparent; border: 0; border-bottom: 1px solid var(--s3-line); border-radius: 0; color: var(--s3-text); }
-.script-document .script-revision-card[data-active] { background: var(--s3-nested); border-radius: 10px; }
-.script-document .script-revision-status { font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap; color: var(--s3-muted); }
-.script-document .script-revision-status[data-stage="open"] { color: var(--s3-warn); }
-.script-document .script-revision-status[data-stage="review"] { color: var(--s3-action-text); }
-.script-document .script-revision-status[data-stage="done"] { color: var(--s3-ok); }
-:is(.script-document, .qc-comments) .script-comment-links { display: flex; flex-wrap: wrap; gap: 0 10px; }
-:is(.script-document, .qc-comments) .script-comment-links > button { min-height: 32px; font-size: 12px; font-weight: 600; color: var(--s3-muted); cursor: pointer; }
-:is(.script-document, .qc-comments) .script-comment-links > button:hover { color: var(--s3-text); }
-:is(.script-document, .qc-comments) .script-comment-links > button:focus-visible { outline: 2px solid var(--s3-action); outline-offset: 2px; border-radius: 4px; }
-@media (max-width: 767px) { :is(.script-document, .qc-comments) .script-comment-links > button { min-height: 44px; } }
-:is(.script-document, .qc-comments) .script-revision-menu { position: relative; flex: none; }
-:is(.script-document, .qc-comments) .script-revision-menu > summary { display: grid; place-items: center; width: 28px; height: 20px; cursor: pointer; list-style: none; border-radius: 7px; color: var(--s3-muted); font-size: 24px; line-height: 1; }
-:is(.script-document, .qc-comments) .script-revision-menu > summary::-webkit-details-marker { display: none; }
-:is(.script-document, .qc-comments) .script-revision-menu > summary:hover { background: var(--s3-nested); }
-:is(.script-document, .qc-comments) .script-revision-menu-content { position: absolute; z-index: 10; top: 100%; right: 0; min-width: 110px; padding: 6px; background: var(--s3-card); border: 1px solid var(--s3-line); border-radius: 8px; box-shadow: var(--s3-shadow); }
-:is(.script-document, .qc-comments) .script-revision-menu-content > div { flex-direction: column; gap: 2px; margin-top: 0; }
-:is(.script-document, .qc-comments) .script-revision-menu-content button { justify-content: flex-start; }
-.script-document .script-revision-card summary:focus-visible { outline: 2px solid var(--s3-action); outline-offset: 2px; border-radius: 4px; }
+/* Kolom komentar di dasar panel: tanpa kotak, tinggi mengikuti isi. */
+.comment-composer-field { display: block; width: 100%; min-height: 48px; max-height: 132px; padding: 13px 4px; field-sizing: content; resize: none; border: 0; outline: none; background: transparent !important; box-shadow: none !important; font-size: 14px; line-height: 22px; color: var(--s3-text); }
+.comment-composer-field::placeholder { color: var(--s3-muted); }
