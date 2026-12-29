@@ -27,6 +27,8 @@ import {
 import { DRIVE_API_KEY, driveApiMediaUrl } from "@/lib/qc-drive-api";
 import { videoKeyFromUrl } from "@/lib/qc-video-key";
 import { annotationVisible, capturePlaybackSecond, annotationTimestamp, validAnnotationSecond } from "@/lib/qc-annotation-visibility";
+import { prefetchLocalVideo, prepareLocalVideo, type LocalVideo } from "@/lib/qc-local-video";
+import { qcSeekTarget, qcVideoShortcut } from "@/lib/qc-video-shortcut";
 
 type DraftPin = {
   x: number;
@@ -115,21 +117,28 @@ export function DriveAnnotator({
   const r2Key=videoKeyFromUrl(fileUrl);
   const [r2Url,setR2Url]=useState<string|null>(null);
   const [r2State,setR2State]=useState<"loading"|"ready"|"failed">(r2Key&&isVideo?"loading":"failed");
+  // Salinan di perangkat (ala YouTube): bagian yang sudah termuat tidak diunduh ulang.
+  const [localVideo,setLocalVideo]=useState<LocalVideo|null>(null);
   useEffect(()=>{
     if(!r2Key||!isVideo)return;
     let gone=false;
+    const local=prepareLocalVideo(fileUrl);
     fetch(`/api/qc/video-url?url=${encodeURIComponent(fileUrl)}`,{cache:"no-store"})
       .then(r=>r.ok?r.json():Promise.reject(new Error("r2")))
-      .then((j:{url?:string})=>{if(gone)return;if(j.url){setR2Url(j.url);setR2State("ready");}else setR2State("failed");})
+      .then(async(j:{url?:string})=>{const saved=j.url?await local:null;if(gone)return;if(j.url){setLocalVideo(saved);setR2Url(j.url);setR2State("ready");}else setR2State("failed");})
       .catch(()=>{if(!gone)setR2State("failed");});
     return()=>{gone=true;};
   },[fileUrl,r2Key,isVideo]);
   const usingR2=Boolean(r2Url&&r2State==="ready");
+  useEffect(()=>{
+    if(!localVideo)return;
+    return prefetchLocalVideo(localVideo,()=>{const v=videoRef.current;return v&&v.duration>0?v.currentTime/v.duration:0;});
+  },[localVideo]);
   const r2Pending=Boolean(r2Key&&isVideo&&r2State==="loading");
   const [driveApiFailed,setDriveApiFailed]=useState(false);
   const usingDriveApi=Boolean(driveId&&!directVideo&&DRIVE_API_KEY&&!driveApiFailed);
   const videoSrc = usingR2
-    ? r2Url
+    ? localVideo?.src??r2Url
     : directVideo
     ? fileUrl
     : driveId
@@ -217,6 +226,42 @@ export function DriveAnnotator({
     const v=videoRef.current;
     if(nativeVideo&&v)seekTo(Math.max(0,v.currentTime+delta));
   };
+  // Spasi = putar/jeda, panah = mundur/maju 5 detik (video yang sedang jalan tetap jalan).
+  const drafting=Boolean(draftPin);
+  useEffect(()=>{
+    if(!nativeVideo)return;
+    const shortcutFor=(e:KeyboardEvent)=>{
+      const action=qcVideoShortcut(e);
+      if(!action||e.isComposing||drafting)return null;
+      const target=e.target instanceof HTMLElement?e.target:null;
+      // Kolom komentar bawah yang masih kosong tidak menahan pintasan; kolom lain tetap untuk mengetik.
+      const emptyBottom=target===bottomInputRef.current&&!bottomInputRef.current?.value;
+      if(!emptyBottom&&target?.closest("input,textarea,select,[contenteditable='true'],[role='menu'],[role='listbox'],[role='combobox']"))return null;
+      // Pop-up lain (riwayat, foto, konfirmasi) memakai keyboard-nya sendiri.
+      const dialog=target?.closest("[role='dialog'],[role='alertdialog']");
+      if(dialog&&!dialog.contains(containerRef.current))return null;
+      return action;
+    };
+    const onKeyDown=(e:KeyboardEvent)=>{
+      const action=shortcutFor(e);
+      const v=videoRef.current;
+      if(!action||!v)return;
+      // Mencegah Spasi menekan tombol yang sedang fokus (mis. "Kembali") dan kontrol bawaan ikut bereaksi.
+      e.preventDefault();e.stopPropagation();
+      if(action==="toggle"){
+        if(e.repeat)return;
+        if(v.paused||v.ended)void v.play().catch(()=>{});else v.pause();
+        return;
+      }
+      if(v.readyState===0||!Number.isFinite(v.duration))return;
+      v.currentTime=qcSeekTarget(v.currentTime,v.duration,action);
+    };
+    // Firefox menekan tombol saat Spasi dilepas.
+    const onKeyUp=(e:KeyboardEvent)=>{if(shortcutFor(e)==="toggle")e.preventDefault();};
+    document.addEventListener("keydown",onKeyDown,true);
+    document.addEventListener("keyup",onKeyUp,true);
+    return()=>{document.removeEventListener("keydown",onKeyDown,true);document.removeEventListener("keyup",onKeyUp,true);};
+  },[nativeVideo,drafting]);
   // Only an explicit sidebar selection seeks, including a second click on the same card.
   const selectedTimestamp=(reference??annotations.find(a=>a.id===activeAnnotationId))?.timestamp;
   const selectedId=reference?.id??activeAnnotationId;
@@ -450,7 +495,7 @@ export function DriveAnnotator({
             onPause={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEnded={e=>{readNativeTime(e.currentTarget);setNativePlaying(false);}}
             onEmptied={()=>{setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);}}
-            onError={e=>{const t=e.currentTarget.currentTime;if(usingR2){setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setR2State("failed");return;}if(usingDriveApi){setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setDriveApiFailed(true);return;}if(nativeFailures.current<2){nativeFailures.current+=1;setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setSrcNonce(v=>v+1);return;}setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;setDraftPin(null);setUseIframeMode(true);}}
+            onError={e=>{const t=e.currentTarget.currentTime;if(usingR2&&localVideo){setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setLocalVideo(null);return;}if(usingR2){setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setR2State("failed");return;}if(usingDriveApi){setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setDriveApiFailed(true);return;}if(nativeFailures.current<2){nativeFailures.current+=1;setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);pendingSeek.current=t>0?t:pendingSeek.current;setSrcNonce(v=>v+1);return;}setNativeReady(false);setNativePlaying(false);setNativeSeeking(false);setBottomTimestamp(null);setBottomManualTime("");pendingSeek.current=null;setDraftPin(null);setUseIframeMode(true);}}
             className="max-h-full max-w-full object-contain"
           />
         ) : type === "desain" && imageSrc ? (

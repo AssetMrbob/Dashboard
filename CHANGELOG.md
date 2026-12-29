@@ -1,3 +1,9 @@
+## 2026-12-29 — Video QC tersimpan di perangkat, pintasan keyboard, blok teks, Creative AI per naskah
+
+- Video QC dari R2 diunduh 4 jalur mendahului posisi putar dan disimpan di perangkat (maks. 1 GB, 7 hari), jadi putar ulang tidak mengunduh lagi. Spasi = putar/jeda, panah kiri/kanan = mundur/maju 5 detik. Halaman di belakang detail QC tidak ikut bergulir (satu scrollbar).
+- Memblok teks naskah tidak lagi loncat ke atas saat kursor keluar ke sisi kiri editor.
+- Creative AI membuka percakapan naskah yang sedang dibuka, atau mulai baru bila belum ada. Percakapan lama tetap di Riwayat.
+
 ## 2026-12-29 — Panel komentar ala IG/TikTok
 
 - Panel kanan naskah dan QC: caption, komentar tanpa kotak, lalu tombol di bawah. Klik komentar menuju bagian yang direvisi, riwayat jadi pop-up, Edit/Hapus di menu "···".
