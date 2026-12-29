@@ -72,6 +72,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261217020114_move_project_specifications_to_document.sql" ] && continue
   # Foto komentar memerlukan ad_script_comments dari v3_final_collaboration.
   [ "$(basename "$f")" = "20261228074500_komentar_naskah_foto.sql" ] && continue
+  # Komentar QC memerlukan guard foto dan qc_activity_private.
+  [ "$(basename "$f")" = "20261229021500_qc_komentar.sql" ] && continue
   [ "$(basename "$f")" = "20261218063144_qc_delete_pending_with_r2.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
   [ "$(basename "$f")" = "20261203075801_v3_final_collaboration.sql" ] && continue
@@ -273,3 +275,8 @@ psql_local -f "$ROOT/supabase/tests/qc_delete_pending_test.sql"
 # Role extension is applied only after verifying the original owner-only contract.
 psql_local -f "$ROOT/supabase/drafts/qc_delete_pending_role_scope.sql"
 psql_local -f "$ROOT/supabase/tests/qc_delete_pending_role_scope_test.sql"
+
+# Komentar, foto, dan ACC per komentar di QC; anotasi serta skor tidak boleh berubah.
+psql_local -f "$ROOT/supabase/migrations/20261229021500_qc_komentar.sql"
+psql_local -f "$ROOT/supabase/tests/qc_komentar_test.sql"
+echo "PASS: komentar QC."

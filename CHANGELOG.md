@@ -1,6 +1,11 @@
+## 2026-12-29 — Komentar QC video & desain simpel
+
+- Panel QC bergaya komentar: balas, foto, catatan, ACC per komentar, lalu ACC karya atau Kirim revisi (Minor/Major). Logika anotasi dan rumus skor tidak berubah. Migration `20261229021500`.
+- Garis pemisah komentar di halaman naskah diperjelas.
+
 ## 2026-12-28 — Komentar naskah simpel dan bisa kirim foto
 
-- Komentar koreksi naskah bergaya YouTube/IG, satu tombol ACC untuk pemberi komentar dan "Sudah saya revisi" untuk penulis. Komentar, balasan, dan diskusi bisa berisi sampai 4 foto; tautan bisa diklik. Foto aktif setelah migration `20261228074500` diterapkan (belum saat rilis).
+- Komentar koreksi naskah bergaya YouTube/IG, satu tombol ACC untuk pemberi komentar dan "Sudah saya revisi" untuk penulis. Komentar, balasan, dan diskusi bisa berisi sampai 4 foto; tautan bisa diklik. Migration `20261228074500`.
 
 ## 2026-12-24 — To-do otomatis saat jadwal isi KPI
 

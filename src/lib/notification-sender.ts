@@ -38,6 +38,7 @@ export function senderMessage(n: Row, type: string | null): string | null {
     case "qc_acc": return `menyetujui (ACC) ${t}“${judul}”`;
     case "qc_ditolak": return `menolak ${t}“${judul}”`;
     case "qc_forward": return `meneruskan ${t}“${judul}” ke SPV`;
+    case "qc_comment": return `berkomentar di QC ${t}“${judul}”`;
     default: return null;
   }
 }

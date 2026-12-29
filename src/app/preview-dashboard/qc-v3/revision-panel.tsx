@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { naskahFromUrl } from "@/lib/naskah-qc";
-import { annotationTimestamp } from "@/lib/qc-annotation-visibility";
+import { belumAcc, buildQcThreads, type QcThread } from "@/lib/qc-thread";
+import { useQcComments } from "@/components/qc/use-qc-comments";
+import { QcCommentForm, QcCommentList } from "@/components/qc/qc-comment-list";
+import { Button } from "@/components/ui/button";
 import { blocksToText } from "@/lib/block-text";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
@@ -16,17 +19,11 @@ import {designBundleId,type DesignAsset} from "@/lib/qc-design-assets";
 import {QcDesignUpload,useDesignBundle} from "@/components/qc/design-upload";
 import clsx from "clsx";
 import {
-  AlertTriangle,
   ArrowUpRight,
-  CheckCircle2,
-  Clock,
   ExternalLink,
-  MessageSquare,
   Send,
-  Trash2,
   ChevronDown,
   ChevronUp,
-  Pencil,
   Plus,
 } from "lucide-react";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -40,7 +37,6 @@ import {
   QC_KATEGORI_CUSTOM_MAX,
   QC_LAYER_LABEL,
   QC_STATUS_CONFIG,
-  putaranRevisiSebelumnya,
   type QcAnnotation,
   type QcItem,
   type QcRound,
@@ -146,27 +142,31 @@ export function QcRevisionPanelPreview({
   const revisionAssets=replacementAssets??bundle.assets;
   const [note, setNote] = useState("");
   const [showHistory, setShowHistory] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingText, setEditingText] = useState("");
+  // Langkah memilih Minor/Major hanya muncul setelah "Kirim revisi" ditekan.
+  const [choosing, setChoosing] = useState(false);
+  // Foto untuk komentar yang belum dikirim; diunggah setelah keputusan tersimpan. Anotasinya sendiri tidak diubah.
+  const [draftFiles, setDraftFiles] = useState<Record<string, File[]>>({});
 
   const rondeLapis = item.rounds.filter((r) => r.layer === item.layer);
   const terbuka = rondeLapis.find((r) => r.decision === null);
   const isViewingOpenRound = !shownRound || shownRound.id === terbuka?.id;
-  const listAnnotations = isViewingOpenRound ? annotations : shownRound?.annotations ?? [];
-  const revisiLalu = item.type === "naskah" ? null : putaranRevisiSebelumnya(item.rounds, shownRound);
+  const isNaskah = item.type === "naskah" || !!naskahUrl;
+  const qc = useQcComments(item.id, viewerId, operational && !isNaskah, [viewerId, item.creator_id, item.target_leader_id, ...item.rounds.map((r) => r.reviewed_by)]);
+  const threads = isNaskah ? [] : buildQcThreads({ item, shown: shownRound, drafts: isViewingOpenRound ? annotations : [], comments: qc.comments, acc: qc.acc });
+  const sisa = belumAcc(threads).length;
+  const revisiAktif = item.status === "revisi" ? rondeLapis.filter((r) => r.decision === "revisi").at(-1) : undefined;
   const jumlahRevisi = rondeLapis.filter((r) => r.decision === "revisi").length;
   const nextNo = (rondeLapis.at(-1)?.round_no ?? 0) + 1;
   const lapisLabel = QC_LAYER_LABEL[item.layer];
-  const changeAnnotation = (id: string, text: string | null) => {
-    if (!shownRound || !operational) return;
+  const changeAnnotation = async (t: QcThread, text: string | null) => {
+    if (!t.round || !operational) return false;
     setError("");
-    start(async () => {
-      const result = await changeQcAnnotation({ round: shownRound.id, annotation: id, text });
-      if (!result.ok) { setError(result.message); return; }
-      setEditingId(null);
-      onDone(result.message);
-    });
+    const result = await changeQcAnnotation({ round: t.round.id, annotation: t.key, text });
+    if (!result.ok) { setError(result.message); return false; }
+    onDone(result.message);
+    return true;
   };
+  const kabari = (message: string | null) => { setError(message ?? ""); return message === null; };
 
   const jalankan = async (fn: () => Promise<{ ok: boolean; message: string }>) => {
     if(busy.current)return;
@@ -188,24 +188,34 @@ export function QcRevisionPanelPreview({
   };
 
   const direct=!!(operational&&canReview&&directScript&&item.type==="naskah"&&item.status==="revisi"&&naskahUrl);
-  const nilai = (decision: "revisi" | "acc" | "ditolak") =>
-    jalankan(() =>
-      direct&&directScript?directReviewScript({item:item.id,decision,jenis:jenis||undefined,kategori,keterangan,annotations,version:item.updated_at,document:directScript}):invoke("review",{
+  const nilai = (decision: "revisi" | "acc") => {
+    if (decision === "revisi" && !jenis) { setError("Pilih Minor atau Major dulu."); return; }
+    // Tidak ada komentar baru, tetapi komentar lama belum beres: tulis alasannya supaya aturan "revisi wajib ada isinya" terpenuhi.
+    const alasan = decision === "revisi" && !keterangan.trim() && !kategori.length && !annotations.length && sisa ? `Masih ada ${sisa} komentar yang belum ACC.` : keterangan;
+    void jalankan(async () => {
+      const r = await (direct&&directScript?directReviewScript({item:item.id,decision,jenis:jenis||undefined,kategori,keterangan,annotations,version:item.updated_at,document:directScript}):invoke("review",{
         item: item.id,
         decision,
         jenis: jenis || undefined,
         kategori,
-        keterangan,
+        keterangan: alasan,
         annotations,
-      })
-    );
+      }));
+      if (!r.ok || !qc.ready) return r;
+      let gagal = false;
+      for (const a of annotations) if (draftFiles[a.id]?.length && await qc.send(a.id, "", draftFiles[a.id])) gagal = true;
+      return gagal ? { ...r, message: `${r.message} Sebagian foto gagal terkirim, tambahkan lewat Balas.` } : r;
+    });
+  };
+  const karya = item.type === "naskah" ? "naskah" : item.type === "video" ? "video" : "desain";
+  const bolehMenilai = (canReview && item.status === "menunggu" && !!terbuka && isViewingOpenRound) || direct;
 
   return (
     <aside className={clsx("w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col md:h-auto md:overflow-visible lg:h-full lg:overflow-hidden text-[13px]",item.type!=="naskah"?"h-auto overflow-visible":"h-full overflow-hidden")}>
       {/* Panel Header */}
       <div className="p-3 border-b border-[var(--s3-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--s3-card)]">
         <div>
-          <h3 className="font-bold text-sm text-[var(--s3-text)]">Daftar Revisi & Penilaian</h3>
+          <h3 className="font-bold text-sm text-[var(--s3-text)]">{isNaskah ? "Penilaian QC" : <>Komentar <span className="font-medium text-[var(--s3-muted)]">{threads.length}</span></>}</h3>
           <p className="text-[11px] text-[var(--s3-muted)]">
             Lapis {lapisLabel} · {jumlahRevisi === 0 ? "Belum ada revisi" : `${jumlahRevisi}x revisi`}
           </p>
@@ -214,292 +224,34 @@ export function QcRevisionPanelPreview({
           {item.rounds.length > 1 && (
             <Select value={shownRound?.id ?? item.rounds[0]?.id} onValueChange={(value) => onSelectRound?.(value)}><SelectTrigger aria-label="Pilih putaran" className="h-8 min-w-0 max-w-[155px] rounded-lg px-2 text-[11px]"><SelectValue /></SelectTrigger><SelectContent>{item.rounds.map((r) => <SelectItem key={r.id} value={r.id}>Putaran {r.round_no} ({QC_LAYER_LABEL[r.layer]})</SelectItem>)}</SelectContent></Select>
           )}
-          <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold text-xs border border-blue-500/20">
-            {listAnnotations.length}
-          </span>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-        {/* CEK HASIL REVISI: catatan putaran sebelumnya, dibuka pada karya versi ini. */}
-        {revisiLalu && onSelectReference && (
-          <section aria-label="Cek hasil revisi" className="space-y-2">
-            <div>
-              <h4 className="text-[12px] font-bold text-[var(--s3-text)]">Cek hasil revisi Putaran {revisiLalu.round_no}</h4>
-              {revisiLalu.annotations.length > 0 && <p className="text-[11px] text-[var(--s3-muted)]">
-                {item.type === "video" ? "Klik catatan untuk lompat ke menitnya di video ini. Menit bisa bergeser jika durasi berubah." : "Klik catatan untuk melihat bagian itu di desain ini."}
-              </p>}
-            </div>
-            {revisiLalu.kategori.length > 0 && <p className="text-[11px] text-[var(--s3-muted)]">Bagian: <span className="font-semibold text-[var(--s3-text)]">{revisiLalu.kategori.join(", ")}</span></p>}
-            {revisiLalu.keterangan && <p className="whitespace-pre-wrap break-words text-xs text-[var(--s3-text)]">{revisiLalu.keterangan}</p>}
-            {revisiLalu.annotations.length > 0 && <ol className="space-y-1.5">
-              {revisiLalu.annotations.map((ann, idx) => {
-                const menit = annotationTimestamp(ann);
-                const aset = ann.assetId ? bundle.assets.find((a) => a.assetId === ann.assetId)?.name : null;
-                const lokasi = [aset, ann.page ? `Hal. ${ann.page}` : null, ann.x < 0 || ann.y < 0 ? "Catatan umum" : ann.width ? `Kotak #${idx + 1}` : `Titik #${idx + 1}`].filter(Boolean).join(" · ");
-                return (
-                  <li key={ann.id}>
-                    <button
-                      type="button"
-                      aria-pressed={activeReferenceId === ann.id}
-                      onClick={() => onSelectReference(ann)}
-                      className={clsx(
-                        "s3-focus flex w-full items-start gap-2 rounded-xl border p-2.5 text-left transition-colors",
-                        activeReferenceId === ann.id ? "border-amber-500 bg-amber-500/10" : "border-[var(--s3-border)] hover:bg-[var(--s3-nested)]"
-                      )}
-                    >
-                      {menit && <span className="s3-tnum inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--s3-soft)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--s3-action-text)]"><Clock className="size-3" />{menit}</span>}
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words text-xs font-medium text-[var(--s3-text)]">{ann.text}</span>
-                        <span className="block break-words text-[11px] text-[var(--s3-muted)]">{lokasi}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>}
-          </section>
-        )}
-
-        {/* LIST OF REVISION NOTES (TIMESTAMPS & PINS) — naskah memakai komentar di halaman naskah. */}
-        {!(naskahUrl && listAnnotations.length === 0) && <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-bold text-[var(--s3-text)]">{latestDesignId?"Catatan revisi per aset":"Catatan Revisi Detik / Titik"}</span>
-            {isViewingOpenRound && canReview && listAnnotations.length > 0 && (
-              <span className="text-[10px] text-[var(--s3-muted)]">{latestDesignId?"Klik catatan untuk memilih aset":"Klik kartu untuk loncat ke detik video"}</span>
-            )}
-          </div>
-
-          {listAnnotations.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--s3-border)] p-4 text-center text-[var(--s3-muted)] space-y-1">
-              <MessageSquare className="size-5 mx-auto opacity-40 mb-1" />
-              <p className="font-semibold text-[var(--s3-text)] text-xs">Belum ada catatan revisi</p>
-              <p className="text-[11px]">
-                {canReview && isViewingOpenRound
-                  ? latestDesignId?"Pilih aset dan beri titik atau catatan halaman.":"Pause video di detik yang salah, klik di layar atau ketik di kolom bawah untuk menambah poin revisi."
-                  : "Tidak ada catatan koreksi pada putaran ini."}
-              </p>
-            </div>
-          ) : (
-            <ol className="space-y-2">
-              {listAnnotations.map((ann, idx) => {
-                const isSelected = activeAnnotationId === ann.id;
-                const isPinned = ann.x >= 0 && ann.y >= 0;
-                return (
-                  <li
-                    key={ann.id}
-                    onClick={() => onSelectAnnotation?.(ann)}
-                    className={clsx(
-                      "group rounded-xl border p-2.5 transition-all cursor-pointer relative",
-                      isSelected
-                        ? "border-blue-500 bg-blue-500/5 shadow-sm ring-1 ring-blue-500/30"
-                        : "border-[var(--s3-border)] hover:border-blue-400/50 hover:bg-[var(--s3-nested)]"
-                    )}
-                  >
-                    <div className="flex items-start gap-2">
-                      {/* Pin index number OR Footage icon */}
-                      {isPinned ? (
-                        <span
-                          className="size-5 shrink-0 rounded-full text-white text-[10px] font-bold flex items-center justify-center shadow-xs mt-0.5"
-                          style={{ backgroundColor: ann.color || "#2563eb" }}
-                          title="Titik spesifik di frame"
-                        >
-                          {idx + 1}
-                        </span>
-                      ) : (
-                        <span
-                          className="size-5 shrink-0 rounded-md bg-blue-500/15 text-blue-500 text-[10px] font-bold flex items-center justify-center mt-0.5"
-                          title="Catatan footage di detik ini"
-                        >
-                          🎬
-                        </span>
-                      )}
-
-                      {/* Content */}
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {annotationTimestamp(ann) && (
-                            <span className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.2 rounded-md text-[10px]">
-                              <Clock className="size-2.5" />
-                              {annotationTimestamp(ann)}
-                            </span>
-                          )}
-                          <span className="text-[10px] font-medium text-[var(--s3-muted)]">
-                            {ann.assetId?`${isPinned?`Titik #${idx+1}`:"Catatan umum"}${ann.page?` · Hal. ${ann.page}`:""} · ${bundle.assets.find(a=>a.assetId===ann.assetId)?.name??"Aset"}`:isPinned ? `Titik #${idx + 1}` : "Catatan Footage"} · {ann.author}
-                          </span>
-                        </div>
-                        {editingId === ann.id ? <div className="space-y-1"><textarea aria-label="Edit komentar QC" value={editingText} onClick={(e) => e.stopPropagation()} onChange={(e) => setEditingText(e.target.value)} maxLength={500} className="w-full rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] p-2 text-xs"/><div className="flex gap-2"><button type="button" disabled={pending || !editingText.trim()} onClick={(e) => { e.stopPropagation(); changeAnnotation(ann.id, editingText.trim()); }}>Simpan</button><button type="button" onClick={(e) => { e.stopPropagation(); setEditingId(null); }}>Batal</button></div></div> : <p className="text-[var(--s3-text)] leading-relaxed break-words font-medium text-xs">{ann.text}</p>}
-                      </div>
-
-                      {operational && shownRound?.decision && (ann.authorId ?? shownRound.reviewed_by) === viewerId && <div className="flex"><button type="button" title="Edit komentar" onClick={(e) => { e.stopPropagation(); setEditingId(ann.id); setEditingText(ann.text ?? ""); }} className="p-1 text-[var(--s3-muted)]"><Pencil className="size-3.5"/></button><button type="button" title="Hapus komentar" disabled={pending} onClick={(e) => { e.stopPropagation(); changeAnnotation(ann.id, null); }} className="p-1 text-[var(--s3-muted)]"><Trash2 className="size-3.5"/></button></div>}
-                      {/* Delete button (if reviewing this open round) */}
-                      {canReview && isViewingOpenRound && onDeleteAnnotation && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteAnnotation(ann.id);
-                          }}
-                          title="Hapus catatan ini"
-                          className="text-[var(--s3-muted)] hover:text-rose-600 p-1 rounded-md opacity-60 hover:opacity-100 transition-opacity"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+        {revisiAktif && <div className="rounded-xl bg-[var(--s3-nested)] px-3.5 py-3 text-[13px] leading-5">
+          <strong className="text-[var(--s3-warn)]">{revisiAktif.jenis ? QC_JENIS_CONFIG[revisiAktif.jenis].label : "Revisi"}</strong>
+          {revisiAktif.kategori.length > 0 && <span className="text-[var(--s3-muted)]"> · {revisiAktif.kategori.join(", ")}</span>}
+        </div>}
+        {!isNaskah && <div>
+          {qc.ready && <QcCommentForm label="Tulis catatan" placeholder="Tulis catatan…" busy={qc.busy} onSend={async (text, files) => kabari(await qc.send(null, text, files))} />}
+          {threads.length === 0 ? <p className="py-6 text-center text-[13px] text-[var(--s3-muted)]">
+            {bolehMenilai ? latestDesignId ? "Belum ada komentar. Klik bagian desain yang perlu diperbaiki." : "Belum ada komentar. Tulis di kolom bawah karya, atau klik bagian yang perlu diperbaiki." : "Belum ada komentar."}
+          </p> : <QcCommentList threads={threads} viewerId={viewerId} avatarFor={(id) => id ? qc.avatars[id] : null} activeId={activeReferenceId ?? activeAnnotationId} interactive={qc.ready} busy={qc.busy || pending}
+            canAcc={canReview && item.status !== "acc" && (shownRound?.layer ?? item.layer) === item.layer}
+            assetName={(id) => bundle.assets.find((a) => a.assetId === id)?.name}
+            onSelect={(t) => { if (!t.ann) return; if (t.earlier) onSelectReference?.(t.ann); else onSelectAnnotation?.(t.ann); }}
+            onReply={async (key, text, files) => kabari(await qc.send(key, text, files))}
+            onAcc={(id, on) => void qc.setAccepted(id, on).then(kabari)}
+            onRemove={(c) => void askConfirm("Hapus komentar ini?").then((ok) => { if (ok) void qc.remove(c).then(kabari); })}
+            onDeleteDraft={bolehMenilai ? onDeleteAnnotation : undefined}
+            draftFiles={draftFiles} onDraftFiles={(id, files) => setDraftFiles((p) => ({ ...p, [id]: files }))}
+            canEditAnn={(t) => operational && !!t.ann && !!t.round?.decision && (t.ann.authorId ?? t.round.reviewed_by) === viewerId && t.round.reviewed_by === viewerId}
+            onEditAnn={changeAnnotation} />}
+          {error && !bolehMenilai && !(canResubmit && (item.status === "revisi" || item.status === "ditolak")) && !canForward && <p role="alert" className="pt-2 text-[13px] font-semibold text-[var(--s3-bad)]">{error}</p>}
         </div>}
 
         {naskahUrl && canReview && item.status === "menunggu" && terbuka && isViewingOpenRound && (
-          <p className="text-[11px] text-[var(--s3-muted)]">Komentar di naskah hanya catatan. Revisi dihitung saat Anda menekan Minta Revisi.</p>
-        )}
-
-        {/* REVIEW FORM (FOR LEADER) */}
-        {((canReview && item.status === "menunggu" && terbuka && isViewingOpenRound)||direct) && (
-          <div className="space-y-3 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-3.5 shadow-xs">
-            <p className="font-bold text-sm text-[var(--s3-text)] flex items-center gap-2">
-              {direct?"Review hasil revisi":"Keputusan QC"} Putaran {terbuka?.round_no??nextNo}
-            </p>
-
-            {direct&&<p className="text-xs text-[var(--s3-muted)]">Reviewer dapat langsung menilai versi naskah yang tersimpan. Putaran baru dibuat otomatis.{!directScript?.ready&&" Simpan atau muat ulang naskah terlebih dahulu."}</p>}
-            {/* Jenis Revisi: Minor vs Major */}
-            <div className="space-y-1.5">
-              <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-semibold">Tingkat Revisi (Jika Minta Revisi)</span>
-              <div className="grid grid-cols-2 gap-2">
-                {(["minor", "major"] as const).map((j) => (
-                  <button
-                    key={j}
-                    type="button"
-                    onClick={() => {
-                      setJenis(j);
-                      setError("");
-                    }}
-                    className={clsx(
-                      "rounded-xl border px-2.5 py-1.5 font-bold transition-all text-center cursor-pointer",
-                      jenis === j
-                        ? QC_JENIS_CONFIG[j].badgeCls + " shadow-xs"
-                        : "border-[var(--s3-border)] text-[var(--s3-muted)] hover:border-gray-400"
-                    )}
-                  >
-                    {QC_JENIS_CONFIG[j].label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[10px] text-[var(--s3-muted)]">
-                Minor bernilai 0.5 dan Major bernilai 0 pada skor revisi.
-              </p>
-            </div>
-
-            {/* Kategori Revisi */}
-            <div className="space-y-1.5">
-              <span className="block mb-1.5 text-[12px] font-medium !mb-0 font-semibold">Kategori Koreksi</span>
-              <div className="flex flex-wrap gap-1">
-                {daftarKategori.map((k) => {
-                  const on = kategori.includes(k);
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => {
-                        setKategori((p) => (on ? p.filter((x) => x !== k) : [...p, k]));
-                        setError("");
-                      }}
-                      className={clsx(
-                        "s3-focus rounded-lg border px-2.5 py-1.5 text-[12px] transition-all cursor-pointer",
-                        on
-                          ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-semibold"
-                          : "border-[var(--s3-border)] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"
-                      )}
-                    >
-                      {k}
-                    </button>
-                  );
-                })}
-                {canReview && (addingKategori ? (
-                  <input
-                    autoFocus
-                    aria-label="Nama kategori baru"
-                    placeholder="Kategori baru"
-                    value={newKategori}
-                    maxLength={QC_KATEGORI_CUSTOM_MAX}
-                    disabled={savingKategori}
-                    onChange={(e) => setNewKategori(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") { e.preventDefault(); void tambahKategori(); }
-                      if (e.key === "Escape") { e.preventDefault(); setNewKategori(""); setAddingKategori(false); }
-                    }}
-                    onBlur={() => { if (!savingKategori) void tambahKategori(); }}
-                    className="s3-focus w-32 rounded-lg border border-[var(--s3-brand-border)] bg-transparent px-2.5 py-1.5 text-[12px] text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)]"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    title="Tambah kategori koreksi"
-                    aria-label="Tambah kategori koreksi"
-                    onClick={() => setAddingKategori(true)}
-                    className="s3-focus inline-flex items-center justify-center rounded-lg border border-[var(--s3-border)] px-2.5 py-1.5 text-[12px] text-[var(--s3-muted)] transition-all cursor-pointer hover:text-[var(--s3-text)]"
-                  >
-                    <Plus className="size-3.5" aria-hidden />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Keterangan umum (opsional bila sudah ada poin-poin pin) */}
-            <div>
-              <label className="block mb-1.5 text-[12px] font-medium" htmlFor="qc-ket">
-                Catatan Tambahan (Opsional)
-              </label>
-              <textarea
-                id="qc-ket"
-                rows={2}
-                maxLength={4000}
-                className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-2.5 text-[13px]"
-                placeholder="Catatan umum untuk tim..."
-                value={keterangan}
-                onChange={(e) => {
-                  setKeterangan(e.target.value);
-                  setError("");
-                }}
-              />
-            </div>
-
-            {error && <p role="alert" className="text-rose-600 font-semibold">{error}</p>}
-
-            {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                disabled={pending||(direct&&!directScript?.ready)}
-                onClick={() => nilai("acc")}
-                className="s3-focus inline-flex items-center gap-2 rounded-xl bg-[#19875F] hover:brightness-110 text-white font-semibold h-10 justify-center disabled:opacity-50"
-              >
-                <CheckCircle2 className="size-4" />
-                {item.type==="naskah"?"ACC Naskah":"ACC Konten"}
-              </button>
-              <button
-                type="button"
-                disabled={pending||(direct&&!directScript?.ready)}
-                onClick={() => nilai("revisi")}
-                className="s3-focus inline-flex items-center gap-2 rounded-xl bg-[#C34A4A] hover:brightness-110 text-white font-semibold h-10 justify-center disabled:opacity-50"
-              >
-                <AlertTriangle className="size-4" />
-                Minta Revisi
-              </button>
-              {!direct&&<button
-                type="button"
-                disabled={pending}
-                onClick={() => nilai("ditolak")}
-                className="s3-focus col-span-2 h-9 rounded-xl border border-[var(--s3-border)] text-[var(--s3-bad)] hover:bg-[var(--s3-bad-soft)]"
-              >
-                Tolak Karya
-              </button>}
-            </div>
-          </div>
+          <p className="text-[11px] text-[var(--s3-muted)]">Komentar di naskah hanya catatan. Revisi dihitung saat Anda menekan Kirim revisi.</p>
         )}
 
         {/* RESUBMIT FORM (FOR CREATOR WHEN REVISION REQUESTED) */}
@@ -646,6 +398,81 @@ export function QcRevisionPanelPreview({
           )}
         </div>
       </div>
+      {bolehMenilai && <div className="shrink-0 space-y-3 border-t border-[var(--s3-line)] bg-[var(--s3-nested)] p-4 lg:max-h-[70%] lg:overflow-y-auto">
+        {direct && <p className="text-xs text-[var(--s3-muted)]">Menilai versi naskah yang tersimpan. Putaran {nextNo} dibuat otomatis.{!directScript?.ready && " Simpan atau muat ulang naskah terlebih dahulu."}</p>}
+        {!choosing ? <>
+          {!isNaskah && <p className="text-[13px] text-[var(--s3-muted)]">{annotations.length + sisa ? `${annotations.length + sisa} komentar belum ACC.` : threads.some((t) => t.ann) ? "Semua komentar sudah ACC." : "Belum ada komentar revisi."}</p>}
+          <div className="flex gap-2">
+            <Button className="flex-1 px-2" disabled={pending || (direct && !directScript?.ready)} onClick={() => nilai("acc")}>ACC {karya}</Button>
+            <Button className="flex-1 px-2" variant="secondary" disabled={pending || (direct && !directScript?.ready)} onClick={() => { setError(""); setChoosing(true); }}>Kirim revisi</Button>
+          </div>
+        </> : <>
+          <fieldset><legend className="mb-2 text-[13px] font-bold">Tingkat revisi</legend>
+            <div className="flex gap-2">{(["minor", "major"] as const).map((j) => <button key={j} type="button" aria-pressed={jenis === j} onClick={() => { setJenis(j); setError(""); }}
+              className={clsx("s3-focus min-h-13 flex-1 cursor-pointer rounded-xl border-2 px-2 py-1.5 text-[14px] font-bold", jenis === j ? "border-[var(--s3-action)] bg-[var(--s3-soft)]" : "border-[var(--s3-line)]")}>
+              {j === "minor" ? "Minor" : "Major"}<span className="block text-xs font-medium text-[var(--s3-muted)]">{j === "minor" ? "Perbaikan kecil" : "Ubah banyak"}</span></button>)}</div>
+          </fieldset>
+          <fieldset><legend className="mb-2 text-[13px] font-bold">Kategori <span className="font-medium text-[var(--s3-muted)]">(opsional)</span></legend>
+              <div className="flex flex-wrap gap-1">
+                {daftarKategori.map((k) => {
+                  const on = kategori.includes(k);
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => {
+                        setKategori((p) => (on ? p.filter((x) => x !== k) : [...p, k]));
+                        setError("");
+                      }}
+                      className={clsx(
+                        "s3-focus rounded-lg border px-2.5 py-1.5 text-[13px] min-h-9 transition-all cursor-pointer",
+                        on
+                          ? "border-[var(--s3-brand-border)] bg-[var(--s3-soft)] text-[var(--s3-action-text)] font-semibold"
+                          : "border-[var(--s3-border)] text-[var(--s3-muted)] hover:text-[var(--s3-text)]"
+                      )}
+                    >
+                      {k}
+                    </button>
+                  );
+                })}
+                {canReview && (addingKategori ? (
+                  <input
+                    autoFocus
+                    aria-label="Nama kategori baru"
+                    placeholder="Kategori baru"
+                    value={newKategori}
+                    maxLength={QC_KATEGORI_CUSTOM_MAX}
+                    disabled={savingKategori}
+                    onChange={(e) => setNewKategori(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") { e.preventDefault(); void tambahKategori(); }
+                      if (e.key === "Escape") { e.preventDefault(); setNewKategori(""); setAddingKategori(false); }
+                    }}
+                    onBlur={() => { if (!savingKategori) void tambahKategori(); }}
+                    className="s3-focus w-32 rounded-lg border border-[var(--s3-brand-border)] bg-transparent px-2.5 py-1.5 text-[13px] min-h-9 text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)]"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    title="Tambah kategori koreksi"
+                    aria-label="Tambah kategori koreksi"
+                    onClick={() => setAddingKategori(true)}
+                    className="s3-focus inline-flex items-center justify-center rounded-lg border border-[var(--s3-border)] px-2.5 py-1.5 text-[13px] min-h-9 text-[var(--s3-muted)] transition-all cursor-pointer hover:text-[var(--s3-text)]"
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                  </button>
+                ))}
+              </div>
+          </fieldset>
+          <input id="qc-ket" aria-label="Catatan tambahan" maxLength={4000} placeholder="Catatan tambahan (opsional)" value={keterangan} onChange={(e) => { setKeterangan(e.target.value); setError(""); }}
+            className="h-11 w-full border-b border-[var(--s3-line)] !bg-transparent !shadow-none text-[14px] outline-none placeholder:text-[var(--s3-muted)]" />
+          <div className="flex gap-2">
+            <Button variant="ghost" disabled={pending} onClick={() => { setChoosing(false); setError(""); }}>Batal</Button>
+            <Button className="flex-1 px-2" disabled={pending || !jenis || (direct && !directScript?.ready)} onClick={() => nilai("revisi")}>{pending ? "Mengirim…" : jenis ? `Kirim revisi ${jenis}` : "Pilih Minor atau Major"}</Button>
+          </div>
+        </>}
+        {error && <p role="alert" className="text-[13px] font-semibold text-[var(--s3-bad)]">{error}</p>}
+      </div>}
     </aside>
   );
 }

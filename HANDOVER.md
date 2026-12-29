@@ -1,12 +1,21 @@
 # Handover operasional terkini
 
+## Komentar QC video & desain ala naskah — 29 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner (mockup nomor 4–7 di-ACC 29 Des): panel QC video/desain dibuat simpel. Branch `claude/qc-komentar-simpel`, basis main `f7e0bb9`; owner minta sampai main.
+- **Logika anotasi TIDAK diubah** (perintah owner): `drive-annotator.tsx`, `design-review.tsx`, `qc-annotation-visibility.ts`, `qc.ts`, `qc-actions.ts`, `actions.ts`, `qc-v3/preview.tsx`, kolom `qc_rounds.annotations`, dan fungsi `qc_review` tidak disentuh.
+- Panel `qc-v3/revision-panel.tsx`: daftar komentar semua putaran di lapis itu (`src/lib/qc-thread.ts`, murni tampilan), balas, foto, catatan umum, ACC per komentar, lalu ACC karya / Kirim revisi → Minor/Major (wajib), kategori dan catatan (opsional). "Tolak Karya" dihapus dari tampilan (owner); karya lama yang ditolak tetap bisa dikirim ulang. Kaki panel yang sama dipakai panel QC naskah.
+- Migration `20261229021500_qc_komentar.sql`: tabel `qc_comments` dan `qc_comment_acc` + RLS, `qc_can_review`, notifikasi `qc_comment`, foto terbaca lewat `storage_konten_referenced`. Status penerapan di production: lihat catatan Project `claude/QC-KOMENTAR-SIMPEL-2026-12-29.md`. Tanpa tabel ini panel tetap jalan; balas/foto/ACC komentar/catatan disembunyikan.
+- Halaman naskah: garis pemisah panel komentar dan antar komentar diperjelas sesuai mockup.
+- Uji: test-rls (anotasi, keputusan, hitungan revisi terbukti tidak berubah), typecheck, vitest 848, eslint 0 error, alur browser dengan server tiruan (terang, gelap, 390px). Belum diuji dengan akun login asli.
+
 ## Komentar naskah ala YouTube/IG + foto — 28 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner (mockup di-ACC 28 Des): komentar koreksi naskah dibuat simpel, tombol "Minta revisi" dihapus (cukup ACC), dan bisa kirim foto. Branch `claude/komentar-simpel-foto`, basis main `e892b8a`; owner minta langsung ke main.
 - Tampilan: `src/components/spv3/comment-thread.tsx` (foto profil, nama, waktu singkat, isi, Balas, Lihat perubahan, balasan). Tidak ada lagi lipatan "1 koreksi" dan tombol "Buka semua koreksi". Pemberi komentar/SPV: **ACC** dan "Batalkan ACC". Penulis: **Sudah saya revisi** (dulu "ACC revisi").
 - Pengganti "Minta perbaikan lagi": bila pemberi komentar membalas koreksi berstatus "Perlu dicek", status otomatis kembali "Belum direvisi" supaya penulis bisa mengajukan ulang.
 - Foto: maks 4 per komentar/balasan/diskusi, pilih file atau tempel; dikompres dan disimpan di bucket privat `konten`. Link http(s) di komentar bisa diklik. File selain gambar belum didukung (batas bucket).
-- Migration `20261228074500_komentar_naskah_foto.sql`: kolom `images`, teks boleh kosong bila ada foto, trigger menolak file bukan milik penulis komentar, foto terbaca oleh yang boleh membaca komentarnya. **BELUM diterapkan ke production** (diblokir pengaman mode otomatis, menunggu owner). Kode aman tanpa kolom ini: komentar tetap jalan dan tombol foto baru muncul setelah migration dipasang. Rollback di `supabase/rollback/`.
+- Migration `20261228074500_komentar_naskah_foto.sql`: kolom `images`, teks boleh kosong bila ada foto, trigger menolak file bukan milik penulis komentar, foto terbaca oleh yang boleh membaca komentarnya. Diterapkan ke production 29 Des atas ACC owner; jangan diulang. Rollback di `supabase/rollback/`.
 - Uji: `scripts/test-rls.sh` lulus (termasuk uji foto), typecheck, vitest, eslint 0 error, alur browser dengan server tiruan (terang, gelap, 390px). Belum diuji dengan akun login asli. Hitungan revisi KPI tidak berubah.
 
 ## To-do otomatis saat jadwal isi KPI — 24 Desember 2026 (Claude, Pak Jatmiko)

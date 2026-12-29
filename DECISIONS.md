@@ -1,5 +1,8 @@
 # Keputusan permanen
 
+## Komentar QC video & desain — 29 Desember 2026
+- Keputusan owner: tampilan komentar QC mengikuti naskah; "Tolak Karya" tidak dipakai lagi; logika anotasi tidak boleh ikut berubah. ACC per komentar hanya penanda, tidak memengaruhi keputusan karya atau skor. Catatan bukan poin revisi.
+
 ## Komentar koreksi naskah — 28 Desember 2026
 - Keputusan owner: tidak ada tombol "Minta revisi" di komentar, karena komentar memang berarti revisi; cukup ACC. Balasan pemberi komentar pada revisi yang sudah diajukan mengembalikan status ke "Belum direvisi". Hitungan revisi KPI tetap hanya dari "Minta Revisi" di panel QC.
 
