@@ -1,5 +1,15 @@
 # Handover operasional terkini
 
+## Video QC lokal, pintasan keyboard, blok teks, Creative AI per naskah — 29 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner di chat 29 Des, langsung ke main. Branch `fix/qc-shortcut-video`, basis main `c21dcdb`. Tanpa migration.
+- `public/creative-sw.js` kini punya fetch handler, hanya untuk `/qc-video-local/*` (info, play, chunk). Halaman dan data dashboard tetap network-only. Potongan 1 MB disimpan di Cache `qc-video-v1`; batas 600 MB per video, 1 GB total, 7 hari. `/info` selalu memanggil `/api/qc/video-url`, jadi izin tetap dicek server. Bila worker gagal atau tidak ada, pemutar kembali langsung ke R2, lalu Drive seperti sebelumnya.
+- `src/lib/qc-local-video.ts` mengunduh 4 potongan bersamaan karena satu koneksi R2 terukur hanya sekitar 3,5 Mbps (tiga koneksi sekitar 18 Mbps). HP dan mode hemat data hanya mengambil 16 MB ke depan.
+- Pintasan keyboard di `DriveAnnotator` tidak aktif saat mengetik, saat pop-up lain terbuka, atau untuk pratinjau Drive (iframe). Data dan logika anotasi tidak diubah.
+- `BlockEditor`: atribut `data-selecting-text` selama mouse memblok teks (aturan di `globals.css`), mencegah Chrome melompat ke awal dokumen.
+- Creative AI: `openItemKey` + localStorage `creative-ai-item-chats` memetakan naskah/QC ke percakapan terakhirnya di browser itu.
+- Uji: typecheck, vitest, eslint 0 error, next build, alur Chrome dengan server tiruan (video 60 MB, kecepatan dibatasi) dan editor asli. Creative AI baru diuji lewat unit test. Belum diuji: Safari/iPhone.
+
 ## Panel komentar ala IG/TikTok, riwayat pop-up, notifikasi revisi sekali — 29 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner (mockup nomor 9–11 di-ACC 29 Des, ditambah 4 perbaikan di chat). Branch `claude/panel-ala-ig`, basis main `eb0c444`; owner minta sampai main.

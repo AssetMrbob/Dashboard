@@ -176,6 +176,41 @@ export default function BlockEditor({ initial, onChange, editable = true, userId
   });
   useEffect(() => { onReady?.(editor.document as unknown[]); }, [editor, onReady]);
 
+  // Memblok teks dengan mouse: lihat aturan [data-selecting-text] di globals.css.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const root = document.documentElement;
+    let active: HTMLElement | null = null;
+    const end = () => {
+      if (!active) return;
+      active.removeAttribute("data-selecting"); active = null;
+      delete root.dataset.selectingText;
+    };
+    const start = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const host = target.closest?.<HTMLElement>(".bn-editor");
+      // Tombol, gambar, dan pengatur lebar punya perilaku geser sendiri.
+      if (e.button !== 0 || !host || target.closest("button, input, textarea, select, img, video, [draggable='true'], .column-resize-handle, .bn-resize-handle")) return;
+      active = host; host.setAttribute("data-selecting", ""); root.dataset.selectingText = "";
+    };
+    const move = (e: MouseEvent) => { if (active && !(e.buttons & 1)) end(); };
+    wrap.addEventListener("mousedown", start);
+    window.addEventListener("mousemove", move, true);
+    // Setelah mouseup diproses komponen lain, supaya kutipan komentar tetap terbaca.
+    window.addEventListener("mouseup", end);
+    window.addEventListener("dragstart", end, true);
+    window.addEventListener("blur", end);
+    return () => {
+      end();
+      wrap.removeEventListener("mousedown", start);
+      window.removeEventListener("mousemove", move, true);
+      window.removeEventListener("mouseup", end);
+      window.removeEventListener("dragstart", end, true);
+      window.removeEventListener("blur", end);
+    };
+  }, []);
+
   const hidden = useMemo(() => new Set(["Video", "Audio", "File", "Pemisah halaman"]), []);
   const commandAliases: Record<string, string[]> = {
     "Teks": ["text", "paragraph", "paragraf"],

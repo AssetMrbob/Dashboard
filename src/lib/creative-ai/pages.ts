@@ -94,4 +94,14 @@ export function launcherVisible(pathname: string, mode: string | null): boolean 
   if (mode === "fixture" || /\/(spv-v3|todo-v3-fixture)\/?$/.test(pathname)) return false;
   return pathname.startsWith("/preview-dashboard/") && !/\/print\/?$/.test(pathname) && !/\/creative-ai\/?$/.test(pathname);
 }
+/** Item (naskah atau QC) yang sedang dibuka di path ini; null untuk halaman daftar/ringkasan. */
+export function openItemKey(path: string): string | null {
+  let url: URL;
+  try { url = new URL(path, "http://x"); } catch { return null; }
+  const uuid = "([0-9a-f]{8}-[0-9a-f-]{27})";
+  const script = url.pathname.match(new RegExp(`/scripts-v3/(?:ads/)?${uuid}/?$`, "i"));
+  if (script) return `naskah:${script[1].toLowerCase()}`;
+  const param = /\/qc-v3\/?$/.test(url.pathname) ? ["qc", url.searchParams.get("item")] : /\/calendar-v3\/?$/.test(url.pathname) ? ["naskah", url.searchParams.get("peek")] : null;
+  return param?.[1] && new RegExp(`^${uuid}$`, "i").test(param[1]) ? `${param[0]}:${param[1].toLowerCase()}` : null;
+}
 export type { DataCall };

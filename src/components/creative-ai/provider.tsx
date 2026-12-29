@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { launcherVisible } from "@/lib/creative-ai/pages";
+import { launcherVisible, openItemKey } from "@/lib/creative-ai/pages";
 import { creativeAiMessage, type ChatMessage, type ConversationItem, type PageContext, type Quota, type StreamEvent } from "@/lib/creative-ai/types";
 import type { Role } from "@/lib/types";
 
@@ -12,6 +12,13 @@ export type AiUser = { id: string; name: string; avatar: string | null; role: Ro
 type Notice = { text: string; retry: string | null };
 type Chat = { id: string | null; title: string | null; archived: boolean; temporary: boolean; messages: ChatMessage[]; hidden: number; loading: boolean };
 const EMPTY: Chat = { id: null, title: null, archived: false, temporary: false, messages: [], hidden: 0, loading: false };
+
+/** Percakapan terakhir per naskah/QC, disimpan di browser ini saja (maks. 100 item). */
+const ITEM_CHATS = "creative-ai-item-chats";
+function itemChats(uid: string): [string, string][] {
+  try { const saved = JSON.parse(localStorage.getItem(ITEM_CHATS) ?? "null") as { uid?: string; chats?: [string, string][] } | null; return saved?.uid === uid && Array.isArray(saved.chats) ? saved.chats : []; } catch { return []; }
+}
+function saveItemChats(uid: string, chats: [string, string][]) { try { localStorage.setItem(ITEM_CHATS, JSON.stringify({ uid, chats: chats.slice(-100) })); } catch { /* penyimpanan tidak tersedia */ } }
 
 export class ApiError extends Error { constructor(readonly code: string, message: string, readonly quota?: Quota | null) { super(message); } }
 /** Sesi habis dialihkan middleware ke /login; redirect manual membuatnya terbaca sebagai 401. */
@@ -140,7 +147,11 @@ function useCreativeAiState() {
       else if (ev.type === "meta") {
         const old = aiId; aiId = ev.assistantMessageId;
         setChat((c) => ({ ...c, id: ev.conversationId, title: ev.title ?? c.title, messages: c.messages.map((m) => (m.id === old ? { ...m, id: ev.assistantMessageId, context: ev.context } : m.id === tempUser ? { ...m, id: ev.userMessageId } : m)) }));
-        if (ev.conversationId) storeActive(ev.conversationId);
+        if (ev.conversationId) {
+          storeActive(ev.conversationId);
+          const item = openItemKey(path), id = ev.conversationId;
+          if (item && uid.current) saveItemChats(uid.current, [...itemChats(uid.current).filter(([k]) => k !== item), [item, id]]);
+        }
       } else if (ev.type === "done") {
         settled = true; if (timer) clearTimeout(timer); pending = "";
         patch(() => ev.message); setChat((c) => ({ ...c, title: ev.title ?? c.title })); if (ev.quota) setQuota(ev.quota); if (ev.memory) setMemoryToast(ev.memory);
@@ -180,6 +191,20 @@ function useCreativeAiState() {
   }, []);
   const newChat = React.useCallback((temporary = false) => { if (running.current) return; epoch.current++; setChat({ ...EMPTY, temporary }); setNotice(null); setMemoryToast(null); storeActive(null); }, [storeActive]);
 
+  // Membuka naskah/QC lain = percakapan ikut pindah: lanjutkan percakapan item itu, atau mulai baru bila belum ada.
+  // Hanya sekali per item, jadi riwayat yang dipilih sendiri tidak ditimpa. Percakapan lama tetap ada di Riwayat.
+  const synced = React.useRef<string | null>(null);
+  const item = openItemKey(path);
+  React.useEffect(() => {
+    if (!user || !open || inWorkspace || busy || !item) return;
+    const key = `${user.id}:${item}`;
+    if (synced.current === key) return;
+    synced.current = key;
+    const id = itemChats(user.id).find(([k]) => k === item)?.[1] ?? null;
+    if (id && id === chatRef.current.id) return;
+    if (id) void openConversation(id); else newChat();
+  }, [user, open, inWorkspace, busy, item, openConversation, newChat]);
+
   const patchItem = React.useCallback(async (id: string, body: { title?: string; archived?: boolean }) => {
     try {
       const { conversation: c } = await api<{ conversation: ConversationItem }>(`/conversations/${id}`, { method: "PATCH", body: JSON.stringify(body) });
@@ -188,7 +213,7 @@ function useCreativeAiState() {
     } catch (e) { return onError(e); }
   }, [loadList, onError]);
   const remove = React.useCallback(async (id: string, memories: boolean) => {
-    try { await api(`/conversations/${id}${memories ? "?memories=1" : ""}`, { method: "DELETE" }); if (chatRef.current.id === id) newChat(); await Promise.all([loadList(false), loadList(true)]); return null; } catch (e) { return onError(e); }
+    try { await api(`/conversations/${id}${memories ? "?memories=1" : ""}`, { method: "DELETE" }); if (uid.current) saveItemChats(uid.current, itemChats(uid.current).filter(([, c]) => c !== id)); if (chatRef.current.id === id) newChat(); await Promise.all([loadList(false), loadList(true)]); return null; } catch (e) { return onError(e); }
   }, [loadList, newChat, onError]);
 
   return { user, ready, quota, memoryEnabled, setMemoryEnabled, open, setOpen, chat, draft, setDraft, busy, notice, setNotice, memoryToast, setMemoryToast, context, useContext, setUseContext, lists, loadList, openConversation, send, stop, newChat, patchItem, remove, memoryOpen, setMemoryOpen, inWorkspace, setSearch, launcher: launcherVisible(pathname, params.get("mode")), onError };

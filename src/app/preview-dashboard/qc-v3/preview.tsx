@@ -446,7 +446,7 @@ export function QcDashboardPreview({
       )}
 
       {active && (
-        <div ref={detailRef} role="dialog" aria-modal="true" aria-label="Detail Quality Control" className="fixed inset-0 z-50 bg-[#0c0e12] text-main flex flex-col overflow-hidden">
+        <div ref={detailRef} data-page-scroll-lock role="dialog" aria-modal="true" aria-label="Detail Quality Control" className="fixed inset-0 z-50 bg-[#0c0e12] text-main flex flex-col overflow-hidden">
           {/* Floating Back / Close Button */}
           <div className="absolute top-3 left-3 z-50 flex items-center gap-2">
             <button
