@@ -1,11 +1,19 @@
 # Handover operasional terkini
 
+## Naskah satu panel kanan + komentar ringkas — 29 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner (mockup nomor 8 di-ACC 29 Des). Branch `claude/naskah-satu-panel`, basis main `dca5e8c`; owner minta sampai main. Tanpa migration.
+- Halaman naskah yang punya QC: komentar, catatan (dulu bagian "Diskusi" di atas naskah), dan keputusan QC menyatu di panel kanan lewat `ScriptCommentsContext`. Komentar urut letak di naskah dan menampilkan potongan kalimatnya; klik menuju dan menyorot kalimat itu. Naskah tanpa QC, tampilan peek, dan embed tetap seperti sebelumnya.
+- `ScriptCommentsContext` sengaja terpisah dari `ScriptReviewContext`: nilai yang terakhir dikirim ke server action, jadi jangan diisi elemen React.
+- Komentar naskah, QC video, dan QC desain memakai ukuran ringkas yang sama. Tombol Creative AI pindah ke kiri panel QC. Pesan file desain yang sudah dihapus diperjelas (hanya teks; logika anotasi tidak diubah).
+- Uji: typecheck, vitest, eslint 0 error, alur browser dengan server tiruan (1600, 1440, 390px). Belum diuji dengan akun login asli.
+
 ## Komentar QC video & desain ala naskah — 29 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner (mockup nomor 4–7 di-ACC 29 Des): panel QC video/desain dibuat simpel. Branch `claude/qc-komentar-simpel`, basis main `f7e0bb9`; owner minta sampai main.
 - **Logika anotasi TIDAK diubah** (perintah owner): `drive-annotator.tsx`, `design-review.tsx`, `qc-annotation-visibility.ts`, `qc.ts`, `qc-actions.ts`, `actions.ts`, `qc-v3/preview.tsx`, kolom `qc_rounds.annotations`, dan fungsi `qc_review` tidak disentuh.
 - Panel `qc-v3/revision-panel.tsx`: daftar komentar semua putaran di lapis itu (`src/lib/qc-thread.ts`, murni tampilan), balas, foto, catatan umum, ACC per komentar, lalu ACC karya / Kirim revisi → Minor/Major (wajib), kategori dan catatan (opsional). "Tolak Karya" dihapus dari tampilan (owner); karya lama yang ditolak tetap bisa dikirim ulang. Kaki panel yang sama dipakai panel QC naskah.
-- Migration `20261229021500_qc_komentar.sql`: tabel `qc_comments` dan `qc_comment_acc` + RLS, `qc_can_review`, notifikasi `qc_comment`, foto terbaca lewat `storage_konten_referenced`. Status penerapan di production: lihat catatan Project `claude/QC-KOMENTAR-SIMPEL-2026-12-29.md`. Tanpa tabel ini panel tetap jalan; balas/foto/ACC komentar/catatan disembunyikan.
+- Migration `20261229021500_qc_komentar.sql`: tabel `qc_comments` dan `qc_comment_acc` + RLS, `qc_can_review`, notifikasi `qc_comment`, foto terbaca lewat `storage_konten_referenced`. Diterapkan ke production 29 Des; jangan diulang. Tanpa tabel ini panel tetap jalan; balas/foto/ACC komentar/catatan disembunyikan.
 - Halaman naskah: garis pemisah panel komentar dan antar komentar diperjelas sesuai mockup.
 - Uji: test-rls (anotasi, keputusan, hitungan revisi terbukti tidak berubah), typecheck, vitest 848, eslint 0 error, alur browser dengan server tiruan (terang, gelap, 390px). Belum diuji dengan akun login asli.
 

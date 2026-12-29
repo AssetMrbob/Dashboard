@@ -28,6 +28,7 @@ import { CommentThread } from "@/components/spv3/comment-thread";
 import { CommentPhotos, CommentText, PhotoButton, PhotoDrafts, fotoDariTempel, tambahFoto } from "@/components/spv3/comment-photos";
 import { uploadKonten, removeKontenRef } from "@/lib/upload";
 import { pesanError } from "@/lib/errors";
+import { ScriptCommentsContext } from "@/components/spv3/script-comments-context";
 import { ScriptReviewContext } from "@/components/spv3/script-review-context";
 import { ScriptPeekContext } from "@/components/spv3/script-peek-context";
 import { isHttpUrl, PLATFORM_LABEL, PRODUCTION_LABEL, THUMB_LABEL, CONTENT_LABEL, type ContentItem, type Person, type ScriptStatus, type ProductionStatus, type ThumbnailStatus, type ContentStatus } from "@/lib/content";
@@ -103,6 +104,9 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   useEffect(() => { const el = titleRef.current; if (!el) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; }, [title]);
   const [blocks, setBlocks] = useState<unknown[]>(Array.isArray(item.content) ? item.content : []);
   const [comments, setComments] = useState<Comment[]>([]);
+  // Halaman naskah dengan QC: komentar, catatan, dan keputusan menyatu di satu panel kanan (owner, 29 Des).
+  const panelMode=!!qcPanel&&!embedded&&!peek;
+  const [allNotes,setAllNotes]=useState(false);
   const [activeCorrection,setActiveCorrection]=useState<string|null>(null);
   useEffect(()=>{setActiveCorrection(null);},[item.id]);
   const [commentFilter,setCommentFilter]=useState<"active"|"all"|"open"|"review"|"done">("active");
@@ -356,17 +360,18 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     const update = () => {
       const rootTop = root.getBoundingClientRect().top;
       const ranges: Range[] = [];
+      let activeRange: Range | null = null;
       const entries = [
         ...(composerOpen && activeAnchor ? [{ id: "composer", blockId: activeAnchor.blockId, quote: activeAnchor.quote, start: activeAnchor.start }] : []),
         ...visibleComments,
       ].map((entry) => {
         const block = root.querySelector<HTMLElement>(`[data-id="${CSS.escape(entry.blockId)}"]`);
         const range = block ? rangeForQuote(block, entry.quote, entry.start) : null;
-        if (range) ranges.push(range);
+        if (range) { ranges.push(range); if (entry.id === activeCorrection) activeRange = range; }
         // Changed quote: keep the marker on the original block, never search another block.
         return { id: entry.id, top: Math.max(0, (range?.getBoundingClientRect().top ?? block?.getBoundingClientRect().top ?? rootTop) - rootTop) };
       }).sort((a, b) => a.top - b.top);
-      if (registry && typeof Highlight !== "undefined") registry.set("script-comment", new Highlight(...ranges));
+      if (registry && typeof Highlight !== "undefined") { registry.set("script-comment", new Highlight(...ranges)); if (activeRange) { const h = new Highlight(activeRange); h.priority = 1; registry.set("script-comment-active", h); } else registry.delete("script-comment-active"); }
       root.querySelectorAll("[data-script-commented]").forEach((node) => node.removeAttribute("data-script-commented"));
       const anchors = composerOpen && activeAnchor ? [...visibleComments, activeAnchor] : visibleComments;
       anchors.forEach((comment) => {const block=root.querySelector<HTMLElement>(`[data-id="${CSS.escape(comment.blockId)}"]`);if(block&&(!registry||!rangeForQuote(block,comment.quote,comment.start)))block.setAttribute("data-script-commented", "true");});
@@ -386,8 +391,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
     observer.observe(root);
     Object.values(cardRefs.current).forEach((card) => { if (card) observer.observe(card); });
     window.addEventListener("resize", schedule);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("resize", schedule); registry?.delete("script-comment"); };
-  }, [activeAnchor, blocks, visibleComments, composerOpen, ready,showChanges]);
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("resize", schedule); registry?.delete("script-comment"); registry?.delete("script-comment-active"); };
+  }, [activeAnchor, blocks, visibleComments, composerOpen, ready,showChanges,activeCorrection]);
   const addComment = async () => {
     if (!canComment || !activeAnchor || (!commentText.trim()&&!commentFiles.length)) return;
     if(isAd&&!writable&&!actual.content.some(b=>!!b&&typeof b==="object"&&"id" in b&&b.id===activeAnchor.blockId)){setCommentError("Blok naskah belum tersimpan. Minta pemilik menyimpan naskah dahulu.");return;}
@@ -544,11 +549,55 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
   </>:null;
   const toggleLocal=(id:string)=>persistComments(comments.map(c=>c.id===id?{...c,resolved:!c.resolved}:c));
   const fixtureHref = `/preview-dashboard/scripts-v3/fixture-ig-reels?mode=fixture${theme === "dark" ? "&tema=gelap" : ""}`;
+  const flow=!!(embedded||peek||panelMode);
+  // Di panel gabungan komentar tidak sejajar paragraf, jadi diurutkan mengikuti letaknya di naskah.
+  const orderedComments=panelMode?[...visibleComments].sort((a,b)=>(positions[a.id]??0)-(positions[b.id]??0)):visibleComments;
+  const composerCard=composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card mb-3 p-3 text-[13px] ${flow?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={flow?undefined:{ top: positions.composer ?? 0 }}>
+          <div className="flex items-center justify-between gap-2"><strong className="text-[13px]">{liveComments?"Komentar":"Komentar lokal"}</strong><button type="button" aria-label="Tutup komentar" onClick={() => setComposerOpen(false)} className="s3-focus grid size-6 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"><X className="size-3.5"/></button></div>
+          <div onPaste={canPhoto?e=>fotoDariTempel(e,f=>setCommentFiles(prev=>tambahFoto(prev,f))):undefined}><MentionField textareaRef={composerInputRef} label="Tulis komentar" value={commentText} mentions={mentions} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setCommentText(v);setMentions(ids);}} rows={3} placeholder={liveComments?"Tulis komentar atau @nama…":"Tulis komentar…"} className="script-comment-input mt-2 w-full min-w-0 resize-y rounded-md p-1.5 text-[13px] leading-relaxed outline-none"/>
+          <PhotoDrafts files={commentFiles} disabled={commentBusy} onRemove={i=>setCommentFiles(prev=>prev.filter((_,n)=>n!==i))}/></div>
+          <div className="mt-2 flex items-center justify-between gap-2">{canPhoto?<PhotoButton disabled={commentBusy||commentFiles.length>=4} onAdd={f=>setCommentFiles(prev=>tambahFoto(prev,f))}/>:<span/>}<Button size="sm" onClick={()=>void addComment()} disabled={commentBusy||!activeAnchor || (!commentText.trim()&&!commentFiles.length)}>{commentBusy&&commentFiles.length?"Mengirim…":liveComments?"Kirim komentar":"Simpan komentar lokal"}</Button></div>
+        </div>;
+  const commentCards=orderedComments.map((comment) => {const stage=revisionStage(comment);const reviewer=liveComments?canCloseRevision(comment):canComment;return <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }} data-active={activeCorrection===comment.id||undefined}
+          className={`script-comment-card script-revision-card mb-1 text-[13px] ${flow?"!static":"xl:absolute xl:left-2 xl:right-2 xl:mb-0"}`} style={flow?undefined:{ top: positions[comment.id] ?? 0 }}>
+          <CommentThread comment={comment} stage={stage} reviewer={reviewer} busy={commentBusy} avatarFor={avatarFor} fullDate={date} comparison={comparison(comment)}
+            menu={liveComments&&comment.authorId===me.id&&editingComment!==comment.id?<details className="script-revision-menu"><summary aria-label="Opsi komentar" title="Opsi komentar">···</summary><div className="script-revision-menu-content">{ownCommentActions(comment.id,comment.authorId,comment.text)}</div></details>:undefined}
+            editor={editingComment===comment.id?ownCommentEditor(comment.id):undefined}
+            canReply={canComment&&!comment.resolved} onReply={()=>addReply(comment.id)} replyForm={replyForm(comment,liveComments&&stage==="review"&&reviewer?"Masih kurang? Tulis di sini…":"Tulis balasan…")}
+            jumpAlways={!!(embedded||peek)} quote={panelMode?comment.quote:undefined} onJump={()=>jumpToRevision(comment)}
+            onAcc={stage!=="done"&&reviewer?()=>{if(liveComments)void changeRevision(comment,"resolve");else toggleLocal(comment.id);}:undefined}
+            onSubmit={liveComments&&stage==="open"&&writable&&!reviewer?()=>void changeRevision(comment,"ready"):undefined}
+            onReopen={stage==="done"&&reviewer?()=>{if(liveComments)void changeRevision(comment,"reopen");else toggleLocal(comment.id);}:undefined}/>
+        </div>;});
+  const notes=[...discussions].sort((a,b)=>Number(!!a.resolved)-Number(!!b.resolved)||b.at.localeCompare(a.at));
+  const shownNotes=allNotes?notes:notes.filter(n=>!n.resolved).slice(0,2);
+  const panelComments=panelMode?<div className="script-document">
+    {!liveComments&&<p className="mb-2 text-[11px] text-[var(--s3-muted)]">Komentar hanya tersimpan di browser ini.</p>}
+    {canComment&&<div className="border-b border-[var(--s3-line)] pb-1" onPaste={canPhoto?e=>fotoDariTempel(e,f=>setDiscussionFiles(prev=>tambahFoto(prev,f))):undefined}>
+      {sendingUpdate&&<div className="mb-1 flex items-center justify-between gap-2 rounded-lg bg-[var(--s3-soft)] px-2 py-1.5 text-xs"><span>Pilih penerima update dengan @nama. Naskah disimpan dulu sebelum notifikasi dikirim.</span><Button type="button" size="sm" variant="ghost" onClick={()=>setSendingUpdate(false)}>Batal</Button></div>}
+      <form className="flex items-center gap-1" onSubmit={(event) => { event.preventDefault(); void addDiscussion(); }}>
+        <MentionField id={discussionFieldId} label="Tulis catatan" value={discussionText} mentions={discussionMentions} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setDiscussionText(v);setDiscussionMentions(ids);}} placeholder={liveComments?"Tulis catatan atau @nama…":"Tulis catatan lokal…"} className="h-10 w-full min-w-0 border-0 !bg-transparent !shadow-none text-[13px] font-normal outline-none"/>
+        {canPhoto&&<PhotoButton label="Tambah foto ke catatan" disabled={commentBusy||discussionFiles.length>=4} onAdd={f=>setDiscussionFiles(prev=>tambahFoto(prev,f))}/>}
+        <button type="submit" disabled={commentBusy||(!discussionText.trim()&&!discussionFiles.length)||(sendingUpdate&&!discussionMentions.length)} className="s3-focus h-10 shrink-0 rounded-md px-1 text-[13px] font-bold text-[var(--s3-action-text)] disabled:opacity-50">{commentBusy&&discussionFiles.length?"Mengirim…":"Kirim"}</button>
+      </form>
+      <PhotoDrafts files={discussionFiles} disabled={commentBusy} onRemove={i=>setDiscussionFiles(prev=>prev.filter((_,n)=>n!==i))}/>
+      {liveComments&&!sendingUpdate&&<button type="button" onClick={startUpdate} className="s3-focus inline-flex min-h-8 items-center gap-1.5 rounded-md text-[12px] font-semibold text-[var(--s3-muted)] hover:text-[var(--s3-text)]"><Users className="size-3.5" aria-hidden/>Tag &amp; kirim update</button>}
+      {mentionLoadError&&<p role="status" className="text-xs text-[var(--s3-warn)]">Daftar mention belum lengkap. Muat ulang jika anggota tidak ditemukan.</p>}
+    </div>}
+    {commentError&&<p role="alert" className="pt-2 text-xs text-[var(--s3-bad)]">{commentError} <button type="button" className="underline" onClick={()=>void refreshComments()}>Muat ulang</button></p>}
+    {composerCard&&<div className="pt-3">{composerCard}</div>}
+    {shownNotes.map(entry=><div key={entry.id} className="script-comment-card script-revision-card !static mb-1"><CommentThread comment={{...entry,replies:entry.replies??[]}} label={entry.resolved?"Selesai":"Catatan"} reviewer={false} busy={commentBusy} avatarFor={avatarFor} fullDate={date}
+      canReply={canComment&&liveComments&&!entry.resolved} onReply={()=>addReply(entry.id)} replyForm={replyForm(entry,"Tulis balasan…")}
+      links={liveComments&&canComment&&(writable||entry.authorId===me.id)?<button type="button" disabled={commentBusy} onClick={()=>void mutateComment({}, {id:entry.id,value:!entry.resolved})}>{entry.resolved?"Buka kembali":"Tandai selesai"}</button>:undefined}/></div>)}
+    {notes.length>notes.filter(n=>!n.resolved).slice(0,2).length&&<button type="button" aria-expanded={allNotes} onClick={()=>setAllNotes(v=>!v)} className="s3-focus min-h-9 rounded-md text-[12px] font-semibold text-[var(--s3-action-text)]">{allNotes?"Ringkas catatan":`Lihat semua catatan (${notes.length})`}</button>}
+    {commentCards}
+    {!orderedComments.length&&!composerOpen&&<p className="py-5 text-center text-[13px] text-[var(--s3-muted)]">{comments.length?"Tidak ada komentar aktif.":canComment?"Belum ada komentar. Blok teks di naskah untuk berkomentar.":"Belum ada komentar."}</p>}
+  </div>:null;
   const body = <>
     <LinkPreviewLayer />
     <div className={qcPanel ? (embedded||peek?"flex min-w-0 flex-col":"flex min-w-0 flex-col lg:flex-row lg:items-start") : "contents"}>
-    <div className={`${qcPanel ? "min-w-0 flex-1 " : ""}script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${!embedded&&!peek&&(visibleComments.length || composerOpen) ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"} ${embedded?"!bg-transparent":""}`}>
-      <article ref={documentRef} data-link-preview className={`script-document-canvas min-w-0 ${(embedded||peek)?"px-0 py-2":"min-h-[calc(100dvh-150px)] px-5 py-10 sm:px-8 lg:py-14"} ${!embedded&&!peek&&(visibleComments.length || composerOpen) ? "2xl:col-start-2" : ""}`}>
+    <div className={`${qcPanel ? "min-w-0 flex-1 " : ""}script-document grid min-w-0 gap-0 bg-[var(--s3-card)] ${!flow&&(visibleComments.length || composerOpen) ? "xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,780px)_minmax(0,1fr)]" : "grid-cols-1"} ${embedded?"!bg-transparent":""}`}>
+      <article ref={documentRef} data-link-preview className={`script-document-canvas min-w-0 ${(embedded||peek)?"px-0 py-2":"min-h-[calc(100dvh-150px)] px-5 py-10 sm:px-8 lg:py-14"} ${!flow&&(visibleComments.length || composerOpen) ? "2xl:col-start-2" : ""}`}>
         <div className="mx-auto w-full max-w-[740px]">
         {operational&&!fixture&&<div className="mb-4 flex justify-end"><ShareScriptButton kind={isAd?"ad":"content"} id={item.id} canShare={writable}/></div>}
         {!embedded&&<textarea ref={titleRef} rows={1} aria-label="Judul naskah" value={title} readOnly={!canEdit} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => { const v = event.target.value.replace(/\n/g, " "); setTitle(v); saveDraft(v, blocks); }}
@@ -625,7 +674,7 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
             {metaNotice&&<p role="status" className="mt-2 text-xs">{metaNotice}</p>}{x.msg}
           </div>}</ContentExtras>;
         })()}
-        <section className="mt-8 border-b-2 border-[var(--s3-line)] pb-6">
+        {!panelMode&&<section className="mt-8 border-b-2 border-[var(--s3-line)] pb-6">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 className="text-[14px] font-medium text-[var(--s3-muted)]">{liveComments?"Diskusi":"Diskusi lokal"}</h2>{canComment&&liveComments&&<Button type="button" variant="secondary" size="sm" onClick={startUpdate}><Users className="size-3.5"/>Tag &amp; kirim update</Button>}</div>
           {canComment&&liveComments&&<p className="mb-2 text-[11px] text-[var(--s3-muted)]">Ketik @nama lalu pilih anggota untuk mengirim notifikasi.</p>}
           {mentionLoadError&&<p role="status" className="text-xs text-[var(--s3-warn)]">Daftar mention belum lengkap. Muat ulang jika anggota tidak ditemukan.</p>}
@@ -633,8 +682,8 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Hanya di browser ini.</p>}
           {discussions.map((entry) => <div key={entry.id} className="mb-3 flex gap-2 text-[13px]"><Avatar name={entry.author} src={avatarFor(entry.authorId)} size={24} /><div className="min-w-0"><strong>{entry.author}</strong><span className="ml-2 text-[11px] text-[var(--s3-muted)]">{date(entry.at)}</span><CommentText text={entry.text} className="whitespace-pre-wrap break-words"/><CommentPhotos images={entry.images} author={entry.author}/>{entry.replies?.map(r=><div key={r.id} className="mt-2 border-l-2 border-[var(--s3-brand)] pl-2"><strong>{r.author}</strong><CommentText text={r.text} className="whitespace-pre-wrap"/><CommentPhotos images={r.images} author={r.author}/></div>)}{liveComments&&threadActions(entry)}</div></div>)}
           {canComment&&<div onPaste={canPhoto?e=>fotoDariTempel(e,f=>setDiscussionFiles(prev=>tambahFoto(prev,f))):undefined}><form className="flex items-center gap-2.5" onSubmit={(event) => { event.preventDefault(); void addDiscussion(); }}><Avatar name={me.nickname} src={me.avatar_url} size={25} /><MentionField id={discussionFieldId} label="Tulis diskusi" value={discussionText} mentions={discussionMentions} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setDiscussionText(v);setDiscussionMentions(ids);}} placeholder={liveComments?"Tulis komentar atau @nama…":"Tulis catatan lokal…"} className="h-8 w-full min-w-0 rounded-md border-0 bg-transparent px-1 py-1 text-[14px] font-normal"/>{canPhoto&&<PhotoButton label="Tambah foto ke diskusi" disabled={commentBusy||discussionFiles.length>=4} onAdd={f=>setDiscussionFiles(prev=>tambahFoto(prev,f))}/>}{(discussionText.trim()||!!discussionFiles.length) && <Button type="submit" size="sm" disabled={commentBusy||(sendingUpdate&&!discussionMentions.length)}>{sendingUpdate?"Kirim update":liveComments?"Kirim":"Simpan lokal"}</Button>}</form><PhotoDrafts files={discussionFiles} disabled={commentBusy} onRemove={i=>setDiscussionFiles(prev=>prev.filter((_,n)=>n!==i))}/></div>}
-        </section>
-        {commentError&&<p role="alert" className="text-xs text-[var(--s3-bad)]">{commentError} <button type="button" className="underline" onClick={()=>void refreshComments()}>Muat ulang</button></p>}
+        </section>}
+        {!panelMode&&commentError&&<p role="alert" className="text-xs text-[var(--s3-bad)]">{commentError} <button type="button" className="underline" onClick={()=>void refreshComments()}>Muat ulang</button></p>}
         <p className="mt-3 text-[11px] text-[var(--s3-muted)]">{saveState}{!liveComments&&" · Metadata & diskusi hanya lokal."}</p>
         {!!comments.length&&<div className="mt-5 space-y-3"><div className="flex flex-wrap items-center gap-2"><Button size="sm" variant={showChanges?"secondary":"ghost"} onClick={()=>setShowChanges(v=>!v)}>{showChanges?"Tutup perubahan":"Lihat perubahan"}</Button><Select value={commentFilter} onValueChange={v=>setCommentFilter(v as typeof commentFilter)}><SelectTrigger aria-label="Filter komentar" className="h-8 w-44"><SelectValue/></SelectTrigger><SelectContent>{[["active","Komentar aktif"],["all","Semua komentar"],["open","Belum direvisi"],["review","Menunggu dicek"],["done","Sudah ACC"]].map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select><span className="text-xs text-[var(--s3-muted)]">{visibleComments.length}/{comments.length} komentar</span></div>{showChanges&&<div className="space-y-3">{visibleComments.length===0&&<p className="text-xs text-[var(--s3-muted)]">Tidak ada komentar pada filter ini.</p>}{visibleComments.map(entry=><section key={entry.id} className="script-comment-card rounded-lg border p-3"><div className="flex items-center justify-between gap-2"><strong className="text-sm">{entry.text||"(foto)"}</strong><Button size="sm" variant="ghost" disabled={!revisionBlocks(blocks,entry.blockId,undefined).length} onClick={()=>jumpToRevision(entry)}>Lihat di naskah</Button></div>{comparison(entry)}</section>)}</div>}</div>}
         <div className="mt-7" onClick={event=>{
@@ -654,29 +703,14 @@ export function ScriptDocumentPreview({ me, teamSlug, item, people = [], theme, 
           onReady={editorReady} onChange={(next) => { setBlocks(next); saveDraft(title, next); }} />}</div>
         </div>
       </article>
-      {(visibleComments.length > 0 || composerOpen) && <aside className={`script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 ${(embedded||peek)?"!h-auto !max-w-none":"2xl:w-full 2xl:max-w-[320px]"}`}
+      {!panelMode&&(visibleComments.length > 0 || composerOpen) && <aside className={`script-comments-rail relative min-w-0 bg-[var(--s3-card)] p-3 sm:p-4 ${flow?"!h-auto !max-w-none":"2xl:w-full 2xl:max-w-[320px]"}`}
         style={{ "--script-comment-rail-height": `${railHeight + 24}px` } as CSSProperties} aria-label="Komentar naskah">
         {!liveComments&&<p className="mb-3 text-[11px] text-[var(--s3-muted)]">Komentar hanya tersimpan di browser ini.</p>}
-        {composerOpen && <div ref={(node) => { cardRefs.current.composer = node; }} className={`script-comment-card mb-3 p-3 text-[13px] ${(embedded||peek)?"!static":"xl:absolute xl:left-3 xl:right-3 xl:mb-0"}`} style={embedded||peek?undefined:{ top: positions.composer ?? 0 }}>
-          <div className="flex items-center justify-between gap-2"><strong className="text-[13px]">{liveComments?"Komentar":"Komentar lokal"}</strong><button type="button" aria-label="Tutup komentar" onClick={() => setComposerOpen(false)} className="s3-focus grid size-6 place-items-center rounded-md text-[var(--s3-muted)] hover:bg-[var(--s3-soft)]"><X className="size-3.5"/></button></div>
-          <div onPaste={canPhoto?e=>fotoDariTempel(e,f=>setCommentFiles(prev=>tambahFoto(prev,f))):undefined}><MentionField textareaRef={composerInputRef} label="Tulis komentar" value={commentText} mentions={mentions} people={mentionOptions} enabled={liveComments} onChange={(v,ids)=>{setCommentText(v);setMentions(ids);}} rows={3} placeholder={liveComments?"Tulis komentar atau @nama…":"Tulis komentar…"} className="script-comment-input mt-2 w-full min-w-0 resize-y rounded-md p-1.5 text-[13px] leading-relaxed outline-none"/>
-          <PhotoDrafts files={commentFiles} disabled={commentBusy} onRemove={i=>setCommentFiles(prev=>prev.filter((_,n)=>n!==i))}/></div>
-          <div className="mt-2 flex items-center justify-between gap-2">{canPhoto?<PhotoButton disabled={commentBusy||commentFiles.length>=4} onAdd={f=>setCommentFiles(prev=>tambahFoto(prev,f))}/>:<span/>}<Button size="sm" onClick={()=>void addComment()} disabled={commentBusy||!activeAnchor || (!commentText.trim()&&!commentFiles.length)}>{commentBusy&&commentFiles.length?"Mengirim…":liveComments?"Kirim komentar":"Simpan komentar lokal"}</Button></div>
-        </div>}
-        {visibleComments.map((comment) => {const stage=revisionStage(comment);const reviewer=liveComments?canCloseRevision(comment):canComment;return <div key={comment.id} ref={(node) => { cardRefs.current[comment.id] = node; }} data-active={activeCorrection===comment.id||undefined}
-          className={`script-comment-card script-revision-card mb-1 text-[13px] ${(embedded||peek)?"!static":"xl:absolute xl:left-2 xl:right-2 xl:mb-0"}`} style={embedded||peek?undefined:{ top: positions[comment.id] ?? 0 }}>
-          <CommentThread comment={comment} stage={stage} reviewer={reviewer} busy={commentBusy} avatarFor={avatarFor} fullDate={date} comparison={comparison(comment)}
-            menu={liveComments&&comment.authorId===me.id&&editingComment!==comment.id?<details className="script-revision-menu"><summary aria-label="Opsi komentar" title="Opsi komentar">···</summary><div className="script-revision-menu-content">{ownCommentActions(comment.id,comment.authorId,comment.text)}</div></details>:undefined}
-            editor={editingComment===comment.id?ownCommentEditor(comment.id):undefined}
-            canReply={canComment&&!comment.resolved} onReply={()=>addReply(comment.id)} replyForm={replyForm(comment,liveComments&&stage==="review"&&reviewer?"Masih kurang? Tulis di sini…":"Tulis balasan…")}
-            jumpAlways={!!(embedded||peek)} onJump={()=>jumpToRevision(comment)}
-            onAcc={stage!=="done"&&reviewer?()=>{if(liveComments)void changeRevision(comment,"resolve");else toggleLocal(comment.id);}:undefined}
-            onSubmit={liveComments&&stage==="open"&&writable&&!reviewer?()=>void changeRevision(comment,"ready"):undefined}
-            onReopen={stage==="done"&&reviewer?()=>{if(liveComments)void changeRevision(comment,"reopen");else toggleLocal(comment.id);}:undefined}/>
-        </div>;})}
+        {composerCard}
+        {commentCards}
       </aside>}
     </div>
-    {qcPanel && <div className={embedded||peek?"min-w-0":"min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0"}><ScriptReviewContext.Provider value={{id:item.id,kind:isAd?"ad":"content",version:actual.updated_at,ready:!pendingDraft.current&&!busy()&&!metaDirty.current&&!conflict&&!isNewerVersion(item.updated_at,actual.updated_at)&&blocksToText(actual.content)===blocksToText(blocks)}}>{qcPanel}</ScriptReviewContext.Provider></div>}
+    {qcPanel && <div className={embedded||peek?"min-w-0":"qc-side-panel min-w-0 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0"}><ScriptCommentsContext.Provider value={panelMode?{node:panelComments,count:orderedComments.length,open:comments.filter(c=>!c.resolved).length}:null}><ScriptReviewContext.Provider value={{id:item.id,kind:isAd?"ad":"content",version:actual.updated_at,ready:!pendingDraft.current&&!busy()&&!metaDirty.current&&!conflict&&!isNewerVersion(item.updated_at,actual.updated_at)&&blocksToText(actual.content)===blocksToText(blocks)}}>{qcPanel}</ScriptReviewContext.Provider></ScriptCommentsContext.Provider></div>}
     </div>
   </>;
   return embedded||peek?body:<AppShell role={me.role} teamSlug={teamSlug} activeHref={requestDoc?"/request":"/naskah"} initialTheme={theme} dataFixture={fixture}>{body}{pageVersion.overlay}</AppShell>;

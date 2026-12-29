@@ -562,6 +562,7 @@ html[data-spv3], html[data-spv3] body {
 @media (min-width: 1280px) { .script-comments-rail { min-height: var(--script-comment-rail-height); border-left: 1px solid var(--s3-line); } }
 .script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.56); color: #18181b; }
 [data-spv3="dark"] .script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.72); color: #18181b; }
+.script-document ::highlight(script-comment-active) { background-color: rgb(251 146 60 / 0.95); color: #18181b; }
 .script-document [data-script-commented="true"] .bn-inline-content { background: rgb(250 204 21 / 0.45); }
 
 /* Premium Neutral Glass V2.0. Existing dimensions, spacing, and interaction states stay intact. */
@@ -743,14 +744,14 @@ textarea.s3-todo-inline-editor:focus-visible {
 .script-document [data-script-commented="true"] .bn-inline-content { background: color-mix(in srgb,var(--s3-action) 12%,transparent); }
 
 /* Komentar koreksi ala YouTube/IG: rata tanpa kotak bertumpuk, satu garis pemisah. */
-.script-document .script-revision-card { padding: 12px 8px 14px; background: transparent; border: 0; border-bottom: 1px solid var(--s3-line); border-radius: 0; color: var(--s3-text); }
+.script-document .script-revision-card { padding: 10px 6px; background: transparent; border: 0; border-bottom: 1px solid var(--s3-line); border-radius: 0; color: var(--s3-text); }
 .script-document .script-revision-card[data-active] { background: var(--s3-nested); border-radius: 10px; }
-.script-document .script-revision-status { font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.script-document .script-revision-status { font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap; color: var(--s3-muted); }
 .script-document .script-revision-status[data-stage="open"] { color: var(--s3-warn); }
 .script-document .script-revision-status[data-stage="review"] { color: var(--s3-action-text); }
 .script-document .script-revision-status[data-stage="done"] { color: var(--s3-ok); }
-:is(.script-document, .qc-comments) .script-comment-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
-:is(.script-document, .qc-comments) .script-comment-links > button { min-height: 32px; font-size: 12.5px; font-weight: 600; color: var(--s3-muted); cursor: pointer; }
+:is(.script-document, .qc-comments) .script-comment-links { display: flex; flex-wrap: wrap; gap: 0 10px; }
+:is(.script-document, .qc-comments) .script-comment-links > button { min-height: 32px; font-size: 12px; font-weight: 600; color: var(--s3-muted); cursor: pointer; }
 :is(.script-document, .qc-comments) .script-comment-links > button:hover { color: var(--s3-text); }
 :is(.script-document, .qc-comments) .script-comment-links > button:focus-visible { outline: 2px solid var(--s3-action); outline-offset: 2px; border-radius: 4px; }
 @media (max-width: 767px) { :is(.script-document, .qc-comments) .script-comment-links > button { min-height: 44px; } }

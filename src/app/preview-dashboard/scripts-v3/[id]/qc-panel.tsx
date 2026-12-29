@@ -2,6 +2,7 @@
 
 import { useContext, useState } from "react";
 import { ScriptReviewContext } from "@/components/spv3/script-review-context";
+import { ScriptCommentsContext } from "@/components/spv3/script-comments-context";
 import { useRouter } from "next/navigation";
 import {notifyOpenPageOwnChange} from "@/lib/use-open-page-version";
 import { X } from "lucide-react";
@@ -17,6 +18,7 @@ import type { Profile } from "@/lib/types";
 export function NaskahQcPanel({ me, item, targetLeaderRole, operational }: { me: Profile; item: QcItem; targetLeaderRole: string | null; operational: boolean }) {
   const router = useRouter();
   const scriptReview=useContext(ScriptReviewContext);
+  const scriptComments=useContext(ScriptCommentsContext);
   const [toast, setToast] = useState("");
   const bisaMenilai = canReviewQcItem(me, item);
   const shown = item.rounds.at(-1) ?? null;
@@ -39,6 +41,7 @@ export function NaskahQcPanel({ me, item, targetLeaderRole, operational }: { me:
         canResubmit={item.creator_id === me.id || me.role === "super_admin"}
         annotations={[]}
         directScript={scriptReview??undefined}
+        scriptComments={scriptComments}
         onDone={(m) => {
           if(scriptReview)notifyOpenPageOwnChange(scriptReview.kind==="ad"?"ad":"content",scriptReview.id);
           setToast(m);
