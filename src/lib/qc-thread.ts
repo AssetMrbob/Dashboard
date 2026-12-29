@@ -25,7 +25,7 @@ export type QcThread = {
 
 export const QC_STAGE_LABEL: Record<QcStage, string> = { draft: "Belum dikirim", open: "Belum direvisi", review: "Perlu dicek", done: "Sudah ACC", note: "Catatan" };
 
-const penilai = (item: QcItem, r: QcRound) =>
+export const penilai = (item: QcItem, r: QcRound) =>
   r.reviewed_by === item.target_leader_id ? item.target_leader_name
     : r.annotations?.find((a) => a.authorId === r.reviewed_by)?.author ?? (r.reviewed_by || r.layer === 2 ? "SPV" : item.target_leader_name);
 

@@ -1,5 +1,17 @@
 # Handover operasional terkini
 
+## Panel komentar ala IG/TikTok, riwayat pop-up, notifikasi revisi sekali — 29 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner (mockup nomor 9–11 di-ACC 29 Des, ditambah 4 perbaikan di chat). Branch `claude/panel-ala-ig`, basis main `eb0c444`; owner minta sampai main.
+- Panel kanan naskah, QC video, dan QC desain dibagi tiga: caption (keputusan/kiriman putaran), komentar tanpa kotak dan garis, lalu satu garis pembatas dengan kolom komentar + tombol keputusan. `CommentThread` kini satu komponen untuk ketiganya. Kolom di bawah dipakai untuk komentar, balasan, dan catatan (`ScriptCommentsContext.composer`, `QcComposer`).
+- Klik di mana saja pada komentar menuju bagian yang direvisi. Bila bloknya sudah dihapus, menuju posisi terdekat dengan keterangan.
+- Edit, Hapus (dengan konfirmasi), dan Riwayat revisi ada di menu "···". Riwayat menjadi pop-up sebelum/sesudah dengan kata yang berubah diwarnai; teks yang dicoret penulis dianggap tidak dipakai (`src/lib/text-diff.ts`). Riwayat putaran QC juga pop-up.
+- Form unggah hasil revisi dilipat di balik satu tombol untuk pembuat; untuk SPV ada di menu "···" panel.
+- Error "Naskah berubah setelah diajukan": pengaman database tetap. Aplikasi kini membuka pop-up isi terbaru, lalu bila disetujui melepas tanda diajukan dan meng-ACC versi sekarang.
+- Migration `20261229030500_notif_revisi_naskah_sekali.sql`: tidak ada notifikasi per komentar selama QC naskah berstatus revisi (cukup satu saat diajukan ulang); tanpa pengajuan ulang, maksimal satu yang belum dibaca per 30 menit. Status penerapan production: lihat daftar migration Supabase.
+- Logika anotasi, rumus skor, dan `qc_review` TIDAK diubah.
+- Uji: test-rls, typecheck, vitest 852, eslint 0 error, alur browser dengan server tiruan (terang, gelap, 390px). Belum diuji: akun login asli, kanvas QC desain di browser.
+
 ## Naskah satu panel kanan + komentar ringkas — 29 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner (mockup nomor 8 di-ACC 29 Des). Branch `claude/naskah-satu-panel`, basis main `dca5e8c`; owner minta sampai main. Tanpa migration.

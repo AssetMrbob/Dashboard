@@ -1,3 +1,8 @@
+## 2026-12-29 — Panel komentar ala IG/TikTok
+
+- Panel kanan naskah dan QC: caption, komentar tanpa kotak, lalu tombol di bawah. Klik komentar menuju bagian yang direvisi, riwayat jadi pop-up, Edit/Hapus di menu "···".
+- ACC tidak buntu lagi saat naskah diubah setelah diajukan. Notifikasi revisi naskah cukup sekali saat diajukan ulang (migration `20261229030500`).
+
 ## 2026-12-29 — Naskah satu panel kanan
 
 - Komentar, catatan, dan keputusan QC naskah menyatu di satu panel kanan; ukuran komentar diringkas di naskah dan QC. Tombol Creative AI tidak lagi menutupi "Kirim revisi".

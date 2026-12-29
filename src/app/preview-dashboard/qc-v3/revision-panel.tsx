@@ -3,9 +3,13 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { naskahFromUrl } from "@/lib/naskah-qc";
-import { belumAcc, buildQcThreads, type QcThread } from "@/lib/qc-thread";
+import { belumAcc, buildQcThreads, penilai, type QcThread } from "@/lib/qc-thread";
 import { useQcComments } from "@/components/qc/use-qc-comments";
-import { QcCommentForm, QcCommentList } from "@/components/qc/qc-comment-list";
+import { QcCommentList, QcComposer } from "@/components/qc/qc-comment-list";
+import { CommentMenu, type MenuItem } from "@/components/spv3/comment-menu";
+import { Avatar } from "@/components/ui/avatar";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { waktuSingkat } from "@/lib/comment-format";
 import { Button } from "@/components/ui/button";
 import { blocksToText } from "@/lib/block-text";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
@@ -19,14 +23,9 @@ import {designBundleId,type DesignAsset} from "@/lib/qc-design-assets";
 import {QcDesignUpload,useDesignBundle} from "@/components/qc/design-upload";
 import clsx from "clsx";
 import {
-  ArrowUpRight,
   ExternalLink,
-  Send,
-  ChevronDown,
-  ChevronUp,
   Plus,
 } from "lucide-react";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 // Preview must never invoke a production mutation.
 const previewOnly = async (_input: unknown) => ({ ok: false, message: "Pratinjau UI — keputusan tidak dikirim." });
@@ -85,7 +84,7 @@ export function QcRevisionPanelPreview({
   operational?:boolean;
   directScript?:ScriptReviewContextValue;
   /** Komentar halaman naskah, supaya komentar dan keputusan ada di satu panel. */
-  scriptComments?: { node: React.ReactNode; count: number; open: number } | null;
+  scriptComments?: { node: React.ReactNode; composer: React.ReactNode; /** Sedang membalas atau mengomentari teks terpilih. */ writing: boolean; menu: MenuItem[]; open: number; avatarFor: (id: string | null) => string | null | undefined } | null;
   viewerId: string;
 }) {
   const [pending, start] = useTransition();
@@ -145,6 +144,9 @@ export function QcRevisionPanelPreview({
   const revisionAssets=replacementAssets??bundle.assets;
   const [note, setNote] = useState("");
   const [showHistory, setShowHistory] = useState(false);
+  const [replyKey, setReplyKey] = useState<string | null>(null);
+  // Form unggah hasil revisi baru terbuka setelah tombolnya ditekan.
+  const [uploading, setUploading] = useState(false);
   // Langkah memilih Minor/Major hanya muncul setelah "Kirim revisi" ditekan.
   const [choosing, setChoosing] = useState(false);
   // Foto untuk komentar yang belum dikirim; diunggah setelah keputusan tersimpan. Anotasinya sendiri tidak diubah.
@@ -157,10 +159,7 @@ export function QcRevisionPanelPreview({
   const qc = useQcComments(item.id, viewerId, operational && !isNaskah, [viewerId, item.creator_id, item.target_leader_id, ...item.rounds.map((r) => r.reviewed_by)]);
   const threads = isNaskah ? [] : buildQcThreads({ item, shown: shownRound, drafts: isViewingOpenRound ? annotations : [], comments: qc.comments, acc: qc.acc });
   const sisa = belumAcc(threads).length;
-  const revisiAktif = item.status === "revisi" ? rondeLapis.filter((r) => r.decision === "revisi").at(-1) : undefined;
-  const jumlahRevisi = rondeLapis.filter((r) => r.decision === "revisi").length;
   const nextNo = (rondeLapis.at(-1)?.round_no ?? 0) + 1;
-  const lapisLabel = QC_LAYER_LABEL[item.layer];
   const changeAnnotation = async (t: QcThread, text: string | null) => {
     if (!t.round || !operational) return false;
     setError("");
@@ -171,9 +170,9 @@ export function QcRevisionPanelPreview({
   };
   const kabari = (message: string | null) => { setError(message ?? ""); return message === null; };
 
-  const jalankan = async (fn: () => Promise<{ ok: boolean; message: string }>) => {
+  const jalankan = async (fn: () => Promise<{ ok: boolean; message: string }>, tanya = "Kirim keputusan atau revisi QC aktual?") => {
     if(busy.current)return;
-    if(operational&&!await askConfirm("Kirim keputusan atau revisi QC aktual?"))return;
+    if(operational&&!await askConfirm(tanya))return;
     setError("");busy.current=true;
     start(async () => {
       try {
@@ -191,10 +190,12 @@ export function QcRevisionPanelPreview({
   };
 
   const direct=!!(operational&&canReview&&directScript&&item.type==="naskah"&&item.status==="revisi"&&naskahUrl);
+  const karya = item.type === "naskah" ? "naskah" : item.type === "video" ? "video" : "desain";
   const nilai = (decision: "revisi" | "acc") => {
     if (decision === "revisi" && !jenis) { setError("Pilih Minor atau Major dulu."); return; }
     // Tidak ada komentar baru, tetapi komentar lama belum beres: tulis alasannya supaya aturan "revisi wajib ada isinya" terpenuhi.
     const alasan = decision === "revisi" && !keterangan.trim() && !kategori.length && !annotations.length && sisa ? `Masih ada ${sisa} komentar yang belum ACC.` : keterangan;
+    const belum = scriptComments ? scriptComments.open : annotations.length + sisa;
     void jalankan(async () => {
       const r = await (direct&&directScript?directReviewScript({item:item.id,decision,jenis:jenis||undefined,kategori,keterangan,annotations,version:item.updated_at,document:directScript}):invoke("review",{
         item: item.id,
@@ -208,64 +209,84 @@ export function QcRevisionPanelPreview({
       let gagal = false;
       for (const a of annotations) if (draftFiles[a.id]?.length && await qc.send(a.id, "", draftFiles[a.id])) gagal = true;
       return gagal ? { ...r, message: `${r.message} Sebagian foto gagal terkirim, tambahkan lewat Balas.` } : r;
-    });
+    }, decision === "revisi" ? `Kirim revisi ${jenis}?` : belum ? `Masih ada ${belum} komentar belum ACC. Tetap ACC ${karya}?` : `ACC ${karya}?`);
   };
-  const karya = item.type === "naskah" ? "naskah" : item.type === "video" ? "video" : "desain";
   const bolehMenilai = (canReview && item.status === "menunggu" && !!terbuka && isViewingOpenRound) || direct;
 
-  return (
-    <aside className={clsx("w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col md:h-auto md:overflow-visible lg:h-full lg:overflow-hidden text-[13px]",item.type!=="naskah"?"h-auto overflow-visible":"h-full overflow-hidden")}>
-      {/* Panel Header */}
-      <div className="p-3 border-b border-[var(--s3-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--s3-card)]">
-        <div>
-          <h3 className="font-bold text-sm text-[var(--s3-text)]">{isNaskah && !scriptComments ? "Penilaian QC" : <>Komentar <span className="font-medium text-[var(--s3-muted)]">{scriptComments ? scriptComments.count : threads.length}</span></>}</h3>
-          <p className="text-[11px] text-[var(--s3-muted)]">
-            Lapis {lapisLabel} · {jumlahRevisi === 0 ? "Belum ada revisi" : `${jumlahRevisi}x revisi`}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {item.rounds.length > 1 && (
-            <Select value={shownRound?.id ?? item.rounds[0]?.id} onValueChange={(value) => onSelectRound?.(value)}><SelectTrigger aria-label="Pilih putaran" className="h-8 min-w-0 max-w-[155px] rounded-lg px-2 text-[11px]"><SelectValue /></SelectTrigger><SelectContent>{item.rounds.map((r) => <SelectItem key={r.id} value={r.id}>Putaran {r.round_no} ({QC_LAYER_LABEL[r.layer]})</SelectItem>)}</SelectContent></Select>
-          )}
-        </div>
-      </div>
+  // Caption ala IG: keputusan atau kiriman pada putaran yang sedang dilihat.
+  const cap = shownRound ?? rondeLapis.at(-1) ?? item.rounds.at(-1) ?? null;
+  const capKey = cap ? `${cap.decision ? "ket" : "kirim"}-${cap.id}` : "";
+  const capBalasan = threads.some((t) => t.key === capKey && t.replies.length > 0);
+  // Catatan yang sudah ditulis di caption tidak diulang sebagai komentar, kecuali punya balasan.
+  const daftar = threads.filter((t) => t.key !== capKey || t.replies.length > 0);
+  const capNama = cap ? (cap.decision ? penilai(item, cap) : item.creator_name) : "";
+  const capId = cap ? (cap.decision ? cap.reviewed_by ?? null : item.creator_id) : null;
+  const capAksi = !cap?.decision ? `mengirim ${karya}` : cap.decision === "acc" ? `meng-ACC ${karya}` : cap.decision === "revisi" ? `meminta revisi${cap.jenis ? ` ${cap.jenis}` : ""}` : `menolak ${karya}`;
+  const capCatatan = cap && !capBalasan ? (cap.decision ? cap.keterangan : cap.note).trim() : "";
+  const avatarFor = (id: string | null) => scriptComments ? scriptComments.avatarFor(id) : id ? qc.avatars[id] : null;
+  const terbaru = item.rounds.at(-1);
+  const bisaUnggah = canResubmit && !direct && (item.status === "revisi" || item.status === "ditolak");
+  const pembuat = item.creator_id === viewerId;
+  const labelUnggah = item.status === "ditolak" ? "Kirim ulang" : isNaskah ? "Kirim hasil revisi" : "Unggah hasil revisi";
+  const bisaTeruskan = canForward && item.status === "acc" && item.layer === 1 && !item.forwarded_at && !finished;
+  const membalas = daftar.find((t) => t.key === replyKey) ?? null;
+  const menu: MenuItem[] = [
+    ...(scriptComments?.menu ?? []),
+    // SPV jarang mengunggah atas nama pembuat, jadi aksinya tidak memakan tempat di bawah.
+    ...(bisaUnggah && !pembuat && !uploading ? [{ label: labelUnggah, onClick: () => { setError(""); setUploading(true); } }] : []),
+    ...(item.rounds.length ? [{ label: `Riwayat putaran (${item.rounds.length})`, onClick: () => setShowHistory(true) }] : []),
+  ];
+  const PIL = "h-[46px] flex-1 rounded-full px-3 text-[14px]";
+  const galat = error && <p role="alert" className="text-[13px] font-semibold text-[var(--s3-bad)]">{error}</p>;
 
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-        {revisiAktif && <div className="rounded-xl bg-[var(--s3-nested)] px-3.5 py-3 text-[13px] leading-5">
-          <strong className="text-[var(--s3-warn)]">{revisiAktif.jenis ? QC_JENIS_CONFIG[revisiAktif.jenis].label : "Revisi"}</strong>
-          {revisiAktif.kategori.length > 0 && <span className="text-[var(--s3-muted)]"> · {revisiAktif.kategori.join(", ")}</span>}
-        </div>}
-        {scriptComments?.node}
-        {!isNaskah && <div>
-          {qc.ready && <QcCommentForm label="Tulis catatan" placeholder="Tulis catatan…" busy={qc.busy} onSend={async (text, files) => kabari(await qc.send(null, text, files))} />}
-          {threads.length === 0 ? <p className="py-6 text-center text-[13px] text-[var(--s3-muted)]">
+  return (
+    <aside className={clsx("w-full lg:w-80 xl:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--s3-border)] bg-[var(--s3-card)] text-[var(--s3-text)] flex flex-col md:h-auto md:overflow-visible lg:h-full lg:overflow-hidden text-[13px]",item.type!=="naskah"?"h-auto overflow-visible":"h-full overflow-hidden")} aria-label="Komentar dan keputusan QC">
+      <div className="flex-1 overflow-y-auto px-[18px] pb-6 pt-5">
+        {/* 1. Caption */}
+        <div className="flex gap-3">
+          {cap && <Avatar name={capNama} src={avatarFor(capId)} size={34} />}
+          <div className="min-w-0 flex-1 text-[14px] leading-[1.5]">
+            {cap ? <>
+              <p className="break-words"><strong>{capNama}</strong> {capAksi}</p>
+              {!!cap.decision && cap.kategori.length > 0 && <p className="mt-2 break-words">{cap.kategori.join(", ")}</p>}
+              {capCatatan && <p className="mt-2 whitespace-pre-wrap break-words">{capCatatan}</p>}
+              <p className="mt-1.5 text-[12.5px] text-[var(--s3-muted)]">{waktuSingkat(cap.decision ? cap.reviewed_at ?? cap.submitted_at : cap.submitted_at)} · Putaran {cap.round_no}{cap.layer === 2 ? " · SPV" : ""}</p>
+              {cap.id !== terbaru?.id && terbaru && onSelectRound && <button type="button" onClick={() => onSelectRound(terbaru.id)} className="s3-focus mt-1 min-h-8 cursor-pointer rounded text-[13px] font-semibold text-[var(--s3-action-text)] hover:underline max-md:min-h-11">Kembali ke putaran terbaru</button>}
+            </> : <p className="font-semibold">Penilaian QC</p>}
+          </div>
+          <CommentMenu items={menu} label="Opsi panel" />
+        </div>
+
+        {/* 2. Komentar */}
+        <div className="mt-7">
+          {scriptComments?.node}
+          {!isNaskah && (daftar.length === 0 ? <p className="py-6 text-center text-[13px] text-[var(--s3-muted)]">
             {bolehMenilai ? latestDesignId ? "Belum ada komentar. Klik bagian desain yang perlu diperbaiki." : "Belum ada komentar. Tulis di kolom bawah karya, atau klik bagian yang perlu diperbaiki." : "Belum ada komentar."}
-          </p> : <QcCommentList threads={threads} viewerId={viewerId} avatarFor={(id) => id ? qc.avatars[id] : null} activeId={activeReferenceId ?? activeAnnotationId} interactive={qc.ready} busy={qc.busy || pending}
+          </p> : <QcCommentList threads={daftar} viewerId={viewerId} avatarFor={avatarFor} activeId={activeReferenceId ?? activeAnnotationId} interactive={qc.ready} busy={qc.busy || pending}
             canAcc={canReview && item.status !== "acc" && (shownRound?.layer ?? item.layer) === item.layer}
             assetName={(id) => bundle.assets.find((a) => a.assetId === id)?.name}
             onSelect={(t) => { if (!t.ann) return; if (t.earlier) onSelectReference?.(t.ann); else onSelectAnnotation?.(t.ann); }}
-            onReply={async (key, text, files) => kabari(await qc.send(key, text, files))}
+            onReply={(t) => { setChoosing(false); setReplyKey(t.key); }}
             onAcc={(id, on) => void qc.setAccepted(id, on).then(kabari)}
-            onRemove={(c) => void askConfirm("Hapus komentar ini?").then((ok) => { if (ok) void qc.remove(c).then(kabari); })}
+            onRemove={(c) => void askConfirm({ title: "Hapus komentar ini?", confirmLabel: "Hapus", danger: true }).then((ok) => { if (ok) void qc.remove(c).then(kabari); })}
             onDeleteDraft={bolehMenilai ? onDeleteAnnotation : undefined}
             draftFiles={draftFiles} onDraftFiles={(id, files) => setDraftFiles((p) => ({ ...p, [id]: files }))}
             canEditAnn={(t) => operational && !!t.ann && !!t.round?.decision && (t.ann.authorId ?? t.round.reviewed_by) === viewerId && t.round.reviewed_by === viewerId}
-            onEditAnn={changeAnnotation} />}
-          {error && !bolehMenilai && !(canResubmit && (item.status === "revisi" || item.status === "ditolak")) && !canForward && <p role="alert" className="pt-2 text-[13px] font-semibold text-[var(--s3-bad)]">{error}</p>}
-        </div>}
+            onEditAnn={changeAnnotation} />)}
+        </div>
+      </div>
 
-        {naskahUrl && canReview && item.status === "menunggu" && terbuka && isViewingOpenRound && (
-          <p className="text-[11px] text-[var(--s3-muted)]">Komentar di naskah hanya catatan. Revisi dihitung saat Anda menekan Kirim revisi.</p>
-        )}
+      {/* 3. Tulis komentar dan keputusan */}
+      <div className="shrink-0 border-t border-[var(--s3-line)] px-[18px] pb-[max(18px,env(safe-area-inset-bottom))] pt-1 empty:hidden">
+        {(!(choosing || uploading) || !!membalas || scriptComments?.writing) && (scriptComments?.composer ?? (!isNaskah && qc.ready && <QcComposer replyTo={membalas} onCancelReply={() => setReplyKey(null)} busy={qc.busy}
+          onSend={async (text, files) => { const ok = kabari(await qc.send(membalas?.key ?? null, text, files)); if (ok) setReplyKey(null); return ok; }} />))}
 
-        {/* RESUBMIT FORM (FOR CREATOR WHEN REVISION REQUESTED) */}
-        {canResubmit && !direct && (item.status === "revisi" || item.status === "ditolak") && (
-          <div className="space-y-3 rounded-2xl border border-[var(--s3-border)] bg-[var(--s3-nested)] p-3.5">
-            <p className="font-bold text-[var(--s3-text)]">
-              {item.status === "ditolak" ? "Kirim Ulang Setelah Ditolak" : "Kirim Hasil Revisi"} (Putaran {nextNo})
-            </p>
-            {naskahUrl ? <p className="text-[11px] text-[var(--s3-muted)]">Perbaiki langsung di halaman naskah, lalu kirim ulang.</p> : <>
-            <p className="text-[11px] text-[var(--s3-muted)]">
+        {bisaUnggah && pembuat && !uploading && <div className="mt-2 flex"><Button className={PIL} onClick={() => { setError(""); setUploading(true); }}>{labelUnggah}</Button></div>}
+        {bisaUnggah && uploading && (
+          <div className="max-h-[70dvh] space-y-3 overflow-y-auto pt-3">
+            <p className="text-[14px] font-bold">{labelUnggah} · Putaran {nextNo}</p>
+            {naskahUrl ? <p className="text-[13px] text-[var(--s3-muted)]">Pastikan naskah sudah diperbaiki. Pemeriksa mendapat satu notifikasi.</p> : <>
+            <p className="text-[13px] text-[var(--s3-muted)]">
               Setelah tim selesai memperbaiki sesuai catatan di atas, {latestDesignId?"ganti hanya file yang perlu diperbaiki.":item.type === "video" ? "unggah video hasil revisi di bawah ini." : "tempelkan link file baru di bawah ini."}
             </p>
             {latestDesignId?(
@@ -295,121 +316,36 @@ export function QcRevisionPanelPreview({
                 id="qc-note"
                 rows={2}
                 maxLength={2000}
-                className="s3-focus w-full rounded-xl border border-[var(--s3-border)] bg-[var(--s3-card)] p-2.5 text-[13px]"
+                className="s3-focus w-full rounded-xl border border-[var(--s3-line)] bg-transparent p-2.5 text-[13px]"
                 placeholder="Misal: Sudah potong detik 00:02 dan perbaiki subtitle..."
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
-            {error && <p role="alert" className="text-rose-600 font-semibold">{error}</p>}
-            <button
-              type="button"
-              disabled={pending || videoBusy || designBusy || (!!latestDesignId&&(bundle.loading||!!bundle.error||!revisionAssets.length))}
-              onClick={() => { if (videoBusy||designBusy) return setError("Tunggu sampai unggahan selesai."); if(latestDesignId){if(!revisionAssets.length||!revisionAssets.some(a=>!bundle.assets.some(b=>b.assetId===a.assetId&&b.versionId===a.versionId)))return setError("Ganti minimal satu file desain.");jalankan(()=>invoke("resubmit",{item:item.id,note,assets:revisionAssets.map(({assetId,versionId})=>({assetId,versionId}))}));return;} if (item.type === "video" && !video) return setError("Unggah videonya dulu."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? effectiveWorkUrl("", video?.key, window.location.origin) : url, note })); }}
-              className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] w-full justify-center h-9"
-            >
-              <Send className="size-4" />
-              {item.status === "ditolak" ? "Kirim Ulang" : `Kirim Revisi (Putaran ${nextNo})`}
-            </button>
+            {galat}
+            <div className="flex gap-2">
+              <Button variant="ghost" className="h-[46px] rounded-full" disabled={pending || videoBusy || designBusy} onClick={() => { setUploading(false); setError(""); }}>Batal</Button>
+              <Button className={PIL} disabled={pending || videoBusy || designBusy || (!!latestDesignId&&(bundle.loading||!!bundle.error||!revisionAssets.length))}
+                onClick={() => { if (videoBusy||designBusy) return setError("Tunggu sampai unggahan selesai."); if(latestDesignId){if(!revisionAssets.length||!revisionAssets.some(a=>!bundle.assets.some(b=>b.assetId===a.assetId&&b.versionId===a.versionId)))return setError("Ganti minimal satu file desain.");jalankan(()=>invoke("resubmit",{item:item.id,note,assets:revisionAssets.map(({assetId,versionId})=>({assetId,versionId}))}));return;} if (item.type === "video" && !video) return setError("Unggah videonya dulu."); jalankan(() => invoke("resubmit",{ item: item.id, url: item.type === "video" ? effectiveWorkUrl("", video?.key, window.location.origin) : url, note })); }}>
+                {pending ? "Mengirim…" : item.status === "ditolak" ? "Kirim ulang" : "Kirim revisi"}</Button>
+            </div>
           </div>
         )}
 
-        {/* FORWARD TO SPV */}
-        {canForward && item.status === "acc" && item.layer === 1 && !item.forwarded_at && !finished && (
-          <div className="space-y-2 rounded-2xl border border-[var(--s3-border)] p-3 bg-[var(--s3-nested)]">
-            <p className="font-bold text-[var(--s3-text)]">Teruskan ke SPV?</p>
-            <p className="text-[var(--s3-muted)] leading-relaxed text-[11px]">
-              Jika diteruskan, SPV akan menerima notifikasi dan menilai di lapis 2.
-            </p>
-            {error && <p role="alert" className="text-rose-600 font-semibold">{error}</p>}
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => jalankan(() => invoke("forward",{ item: item.id }))}
-              className="s3-focus flex items-center gap-2 rounded-xl bg-[var(--s3-action)] text-[var(--s3-on-action)] w-full justify-center h-9"
-            >
-              <ArrowUpRight className="size-4" />
-              Kirim ke SPV
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => jalankan(async () => { const r = await invoke("finish", { item: item.id }); if (r.ok) setFinished(true); return r; })}
-              className="s3-focus flex items-center gap-2 rounded-xl border border-[var(--s3-border)] w-full justify-center h-9 hover:bg-[var(--s3-soft)]"
-            >
-              {latestDesignId?"Tidak, selesai (hapus desain sementara)":hasTempVideo ? "Tidak, selesai (hapus video sementara)" : "Tidak, selesai"}
-            </button>
-          </div>
-        )}
-
-        {/* ROUNDS HISTORY COLLAPSIBLE */}
-        <div className="border-t border-[var(--s3-border)] pt-3 space-y-2">
-          <button
-            type="button"
-            onClick={() => setShowHistory(!showHistory)}
-            className="w-full flex items-center justify-between text-[var(--s3-muted)] hover:text-[var(--s3-text)] font-semibold cursor-pointer py-1"
-          >
-            <span>Riwayat Semua Putaran ({item.rounds.length})</span>
-            {showHistory ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-          </button>
-
-          {showHistory && (
-            <ol className="space-y-2.5 pt-1">
-              {item.rounds.map((r) => (
-                <li key={r.id} className="rounded-xl border border-[var(--s3-border)] p-2.5 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-[var(--s3-text)]">
-                      Lapis {QC_LAYER_LABEL[r.layer]} · Putaran {r.round_no}
-                    </span>
-                    <span className="text-[10px] text-[var(--s3-muted)]">{tgl(r.submitted_at)}</span>
-                  </div>
-                  {designBundleId(r.file_url)?<button type="button" onClick={()=>onSelectRound?.(r.id)} className="text-[11px] font-semibold text-[var(--s3-action-text)]">Lihat aset putaran ini</button>:<a
-                    href={r.file_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold break-all text-[11px]"
-                  >
-                    <ExternalLink className="size-3 shrink-0" />
-                    {naskahFromUrl(r.file_url)?"Buka naskah saat ini":"Buka link karya"}
-                  </a>}
-                  {naskahFromUrl(r.file_url)&&(r.script_snapshot?<details className="rounded-md border border-[var(--s3-border)] p-2"><summary className="cursor-pointer text-[var(--s3-action-text)] font-medium">{r.round_no===1&&r.layer===1?"Lihat versi awal":"Lihat versi yang diajukan"}</summary><div className="mt-2 space-y-2"><p className="font-semibold break-words">{r.script_snapshot.title}</p><pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed max-h-[60vh] overflow-y-auto">{blocksToText(r.script_snapshot.content)||"Naskah kosong"}</pre></div></details>:<p className="text-[11px] text-[var(--s3-muted)]">Snapshot versi lama tidak tersedia. Link membuka isi naskah saat ini.</p>)}
-                  {!designBundleId(r.file_url)&&!naskahFromUrl(r.file_url)&&<p className="text-[10px] text-[var(--s3-muted)]">Link asli putaran ini; file eksternal bisa berubah jika ditimpa.</p>}
-                  {r.note && <p className="text-[var(--s3-muted)] text-[11px]">Catatan: {r.note}</p>}
-                  <div className="flex items-center gap-1.5 pt-1">
-                    <span
-                      className={clsx(
-                        "inline-block px-2 py-0.5 rounded-full border font-bold text-[10px]",
-                        r.decision ? QC_STATUS_CONFIG[r.decision].badgeCls : QC_STATUS_CONFIG.menunggu.badgeCls
-                      )}
-                    >
-                      {r.decision ? QC_STATUS_CONFIG[r.decision].label : "Menunggu dinilai"}
-                    </span>
-                    {r.jenis && (
-                      <span
-                        className={clsx(
-                          "inline-block px-2 py-0.5 rounded-full border font-bold text-[10px]",
-                          QC_JENIS_CONFIG[r.jenis].badgeCls
-                        )}
-                      >
-                        {QC_JENIS_CONFIG[r.jenis].label}
-                      </span>
-                    )}
-                  </div>
-                  {r.keterangan && <p className="text-[var(--s3-muted)] text-[11px] pt-0.5">{r.keterangan}</p>}
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </div>
-      {bolehMenilai && <div className="shrink-0 space-y-3 border-t border-[var(--s3-line)] bg-[var(--s3-nested)] p-4 lg:max-h-[70%] lg:overflow-y-auto">
-        {direct && <p className="text-xs text-[var(--s3-muted)]">Menilai versi naskah yang tersimpan. Putaran {nextNo} dibuat otomatis.{!directScript?.ready && " Simpan atau muat ulang naskah terlebih dahulu."}</p>}
-        {!choosing ? <>
-          {scriptComments && <p className="text-[13px] text-[var(--s3-muted)]">{scriptComments.open ? `${scriptComments.open} komentar belum ACC.` : scriptComments.count ? "Semua komentar sudah ACC." : "Tidak ada komentar yang menunggu ACC."}</p>}
-          {!isNaskah && <p className="text-[13px] text-[var(--s3-muted)]">{annotations.length + sisa ? `${annotations.length + sisa} komentar belum ACC.` : threads.some((t) => t.ann) ? "Semua komentar sudah ACC." : "Belum ada komentar revisi."}</p>}
+        {bisaTeruskan && !uploading && <div className="space-y-2 pt-2">
+          <p className="text-[13px] text-[var(--s3-muted)]">Teruskan ke SPV untuk dinilai di lapis 2?{latestDesignId ? " Kalau selesai di sini, desain sementara dihapus." : hasTempVideo ? " Kalau selesai di sini, video sementara dihapus." : ""}</p>
           <div className="flex gap-2">
-            <Button className="flex-1 px-2" disabled={pending || (direct && !directScript?.ready)} onClick={() => nilai("acc")}>ACC {karya}</Button>
-            <Button className="flex-1 px-2" variant="secondary" disabled={pending || (direct && !directScript?.ready)} onClick={() => { setError(""); setChoosing(true); }}>Kirim revisi</Button>
+            <Button className={PIL} disabled={pending} onClick={() => jalankan(() => invoke("forward",{ item: item.id }), "Kirim ke SPV?")}>Kirim ke SPV</Button>
+            <Button className={PIL} variant="secondary" disabled={pending} onClick={() => jalankan(async () => { const r = await invoke("finish", { item: item.id }); if (r.ok) setFinished(true); return r; }, latestDesignId ? "Selesai? Desain sementara akan dihapus." : hasTempVideo ? "Selesai? Video sementara akan dihapus." : "Selesai tanpa diteruskan ke SPV?")}>Selesai</Button>
+          </div>
+        </div>}
+
+        {bolehMenilai && !uploading && <div className={clsx("space-y-3", choosing ? "max-h-[70dvh] overflow-y-auto pt-3" : "pt-2")}>
+        {direct && !directScript?.ready && <p className="text-[13px] text-[var(--s3-warn)]">Simpan atau muat ulang naskah dulu sebelum menilai.</p>}
+        {!choosing ? <>
+          <div className="flex gap-2">
+            <Button className={PIL} disabled={pending || (direct && !directScript?.ready)} onClick={() => nilai("acc")}>ACC {karya}</Button>
+            <Button className={PIL} variant="secondary" disabled={pending || (direct && !directScript?.ready)} onClick={() => { setError(""); setChoosing(true); }}>Kirim revisi</Button>
           </div>
         </> : <>
           <fieldset><legend className="mb-2 text-[13px] font-bold">Tingkat revisi</legend>
@@ -472,12 +408,32 @@ export function QcRevisionPanelPreview({
           <input id="qc-ket" aria-label="Catatan tambahan" maxLength={4000} placeholder="Catatan tambahan (opsional)" value={keterangan} onChange={(e) => { setKeterangan(e.target.value); setError(""); }}
             className="h-11 w-full border-b border-[var(--s3-line)] !bg-transparent !shadow-none text-[14px] outline-none placeholder:text-[var(--s3-muted)]" />
           <div className="flex gap-2">
-            <Button variant="ghost" disabled={pending} onClick={() => { setChoosing(false); setError(""); }}>Batal</Button>
-            <Button className="flex-1 px-2" disabled={pending || !jenis || (direct && !directScript?.ready)} onClick={() => nilai("revisi")}>{pending ? "Mengirim…" : jenis ? `Kirim revisi ${jenis}` : "Pilih Minor atau Major"}</Button>
+            <Button variant="ghost" className="h-[46px] rounded-full" disabled={pending} onClick={() => { setChoosing(false); setError(""); }}>Batal</Button>
+            <Button className={PIL} disabled={pending || !jenis || (direct && !directScript?.ready)} onClick={() => nilai("revisi")}>{pending ? "Mengirim…" : jenis ? `Kirim revisi ${jenis}` : "Pilih Minor atau Major"}</Button>
           </div>
         </>}
-        {error && <p role="alert" className="text-[13px] font-semibold text-[var(--s3-bad)]">{error}</p>}
-      </div>}
+        </div>}
+        {!uploading && error && <div className="pt-2">{galat}</div>}
+      </div>
+
+      <Dialog open={showHistory} onOpenChange={setShowHistory}>
+        <DialogContent open={showHistory} size="lg" solidOverlay className="md:w-[640px] lg:w-[640px]" title="Riwayat putaran" description={item.title}>
+          <ol className="space-y-7 text-[14px] leading-[1.5]">
+            {[...item.rounds].reverse().map((r) => <li key={r.id} className="space-y-1.5">
+              <p><strong>Putaran {r.round_no}</strong> · {QC_LAYER_LABEL[r.layer]} · <span className={r.decision === "acc" ? "font-semibold text-[var(--s3-ok)]" : r.decision ? "font-semibold text-[var(--s3-warn)]" : "text-[var(--s3-muted)]"}>{r.decision ? QC_STATUS_CONFIG[r.decision].label : "Menunggu dinilai"}{r.jenis ? ` ${r.jenis}` : ""}</span></p>
+              <p className="text-[13px] text-[var(--s3-muted)]">Dikirim {tgl(r.submitted_at)}{r.reviewed_at ? ` · dinilai ${tgl(r.reviewed_at)}` : ""}</p>
+              {r.note && <p className="whitespace-pre-wrap break-words">{item.creator_name}: {r.note}</p>}
+              {(r.keterangan || r.kategori.length > 0) && <p className="whitespace-pre-wrap break-words">{penilai(item, r)}: {[r.kategori.join(", "), r.keterangan].filter(Boolean).join(". ")}</p>}
+              <div className="flex flex-wrap items-center gap-x-5 text-[13px] font-semibold text-[var(--s3-action-text)]">
+                {onSelectRound && r.id !== shownRound?.id && <button type="button" onClick={() => { setShowHistory(false); onSelectRound(r.id); }} className="s3-focus min-h-9 cursor-pointer rounded hover:underline max-md:min-h-11">Lihat putaran ini</button>}
+                {!designBundleId(r.file_url) && <a href={r.file_url} target="_blank" rel="noopener noreferrer" className="s3-focus inline-flex min-h-9 items-center gap-1 rounded hover:underline max-md:min-h-11"><ExternalLink className="size-3.5 shrink-0" aria-hidden />{naskahFromUrl(r.file_url) ? "Buka naskah saat ini" : "Buka link karya"}</a>}
+              </div>
+              {naskahFromUrl(r.file_url)&&(r.script_snapshot?<details ><summary className="cursor-pointer text-[var(--s3-action-text)] font-medium">{r.round_no===1&&r.layer===1?"Lihat versi awal":"Lihat versi yang diajukan"}</summary><div className="mt-2 space-y-2"><p className="font-semibold break-words">{r.script_snapshot.title}</p><pre className="whitespace-pre-wrap break-words font-sans text-[14px] leading-relaxed max-h-[60vh] overflow-y-auto">{blocksToText(r.script_snapshot.content)||"Naskah kosong"}</pre></div></details>:<p className="text-[13px] text-[var(--s3-muted)]">Snapshot versi lama tidak tersedia. Link membuka isi naskah saat ini.</p>)}
+              {!designBundleId(r.file_url)&&!naskahFromUrl(r.file_url)&&<p className="text-[12.5px] text-[var(--s3-muted)]">Link asli putaran ini; file eksternal bisa berubah jika ditimpa.</p>}
+            </li>)}
+          </ol>
+        </DialogContent>
+      </Dialog>
     </aside>
   );
 }

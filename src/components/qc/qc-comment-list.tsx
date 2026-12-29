@@ -1,35 +1,39 @@
 "use client";
-import { useState } from "react";
-import { Trash2 } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { CommentPhotos, CommentText, PhotoButton, PhotoDrafts, fotoDariTempel, tambahFoto } from "@/components/spv3/comment-photos";
-import { AKSI } from "@/components/spv3/comment-thread";
+import { PhotoButton, PhotoDrafts, fotoDariTempel, tambahFoto } from "@/components/spv3/comment-photos";
+import { CommentThread } from "@/components/spv3/comment-thread";
+import type { MenuItem } from "@/components/spv3/comment-menu";
+import { enterMengirim } from "@/components/spv3/mention-field";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
-import { waktuSingkat } from "@/lib/comment-format";
 import { annotationTimestamp } from "@/lib/qc-annotation-visibility";
-import { QC_STAGE_LABEL, type QcComment, type QcStage, type QcThread } from "@/lib/qc-thread";
-import clsx from "clsx";
+import { QC_STAGE_LABEL, type QcComment, type QcThread } from "@/lib/qc-thread";
 
-const WARNA: Record<QcStage, string> = { draft: "text-[var(--s3-muted)]", open: "text-[var(--s3-warn)]", review: "text-[var(--s3-action-text)]", done: "text-[var(--s3-ok)]", note: "text-[var(--s3-muted)]" };
 const lengkap = (iso: string) => new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) + " WIB";
+const hapus = () => askConfirm({ title: "Hapus komentar ini?", confirmLabel: "Hapus", danger: true });
 
-/** Kolom tulis komentar dengan foto; dipakai untuk catatan umum dan balasan. */
-export function QcCommentForm({ label, placeholder, busy, autoFocus, onSend }: { label: string; placeholder: string; busy: boolean; autoFocus?: boolean; onSend: (text: string, files: File[]) => Promise<boolean> }) {
+/** Kolom komentar di dasar panel; kolom yang sama dipakai untuk membalas. */
+export function QcComposer({ replyTo, onCancelReply, busy, onSend }: { replyTo: QcThread | null; onCancelReply: () => void; busy: boolean; onSend: (text: string, files: File[]) => Promise<boolean> }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const key = replyTo?.key;
+  useEffect(() => { if (!key) return; field.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); field.current?.focus({ preventScroll: true }); }, [key]);
   const add = (f: File[]) => setFiles((prev) => tambahFoto(prev, f));
-  const empty = !text.trim() && !files.length;
-  return <form onPaste={(e) => fotoDariTempel(e, add)} onSubmit={(e) => { e.preventDefault(); if (empty || busy) return; void onSend(text, files).then((ok) => { if (ok) { setText(""); setFiles([]); } }); }}>
-    <div className="flex items-center gap-1 border-b border-[var(--s3-line)]">
-      <input aria-label={label} placeholder={placeholder} value={text} maxLength={2000} autoFocus={autoFocus} onChange={(e) => setText(e.target.value)}
-        // Escape hanya melepas kolom, bukan menutup halaman QC.
-        onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.currentTarget.blur(); } }}
-        className="h-11 min-w-0 flex-1 !bg-transparent !shadow-none text-[13px] text-[var(--s3-text)] outline-none placeholder:text-[var(--s3-muted)]" />
-      <PhotoButton label={`Tambah foto: ${label}`} disabled={busy || files.length >= 4} onAdd={add} />
-      <button type="submit" disabled={busy || empty} className="s3-focus h-11 shrink-0 rounded-md px-1 text-[14px] font-bold text-[var(--s3-action-text)] disabled:opacity-50">{busy && files.length ? "Mengirim…" : "Kirim"}</button>
-    </div>
+  const siap = !busy && (!!text.trim() || !!files.length);
+  const kirim = () => { if (siap) void onSend(text, files).then((ok) => { if (ok) { setText(""); setFiles([]); } }); };
+  return <form onPaste={(e) => fotoDariTempel(e, add)} onSubmit={(e) => { e.preventDefault(); kirim(); }}>
+    {replyTo && <p className="flex items-center justify-between gap-3 pt-2 text-[12.5px] text-[var(--s3-muted)]"><span className="min-w-0 truncate">Membalas <b className="font-semibold text-[var(--s3-text)]">{replyTo.author}</b></span>
+      <button type="button" onClick={onCancelReply} className="s3-focus min-h-8 shrink-0 cursor-pointer rounded font-semibold hover:text-[var(--s3-text)] max-md:min-h-11">Batal</button></p>}
     <PhotoDrafts files={files} disabled={busy} onRemove={(i) => setFiles((prev) => prev.filter((_, n) => n !== i))} />
+    <div className="flex items-end gap-1">
+      <span className="-ml-2 grid h-12 place-items-center"><PhotoButton disabled={busy || files.length >= 4} onAdd={add} /></span>
+      <textarea ref={field} rows={1} maxLength={2000} value={text} aria-label={replyTo ? `Balas komentar ${replyTo.author}` : "Tambah komentar"} placeholder={replyTo ? "Tulis balasan…" : "Tambah komentar…"} onChange={(e) => setText(e.target.value)}
+        // Escape hanya melepas kolom, bukan menutup halaman QC.
+        onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.currentTarget.blur(); } else if (enterMengirim(e)) { e.preventDefault(); kirim(); } }}
+        className="comment-composer-field min-w-0 flex-1" />
+      <button type="submit" disabled={!siap} className="s3-focus h-12 shrink-0 cursor-pointer rounded-md px-1 text-[14px] font-semibold text-[var(--s3-action-text)] disabled:cursor-default disabled:text-[var(--s3-muted)]">{busy && files.length ? "Mengirim…" : "Kirim"}</button>
+    </div>
   </form>;
 }
 
@@ -44,7 +48,7 @@ export function QcCommentList({ threads, viewerId, avatarFor, activeId, interact
   canAcc: boolean;
   assetName: (id: string) => string | undefined;
   onSelect: (t: QcThread) => void;
-  onReply: (key: string, text: string, files: File[]) => Promise<boolean>;
+  onReply: (t: QcThread) => void;
   onAcc: (id: string, on: boolean) => void;
   onRemove: (c: QcComment) => void;
   onDeleteDraft?: (id: string) => void;
@@ -54,61 +58,29 @@ export function QcCommentList({ threads, viewerId, avatarFor, activeId, interact
   /** null = hapus. Mengembalikan true bila tersimpan. */
   onEditAnn: (t: QcThread, text: string | null) => Promise<boolean>;
 }) {
-  const [replying, setReplying] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ key: string; text: string } | null>(null);
-  return <ol className="qc-comments">{threads.map((t) => {
+  const editor = (t: QcThread): ReactNode => editing?.key === t.key ? <div className="mt-1 space-y-1.5">
+    <textarea autoFocus rows={3} aria-label="Edit komentar QC" value={editing.text} maxLength={500} onChange={(e) => setEditing({ key: t.key, text: e.target.value })} className="s3-focus w-full rounded-lg border border-[var(--s3-line)] bg-transparent p-2 text-[14px]" />
+    <div className="flex gap-2"><Button size="sm" disabled={busy || !editing.text.trim()} onClick={() => void onEditAnn(t, editing.text.trim()).then((ok) => { if (ok) setEditing(null); })}>Simpan</Button><Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Batal</Button></div>
+  </div> : undefined;
+  return <div className="space-y-5">{threads.map((t) => {
     const ann = t.ann, waktu = ann ? annotationTimestamp(ann) : null;
     const pinned = !!ann && ann.x >= 0 && ann.y >= 0;
-    const lokasi = ann ? waktu ?? (pinned ? `Titik ${t.no}` : null) : null;
-    const detail = ann ? [waktu && pinned ? `Titik ${t.no}` : null, ann.page ? `Hal. ${ann.page}` : null, ann.assetId ? assetName(ann.assetId) : null].filter(Boolean).join(" · ") : "";
-    const canReply = interactive && t.stage !== "draft";
-    const files = draftFiles[t.key] ?? [];
-    return <li key={t.key} className={clsx("flex min-w-0 gap-2.5 border-b border-[var(--s3-line)] px-1.5 py-2.5", activeId === t.key && "rounded-lg bg-[var(--s3-nested)]")}>
-      <Avatar name={t.author} src={avatarFor(t.stage === "draft" ? viewerId : t.authorId)} size={26} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] leading-5">
-          <strong className="break-words">{t.author}</strong>
-          <time dateTime={t.at} title={lengkap(t.at)} className="text-xs text-[var(--s3-muted)]">{waktuSingkat(t.at)}</time>
-          <span className={clsx("ml-auto text-[12px] font-semibold", WARNA[t.stage])}>{QC_STAGE_LABEL[t.stage]}</span>
-          {editing?.key !== t.key && (canEditAnn(t) || t.comment?.author_id === viewerId) && <details className="script-revision-menu self-center"><summary aria-label="Opsi komentar" title="Opsi komentar">···</summary><div className="script-revision-menu-content"><div className="flex">
-            {canEditAnn(t) && <Button size="sm" variant="ghost" onClick={() => setEditing({ key: t.key, text: t.text })}>Edit</Button>}
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (t.comment) onRemove(t.comment); else void askConfirm("Hapus komentar ini?").then((ok) => { if (ok) void onEditAnn(t, null); }); }}>Hapus</Button>
-          </div></div></details>}
-        </div>
-        {editing?.key === t.key ? <div className="mt-1 space-y-1.5">
-          <textarea aria-label="Edit komentar QC" value={editing.text} maxLength={500} onChange={(e) => setEditing({ key: t.key, text: e.target.value })} className="s3-focus w-full rounded-lg border border-[var(--s3-line)] bg-[var(--s3-card)] p-2 text-[14px]" />
-          <div className="flex gap-2"><Button size="sm" disabled={busy || !editing.text.trim()} onClick={() => void onEditAnn(t, editing.text.trim()).then((ok) => { if (ok) setEditing(null); })}>Simpan</Button><Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Batal</Button></div>
-        </div> : <div className="mt-0.5 text-[13px] leading-[1.5]">
-          {ann && <button type="button" aria-label={`Lihat komentar di karya${lokasi ? `: ${lokasi}` : ""}`} onClick={() => onSelect(t)} className="s3-focus mr-1.5 rounded font-bold text-[var(--s3-action-text)] hover:underline">{lokasi ?? "Lihat"}</button>}
-          <CommentText text={t.text} className="inline whitespace-pre-wrap break-words" />
-        </div>}
-        {detail && <p className="mt-0.5 break-words text-xs text-[var(--s3-muted)]">{detail}</p>}
-        <CommentPhotos images={t.images} author={t.author} />
-        {t.replies.map((r) => <div key={r.id} className="mt-1.5 flex gap-2 text-[12.5px] leading-5">
-          <Avatar name={r.author_name} src={avatarFor(r.author_id)} size={20} />
-          <div className="min-w-0 flex-1">
-            <strong>{r.author_name}</strong> <time dateTime={r.created_at} title={lengkap(r.created_at)} className="text-xs text-[var(--s3-muted)]">{waktuSingkat(r.created_at)}</time>
-            <CommentText text={r.body} className="whitespace-pre-wrap break-words text-[13px]" />
-            <CommentPhotos images={r.images} author={r.author_name} />
-          </div>
-          {r.author_id === viewerId && <button type="button" aria-label="Hapus balasan" title="Hapus balasan" disabled={busy} onClick={() => onRemove(r)} className="s3-focus grid size-7 shrink-0 place-items-center rounded-md text-[var(--s3-muted)] hover:text-[var(--s3-bad)]"><Trash2 className="size-3.5" aria-hidden /></button>}
-        </div>)}
-        {t.stage === "draft" ? <>
-          <PhotoDrafts files={files} disabled={busy} onRemove={(i) => onDraftFiles(t.key, files.filter((_, n) => n !== i))} />
-          <div className="flex items-center gap-1">
-            {interactive && <PhotoButton label="Tambah foto ke komentar ini" disabled={busy || files.length >= 4} onAdd={(f) => onDraftFiles(t.key, tambahFoto(files, f))} />}
-            {onDeleteDraft && <div className="script-comment-links"><button type="button" onClick={() => onDeleteDraft(t.key)}>Hapus</button></div>}
-          </div>
-        </> : <div className="flex items-center gap-2">
-          <div className="script-comment-links flex-1">
-            {canReply && <button type="button" aria-expanded={replying === t.key} onClick={() => setReplying((k) => k === t.key ? null : t.key)}>Balas</button>}
-            {interactive && canAcc && ann && t.stage === "done" && <button type="button" disabled={busy} onClick={() => onAcc(t.key, false)}>Batalkan ACC</button>}
-          </div>
-          {interactive && canAcc && ann && t.stage !== "done" && <Button className={AKSI} disabled={busy} onClick={() => onAcc(t.key, true)}>ACC</Button>}
-        </div>}
-        {canReply && replying === t.key && <QcCommentForm autoFocus label={`Balas komentar ${t.author}`} placeholder={canAcc && t.stage === "review" ? "Masih kurang? Tulis di sini…" : "Tulis balasan…"} busy={busy}
-          onSend={async (text, f) => { const ok = await onReply(t.key, text, f); if (ok) setReplying(null); return ok; }} />}
-      </div>
-    </li>;
-  })}</ol>;
+    const place = ann ? [waktu, pinned ? `Titik ${t.no}` : null, ann.page ? `Hal. ${ann.page}` : null, ann.assetId ? assetName(ann.assetId) : null].filter(Boolean).join(" · ") || "Lihat" : undefined;
+    const draft = t.stage === "draft", files = draftFiles[t.key] ?? [];
+    const menu: MenuItem[] = draft ? onDeleteDraft ? [{ label: "Hapus", danger: true, onClick: () => onDeleteDraft(t.key) }] : []
+      : canEditAnn(t) ? [{ label: "Edit", onClick: () => setEditing({ key: t.key, text: t.text }) }, { label: "Hapus", danger: true, disabled: busy, onClick: () => void hapus().then((ok) => { if (ok) void onEditAnn(t, null); }) }]
+      : t.comment?.author_id === viewerId ? [{ label: "Hapus", danger: true, disabled: busy, onClick: () => onRemove(t.comment!) }] : [];
+    return <CommentThread key={t.key} busy={busy} avatarFor={avatarFor} fullDate={lengkap} active={activeId === t.key} place={place} menu={menu} editor={editor(t)}
+      comment={{ id: t.key, author: t.author, authorId: draft ? viewerId : t.authorId, at: t.at, text: t.text, images: t.images, replies: t.replies.map((r) => ({ id: r.id, author: r.author_name, authorId: r.author_id, at: r.created_at, text: r.body, images: r.images,
+        menu: r.author_id === viewerId ? [{ label: "Hapus", danger: true, disabled: busy, onClick: () => onRemove(r) }] : [] })) }}
+      onJump={ann ? () => onSelect(t) : undefined}
+      status={draft ? QC_STAGE_LABEL.draft : t.stage === "review" ? canAcc ? "Perlu dicek" : "Menunggu dicek" : undefined}
+      onReply={interactive && !draft ? () => onReply(t) : undefined}
+      acc={interactive && canAcc && ann && !draft ? { done: t.stage === "done", onToggle: () => onAcc(t.key, t.stage !== "done") } : undefined}
+      doneText={t.stage === "done" && !(interactive && canAcc) ? "Sudah ACC" : undefined}>
+      {draft && interactive && <><PhotoDrafts files={files} disabled={busy} onRemove={(i) => onDraftFiles(t.key, files.filter((_, n) => n !== i))} />
+        <PhotoButton label="Tambah foto ke komentar ini" disabled={busy || files.length >= 4} onAdd={(f) => onDraftFiles(t.key, tambahFoto(files, f))} /></>}
+    </CommentThread>;
+  })}</div>;
 }
