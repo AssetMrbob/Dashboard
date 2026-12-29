@@ -559,7 +559,7 @@ html[data-spv3], html[data-spv3] body {
   background: var(--s3-soft); color: var(--s3-action-text);
 }
 .script-comments-rail { min-height: 0; }
-@media (min-width: 1280px) { .script-comments-rail { min-height: var(--script-comment-rail-height); } }
+@media (min-width: 1280px) { .script-comments-rail { min-height: var(--script-comment-rail-height); border-left: 1px solid var(--s3-line); } }
 .script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.56); color: #18181b; }
 [data-spv3="dark"] .script-document ::highlight(script-comment) { background-color: rgb(250 204 21 / 0.72); color: #18181b; }
 .script-document [data-script-commented="true"] .bn-inline-content { background: rgb(250 204 21 / 0.45); }
@@ -743,22 +743,22 @@ textarea.s3-todo-inline-editor:focus-visible {
 .script-document [data-script-commented="true"] .bn-inline-content { background: color-mix(in srgb,var(--s3-action) 12%,transparent); }
 
 /* Komentar koreksi ala YouTube/IG: rata tanpa kotak bertumpuk, satu garis pemisah. */
-.script-document .script-revision-card { padding: 12px 8px 14px; background: transparent; border: 0; border-bottom: 1px solid var(--s3-border); border-radius: 0; color: var(--s3-text); }
+.script-document .script-revision-card { padding: 12px 8px 14px; background: transparent; border: 0; border-bottom: 1px solid var(--s3-line); border-radius: 0; color: var(--s3-text); }
 .script-document .script-revision-card[data-active] { background: var(--s3-nested); border-radius: 10px; }
 .script-document .script-revision-status { font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap; }
 .script-document .script-revision-status[data-stage="open"] { color: var(--s3-warn); }
 .script-document .script-revision-status[data-stage="review"] { color: var(--s3-action-text); }
 .script-document .script-revision-status[data-stage="done"] { color: var(--s3-ok); }
-.script-document .script-comment-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.script-document .script-comment-links > button { min-height: 32px; font-size: 12.5px; font-weight: 600; color: var(--s3-muted); cursor: pointer; }
-.script-document .script-comment-links > button:hover { color: var(--s3-text); }
-.script-document .script-comment-links > button:focus-visible { outline: 2px solid var(--s3-action); outline-offset: 2px; border-radius: 4px; }
-@media (max-width: 767px) { .script-document .script-comment-links > button { min-height: 44px; } }
-.script-document .script-revision-menu { position: relative; flex: none; }
-.script-document .script-revision-menu > summary { display: grid; place-items: center; width: 28px; height: 20px; cursor: pointer; list-style: none; border-radius: 7px; color: var(--s3-muted); font-size: 24px; line-height: 1; }
-.script-document .script-revision-menu > summary::-webkit-details-marker { display: none; }
-.script-document .script-revision-menu > summary:hover { background: var(--s3-nested); }
-.script-document .script-revision-menu-content { position: absolute; z-index: 10; top: 100%; right: 0; min-width: 110px; padding: 6px; background: var(--s3-card); border: 1px solid var(--s3-line); border-radius: 8px; box-shadow: var(--s3-shadow); }
-.script-document .script-revision-menu-content > div { flex-direction: column; gap: 2px; margin-top: 0; }
-.script-document .script-revision-menu-content button { justify-content: flex-start; }
+:is(.script-document, .qc-comments) .script-comment-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+:is(.script-document, .qc-comments) .script-comment-links > button { min-height: 32px; font-size: 12.5px; font-weight: 600; color: var(--s3-muted); cursor: pointer; }
+:is(.script-document, .qc-comments) .script-comment-links > button:hover { color: var(--s3-text); }
+:is(.script-document, .qc-comments) .script-comment-links > button:focus-visible { outline: 2px solid var(--s3-action); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 767px) { :is(.script-document, .qc-comments) .script-comment-links > button { min-height: 44px; } }
+:is(.script-document, .qc-comments) .script-revision-menu { position: relative; flex: none; }
+:is(.script-document, .qc-comments) .script-revision-menu > summary { display: grid; place-items: center; width: 28px; height: 20px; cursor: pointer; list-style: none; border-radius: 7px; color: var(--s3-muted); font-size: 24px; line-height: 1; }
+:is(.script-document, .qc-comments) .script-revision-menu > summary::-webkit-details-marker { display: none; }
+:is(.script-document, .qc-comments) .script-revision-menu > summary:hover { background: var(--s3-nested); }
+:is(.script-document, .qc-comments) .script-revision-menu-content { position: absolute; z-index: 10; top: 100%; right: 0; min-width: 110px; padding: 6px; background: var(--s3-card); border: 1px solid var(--s3-line); border-radius: 8px; box-shadow: var(--s3-shadow); }
+:is(.script-document, .qc-comments) .script-revision-menu-content > div { flex-direction: column; gap: 2px; margin-top: 0; }
+:is(.script-document, .qc-comments) .script-revision-menu-content button { justify-content: flex-start; }
 .script-document .script-revision-card summary:focus-visible { outline: 2px solid var(--s3-action); outline-offset: 2px; border-radius: 4px; }
