@@ -66,6 +66,7 @@ export function QcRevisionPanelPreview({
   onSelectReference,
   operational=false,
   directScript,
+  scriptComments,
   viewerId,
 }: {
   item: QcItem;
@@ -83,6 +84,8 @@ export function QcRevisionPanelPreview({
   onSelectReference?: (ann: QcAnnotation) => void;
   operational?:boolean;
   directScript?:ScriptReviewContextValue;
+  /** Komentar halaman naskah, supaya komentar dan keputusan ada di satu panel. */
+  scriptComments?: { node: React.ReactNode; count: number; open: number } | null;
   viewerId: string;
 }) {
   const [pending, start] = useTransition();
@@ -215,7 +218,7 @@ export function QcRevisionPanelPreview({
       {/* Panel Header */}
       <div className="p-3 border-b border-[var(--s3-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--s3-card)]">
         <div>
-          <h3 className="font-bold text-sm text-[var(--s3-text)]">{isNaskah ? "Penilaian QC" : <>Komentar <span className="font-medium text-[var(--s3-muted)]">{threads.length}</span></>}</h3>
+          <h3 className="font-bold text-sm text-[var(--s3-text)]">{isNaskah && !scriptComments ? "Penilaian QC" : <>Komentar <span className="font-medium text-[var(--s3-muted)]">{scriptComments ? scriptComments.count : threads.length}</span></>}</h3>
           <p className="text-[11px] text-[var(--s3-muted)]">
             Lapis {lapisLabel} · {jumlahRevisi === 0 ? "Belum ada revisi" : `${jumlahRevisi}x revisi`}
           </p>
@@ -232,6 +235,7 @@ export function QcRevisionPanelPreview({
           <strong className="text-[var(--s3-warn)]">{revisiAktif.jenis ? QC_JENIS_CONFIG[revisiAktif.jenis].label : "Revisi"}</strong>
           {revisiAktif.kategori.length > 0 && <span className="text-[var(--s3-muted)]"> · {revisiAktif.kategori.join(", ")}</span>}
         </div>}
+        {scriptComments?.node}
         {!isNaskah && <div>
           {qc.ready && <QcCommentForm label="Tulis catatan" placeholder="Tulis catatan…" busy={qc.busy} onSend={async (text, files) => kabari(await qc.send(null, text, files))} />}
           {threads.length === 0 ? <p className="py-6 text-center text-[13px] text-[var(--s3-muted)]">
@@ -401,6 +405,7 @@ export function QcRevisionPanelPreview({
       {bolehMenilai && <div className="shrink-0 space-y-3 border-t border-[var(--s3-line)] bg-[var(--s3-nested)] p-4 lg:max-h-[70%] lg:overflow-y-auto">
         {direct && <p className="text-xs text-[var(--s3-muted)]">Menilai versi naskah yang tersimpan. Putaran {nextNo} dibuat otomatis.{!directScript?.ready && " Simpan atau muat ulang naskah terlebih dahulu."}</p>}
         {!choosing ? <>
+          {scriptComments && <p className="text-[13px] text-[var(--s3-muted)]">{scriptComments.open ? `${scriptComments.open} komentar belum ACC.` : scriptComments.count ? "Semua komentar sudah ACC." : "Tidak ada komentar yang menunggu ACC."}</p>}
           {!isNaskah && <p className="text-[13px] text-[var(--s3-muted)]">{annotations.length + sisa ? `${annotations.length + sisa} komentar belum ACC.` : threads.some((t) => t.ann) ? "Semua komentar sudah ACC." : "Belum ada komentar revisi."}</p>}
           <div className="flex gap-2">
             <Button className="flex-1 px-2" disabled={pending || (direct && !directScript?.ready)} onClick={() => nilai("acc")}>ACC {karya}</Button>

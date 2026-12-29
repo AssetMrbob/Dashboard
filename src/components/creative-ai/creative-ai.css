@@ -2,6 +2,9 @@
 .cai-launcher { right: max(1rem, env(safe-area-inset-right)); bottom: calc(5.25rem + env(safe-area-inset-bottom)); box-shadow: 0 8px 20px -8px rgb(6 49 59 / .45); transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms ease, background-color 180ms ease; }
 .cai-launcher:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 12px 24px -8px rgb(6 49 59 / .5); }
 @media (min-width: 768px) { .cai-launcher { right: 1.5rem; bottom: 1.5rem; } }
+/* Halaman naskah dengan panel QC: tombol pindah ke kiri panel supaya tidak menutupi ACC / Kirim revisi. */
+@media (min-width: 1024px) { body:has(.qc-side-panel) .cai-launcher { right: 22.5rem; } }
+@media (min-width: 1280px) { body:has(.qc-side-panel) .cai-launcher { right: 26.5rem; } }
 /* Ruang di akhir halaman agar tombol tidak menutupi pagination/aksi terakhir. */
 html[data-creative-ai] .s3-shell-layout:not(.s3-shell-layout--focus) { padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { html[data-creative-ai] .s3-shell-layout:not(.s3-shell-layout--focus) { padding-bottom: 5.5rem; } }

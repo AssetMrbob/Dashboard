@@ -1,3 +1,7 @@
+## 2026-12-29 — Naskah satu panel kanan
+
+- Komentar, catatan, dan keputusan QC naskah menyatu di satu panel kanan; ukuran komentar diringkas di naskah dan QC. Tombol Creative AI tidak lagi menutupi "Kirim revisi".
+
 ## 2026-12-29 — Komentar QC video & desain simpel
 
 - Panel QC bergaya komentar: balas, foto, catatan, ACC per komentar, lalu ACC karya atau Kirim revisi (Minor/Major). Logika anotasi dan rumus skor tidak berubah. Migration `20261229021500`.
