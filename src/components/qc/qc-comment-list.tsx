@@ -66,7 +66,7 @@ export function QcCommentList({ threads, viewerId, avatarFor, activeId, interact
   return <div className="space-y-5">{threads.map((t) => {
     const ann = t.ann, waktu = ann ? annotationTimestamp(ann) : null;
     const pinned = !!ann && ann.x >= 0 && ann.y >= 0;
-    const place = ann ? [waktu, pinned ? `Titik ${t.no}` : null, ann.page ? `Hal. ${ann.page}` : null, ann.assetId ? assetName(ann.assetId) : null].filter(Boolean).join(" · ") || "Lihat" : undefined;
+    const place = ann ? [waktu, pinned ? `Titik ${t.no}` : null, ann.page ? `${ann.assetId ? "Hal." : "Slide"} ${ann.page}` : null, ann.assetId ? assetName(ann.assetId) : null].filter(Boolean).join(" · ") || "Lihat" : undefined;
     const draft = t.stage === "draft", files = draftFiles[t.key] ?? [];
     const menu: MenuItem[] = draft ? onDeleteDraft ? [{ label: "Hapus", danger: true, onClick: () => onDeleteDraft(t.key) }] : []
       : canEditAnn(t) ? [{ label: "Edit", onClick: () => setEditing({ key: t.key, text: t.text }) }, { label: "Hapus", danger: true, disabled: busy, onClick: () => void hapus().then((ok) => { if (ok) void onEditAnn(t, null); }) }]

@@ -1,5 +1,8 @@
 # Keputusan permanen
 
+## Revisi susulan dan keterangan panel QC — 30 Desember 2026
+- Keputusan owner: revisi yang kelewat boleh ditambah setelah dikirim dan menempel di putaran yang sama, jadi tidak menambah hitungan revisi. Panel QC tidak menampilkan kalimat otomatis; hanya catatan yang ditulis orang.
+
 ## Panel komentar dan notifikasi revisi — 29 Desember 2026
 - Keputusan owner: panel komentar memakai pembagian IG/TikTok (caption, komentar, tombol) tanpa kotak per elemen. Notifikasi revisi naskah dikirim saat diajukan ulang, bukan per komentar.
 

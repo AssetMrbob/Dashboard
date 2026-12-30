@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { naskahFromUrl } from "@/lib/naskah-qc";
-import { belumAcc, buildQcThreads, penilai, type QcThread } from "@/lib/qc-thread";
+import { belumAcc, buildQcThreads, catatanAsli, penilai, type QcThread } from "@/lib/qc-thread";
 import { useQcComments } from "@/components/qc/use-qc-comments";
 import { QcCommentList, QcComposer } from "@/components/qc/qc-comment-list";
 import { CommentMenu, type MenuItem } from "@/components/spv3/comment-menu";
@@ -15,7 +15,7 @@ import { blocksToText } from "@/lib/block-text";
 import { askConfirm } from "@/components/spv3/confirm-dialog";
 import { mutateQcPreview } from "./actions";
 import { directReviewScript } from "./qc-actions";
-import { changeQcAnnotation } from "./qc-actions";
+import { addQcAnnotations, changeQcAnnotation } from "./qc-actions";
 import type { ScriptReviewContextValue } from "@/components/spv3/script-review-context";
 import { QcVideoUpload, type UploadedVideo } from "@/components/qc/video-upload";
 import { effectiveWorkUrl, videoKeyFromUrl } from "@/lib/qc-video-key";
@@ -56,6 +56,7 @@ export function QcRevisionPanelPreview({
   canResubmit,
   canForward,
   annotations,
+  supplement = false,
   onDone,
   activeAnnotationId,
   onSelectAnnotation,
@@ -74,7 +75,10 @@ export function QcRevisionPanelPreview({
   canResubmit: boolean;
   canForward: boolean;
   annotations: QcAnnotation[];
-  onDone: (message: string) => void;
+  /** Draf di `annotations` adalah revisi susulan untuk putaran yang sudah dikirim. */
+  supplement?: boolean;
+  /** Halaman QC tetap terbuka ("tetap"), tetap terbuka dan memuat ulang panel ("lanjut"), atau kembali ke daftar ("tutup"). */
+  onDone: (message: string, after?: "tetap" | "lanjut" | "tutup") => void;
   activeAnnotationId?: string | null;
   onSelectAnnotation?: (ann: QcAnnotation | null) => void;
   onDeleteAnnotation?: (id: string) => void;
@@ -157,7 +161,7 @@ export function QcRevisionPanelPreview({
   const isViewingOpenRound = !shownRound || shownRound.id === terbuka?.id;
   const isNaskah = item.type === "naskah" || !!naskahUrl;
   const qc = useQcComments(item.id, viewerId, operational && !isNaskah, [viewerId, item.creator_id, item.target_leader_id, ...item.rounds.map((r) => r.reviewed_by)]);
-  const threads = isNaskah ? [] : buildQcThreads({ item, shown: shownRound, drafts: isViewingOpenRound ? annotations : [], comments: qc.comments, acc: qc.acc });
+  const threads = isNaskah ? [] : buildQcThreads({ item, shown: shownRound, drafts: isViewingOpenRound || supplement ? annotations : [], comments: qc.comments, acc: qc.acc });
   const sisa = belumAcc(threads).length;
   const nextNo = (rondeLapis.at(-1)?.round_no ?? 0) + 1;
   const changeAnnotation = async (t: QcThread, text: string | null) => {
@@ -165,12 +169,29 @@ export function QcRevisionPanelPreview({
     setError("");
     const result = await changeQcAnnotation({ round: t.round.id, annotation: t.key, text });
     if (!result.ok) { setError(result.message); return false; }
-    onDone(result.message);
+    onDone(result.message, "tetap");
     return true;
+  };
+  const kirimFoto = async () => {
+    let gagal = false;
+    for (const a of annotations) if (draftFiles[a.id]?.length && await qc.send(a.id, "", draftFiles[a.id])) gagal = true;
+    return gagal ? " Sebagian foto gagal terkirim, tambahkan lewat Balas." : "";
+  };
+  const kirimSusulan = () => {
+    if (busy.current || !shownRound || !annotations.length) return;
+    busy.current = true; setError("");
+    start(async () => {
+      try {
+        const r = await addQcAnnotations({ round: shownRound.id, annotations });
+        if (!r.ok) return setError(r.message);
+        onDone(r.message + (qc.ready ? await kirimFoto() : ""), "lanjut");
+      } catch { setError("Revisi tambahan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi."); }
+      finally { busy.current = false; }
+    });
   };
   const kabari = (message: string | null) => { setError(message ?? ""); return message === null; };
 
-  const jalankan = async (fn: () => Promise<{ ok: boolean; message: string }>, tanya = "Kirim keputusan atau revisi QC aktual?") => {
+  const jalankan = async (fn: () => Promise<{ ok: boolean; message: string }>, tanya = "Kirim keputusan atau revisi QC aktual?", after: "lanjut" | "tutup" = "tutup") => {
     if(busy.current)return;
     if(operational&&!await askConfirm(tanya))return;
     setError("");busy.current=true;
@@ -183,7 +204,7 @@ export function QcRevisionPanelPreview({
       setKeterangan("");
       setUrl("");
       setNote("");
-      onDone(r.message);
+      onDone(r.message, after);
       }catch{setError("Perubahan belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.");}
       finally{busy.current=false;}
     });
@@ -206,14 +227,12 @@ export function QcRevisionPanelPreview({
         annotations,
       }));
       if (!r.ok || !qc.ready) return r;
-      let gagal = false;
-      for (const a of annotations) if (draftFiles[a.id]?.length && await qc.send(a.id, "", draftFiles[a.id])) gagal = true;
-      return gagal ? { ...r, message: `${r.message} Sebagian foto gagal terkirim, tambahkan lewat Balas.` } : r;
-    }, decision === "revisi" ? `Kirim revisi ${jenis}?` : belum ? `Masih ada ${belum} komentar belum ACC. Tetap ACC ${karya}?` : `ACC ${karya}?`);
+      return { ...r, message: r.message + await kirimFoto() };
+    }, decision === "revisi" ? `Kirim revisi ${jenis}?` : belum ? `Masih ada ${belum} komentar belum ACC. Tetap ACC ${karya}?` : `ACC ${karya}?`, decision === "revisi" ? "lanjut" : "tutup");
   };
   const bolehMenilai = (canReview && item.status === "menunggu" && !!terbuka && isViewingOpenRound) || direct;
 
-  // Caption ala IG: keputusan atau kiriman pada putaran yang sedang dilihat.
+  // Caption ala IG: catatan tambahan pada putaran yang sedang dilihat. Tanpa catatan, caption tidak tampil.
   const cap = shownRound ?? rondeLapis.at(-1) ?? item.rounds.at(-1) ?? null;
   const capKey = cap ? `${cap.decision ? "ket" : "kirim"}-${cap.id}` : "";
   const capBalasan = threads.some((t) => t.key === capKey && t.replies.length > 0);
@@ -221,8 +240,8 @@ export function QcRevisionPanelPreview({
   const daftar = threads.filter((t) => t.key !== capKey || t.replies.length > 0);
   const capNama = cap ? (cap.decision ? penilai(item, cap) : item.creator_name) : "";
   const capId = cap ? (cap.decision ? cap.reviewed_by ?? null : item.creator_id) : null;
-  const capAksi = !cap?.decision ? `mengirim ${karya}` : cap.decision === "acc" ? `meng-ACC ${karya}` : cap.decision === "revisi" ? `meminta revisi${cap.jenis ? ` ${cap.jenis}` : ""}` : `menolak ${karya}`;
-  const capCatatan = cap && !capBalasan ? (cap.decision ? cap.keterangan : cap.note).trim() : "";
+  // Hanya catatan yang benar-benar ditulis orang; keputusan dan kategori ada di Riwayat putaran.
+  const capCatatan = cap && !capBalasan ? catatanAsli(cap.decision ? cap.keterangan : cap.note) : "";
   const avatarFor = (id: string | null) => scriptComments ? scriptComments.avatarFor(id) : id ? qc.avatars[id] : null;
   const terbaru = item.rounds.at(-1);
   const bisaUnggah = canResubmit && !direct && (item.status === "revisi" || item.status === "ditolak");
@@ -244,13 +263,13 @@ export function QcRevisionPanelPreview({
       <div className="flex-1 overflow-y-auto px-[18px] pb-6 pt-5">
         {/* 1. Caption */}
         <div className="flex gap-3">
-          {cap && <Avatar name={capNama} src={avatarFor(capId)} size={34} />}
+          {cap && capCatatan && <Avatar name={capNama} src={avatarFor(capId)} size={34} />}
           <div className="min-w-0 flex-1 text-[14px] leading-[1.5]">
             {cap ? <>
-              <p className="break-words"><strong>{capNama}</strong> {capAksi}</p>
-              {!!cap.decision && cap.kategori.length > 0 && <p className="mt-2 break-words">{cap.kategori.join(", ")}</p>}
-              {capCatatan && <p className="mt-2 whitespace-pre-wrap break-words">{capCatatan}</p>}
-              <p className="mt-1.5 text-[12.5px] text-[var(--s3-muted)]">{waktuSingkat(cap.decision ? cap.reviewed_at ?? cap.submitted_at : cap.submitted_at)} · Putaran {cap.round_no}{cap.layer === 2 ? " · SPV" : ""}</p>
+              {capCatatan ? <>
+                <p className="whitespace-pre-wrap break-words"><strong>{capNama}</strong> {capCatatan}</p>
+                <p className="mt-1.5 text-[12.5px] text-[var(--s3-muted)]">{waktuSingkat(cap.decision ? cap.reviewed_at ?? cap.submitted_at : cap.submitted_at)}</p>
+              </> : <p className="font-semibold leading-8">Komentar{cap.id !== terbaru?.id ? ` putaran ${cap.round_no}` : ""}</p>}
               {cap.id !== terbaru?.id && terbaru && onSelectRound && <button type="button" onClick={() => onSelectRound(terbaru.id)} className="s3-focus mt-1 min-h-8 cursor-pointer rounded text-[13px] font-semibold text-[var(--s3-action-text)] hover:underline max-md:min-h-11">Kembali ke putaran terbaru</button>}
             </> : <p className="font-semibold">Penilaian QC</p>}
           </div>
@@ -258,10 +277,10 @@ export function QcRevisionPanelPreview({
         </div>
 
         {/* 2. Komentar */}
-        <div className="mt-7">
+        <div className={capCatatan ? "mt-7" : "mt-3"}>
           {scriptComments?.node}
           {!isNaskah && (daftar.length === 0 ? <p className="py-6 text-center text-[13px] text-[var(--s3-muted)]">
-            {bolehMenilai ? latestDesignId ? "Belum ada komentar. Klik bagian desain yang perlu diperbaiki." : "Belum ada komentar. Tulis di kolom bawah karya, atau klik bagian yang perlu diperbaiki." : "Belum ada komentar."}
+            {item.status === "acc" ? "Sudah ACC, tidak ada komentar." : bolehMenilai || supplement ? latestDesignId ? "Belum ada komentar. Klik bagian desain yang perlu diperbaiki." : "Belum ada komentar. Tulis di kolom bawah karya, atau klik bagian yang perlu diperbaiki." : "Belum ada komentar."}
           </p> : <QcCommentList threads={daftar} viewerId={viewerId} avatarFor={avatarFor} activeId={activeReferenceId ?? activeAnnotationId} interactive={qc.ready} busy={qc.busy || pending}
             canAcc={canReview && item.status !== "acc" && (shownRound?.layer ?? item.layer) === item.layer}
             assetName={(id) => bundle.assets.find((a) => a.assetId === id)?.name}
@@ -269,7 +288,7 @@ export function QcRevisionPanelPreview({
             onReply={(t) => { setChoosing(false); setReplyKey(t.key); }}
             onAcc={(id, on) => void qc.setAccepted(id, on).then(kabari)}
             onRemove={(c) => void askConfirm({ title: "Hapus komentar ini?", confirmLabel: "Hapus", danger: true }).then((ok) => { if (ok) void qc.remove(c).then(kabari); })}
-            onDeleteDraft={bolehMenilai ? onDeleteAnnotation : undefined}
+            onDeleteDraft={bolehMenilai || supplement ? onDeleteAnnotation : undefined}
             draftFiles={draftFiles} onDraftFiles={(id, files) => setDraftFiles((p) => ({ ...p, [id]: files }))}
             canEditAnn={(t) => operational && !!t.ann && !!t.round?.decision && (t.ann.authorId ?? t.round.reviewed_by) === viewerId && t.round.reviewed_by === viewerId}
             onEditAnn={changeAnnotation} />)}
@@ -331,6 +350,10 @@ export function QcRevisionPanelPreview({
             </div>
           </div>
         )}
+
+        {supplement && annotations.length > 0 && !uploading && <div className="flex pt-2">
+          <Button className={PIL} disabled={pending} onClick={kirimSusulan}>{pending ? "Mengirim…" : `Kirim ${annotations.length} revisi tambahan`}</Button>
+        </div>}
 
         {bisaTeruskan && !uploading && <div className="space-y-2 pt-2">
           <p className="text-[13px] text-[var(--s3-muted)]">Teruskan ke SPV untuk dinilai di lapis 2?{latestDesignId ? " Kalau selesai di sini, desain sementara dihapus." : hasTempVideo ? " Kalau selesai di sini, video sementara dihapus." : ""}</p>

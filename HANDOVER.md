@@ -1,5 +1,15 @@
 # Handover operasional terkini
 
+## Revisi susulan QC, slide Canva, foto HEIC — 30 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner di chat 29 Des, ACC rilis ke main 30 Des. Branch `claude/qc-susulan`, basis main `e762617`.
+- Migration `20261229102000_qc_revisi_susulan.sql`: RPC `qc_add_annotations(p_round, p_annotations)`. Hanya penilai yang meminta revisi itu, selama status `revisi` dan putarannya masih yang terakhir. Keputusan, jenis, hitungan revisi, dan skor tidak berubah. Pembuat mendapat satu notifikasi `qc_revisi` "Revisi tambahan". DITERAPKAN di production 30 Des; jangan diulang.
+- `qc-v3/preview.tsx`: `onDone(pesan, "tetap" | "lanjut" | "tutup")`. Edit/hapus komentar dan Kirim revisi tidak menutup QC; ACC, teruskan, selesai, dan kirim ulang tetap kembali ke daftar. Kunci halaman tidak lagi memuat `?item=`, karena itu mereset halaman saat data dimuat ulang (QC dari notifikasi tertutup sendiri).
+- Caption panel hanya tampil bila ada catatan yang ditulis orang (`catatanAsli`); berlaku juga di panel QC naskah.
+- Canva: sematan mengikuti `#nomor`, jadi slide dipindah oleh `DriveAnnotator` dan nomor slide disimpan di `annotation.page` (tanpa `assetId`). Kontrol bawaan Canva ditutup lapisan transparan. Jumlah slide tidak bisa dibaca; nomor di luar jumlah slide kembali ke slide 1. Rasio desain dari oEmbed lewat `/api/link-preview?rasio=1`. Titik lama tanpa `page` tampil di semua slide.
+- HEIC: `src/lib/heic.ts` mengubah ke JPG di browser (`heic-to/csp`, dimuat hanya saat perlu). CSP `worker-src 'self' blob:` ditambahkan untuk itu.
+- Uji: test-rls, typecheck, vitest 867, eslint 0 error, next build, alur Chrome dengan server tiruan (terang, gelap, 390px). `#nomor` diuji pada desain Canva asli. Belum diuji: akun login asli, Safari/iPhone.
+
 ## Video QC lokal, pintasan keyboard, blok teks, Creative AI per naskah — 29 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner di chat 29 Des, langsung ke main. Branch `fix/qc-shortcut-video`, basis main `c21dcdb`. Tanpa migration.

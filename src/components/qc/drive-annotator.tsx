@@ -4,6 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import clsx from "clsx";
 import {
   ArrowUp,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   MousePointer,
@@ -19,6 +21,9 @@ import {
   embedAtSecond,
   extractDriveId,
   formatSeconds,
+  isCanvaEmbed,
+  canvaSlideUrl,
+  slideBerevisi,
   isDirectVideoUrl,
   parseWaktu,
   type QcAnnotation,
@@ -43,6 +48,7 @@ const PRIMARY_COLOR = "#2563eb"; // blue-600
 
 export function DriveAnnotator({
   embedUrl,
+  canvaRatio = null,
   fileUrl,
   type,
   annotations,
@@ -55,6 +61,8 @@ export function DriveAnnotator({
   reference=null,
 }: {
   embedUrl: string | null;
+  /** Lebar dibagi tinggi desain Canva, supaya letak titik sama di layar mana pun. */
+  canvaRatio?: number | null;
   fileUrl: string;
   type: QcType;
   annotations: QcAnnotation[];
@@ -107,6 +115,18 @@ export function DriveAnnotator({
   const [history, setHistory] = useState<QcAnnotation[][]>([]);
 
   const isVideo = type === "video";
+  // Canva: isi iframe tidak bisa dibaca, jadi slide dipindah dari sini dan setiap revisi menyimpan nomor slidenya.
+  const isCanva = !isVideo && isCanvaEmbed(embedUrl);
+  const [slide, setSlide] = useState(1);
+  const canvaFrame = useRef<HTMLIFrameElement>(null);
+  const frameSlide = useRef(1);
+  const [boxSize, setBoxSize] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    if (!isCanva || !embedUrl || frameSlide.current === slide) return;
+    frameSlide.current = slide;
+    // replace: pindah slide tidak menambah riwayat, jadi tombol Kembali browser tetap wajar.
+    canvaFrame.current?.contentWindow?.location.replace(canvaSlideUrl(embedUrl, slide));
+  }, [isCanva, embedUrl, slide]);
   const driveId = extractDriveId(fileUrl);
   const directVideo = isDirectVideoUrl(fileUrl);
   // Utama: browser memutar langsung dari Google Drive API (Range didukung,
@@ -153,6 +173,18 @@ export function DriveAnnotator({
   const [contentRect,setContentRect]=useState<{left:number;top:number;width:number;height:number}|null>(null);
   useLayoutEffect(()=>{
     const box=containerRef.current;
+    if(box&&isCanva){
+      const fitCanva=()=>{
+        const r=box.getBoundingClientRect(),ratio=canvaRatio??(r.height?r.width/r.height:1);
+        const width=Math.min(r.width,r.height*ratio),height=width/ratio;
+        setBoxSize({w:r.width,h:r.height});
+        setContentRect({left:(r.width-width)/2,top:(r.height-height)/2,width,height});
+      };
+      fitCanva();
+      const ro=new ResizeObserver(fitCanva);
+      ro.observe(box);
+      return()=>ro.disconnect();
+    }
     if(!box||!nativeVideo){setContentRect(null);return;}
     const measure=()=>{
       const v=videoRef.current;
@@ -172,7 +204,7 @@ export function DriveAnnotator({
     if(v)ro.observe(v);
     v?.addEventListener("loadedmetadata",measure);
     return()=>{ro.disconnect();v?.removeEventListener("loadedmetadata",measure);};
-  },[nativeVideo,nativeReady,videoSrc]);
+  },[nativeVideo,nativeReady,videoSrc,isCanva,canvaRatio]);
   const embeddedVideo=Boolean(isVideo&&!nativeVideo&&embedUrl);
 
   // The native video is authoritative. A frame loop catches second boundaries
@@ -264,6 +296,7 @@ export function DriveAnnotator({
   },[nativeVideo,drafting]);
   // Only an explicit sidebar selection seeks, including a second click on the same card.
   const selectedTimestamp=(reference??annotations.find(a=>a.id===activeAnnotationId))?.timestamp;
+  const selectedSlide=(reference??annotations.find(a=>a.id===activeAnnotationId))?.page;
   const selectedId=reference?.id??activeAnnotationId;
   const selection=useRef({id:selectedId,version:selectionVersion});
   useEffect(()=>{
@@ -271,7 +304,8 @@ export function DriveAnnotator({
     selection.current={id:selectedId,version:selectionVersion};
     if(prev.id===selectedId&&prev.version===selectionVersion)return;
     if(validAnnotationSecond(selectedTimestamp))seekTo(selectedTimestamp);
-  },[selectedId,selectionVersion,selectedTimestamp,seekTo]);
+    if(isCanva&&selectedSlide){setDraftPin(null);setSlide(selectedSlide);}
+  },[selectedId,selectionVersion,selectedTimestamp,seekTo,isCanva,selectedSlide]);
 
   // Tombol "Beri Komentar" langsung siap ketik. Di layar sentuh tidak, karena keyboard akan menutup video.
   const startComment=()=>{
@@ -375,6 +409,7 @@ export function DriveAnnotator({
       color: activeColor,
       timestamp: finalTimestamp??undefined,
       timestampFormatted: validAnnotationSecond(finalTimestamp)?formatSeconds(finalTimestamp):undefined,
+      ...(isCanva ? { page: slide } : {}),
       author: authorName,
       createdAt: new Date().toISOString(),
       resolved: false,
@@ -403,6 +438,7 @@ export function DriveAnnotator({
       color: activeColor,
       timestamp: ts??undefined,
       timestampFormatted: validAnnotationSecond(ts)?formatSeconds(ts):undefined,
+      ...(isCanva ? { page: slide } : {}),
       author: authorName,
       createdAt: new Date().toISOString(),
       resolved: false,
@@ -444,8 +480,16 @@ export function DriveAnnotator({
   // selection controls seek/highlight, never visibility. Untimed legacy marks
   // and iframe marks remain accessible in the revision list.
   const playbackSecond=nativeVideo&&nativeReady&&!nativeSeeking?currentTime:null;
-  const visibleAnnotations=annotations.filter(a=>annotationVisible(a,isVideo,playbackSecond));
-  const referenceVisible=reference&&annotationVisible(reference,isVideo,playbackSecond)?reference:null;
+  const onSlide=(a:QcAnnotation)=>!isCanva||!a.page||a.page===slide;
+  // Titik Canva lama (tanpa nomor slide) dihitung dari seluruh wadah; sesuaikan ke area desain.
+  const place=(a:QcAnnotation):QcAnnotation=>!isCanva||a.page||!contentRect||!boxSize||!contentRect.width?a:{...a,
+    x:(a.x/100*boxSize.w-contentRect.left)/contentRect.width*100,y:(a.y/100*boxSize.h-contentRect.top)/contentRect.height*100,
+    ...(a.width&&a.height?{width:a.width*boxSize.w/contentRect.width,height:a.height*boxSize.h/contentRect.height}:{})};
+  const visibleAnnotations=annotations.filter(a=>annotationVisible(a,isVideo,playbackSecond)&&onSlide(a)).map(place);
+  const referenceVisible=reference&&annotationVisible(reference,isVideo,playbackSecond)&&onSlide(reference)?place(reference):null;
+  const slides=isCanva?slideBerevisi(annotations):[];
+  const tanpaSlide=isCanva?annotations.filter(a=>!a.page&&a.x>=0).length:0;
+  const pindahSlide=(n:number)=>{if(!draftPin&&n>=1&&n<=999)setSlide(n);};
   const playerEmbedUrl=isVideo?embedAtSecond(embedUrl,selectedTimestamp):embedUrl;
   const manualJump=embeddedVideo&&playerEmbedUrl===embedUrl&&validAnnotationSecond(selectedTimestamp)?formatSeconds(selectedTimestamp):null;
 
@@ -504,6 +548,13 @@ export function DriveAnnotator({
             alt="Pratinjau Desain"
             className="max-h-full max-w-full object-contain pointer-events-none"
           />
+        ) : isCanva && embedUrl ? (
+          <div className="absolute" style={contentRect??{inset:0}}>
+            {/* Alamat awal tidak berubah saat pindah slide supaya Canva tidak dimuat ulang. */}
+            <iframe key={embedUrl} ref={canvaFrame} src={canvaSlideUrl(embedUrl,1)} title="Pratinjau Canva" tabIndex={-1} className="absolute inset-0 h-full w-full border-0" allow="autoplay; fullscreen" onLoad={()=>{if(slide!==1)canvaFrame.current?.contentWindow?.location.replace(canvaSlideUrl(embedUrl,slide));}} />
+            {/* Tombol bawaan Canva ditutup: kalau slide dipindah dari sana, nomor slide revisi bisa salah. */}
+            <div className={clsx("absolute inset-0 z-10",activeMode!=="play"&&editable&&"cursor-crosshair")} />
+          </div>
         ) : embedUrl ? (
           <div className="relative w-full h-full">
             <iframe
@@ -716,6 +767,16 @@ export function DriveAnnotator({
         </div>
       </div>
 
+      {isCanva&&embedUrl&&<div className="qc-interactive flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/10 bg-[#12141a] px-3 py-2 text-xs text-gray-300">
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Slide sebelumnya" title="Slide sebelumnya" disabled={slide<=1||drafting} onClick={()=>pindahSlide(slide-1)} className="grid size-9 cursor-pointer place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 disabled:cursor-default disabled:opacity-40 max-md:size-11"><ChevronLeft className="size-5"/></button>
+          <strong aria-live="polite" className="min-w-16 text-center text-sm text-white">Slide {slide}</strong>
+          <button type="button" aria-label="Slide berikutnya" title="Slide berikutnya" disabled={drafting} onClick={()=>pindahSlide(slide+1)} className="grid size-9 cursor-pointer place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 disabled:cursor-default disabled:opacity-40 max-md:size-11"><ChevronRight className="size-5"/></button>
+        </div>
+        {slides.length>0&&<div className="flex flex-wrap items-center gap-1.5"><span>Ada revisi di slide</span>{slides.map(n=><button key={n} type="button" aria-label={`Buka slide ${n}`} aria-pressed={n===slide} disabled={drafting} onClick={()=>pindahSlide(n)} className={clsx("grid h-7 min-w-7 cursor-pointer place-items-center rounded-full px-2 font-bold text-white max-md:h-11 max-md:min-w-11",n===slide?"bg-blue-600":"bg-white/10 hover:bg-white/20")}>{n}</button>)}</div>}
+        <a href={canvaSlideUrl(embedUrl.replace("?embed",""),slide)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-400 hover:underline"><ExternalLink className="size-3.5" aria-hidden/>Buka di Canva</a>
+        {(tanpaSlide>0||editable)&&<span className="text-gray-400">{tanpaSlide?`${tanpaSlide} titik lama belum punya nomor slide, jadi tampil di semua slide.`:"Samakan nomor slide dengan angka di pojok kiri bawah desain."}</span>}
+      </div>}
       {reference&&<div role="status" className="shrink-0 border-t border-amber-400/30 bg-[#1d1a12] px-4 py-2 text-xs text-amber-100"><strong className="text-amber-300">Cek revisi{annotationTimestamp(reference)?` · ${annotationTimestamp(reference)}`:""}</strong> {reference.text}</div>}
       {manualJump&&<p role="status" className="shrink-0 bg-[#12141a] px-4 py-1.5 text-xs text-amber-200">Pemutar ini tidak bisa lompat otomatis. Geser ke menit {manualJump}.</p>}
       {embeddedVideo&&<div role="status" className="shrink-0 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">Mode Drive: waktu video tidak dapat dibaca otomatis. Masukkan detik yang terlihat pada pemutar untuk setiap catatan. Box tersimpan hanya tampil di pemutar Auto-Sync.{videoSrc&&<button type="button" className="ml-2 text-blue-400 hover:underline" onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);nativeFailures.current=0;setDriveApiFailed(false);setSrcNonce(v=>v+1);setUseIframeMode(false);}}>Coba pemutar Auto-Sync</button>}</div>}
@@ -925,7 +986,7 @@ export function DriveAnnotator({
               placeholder={
                 isVideo
                   ? nativeVideo?`Tulis revisi footage di detik ${bottomTimestamp!==null?formatSeconds(bottomTimestamp):currentFormattedTime}...`:"Isi detik dan catatan footage..."
-                  : "Ketik catatan revisi umum..."
+                  : isCanva ? `Ketik catatan revisi untuk slide ${slide}...` : "Ketik catatan revisi umum..."
               }
               className="flex-1 bg-transparent border-0 text-white placeholder-gray-400 text-xs sm:text-sm focus:outline-none px-2"
             />

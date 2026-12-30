@@ -32,6 +32,7 @@ import {
   QC_LAYER_LABEL,
   QC_STATUS_CONFIG,
   driveEmbedUrl,
+  isCanvaEmbed,
   isCanvaShortLink,
   tallyDariItems,
   qcForCreator,
@@ -183,6 +184,8 @@ export function QcDashboardPreview({
     return naskahPath(n.kind, n.id) + (writable ? "?mode=operasional" + (theme === "dark" ? "&tema=gelap" : "") : theme === "dark" ? "?tema=gelap" : "");
   };
   const deepLinkUsed = useRef(false);
+  // Per karya, supaya memuat ulang data tidak menutup QC yang sedang terbuka dan notifikasi lain tetap bisa membuka karyanya.
+  const usedItem = useRef<string | undefined>(undefined);
   const lepasDeepLink = () => {
     deepLinkUsed.current = true;
     const u = new URL(window.location.href);
@@ -191,13 +194,17 @@ export function QcDashboardPreview({
     window.history.replaceState(window.history.state, "", u.pathname + (u.search || ""));
   };
   useEffect(() => {
-    if (deepLinkUsed.current || !initialItem || !items.some((i) => i.id === initialItem)) return;
+    if (usedItem.current === initialItem) return;
+    if (!initialItem) { usedItem.current = undefined; return; }
+    if (!items.some((i) => i.id === initialItem)) return;
+    usedItem.current = initialItem;
     lepasDeepLink();
     const target = items.find((i) => i.id === initialItem);
     const href = target && !fixture ? naskahHref(target) : null;
     if (href) return router.push(href);
     setActiveId(initialItem);
     setViewRound(null);
+    setDraftAnn([]);
   }, [initialItem, items]);
   // Dibuka dari tombol "Ajukan QC" di halaman naskah: form langsung terisi naskah itu.
   useEffect(() => {
@@ -224,20 +231,28 @@ export function QcDashboardPreview({
   const checkingAnn = shown && referenceAnn?.round === shown.id ? referenceAnn.ann : null;
   const selectAnn = (ann: QcAnnotation | null) => { setSelectedAnnId(ann?.id ?? null); setReferenceAnn(null); };
   // Short link Canva (canva.link) di-resolve lewat server ke link desain lengkap supaya bisa disematkan.
-  const [resolvedLinks, setResolvedLinks] = useState<Record<string, string>>({});
+  const [resolvedLinks, setResolvedLinks] = useState<Record<string, { url: string; ratio: number | null }>>({});
   const shownUrl = shown?.file_url ?? "";
   useEffect(() => {
-    if (!shownUrl || !isCanvaShortLink(shownUrl) || resolvedLinks[shownUrl]) return;
+    if (!shownUrl || !(isCanvaShortLink(shownUrl) || isCanvaEmbed(driveEmbedUrl(shownUrl))) || resolvedLinks[shownUrl]) return;
     let gone = false;
-    fetch(`/api/link-preview?url=${encodeURIComponent(shownUrl)}`)
+    fetch(`/api/link-preview?rasio=1&url=${encodeURIComponent(shownUrl)}`)
       .then((r) => r.json())
-      .then((j: { url?: string }) => { if (!gone && typeof j?.url === "string" && j.url !== shownUrl) setResolvedLinks((m) => ({ ...m, [shownUrl]: j.url! })); })
+      .then((j: { url?: string; ratio?: number | null }) => { if (!gone && typeof j?.url === "string") setResolvedLinks((m) => ({ ...m, [shownUrl]: { url: j.url!, ratio: j.ratio ?? null } })); })
       .catch(() => {});
     return () => { gone = true; };
   }, [shownUrl, resolvedLinks]);
   const bisaMenilai = !!active && canReviewQcItem(me,active);
   // Penanda hanya bisa diedit pada putaran terbuka yang sedang dinilai oleh penilai yang berhak.
   const shownEditable = !!shown && bisaMenilai && active!.status === "menunggu" && shown.decision === null;
+  // Revisi yang kelewat: masih bisa ditambah ke putaran terakhir selama tim belum mengirim hasilnya.
+  const bisaSusulan = writable && !!shown && bisaMenilai && active!.status === "revisi" && shown.decision === "revisi" && shown.id === aktifRounds.at(-1)?.id && shown.reviewed_by === me.id;
+  // Draf yang baru saja tersimpan tidak tampil dobel selama fotonya masih diunggah.
+  const draf = shownEditable ? draftAnn : draftAnn.filter((a) => !shown?.annotations.some((s) => s.id === a.id));
+  const shownAnn = shownEditable ? draftAnn : bisaSusulan ? [...shown.annotations, ...draf] : shown?.annotations ?? [];
+  // Yang sudah terkirim tidak ikut terhapus oleh Undo atau Hapus semua; mengubahnya lewat menu komentar.
+  const ubahAnn = (next: QcAnnotation[]) => setDraftAnn(bisaSusulan ? next.filter((a) => !shown.annotations.some((s) => s.id === a.id)) : next);
+  const [panelVersion, setPanelVersion] = useState(0);
 
   const creators=useMemo(()=>[...new Map(items.map(i=>[i.creator_id,i.creator_name])).entries()].sort((a,b)=>a[1].localeCompare(b[1])),[items]);
   const scoped=useMemo(()=>qcForCreator(items,me.role==='member'?me.id:creatorFilter),[items,me.role,me.id,creatorFilter]);
@@ -477,16 +492,17 @@ export function QcDashboardPreview({
                   </Link>
                 </div>
               ) : shown && active.type==="desain"&&designBundleId(shown.file_url)?(
-                <QcDesignReview key={shown.id} round={shown} rounds={active.rounds} annotations={shownEditable?draftAnn:shown.annotations} editable={shownEditable&&writable} authorName={me.nickname} onChange={setDraftAnn} selectedId={selectedAnnId} onSelect={selectAnn} reference={checkingAnn}/>
+                <QcDesignReview key={shown.id} round={shown} rounds={active.rounds} annotations={shownAnn} editable={(shownEditable&&writable)||bisaSusulan} authorName={me.nickname} onChange={ubahAnn} selectedId={selectedAnnId} onSelect={selectAnn} reference={checkingAnn}/>
               ) : shown && (
                 <DriveAnnotator
                   key={shown.id}
-                  embedUrl={driveEmbedUrl(resolvedLinks[shown.file_url] ?? shown.file_url)}
+                  embedUrl={driveEmbedUrl(resolvedLinks[shown.file_url]?.url ?? shown.file_url) ?? driveEmbedUrl(shown.file_url)}
+                  canvaRatio={resolvedLinks[shown.file_url]?.ratio ?? null}
                   fileUrl={shown.file_url}
                   type={active.type}
-                  annotations={shownEditable ? draftAnn : shown.annotations}
-                  editable={shownEditable}
-                  onChange={setDraftAnn}
+                  annotations={shownAnn}
+                  editable={shownEditable || bisaSusulan}
+                  onChange={ubahAnn}
                   authorName={me.nickname}
                   activeAnnotationId={selectedAnnId}
                   selectionVersion={annotationSelectionVersion}
@@ -499,7 +515,7 @@ export function QcDashboardPreview({
             {/* Right Panel: Revisions & Decision Form */}
             {(
               <QcRevisionPanelPreview
-                key={active.id + active.rounds.length + active.status + (shown?.id ?? "")}
+                key={active.id + active.rounds.length + active.status + (shown?.id ?? "") + panelVersion}
                 item={active}
                 viewerId={me.id}
                 shownRound={shown}
@@ -510,7 +526,8 @@ export function QcDashboardPreview({
                   active.creator_id !== me.id &&
                   leaders.find((l) => l.id === active.target_leader_id)?.role !== "super_admin"
                 }
-                annotations={draftAnn}
+                annotations={draf}
+                supplement={bisaSusulan}
                 activeAnnotationId={selectedAnnId}
                 onSelectAnnotation={(ann) => {selectAnn(ann);setAnnotationSelectionVersion(v=>v+1);showCanvas();}}
                 activeReferenceId={checkingAnn?.id}
@@ -518,12 +535,15 @@ export function QcDashboardPreview({
                 onDeleteAnnotation={(id) => setDraftAnn((prev) => prev.filter((a) => a.id !== id))}
                 onSelectRound={(val) => setViewRound(val)}
                 canResubmit={active.creator_id === me.id || me.role === "super_admin"}
-                onDone={(m) => {
+                onDone={(m, after = "tutup") => {
                   notifyOpenPageOwnChange("qc",active.id);
-                  setDraftAnn([]);
-                  selectAnn(null);
-                  setViewRound(null);
-                  setActiveId(null);
+                  // Edit atau hapus satu komentar tidak membuang draf dan tidak menggeser panel.
+                  if (after !== "tetap") {
+                    setDraftAnn([]);
+                    selectAnn(null);
+                    setViewRound(null);
+                    if (after === "tutup") setActiveId(null); else setPanelVersion((v) => v + 1);
+                  }
                   info(m);if(writable)router.refresh();
                 }}
               />

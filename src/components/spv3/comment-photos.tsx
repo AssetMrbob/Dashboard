@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, LoaderCircle, X } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { StorageImage } from "@/components/storage-image";
 import { ALLOWED_IMAGE_TYPES } from "@/lib/upload";
+import { isHeicFile, siapkanFoto } from "@/lib/heic";
+import { pesanError } from "@/lib/errors";
 import { pecahTautan } from "@/lib/comment-format";
 
 export const MAX_FOTO = 4;
@@ -12,18 +14,29 @@ export const tambahFoto = (lama: File[], baru: File[]) =>
   [...lama, ...baru.filter((f) => (ALLOWED_IMAGE_TYPES as readonly string[]).includes(f.type))].slice(0, MAX_FOTO);
 /** Foto hasil tempel (Ctrl/Cmd+V), mis. tangkapan layar. */
 export function fotoDariTempel(e: ClipboardEvent, onAdd: (files: File[]) => void) {
-  const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
-  if (files.length) { e.preventDefault(); onAdd(files); }
+  const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/") || isHeicFile(f));
+  if (!files.length) return;
+  e.preventDefault();
+  if (files.some(isHeicFile)) void siapkanFoto(files).then(onAdd).catch(() => {}); else onAdd(files);
 }
 
 export function PhotoButton({ onAdd, disabled, label = "Tambah foto" }: { onAdd: (files: File[]) => void; disabled?: boolean; label?: string }) {
   const input = useRef<HTMLInputElement>(null);
-  return <>
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={() => input.current?.click()}
-      className="s3-focus grid size-9 shrink-0 place-items-center rounded-lg text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)] disabled:opacity-50"><ImagePlus className="size-[18px]" aria-hidden /></button>
-    <input ref={input} type="file" hidden multiple tabIndex={-1} accept={ALLOWED_IMAGE_TYPES.join(",")}
-      onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) onAdd(files); }} />
-  </>;
+  const [converting, setConverting] = useState(false);
+  const [error, setError] = useState("");
+  const pilih = async (files: File[]) => {
+    setError("");
+    if (!files.some(isHeicFile)) return onAdd(files);
+    setConverting(true);
+    try { onAdd(await siapkanFoto(files)); } catch (e) { setError(pesanError(e)); } finally { setConverting(false); }
+  };
+  return <span className="relative inline-grid">
+    <button type="button" aria-label={converting ? "Menyiapkan foto" : label} title={converting ? "Menyiapkan foto…" : label} aria-busy={converting} disabled={disabled || converting} onClick={() => input.current?.click()}
+      className="s3-focus grid size-9 shrink-0 place-items-center rounded-lg text-[var(--s3-muted)] hover:bg-[var(--s3-nested)] hover:text-[var(--s3-text)] disabled:opacity-50">{converting ? <LoaderCircle className="size-[18px] animate-spin" aria-hidden /> : <ImagePlus className="size-[18px]" aria-hidden />}</button>
+    <input ref={input} type="file" hidden multiple tabIndex={-1} accept={[...ALLOWED_IMAGE_TYPES, "image/heic", "image/heif", ".heic", ".heif"].join(",")}
+      onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) void pilih(files); }} />
+    {error && <span role="alert" className="absolute bottom-full left-0 z-10 w-56 rounded-lg border border-[var(--s3-border)] bg-[var(--s3-card)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--s3-bad)] shadow-lg">{error}</span>}
+  </span>;
 }
 
 /** Pratinjau foto yang belum dikirim. */

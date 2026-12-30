@@ -21,7 +21,10 @@ export interface QcAnnotation {
   assetId?: string;
   versionId?: string;
   category?: string;
+  /** Halaman PDF, atau nomor slide untuk link Canva (tanpa assetId). */
   page?: number;
+  /** Revisi yang ditambahkan setelah "Kirim revisi" (diisi database). */
+  addedAt?: string;
 }
 
 /** Satu putaran: pengiriman anggota + penilaian leader. decision null = menunggu dinilai. */
@@ -286,6 +289,13 @@ export function isCanvaShortLink(raw: string): boolean {
     return false;
   }
 }
+
+/** Sematan Canva menampilkan slide sesuai nomor di belakang "#", jadi aplikasi yang memindahkan slide. */
+export const isCanvaEmbed = (embedUrl: string | null | undefined): embedUrl is string => !!embedUrl?.startsWith("https://www.canva.com/design/");
+export const canvaSlideUrl = (embedUrl: string, slide: number): string => `${embedUrl}#${slide}`;
+/** Nomor slide yang punya revisi, urut dari depan. */
+export const slideBerevisi = (anns: Pick<QcAnnotation, "page">[]): number[] =>
+  [...new Set(anns.map((a) => a.page).filter((p): p is number => !!p))].sort((a, b) => a - b);
 
 /**
  * Ubah link berbagi Google Drive (file), YouTube, Synology NAS publik, atau Canva menjadi alamat pratinjau

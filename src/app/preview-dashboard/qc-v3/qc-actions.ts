@@ -52,6 +52,25 @@ const resubmitSchema = z.object({
 const assetsSchema=z.array(z.object({assetId:z.string().uuid(),versionId:z.string().uuid()})).refine(validDesignRefs,"Pilih 1–20 file desain yang berbeda.");
 const designSubmitSchema=submitSchema.omit({url:true,type:true}).extend({type:z.literal("desain"),assets:assetsSchema});
 const designResubmitSchema=resubmitSchema.omit({url:true}).extend({assets:assetsSchema});
+const annotationSchema = z.object({
+  id: z.string().max(64),
+  tool: z.enum(["comment", "rect", "pointer", "circle", "text", "arrow"]).default("comment"),
+  x: z.number().min(-100).max(100),
+  y: z.number().min(-100).max(100),
+  width: z.number().min(0).max(100).optional(),
+  height: z.number().min(0).max(100).optional(),
+  text: z.string().max(500).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  timestamp: z.number().min(0).max(86400).optional(),
+  timestampFormatted: z.string().max(10).optional(),
+  author: z.string().max(100),
+  createdAt: z.string().max(40),
+  resolved: z.boolean(),
+  assetId: z.string().uuid().optional(),
+  versionId: z.string().uuid().optional(),
+  category: z.string().max(80).optional(),
+  page: z.number().int().min(1).max(999).optional(),
+});
 const reviewSchema = z.object({
   item: z.string().uuid(),
   decision: z.enum(["revisi", "acc", "ditolak"]),
@@ -60,25 +79,7 @@ const reviewSchema = z.object({
   keterangan: z.string().trim().max(4000, "Keterangan maksimal 4000 karakter.").default(""),
   annotations: z
     .array(
-      z.object({
-        id: z.string().max(64),
-        tool: z.enum(["comment", "rect", "pointer", "circle", "text", "arrow"]).default("comment"),
-        x: z.number().min(-100).max(100),
-        y: z.number().min(-100).max(100),
-        width: z.number().min(0).max(100).optional(),
-        height: z.number().min(0).max(100).optional(),
-        text: z.string().max(500).optional(),
-        color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-        timestamp: z.number().min(0).max(86400).optional(),
-        timestampFormatted: z.string().max(10).optional(),
-        author: z.string().max(100),
-        createdAt: z.string().max(40),
-        resolved: z.boolean(),
-        assetId: z.string().uuid().optional(),
-        versionId: z.string().uuid().optional(),
-        category: z.string().max(80).optional(),
-        page: z.number().int().min(1).max(999).optional(),
-      }),
+      annotationSchema,
     )
     .max(100)
     .default([]),
@@ -203,6 +204,22 @@ export async function changeQcAnnotation(input: unknown): Promise<Result> {
   if (error) return { ok: false, message: pesanError(error, "qc.change_annotation") };
   revalidatePath("/preview-dashboard/qc-v3");
   return { ok: true, message: parsed.data.text === null ? "Komentar dihapus." : "Komentar diperbarui." };
+}
+
+const annotationAddSchema = z.object({
+  round: z.string().uuid(),
+  annotations: z.array(annotationSchema.extend({ text: z.string().trim().min(1).max(500) })).min(1).max(100),
+});
+
+/** Revisi yang kelewat, ditambahkan ke putaran yang sudah dikirim. Tidak menambah hitungan revisi. */
+export async function addQcAnnotations(input: unknown): Promise<Result> {
+  const { supabase } = await getMe();
+  const parsed = annotationAddSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: pesanValidasi(parsed.error) };
+  const { error } = await supabase.rpc("qc_add_annotations", { p_round: parsed.data.round, p_annotations: parsed.data.annotations });
+  if (error) return { ok: false, message: pesanError(error, "qc.add_annotations") };
+  revalidatePath("/preview-dashboard/qc-v3");
+  return { ok: true, message: "Revisi tambahan terkirim ke tim." };
 }
 
 /** Hapus semua video R2 milik karya ini (video dari setiap putaran revisi). Mengembalikan false bila ada yang gagal. */
