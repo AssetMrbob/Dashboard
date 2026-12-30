@@ -1,3 +1,7 @@
+## 2026-12-30 — Shift+Enter baris baru di catatan QC
+
+- Catatan revisi di atas desain/video bisa beberapa baris: Shift+Enter pindah baris, Enter mengirim. Label titik menampilkan barisnya dan tidak lagi memanjang satu baris.
+
 ## 2026-12-30 — Revisi susulan QC, slide Canva, foto HEIC
 
 - Penilai bisa menambah revisi yang kelewat setelah "Kirim revisi", selama tim belum mengirim hasilnya. Hitungan revisi dan skor tidak ikut naik. Migration `20261229102000`.

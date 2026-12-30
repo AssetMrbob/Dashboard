@@ -1,5 +1,11 @@
 # Handover operasional terkini
 
+## Shift+Enter baris baru di catatan QC — 30 Desember 2026 (Claude, Pak Jatmiko)
+
+- Permintaan owner 30 Des (dipilih Shift+Enter, bukan Cmd+Enter). Branch `claude/enter-baris-baru`, basis main `ed2df5a`. Tanpa migration.
+- Kolom catatan di atas desain/video kini `NoteField` (textarea): Enter mengirim, Shift+Enter pindah baris, sama dengan kolom komentar di panel. Di layar sentuh Enter pindah baris dan kirim lewat tombol panah. "Catatan tambahan" di Kirim revisi juga bisa beberapa baris.
+- Uji: typecheck, vitest, eslint 0 error, Chrome dengan halaman uji sementara (sudah dihapus).
+
 ## Revisi susulan QC, slide Canva, foto HEIC — 30 Desember 2026 (Claude, Pak Jatmiko)
 
 - Permintaan owner di chat 29 Des, ACC rilis ke main 30 Des. Branch `claude/qc-susulan`, basis main `e762617`.
