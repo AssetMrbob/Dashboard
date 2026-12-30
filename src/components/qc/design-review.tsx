@@ -5,6 +5,7 @@ import {Button} from "@/components/ui/button";
 import {type QcAnnotation,type QcRound} from "@/lib/qc";
 import clsx from "clsx";
 import {designBundleId,type DesignAsset} from "@/lib/qc-design-assets";
+import {NoteField} from "./note-field";
 import {useDesignBundle,useDesignRead} from "./design-upload";
 type Props={round:QcRound;rounds:QcRound[];annotations:QcAnnotation[];editable:boolean;authorName:string;onChange:(a:QcAnnotation[])=>void;selectedId:string|null;onSelect:(a:QcAnnotation|null)=>void;reference?:QcAnnotation|null};
 export function QcDesignReview({round,rounds,annotations,editable,authorName,onChange,selectedId,onSelect,reference=null}:Props){
@@ -52,7 +53,7 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
  const read=useDesignRead(asset.available?asset.versionId:null);
  const frame=useRef<HTMLDivElement>(null),viewport=useRef<HTMLDivElement>(null),stage=useRef<HTMLDivElement>(null);
  const anchor=useRef<{fx:number;fy:number;cx:number;cy:number}|null>(null),pinch=useRef<{dist:number;zoom:number}|null>(null),pan=useRef<{x:number;y:number;left:number;top:number;pointerId:number}|null>(null);
- const draftInput=useRef<HTMLInputElement>(null),bottomRef=useRef<HTMLInputElement>(null);
+ const draftInput=useRef<HTMLTextAreaElement>(null),bottomRef=useRef<HTMLTextAreaElement>(null);
  const drag=useRef<{start:Point;pointerId:number}|null>(null);
  const [zoom,setZoom]=useState(1),[natural,setNatural]=useState({w:0,h:0}),[bounds,setBounds]=useState({w:0,h:0});
  const [tool,setTool]=useState<Tool>("pointer"),[color,setColor]=useState(COLORS[0].c);
@@ -89,7 +90,7 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
  });
  // Saat diperbesar, desain bisa digeser dengan klik-tahan mouse (mode pointer).
  function panDown(e:ReactPointerEvent<HTMLDivElement>){
-  const el=viewport.current;if(!el||pdf||e.pointerType!=="mouse"||e.button!==0||tool!=="pointer"||z<=1||(e.target as HTMLElement).closest("button,input,a,select"))return;
+  const el=viewport.current;if(!el||pdf||e.pointerType!=="mouse"||e.button!==0||tool!=="pointer"||z<=1||(e.target as HTMLElement).closest("button,input,textarea,a,select"))return;
   pan.current={x:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop,pointerId:e.pointerId};el.setPointerCapture(e.pointerId);e.preventDefault();
  }
  function panMove(e:ReactPointerEvent<HTMLDivElement>){const g=pan.current,el=viewport.current;if(!g||!el||g.pointerId!==e.pointerId)return;el.scrollLeft=g.left-(e.clientX-g.x);el.scrollTop=g.top-(e.clientY-g.y);}
@@ -142,7 +143,7 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
   {read.url&&<a href={read.url} target="_blank" rel="noreferrer" className="self-center px-1 text-xs text-[var(--s3-action-text)]">Buka file</a>}
  </div>
  <div ref={viewport} onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panUp} onPointerCancel={panUp} style={pdf?undefined:{touchAction:"pan-x pan-y"}} className={clsx("relative flex min-h-[240px] min-w-0 flex-1 items-start justify-start overflow-auto rounded-lg bg-[var(--s3-nested)] p-1.5 lg:min-h-0",!pdf&&tool==="pointer"&&z>1&&"cursor-grab active:cursor-grabbing")}>
- {!asset.available||read.error||failure?<div className="m-auto text-center text-xs"><FileText className="mx-auto size-6"/><p>{asset.available?"File tidak tersedia.":"File sudah dihapus otomatis setelah ACC final atau masa simpannya habis."}</p>{asset.available&&<Button type="button" size="sm" onClick={()=>{setFailure(false);read.retry();}}>Muat ulang</Button>}</div>:!read.url?<p className="m-auto text-xs">Memuat file…</p>:pdf?<iframe title={asset.name} src={read.url+"#page="+page} referrerPolicy="no-referrer" className="min-h-[240px] w-full flex-1 self-stretch lg:min-h-0"/>:<div ref={stage} title={tool==="pointer"?"Klik dua kali untuk perbesar":undefined} onDoubleClick={e=>{if(tool!=="pointer"||(e.target as HTMLElement).closest("button,input"))return;zoomAt(v=>v>=maxZoom-.001?1:v*2.5,e.clientX,e.clientY);}} className="relative m-auto shrink-0" onMouseDown={e=>{if(tool!=="pointer"&&!(e.target as HTMLElement).closest("input"))e.preventDefault();}} onClick={e=>{if(shape&&!drawing&&!(e.target as HTMLElement).closest("input"))draftInput.current?.focus();}} style={scale?{width:natural.w*scale,height:natural.h*scale}:{maxWidth:"100%"}}>
+ {!asset.available||read.error||failure?<div className="m-auto text-center text-xs"><FileText className="mx-auto size-6"/><p>{asset.available?"File tidak tersedia.":"File sudah dihapus otomatis setelah ACC final atau masa simpannya habis."}</p>{asset.available&&<Button type="button" size="sm" onClick={()=>{setFailure(false);read.retry();}}>Muat ulang</Button>}</div>:!read.url?<p className="m-auto text-xs">Memuat file…</p>:pdf?<iframe title={asset.name} src={read.url+"#page="+page} referrerPolicy="no-referrer" className="min-h-[240px] w-full flex-1 self-stretch lg:min-h-0"/>:<div ref={stage} title={tool==="pointer"?"Klik dua kali untuk perbesar":undefined} onDoubleClick={e=>{if(tool!=="pointer"||(e.target as HTMLElement).closest("button,input,textarea"))return;zoomAt(v=>v>=maxZoom-.001?1:v*2.5,e.clientX,e.clientY);}} className="relative m-auto shrink-0" onMouseDown={e=>{if(tool!=="pointer"&&!(e.target as HTMLElement).closest("input,textarea"))e.preventDefault();}} onClick={e=>{if(shape&&!drawing&&!(e.target as HTMLElement).closest("input,textarea"))draftInput.current?.focus();}} style={scale?{width:natural.w*scale,height:natural.h*scale}:{maxWidth:"100%"}}>
  {/* eslint-disable-next-line @next/next/no-img-element */}
  <img src={read.url} alt={asset.name} referrerPolicy="no-referrer" onLoad={e=>setNatural({w:e.currentTarget.naturalWidth,h:e.currentTarget.naturalHeight})} onError={()=>setFailure(true)} className="block h-auto max-w-full select-none" draggable={false} style={scale?{width:"100%",height:"100%"}:{}}/>
  {canAnnotate&&tool!=="pointer"&&<button type="button" aria-label={tool==="rect"?"Tarik kotak pada desain":"Tambahkan titik revisi pada desain"} className="absolute inset-0 touch-none cursor-crosshair" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={()=>{drag.current=null;setDrawing(false);setShape(null);}} onClick={e=>{if(e.detail===0&&tool==="comment"){setShape({x:50,y:50});onSelect(null);}}}/>}
@@ -153,15 +154,15 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
  {shape&&(shape.width!==undefined?<span className="pointer-events-none absolute rounded-sm border-2 border-dashed" style={{left:shape.x+"%",top:shape.y+"%",width:shape.width+"%",height:shape.height+"%",borderColor:color,backgroundColor:color+"22"}}/>:<span className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white" style={{left:shape.x+"%",top:shape.y+"%",backgroundColor:color}}/>)}
  {canAnnotate&&shape&&!drawing&&<div className="absolute z-40" style={{left:shape.x+"%",top:shape.y+"%"}}>
    <div className="absolute -translate-x-1/2 -translate-y-1/2 size-7 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-2xl border-2 border-white">{annotations.length+1}</div>
-   <div className={clsx("absolute flex items-center gap-1.5 bg-[#16181d]/95 backdrop-blur-md border border-white/20 shadow-2xl rounded-full p-1 pl-3 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:bottom-auto max-sm:translate-x-0 max-sm:translate-y-0",shape.x>50?"-translate-x-full -left-4":"left-5",shape.y<12?"top-4":shape.y>88?"bottom-4":"-translate-y-1/2")}>
-    <input ref={draftInput} autoFocus type="text" aria-label="Catatan pada desain" placeholder="Tulis catatan revisi..." maxLength={500} value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();add();}else if(e.key==="Escape"){e.preventDefault();switchTool("pointer");}}} className="max-sm:min-w-0 max-sm:flex-1 w-32 sm:w-48 lg:w-64 bg-transparent border-0 text-white text-xs sm:text-sm placeholder-gray-400 focus:outline-none px-1"/>
-    <button type="button" title="Kirim catatan revisi" aria-label="Kirim catatan revisi" onClick={()=>add()} disabled={!text.trim()||annotations.length>=100} className="size-7 rounded-full flex items-center justify-center bg-blue-600 text-white disabled:bg-white/10 disabled:text-gray-400"><ArrowUp className="size-4 stroke-[2.5]"/></button>
-    <button type="button" title="Batal" aria-label="Batal" onClick={()=>switchTool("pointer")} className="size-7 rounded-full hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center"><X className="size-3.5"/></button>
+   <div className={clsx("absolute flex items-center gap-1.5 bg-[#16181d]/95 backdrop-blur-md border border-white/20 shadow-2xl rounded-2xl p-1 pl-3 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:bottom-auto max-sm:translate-x-0 max-sm:translate-y-0",shape.x>50?"-translate-x-full -left-4":"left-5",shape.y<12?"top-4":shape.y>88?"bottom-4":"-translate-y-1/2")}>
+    <NoteField ref={draftInput} autoFocus aria-label="Catatan pada desain" placeholder="Tulis catatan revisi..." maxLength={500} value={text} onChange={e=>setText(e.target.value)} onSend={()=>add()} onCancel={()=>switchTool("pointer")} className="w-32 px-1 max-sm:min-w-0 max-sm:flex-1 sm:w-48 lg:w-64"/>
+    <button type="button" title="Kirim catatan revisi" aria-label="Kirim catatan revisi" onClick={()=>add()} disabled={!text.trim()||annotations.length>=100} className="size-7 shrink-0 rounded-full flex items-center justify-center bg-blue-600 text-white disabled:bg-white/10 disabled:text-gray-400"><ArrowUp className="size-4 stroke-[2.5]"/></button>
+    <button type="button" title="Batal" aria-label="Batal" onClick={()=>switchTool("pointer")} className="size-7 shrink-0 rounded-full hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center"><X className="size-3.5"/></button>
    </div>
  </div>}
 
  </div>}</div>
- {reference&&<p role="status" className="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs"><strong>Cek revisi{reference.page?` · Hal. ${reference.page}`:""}</strong> {reference.text}</p>}
+ {reference&&<p role="status" className="max-h-32 shrink-0 overflow-y-auto whitespace-pre-line rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs"><strong>Cek revisi{reference.page?` · Hal. ${reference.page}`:""}</strong> {reference.text}</p>}
  {pdf&&<label className="flex shrink-0 items-center gap-2 text-xs">Halaman catatan <input type="number" min={1} max={999} value={page} onChange={e=>setPage(Math.max(1,Math.min(999,Number(e.target.value)||1)))} className="w-16 rounded border border-[var(--s3-border)] bg-[var(--s3-card)] p-1"/><span className="text-[var(--s3-muted)]">Catatan halaman, bukan marker PDF.</span></label>}
  {canAnnotate&&<div className="shrink-0 w-full bg-[#12141a] border-t border-white/10 p-2.5 px-4 z-30 flex flex-col xl:flex-row items-center justify-between gap-3">
   <div className="flex flex-wrap items-center gap-1.5 bg-[#1a1d24] border border-white/10 rounded-full px-2 py-1 shadow-md">
@@ -172,9 +173,9 @@ function AssetCanvas({asset,annotations,editable,authorName,onChange,selectedId,
    <button type="button" onClick={undo} disabled={!undoStack.length} title="Undo koreksi terakhir" aria-label="Undo" className="size-7 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10 disabled:text-gray-600"><Undo2 className="size-3.5"/></button>
    {notes.length>0&&<button type="button" onClick={clear} title="Hapus koreksi file ini" aria-label="Hapus koreksi file ini" className="size-7 rounded-full flex items-center justify-center text-gray-400 hover:text-rose-400 hover:bg-white/10"><Trash2 className="size-3.5"/></button>}
   </div>
-  <div className="flex-1 max-w-xl w-full bg-[#1a1d24] border border-white/10 rounded-full p-1 pl-2.5 pr-1.5 shadow-md flex items-center gap-2">
-   <input ref={bottomRef} type="text" value={bottomInput} maxLength={500} aria-label="Catatan revisi umum" onChange={e=>setBottomInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();add(true);}else if(e.key==="Escape"){e.preventDefault();switchTool("pointer");e.currentTarget.blur();}}} placeholder={pdf?"Ketik catatan revisi halaman...":"Ketik catatan revisi umum..."} className="min-w-0 flex-1 bg-transparent border-0 text-white placeholder-gray-400 text-xs sm:text-sm focus:outline-none px-2"/>
-   <button type="button" onClick={()=>add(true)} disabled={!bottomInput.trim()||annotations.length>=100} title="Kirim catatan revisi" aria-label="Kirim catatan revisi umum" className="size-7 rounded-full flex items-center justify-center bg-blue-600 text-white disabled:bg-white/10 disabled:text-gray-400"><ArrowUp className="size-4 stroke-[2.5]"/></button>
+  <div className="flex-1 max-w-xl w-full bg-[#1a1d24] border border-white/10 rounded-2xl p-1 pl-2.5 pr-1.5 shadow-md flex items-center gap-2">
+   <NoteField ref={bottomRef} value={bottomInput} maxLength={500} aria-label="Catatan revisi umum" onChange={e=>setBottomInput(e.target.value)} onSend={()=>add(true)} onCancel={el=>{switchTool("pointer");el.blur();}} placeholder={pdf?"Ketik catatan revisi halaman...":"Ketik catatan revisi umum..."} className="min-w-0 flex-1 px-2"/>
+   <button type="button" onClick={()=>add(true)} disabled={!bottomInput.trim()||annotations.length>=100} title="Kirim catatan revisi" aria-label="Kirim catatan revisi umum" className="size-7 shrink-0 rounded-full flex items-center justify-center bg-blue-600 text-white disabled:bg-white/10 disabled:text-gray-400"><ArrowUp className="size-4 stroke-[2.5]"/></button>
   </div>
  </div>}
  </section>;

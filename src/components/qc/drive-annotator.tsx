@@ -33,6 +33,7 @@ import { DRIVE_API_KEY, driveApiMediaUrl } from "@/lib/qc-drive-api";
 import { videoKeyFromUrl } from "@/lib/qc-video-key";
 import { annotationVisible, capturePlaybackSecond, annotationTimestamp, validAnnotationSecond } from "@/lib/qc-annotation-visibility";
 import { prefetchLocalVideo, prepareLocalVideo, type LocalVideo } from "@/lib/qc-local-video";
+import { NoteField } from "@/components/qc/note-field";
 import { qcSeekTarget, qcVideoShortcut } from "@/lib/qc-video-shortcut";
 
 type DraftPin = {
@@ -108,8 +109,8 @@ export function DriveAnnotator({
 
   // Bottom prompt input state (Image 2)
   const [bottomInput, setBottomInput] = useState("");
-  const draftInputRef = useRef<HTMLInputElement>(null);
-  const bottomInputRef = useRef<HTMLInputElement>(null);
+  const draftInputRef = useRef<HTMLTextAreaElement>(null);
+  const bottomInputRef = useRef<HTMLTextAreaElement>(null);
 
   // History for undo
   const [history, setHistory] = useState<QcAnnotation[][]>([]);
@@ -501,7 +502,7 @@ export function DriveAnnotator({
         onPointerDown={handlePointerDown}
         // Tanpa ini, mousedown memindahkan fokus keluar dari kolom komentar yang baru muncul.
         onMouseDown={(e) => { if (editable && activeMode !== "play" && !(e.target as HTMLElement).closest("input,textarea,a")) e.preventDefault(); }}
-        onClick={(e) => { if (draftPin && !(e.target as HTMLElement).closest("input,button,a")) draftInputRef.current?.focus(); }}
+        onClick={(e) => { if (draftPin && !(e.target as HTMLElement).closest("input,textarea,button,a")) draftInputRef.current?.focus(); }}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={()=>{dragTimestamp.current=null;setDragStart(null);setDragRect(null);}}
@@ -647,7 +648,7 @@ export function DriveAnnotator({
                   {fullIndex}
                 </div>
                 {/* Active Tooltip Popover */}
-                <div className="absolute left-1/2 -translate-x-1/2 top-8 bg-black/95 backdrop-blur-md text-white text-xs font-medium px-3 py-1.5 rounded-xl shadow-2xl border border-white/20 whitespace-nowrap z-30">
+                <div className="absolute left-1/2 -translate-x-1/2 top-8 bg-black/95 backdrop-blur-md text-white text-xs font-medium px-3 py-1.5 rounded-xl shadow-2xl border border-white/20 w-max max-w-64 whitespace-pre-line break-words z-30">
                   {annotationTimestamp(a) && (
                     <span className="text-blue-400 font-bold mr-1.5">[{annotationTimestamp(a)}]</span>
                   )}
@@ -693,7 +694,7 @@ export function DriveAnnotator({
               {/* Inline Popover with editable timestamp */}
               <div
                 className={clsx(
-                  "absolute flex items-center gap-1.5 bg-[#16181d]/95 backdrop-blur-md border border-white/20 shadow-2xl rounded-full p-1 pl-3 transition-all max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:bottom-auto max-sm:translate-x-0 max-sm:translate-y-0",
+                  "absolute flex items-center gap-1.5 bg-[#16181d]/95 backdrop-blur-md border border-white/20 shadow-2xl rounded-2xl p-1 pl-3 transition-all max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:bottom-auto max-sm:translate-x-0 max-sm:translate-y-0",
                   draftPin.x > 60
                     ? "-translate-x-full -left-4 -translate-y-1/2"
                     : "left-5 -translate-y-1/2"
@@ -715,24 +716,17 @@ export function DriveAnnotator({
                   </div>
                 )}
                 {/* Comment input */}
-                <input
+                <NoteField
                   ref={draftInputRef}
-                  type="text"
+                  aria-label="Catatan revisi"
+                  maxLength={500}
                   autoFocus
                   placeholder="Tulis catatan revisi..."
                   value={draftText}
                   onChange={(e) => setDraftText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      submitDraftPin();
-                    } else if (e.key === "Escape") {
-                      e.preventDefault();
-                      setDraftPin(null);
-                      setActiveMode("play");
-                    }
-                  }}
-                  className="max-sm:min-w-0 max-sm:flex-1 w-48 sm:w-64 bg-transparent border-0 text-white text-xs sm:text-sm placeholder-gray-400 focus:outline-none px-1"
+                  onSend={submitDraftPin}
+                  onCancel={() => { setDraftPin(null); setActiveMode("play"); }}
+                  className="w-48 px-1 max-sm:min-w-0 max-sm:flex-1 sm:w-64"
                 />
                 {/* Send Button ↑ */}
                 <button
@@ -777,7 +771,7 @@ export function DriveAnnotator({
         <a href={canvaSlideUrl(embedUrl.replace("?embed",""),slide)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-400 hover:underline"><ExternalLink className="size-3.5" aria-hidden/>Buka di Canva</a>
         {(tanpaSlide>0||editable)&&<span className="text-gray-400">{tanpaSlide?`${tanpaSlide} titik lama belum punya nomor slide, jadi tampil di semua slide.`:"Samakan nomor slide dengan angka di pojok kiri bawah desain."}</span>}
       </div>}
-      {reference&&<div role="status" className="shrink-0 border-t border-amber-400/30 bg-[#1d1a12] px-4 py-2 text-xs text-amber-100"><strong className="text-amber-300">Cek revisi{annotationTimestamp(reference)?` · ${annotationTimestamp(reference)}`:""}</strong> {reference.text}</div>}
+      {reference&&<div role="status" className="max-h-32 shrink-0 overflow-y-auto whitespace-pre-line border-t border-amber-400/30 bg-[#1d1a12] px-4 py-2 text-xs text-amber-100"><strong className="text-amber-300">Cek revisi{annotationTimestamp(reference)?` · ${annotationTimestamp(reference)}`:""}</strong> {reference.text}</div>}
       {manualJump&&<p role="status" className="shrink-0 bg-[#12141a] px-4 py-1.5 text-xs text-amber-200">Pemutar ini tidak bisa lompat otomatis. Geser ke menit {manualJump}.</p>}
       {embeddedVideo&&<div role="status" className="shrink-0 border-t border-white/10 bg-[#12141a] px-3 py-2 text-[11px] text-gray-300">Mode Drive: waktu video tidak dapat dibaca otomatis. Masukkan detik yang terlihat pada pemutar untuk setiap catatan. Box tersimpan hanya tampil di pemutar Auto-Sync.{videoSrc&&<button type="button" className="ml-2 text-blue-400 hover:underline" onClick={()=>{setBottomTimestamp(null);setBottomManualTime("");setNativeReady(false);setNativeSeeking(false);setNativePlaying(false);nativeFailures.current=0;setDriveApiFailed(false);setSrcNonce(v=>v+1);setUseIframeMode(false);}}>Coba pemutar Auto-Sync</button>}</div>}
       {captureError&&<p role="alert" className="shrink-0 bg-[#12141a] px-3 py-1 text-xs text-rose-300">{captureError}</p>}
@@ -908,7 +902,7 @@ export function DriveAnnotator({
           </div>
 
           {/* Right: Timestamp Sync & Footage Comment Input Bar */}
-          <div className="flex-1 max-w-xl w-full bg-[#1a1d24] border border-white/10 rounded-full p-1 pl-2.5 pr-1.5 shadow-md flex items-center gap-2">
+          <div className="flex-1 max-w-xl w-full bg-[#1a1d24] border border-white/10 rounded-2xl p-1 pl-2.5 pr-1.5 shadow-md flex items-center gap-2">
             {/* Timestamp Sync Pill */}
             {isVideo && (
               <div className="flex items-center gap-1 bg-blue-600/20 border border-blue-500/40 rounded-full px-2 py-0.5 text-blue-400 text-xs shrink-0 select-none">
@@ -967,28 +961,21 @@ export function DriveAnnotator({
             )}
 
             {/* Footage comment text input */}
-            <input
+            <NoteField
               ref={bottomInputRef}
-              type="text"
+              aria-label="Catatan revisi umum"
+              maxLength={500}
               value={bottomInput}
               onFocus={()=>{if(isVideo&&nativeVideo&&!bottomInput.trim())setBottomTimestamp(captureNow());}}
               onChange={(e) => {if(isVideo&&nativeVideo&&!bottomInput.trim()&&e.target.value.trim())setBottomTimestamp(captureNow());setBottomInput(e.target.value);if(!e.target.value.trim())setBottomTimestamp(null);}}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  submitBottomInput();
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  setActiveMode("play");
-                  e.currentTarget.blur();
-                }
-              }}
+              onSend={submitBottomInput}
+              onCancel={(el) => { setActiveMode("play"); el.blur(); }}
               placeholder={
                 isVideo
                   ? nativeVideo?`Tulis revisi footage di detik ${bottomTimestamp!==null?formatSeconds(bottomTimestamp):currentFormattedTime}...`:"Isi detik dan catatan footage..."
                   : isCanva ? `Ketik catatan revisi untuk slide ${slide}...` : "Ketik catatan revisi umum..."
               }
-              className="flex-1 bg-transparent border-0 text-white placeholder-gray-400 text-xs sm:text-sm focus:outline-none px-2"
+              className="min-w-0 flex-1 px-2"
             />
 
             {/* Send button ↑ */}

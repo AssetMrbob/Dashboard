@@ -428,8 +428,8 @@ export function QcRevisionPanelPreview({
                 ))}
               </div>
           </fieldset>
-          <input id="qc-ket" aria-label="Catatan tambahan" maxLength={4000} placeholder="Catatan tambahan (opsional)" value={keterangan} onChange={(e) => { setKeterangan(e.target.value); setError(""); }}
-            className="h-11 w-full border-b border-[var(--s3-line)] !bg-transparent !shadow-none text-[14px] outline-none placeholder:text-[var(--s3-muted)]" />
+          <textarea id="qc-ket" rows={1} aria-label="Catatan tambahan" maxLength={4000} placeholder="Catatan tambahan (opsional)" value={keterangan} onChange={(e) => { setKeterangan(e.target.value); setError(""); }}
+            className="field-sizing-content block max-h-32 min-h-11 w-full resize-none border-b border-[var(--s3-line)] py-3 !bg-transparent !shadow-none text-[14px] outline-none placeholder:text-[var(--s3-muted)]" />
           <div className="flex gap-2">
             <Button variant="ghost" className="h-[46px] rounded-full" disabled={pending} onClick={() => { setChoosing(false); setError(""); }}>Batal</Button>
             <Button className={PIL} disabled={pending || !jenis || (direct && !directScript?.ready)} onClick={() => nilai("revisi")}>{pending ? "Mengirim…" : jenis ? `Kirim revisi ${jenis}` : "Pilih Minor atau Major"}</Button>
