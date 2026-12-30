@@ -74,7 +74,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   [ "$(basename "$f")" = "20261228074500_komentar_naskah_foto.sql" ] && continue
   # Notifikasi revisi sekali memerlukan script_revision_private dari draft pelacakan revisi.
   [ "$(basename "$f")" = "20261229030500_notif_revisi_naskah_sekali.sql" ] && continue
-  # Komentar QC memerlukan guard foto dan qc_activity_private.
+  # Komentar QC memerlukan guard foto dan qc_activity_private; revisi susulan memakai qc_can_review dari sana.
+  [ "$(basename "$f")" = "20261229102000_qc_revisi_susulan.sql" ] && continue
   [ "$(basename "$f")" = "20261229021500_qc_komentar.sql" ] && continue
   [ "$(basename "$f")" = "20261218063144_qc_delete_pending_with_r2.sql" ] && continue
   # Apply collaboration after baseline tests to preserve its column-level grants.
@@ -286,3 +287,6 @@ psql_local -f "$ROOT/supabase/tests/qc_delete_pending_role_scope_test.sql"
 psql_local -f "$ROOT/supabase/migrations/20261229021500_qc_komentar.sql"
 psql_local -f "$ROOT/supabase/tests/qc_komentar_test.sql"
 echo "PASS: komentar QC."
+psql_local -f "$ROOT/supabase/migrations/20261229102000_qc_revisi_susulan.sql"
+psql_local -f "$ROOT/supabase/tests/qc_revisi_susulan_test.sql"
+echo "PASS: revisi susulan QC."

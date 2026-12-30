@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { createClient } from "@/lib/supabase/server";
+import { isCanvaEmbed, nasOrCanvaEmbedUrl } from "@/lib/qc";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,15 @@ async function safeUrl(raw: string): Promise<URL | null> {
 const pick = (html: string, re: RegExp) => { const m = html.match(re); return m ? m[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim() : null; };
 const meta = (html: string, key: string) => pick(html, new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]*content=["']([^"']*)["']`, "i")) ?? pick(html, new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${key}["']`, "i"));
 
+async function canvaRatio(design: URL): Promise<number | null> {
+  try {
+    const r = await fetch(`https://www.canva.com/_oembed?url=${encodeURIComponent(design.origin + design.pathname)}`, { signal: AbortSignal.timeout(5000) });
+    const html = String(((await r.json()) as { html?: string }).html ?? "");
+    const w = Number(html.match(/\bwidth="(\d+)"/)?.[1]), h = Number(html.match(/\bheight="(\d+)"/)?.[1]);
+    return w > 0 && h > 0 ? w / h : null;
+  } catch { return null; }
+}
+
 /** Ringkasan link (judul, deskripsi, gambar) untuk kartu preview. Hanya untuk pengguna yang masuk. */
 export async function GET(request: Request) {
   const supabase = await createClient();
@@ -48,9 +58,11 @@ export async function GET(request: Request) {
       break;
     }
     if (!res) throw new Error("no response");
+    // Rasio desain Canva dari oEmbed resmi: dipakai halaman QC supaya letak titik sama di semua layar.
+    const ratio = new URL(request.url).searchParams.has("rasio") && isCanvaEmbed(nasOrCanvaEmbedUrl(target.toString())) ? await canvaRatio(target) : undefined;
     const type = res.headers.get("content-type") ?? "";
     if (type.startsWith("image/")) return NextResponse.json({ url: target.toString(), host: target.hostname, image: target.toString() }, { headers: { "cache-control": "private, max-age=3600" } });
-    if (!type.includes("html")) return NextResponse.json({ url: target.toString(), host: target.hostname, title: null }, { headers: { "cache-control": "private, max-age=3600" } });
+    if (!type.includes("html")) return NextResponse.json({ url: target.toString(), host: target.hostname, title: null, ratio }, { headers: { "cache-control": "private, max-age=3600" } });
     const reader = res.body?.getReader(); let html = ""; const dec = new TextDecoder();
     while (reader && html.length < 400_000) { const { done, value } = await reader.read(); if (done) break; html += dec.decode(value, { stream: true }); if (/<\/head>/i.test(html)) break; }
     reader?.cancel().catch(() => {});
@@ -61,7 +73,7 @@ export async function GET(request: Request) {
       url: target.toString(), host: target.hostname,
       title: meta(html, "og:title") ?? meta(html, "twitter:title") ?? pick(html, /<title[^>]*>([^<]*)<\/title>/i),
       description: meta(html, "og:description") ?? meta(html, "description"),
-      image, site: meta(html, "og:site_name"),
+      image, site: meta(html, "og:site_name"), ratio,
     }, { headers: { "cache-control": "private, max-age=3600" } });
   } catch {
     return NextResponse.json({ url: target.toString(), host: target.hostname, title: null }, { headers: { "cache-control": "private, max-age=600" } });

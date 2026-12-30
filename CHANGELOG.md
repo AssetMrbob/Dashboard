@@ -1,3 +1,10 @@
+## 2026-12-30 — Revisi susulan QC, slide Canva, foto HEIC
+
+- Penilai bisa menambah revisi yang kelewat setelah "Kirim revisi", selama tim belum mengirim hasilnya. Hitungan revisi dan skor tidak ikut naik. Migration `20261229102000`.
+- Halaman QC tetap terbuka setelah mengedit, menghapus, atau mengirim revisi. Keterangan otomatis di atas panel dihapus; hanya catatan tambahan yang tampil.
+- Revisi pada link Canva menyimpan nomor slide, dengan tombol pindah slide dan daftar slide yang direvisi.
+- Foto HEIC bisa dikirim di komentar naskah dan QC.
+
 ## 2026-12-29 — Video QC tersimpan di perangkat, pintasan keyboard, blok teks, Creative AI per naskah
 
 - Video QC dari R2 diunduh 4 jalur mendahului posisi putar dan disimpan di perangkat (maks. 1 GB, 7 hari), jadi putar ulang tidak mengunduh lagi. Spasi = putar/jeda, panah kiri/kanan = mundur/maju 5 detik. Halaman di belakang detail QC tidak ikut bergulir (satu scrollbar).

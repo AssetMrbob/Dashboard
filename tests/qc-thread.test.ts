@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belumAcc, buildQcThreads, type QcComment } from "@/lib/qc-thread";
+import { belumAcc, buildQcThreads, catatanAsli, type QcComment } from "@/lib/qc-thread";
 import type { QcAnnotation, QcItem, QcRound } from "@/lib/qc";
 
 const ann = (id: string, timestamp: number): QcAnnotation => ({ id, tool: "comment", x: -1, y: -1, text: id, color: "#2563eb", timestamp, author: "Dewi", authorId: "dewi", createdAt: "2026-12-28T01:00:00Z", resolved: false });
@@ -40,5 +40,23 @@ describe("daftar komentar QC", () => {
   it("foto dari penulis komentar menyatu, bukan jadi balasan", () => {
     const t = run(item("revisi", [r1]), { comments: [c({ thread: "a", author_id: "dewi", body: "", images: ["f"] }), c({ id: "c2", thread: "a", body: "siap" })] }).find((x) => x.key === "a")!;
     expect(t.images).toEqual(["f"]); expect(t.replies.map((x) => x.id)).toEqual(["c2"]);
+  });
+});
+
+describe("revisi susulan dan catatan otomatis", () => {
+  it("draf susulan tampil bersama yang sudah terkirim, nomornya melanjutkan", () => {
+    const t = run(item("revisi", [r1]), { drafts: [ann("baru", 1)] });
+    expect(t.map((x) => [x.key, x.stage, x.no])).toEqual([["ket-r1", "note", undefined], ["baru", "draft", 3], ["a", "open", 2], ["b", "open", 1]]);
+  });
+  it("kalimat buatan sistem tidak tampil sebagai catatan, kecuali sudah dibalas", () => {
+    const maju = round({ note: "Diteruskan oleh leader setelah ACC." });
+    expect(run(item("menunggu", [maju]))).toHaveLength(0);
+    expect(run(item("menunggu", [maju]), { comments: [c({ thread: "kirim-r1" })] })).toHaveLength(1);
+    expect(catatanAsli("Masih ada 3 komentar yang belum ACC.")).toBe("");
+    expect(catatanAsli(" logonya digeser ")).toBe("logonya digeser");
+  });
+  it("revisi Canva urut slide", () => {
+    const s = (id: string, page: number) => ({ ...ann(id, 0), timestamp: undefined, page });
+    expect(run(item("revisi", [{ ...r1, keterangan: "", annotations: [s("x", 5), s("y", 2)] }])).map((x) => x.key)).toEqual(["y", "x"]);
   });
 });
